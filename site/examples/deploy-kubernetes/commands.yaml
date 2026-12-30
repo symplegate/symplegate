@@ -6,12 +6,14 @@ commands:
   - name: kubernetes
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kubernetes", "-o", "gatewright-main--finance.yaml"]
   - name: helm-values
-    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "values.yaml"]
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "finance.yaml"]
   - name: kustomize-patch
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kustomize-patch", "-o", "patch.yaml"]
   - name: local
     args: ["workload", "render", "--platform", "platform/", "--env", "local", "--bundle", "finance", "--format", "kubernetes"]
     exit: 1
+  - name: compose
+    args: ["workload", "render", "--platform", "platform/", "--env", "local", "--bundle", "finance", "--format", "compose", "-o", "compose.yaml"]
   - name: no-bundle
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--format", "kubernetes"]
     exit: 2

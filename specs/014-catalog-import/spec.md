@@ -1,6 +1,6 @@
 # 014 Catalog Import
 
-Status: draft
+Status: implemented
 
 `gwr catalog import` copies the standard policy definitions into the configuration repository of a platform, where they are committed. This spec defines the catalog in the tool repository, the command, and how a platform takes the definitions of a new release.
 
@@ -61,7 +61,7 @@ A test in the tool repository checks each rule.
 
 1. **One file holds one `PolicyDefinition`.** The directory is its `metadata.name`, the file its `metadata.version` with `.yaml`. Names of files carry meaning here, in the tool repository. In a configuration repository they carry none (spec 001, Inputs).
 2. **Every name is that of a standard policy:** it has the prefix `gwr-` and stands on the list of spec 002 (Reserved names).
-3. **The catalog is valid on its own.** `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning. A directory that holds only definitions passes: twelve definitions from the test data of the repository, one for each policy of the first release, gave `0 errors, 0 warnings in 12 files` (tested). While the catalog lacks `gwr-client-contract`, whose module is not published yet, one finding is allowed: `DEF_FACT_UNPROVIDED` of `gwr-contract-rate-limit`, because nothing provides `client-identity`.
+3. **The catalog is valid on its own.** `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning. A directory that holds only definitions passes: twelve definitions from the test data of the repository, one for each policy of the first release, gave `0 errors, 0 warnings in 12 files` (tested).
 4. **A definition names no data file.** No `default` stands under `x-type: file`. One file is then the whole definition, and the import has nothing else to copy.
 5. **Every image begins with the release prefix.** `implementation.image` of a Wasm policy and `local.image` of a local service begin with one prefix for the whole catalog, `ghcr.io/<organization>/<project>` (spec 013, Home of the project; both names are open). `catalog.go` states it; until spec 013 settles the names, it is that of today's repository, `ghcr.io/andreaseri/gatewright`. `digest` is the digest under which the release published the artifact.
 6. **Every property of a `configSchema` has a `description`.** The page of the policy is built from it (spec 012). `gwr validate` accepts the keyword (tested).
@@ -232,12 +232,12 @@ The catalog of the first release holds one definition for each policy of the MVP
 | `gwr-oas-validation`, `gwr-wsdl-validation` | local service | spec 010 |
 
 - **The definitions of spec 003** start from those in its test data (`testdata/render/`), which the adapters accept.
-- **Capabilities** follow the table "Capabilities" of the concept, not the test data, which leaves some out. A binding can forbid only what a definition declares. `gwr-jwt` declares `modifies-headers`, because it removes `Authorization`, and `calls-external`, because the gateway fetches the keys from the issuer. `gwr-cors` and `gwr-header-mutation` declare `modifies-headers`, `gwr-soap-fault` also `modifies-body`, and `gwr-access-log` declares `logs-metadata`.
+- **Capabilities** follow the table "Capabilities" of the concept, not the test data, which leaves some out. A binding can forbid only what a definition declares. `gwr-jwt` declares `modifies-headers`, because it removes `Authorization`, and `calls-external`, because the gateway fetches the keys from the issuer. `gwr-client-contract` declares `modifies-headers`, because it removes the header with the secret, and `reads-secrets`, because it gets the hashes of the clients' secrets. `gwr-cors` and `gwr-header-mutation` declare `modifies-headers`, `gwr-soap-fault` also `modifies-body`, and `gwr-access-log` declares `logs-metadata`.
 - **A lower level can tighten a value that a higher level sets, never loosen it.** A property has an `x-merge` where one lets a lower level only tighten it: `min` for `requests` and `burst`, `intersect` for `allow`. Every other property is locked: `per`, because a shorter period with the same `requests` lets more through, and `deny` and `requireHeaders`, because a longer list is stricter there and `intersect` only shortens one.
 - **What a higher level leaves out is free** (spec 002, Unset values). A platform that wants to bound bursts sets `burst` too. A lower level can also add names to the maps `set` and `append` of `gwr-header-mutation`, even one that a higher level removes. A binding that names a `Policy` instead of a `ref` keeps a filter of its own, and on the response that filter runs last.
 - **What a definition checks.** It states types, required properties and simple limits, such as `minimum` and `maxItems`. The adapter checks the rest, such as the form of an origin, on the merged configuration (`RESOLVE_CONFIG`, spec 002).
 - **Order of a release.** A definition states the digest of its artifact, so the artifact is published first: the Wasm module and the validators under their own tags (concept, Versions and Releases), then the pull request that writes the digests into the catalog, then the tag of `gwr`.
-- **Check at the release.** Before the tag of `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest. This is the one step that needs the network, and it runs outside `gwr`.
+- **Check at the release.** Before it publishes `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest (spec 015). The check runs outside `gwr`, which needs no network.
 - **The workflow itself** is in [spec 015](../015-release/spec.md): how a module and an image are built and published, what is checked before, and why everything is a candidate until the names of the project are final.
 
 ## Findings

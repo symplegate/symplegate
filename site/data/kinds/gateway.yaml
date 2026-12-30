@@ -62,7 +62,7 @@ levels:
     - text: object
       level: spec.logging
     required: false
-    description: The log level of custom policies, for all of them or per definition.
+    description: The log level of the policies built as a Wasm module or a local service, for all of them or per definition.
   - name: listener
     type:
     - text: object
@@ -109,6 +109,12 @@ levels:
       level: spec.kubernetes
     required: false
     description: Settings that only a workload on Kubernetes needs.
+  - name: compose
+    type:
+    - text: object
+      level: spec.compose
+    required: false
+    description: 'Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. gwr reads none of them. A relative path starts at the directory of the Compose file.'
 - path: spec.apis
   fields:
   - name: selector
@@ -142,7 +148,7 @@ levels:
     - text: '"info"'
     - text: '"debug"'
     required: false
-    description: 'The log level of all custom policies: error, warning, info or debug. Default info.'
+    description: 'The log level of all these policies: error, warning, info or debug. Default info.'
   - name: policies
     type:
     - text: map of "error", "warning", "info" or "debug"
@@ -200,7 +206,7 @@ levels:
     type:
     - text: string
     required: true
-    description: 'The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.'
+    description: 'The image of the agent. Its tag is the version of the agent: MAJOR.MINOR.PATCH without v, with -rc.1 or the like for a candidate. Set it together with digest.'
   - name: digest
     type:
     - text: string
@@ -320,3 +326,25 @@ levels:
     - text: object
     required: false
     description: Files from a Secret, written as in a Kubernetes pod.
+- path: spec.compose
+  fields:
+  - name: layout
+    type:
+    - text: string
+    required: false
+    description: The directory with the bundle as an OCI image layout, such as bundles/main; with bundles, the name of each bundle is appended. Without it the agent loads the bundle from bundle.repository.
+  - name: credentialsEnvFile
+    type:
+    - text: string
+    required: false
+    description: The file with the variables of a secret store of type env, one per line.
+  - name: credentialsDirectory
+    type:
+    - text: string
+    required: false
+    description: The directory with the credentials of a secret store of type file. The agent finds it at the pathPrefix of the store.
+  - name: registryAuthFile
+    type:
+    - text: string
+    required: false
+    description: A file in the form of a Docker config.json with the agent's login to the registry.

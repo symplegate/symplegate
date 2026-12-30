@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -90,6 +91,21 @@ func numbers(v any) any {
 // $$ into $ in environment variables and arguments, passes the text on as it
 // is (spec 011, Agent configuration, Dollar signs).
 func escape(s string) string { return strings.ReplaceAll(s, "$", "$$") }
+
+// visible writes the characters of a JSON text that YAML takes only with an
+// escape as \u escapes of JSON. toYaml of Helm gives nothing at all for a
+// value that holds one, and a chart would lose its init containers without a
+// word (spec 011, Agent configuration).
+var visible = func() *strings.Replacer {
+	var pairs []string
+	add := func(r rune) { pairs = append(pairs, string(r), fmt.Sprintf(`\u%04x`, r)) }
+	for r := rune(0x7f); r <= 0x9f; r++ {
+		add(r)
+	}
+	add(0xfffe)
+	add(0xffff)
+	return strings.NewReplacer(pairs...)
+}()
 
 // maxEnv is the most bytes that Linux takes for one environment variable,
 // NAME=value with the zero byte at its end.

@@ -46,6 +46,12 @@ func definitionText(name, service, resources string) string {
 // and a bundle, "" for none.
 func fromFiles(t *testing.T, gw, bundle string, files map[string]string) (*Workload, error) {
 	t.Helper()
+	return fromFilesWith(t, gw, bundle, files, false)
+}
+
+// fromFilesWith builds for a pod or for Compose.
+func fromFilesWith(t *testing.T, gw, bundle string, files map[string]string, compose bool) (*Workload, error) {
+	t.Helper()
 	t.Chdir(t.TempDir())
 	for name, text := range files {
 		path := filepath.Join("platform", name)
@@ -63,7 +69,9 @@ func fromFiles(t *testing.T, gw, bundle string, files map[string]string) (*Workl
 	if len(fs) > 0 {
 		t.Fatalf("findings: %v", fs)
 	}
-	return Build(input(t, b, gw, "prod", bundle))
+	in := input(t, b, gw, "prod", bundle)
+	in.Compose = compose
+	return Build(in)
 }
 
 func mustBuild(t *testing.T, gw, bundle string, files map[string]string) *Workload {
@@ -124,6 +132,9 @@ func TestSecretCredentialsVolume(t *testing.T) {
 		"prod.yaml": environmentText("secretStore: { type: file, pathPrefix: /var/run/secrets/gateway }"),
 	})
 	for _, format := range Formats {
+		if format == Compose {
+			continue
+		}
 		out, err := w.Write(format)
 		if err != nil {
 			t.Fatalf("%s: %v", format, err)
@@ -423,6 +434,30 @@ func TestDollarInTrust(t *testing.T) {
 	}
 	if r := c.Trust.Signers[0].Keyless.SubjectRegexp; r != "^a$(b)$$c$" {
 		t.Errorf("the pattern is %q", r)
+	}
+}
+
+// A comment in a certificate can hold any character. Those that YAML takes
+// only with an escape are escaped in the JSON already, and the agent reads
+// the same text.
+func TestControlCharactersInCA(t *testing.T) {
+	cert, err := os.ReadFile("../../testdata/workload/example/repo/platform/gateways/files/ca-certificates/internal.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := "# F\u00c5\u0091 \u007f \u0080 \u0085 \u009f \u00a0 \ufffe \uffff \U0001f600\n" + string(cert)
+	w := mustBuild(t, "main", "", map[string]string{
+		"main.yaml": strings.Replace(gatewayText("main", ""), "agent: {", "agent: { ca: ca.pem,", 1),
+		"prod.yaml": environmentText(vault),
+		"ca.pem":    ca,
+	})
+	for _, r := range w.AgentConfig {
+		if r >= 0x7f && r <= 0x9f || r == 0xfffe || r == 0xffff {
+			t.Errorf("the configuration holds %U", r)
+		}
+	}
+	if got := agentConfigOf(t, w).CABundle; got != ca {
+		t.Errorf("the agent reads %q, want %q", got, ca)
 	}
 }
 

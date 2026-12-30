@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 98 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 99 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -208,7 +208,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | Restrict labels | `docs/guides/platform/labels` | guide | now | Say which labels exist and which every API must set. | spec 002: LabelDefinition |
 | Grant exemptions | `docs/guides/platform/exemptions` | guide | now | Allow one API to deviate from a rule for a limited time. | spec 002: Exemptions |
 | Define gateways | `docs/guides/platform/gateways` | guide | with the feature | Decide which gateway serves which APIs. | spec 011; C-18 |
-| Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | spec 011; spec 004 |
+| Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | specs 004, 011, 016 |
 | Sign and verify bundles | `docs/guides/platform/sign-and-verify` | guide | with the feature | Let the gateway accept only what your pipeline signed. | spec 007 |
 | Roll back a change | `docs/guides/platform/rollback` | guide | with the feature | Return to the previous version in a minute. | concept: Delivery; spec 005 |
 | Upgrade Gatewright and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
@@ -291,6 +291,7 @@ The site has 98 pages. 38 are written first, because specs 001 and 002 are imple
 | Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; spec 003 |
 | Agent | `reference/agent` | reference | with the feature | Settings, endpoints and metrics of the agent. | spec 004 |
 | Bundle format | `reference/bundle` | reference | with the feature | What a bundle contains. | spec 005 |
+| Helm chart | `reference/helm-chart` | reference | with the feature | The options of the chart that runs a gateway in Kubernetes. | spec 016 |
 | JSON Schemas | `reference/schemas` | reference | now | The schemas of all kinds, for editors and other tools. | spec 001: schema export; G-02 |
 | Compatibility | `reference/compatibility` | reference | with the feature | The versions that work together. | concept: Versions and Releases; specs 004, 011 |
 
@@ -312,7 +313,7 @@ Rules for this site beyond the book:
 - **One term per thing,** used as the page Terms defines it.
 - **What the reader sees and does, not how it is built.** Envoy's configuration appears on no page. The names of Envoy's filters appear on policy pages ("carried out by") and in the concept "How a request passes the gateway", nowhere else.
 - **One sample organization on all pages:** the groups `billing` and `sales/orders`, the API `invoices`, the client `orders-app`, hosts below `example.com`, in the example arrangement of spec 001. No name, host or data of a real organization (open decision 8).
-- **Examples are real.** Every command and every output on a page comes from a run (see Checks). A YAML example passes `gwr validate`, or the page calls it an excerpt.
+- **Examples are real.** Every command, every output and every file that a command writes comes from a run (see Checks). A YAML example passes `gwr validate`, or the page calls it an excerpt.
 - **No secrets,** also none that only look real.
 - **No announcements.** Only the page Project status says what is planned.
 - **Statements about Envoy's behaviour** come from the specs and only if they are tested or documented there.
@@ -398,7 +399,7 @@ What the preview showed:
 1. **Build.** Without network access and without warnings.
 2. **Links.** Every internal link of the built site leads to a file of the site. In the preview all 21,297 did (tested with a script).
 3. **Generated data.** `make site-data` changes no file.
-4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28).
+4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `gwr push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `gwr push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28).
 5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page.
 6. **No other host.** No script, style, font or image of the built site comes from another host.
 
@@ -420,7 +421,7 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 ## Acceptance criteria
 
 1. `make site` builds the site without network access and without a warning.
-2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 98 pages.
+2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 99 pages.
 3. Every internal link of the built site leads to a file of the site.
 4. No script, style, font or image of the built site comes from another host.
 5. After `make site-data` the working tree has no changes.

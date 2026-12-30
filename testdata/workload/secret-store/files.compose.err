@@ -1,0 +1,2 @@
+platform/gateways/main.yaml:5:1: error WORKLOAD_SECRET_STORE spec: environment files keeps its secrets in files, so gateway main needs compose.credentialsDirectory (in files)
+1 error, 0 warnings in 2 files (gateway: main; environment: files)

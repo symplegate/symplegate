@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      plans:
+        basic:
+          rateLimit:
+            requests: 10
+            per: 1s
+        gold:
+          rateLimit:
+            requests: 100
+            per: 1s
+      policies:
+        - ref: gwr-contract-rate-limit@1

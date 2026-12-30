@@ -77,9 +77,13 @@ Then `--existing` checks the signature against the signers of `prod` and moves t
 
 {{< output "gwr-push-signed/existing" >}}
 
-The finding points to the entry that demands the signature. It names the signer and the digest to sign. Once cosign has signed that digest, the same call moves `prod` and names both tags.
+The finding points to the entry that demands the signature. It names the signer and the digest to sign. Once cosign has signed that digest, the same call moves `prod` and names both tags:
 
-With `mode: enforce`, gwr push ends with exit code 2 if the registry does not give the signatures. With `mode: warn`, it moves the tag without a valid signature, and also when the registry does not give the signatures. It then reports `PUSH_SIGNATURE_INVALID` as a warning.
+{{< output "gwr-push-signed/existing-signed" >}}
+
+[Sign and verify bundles](/docs/guides/platform/sign-and-verify/#sign-in-the-pipeline) puts gwr push `--hold`, cosign and gwr push `--existing` into a pipeline.
+
+With `mode: enforce`, gwr push ends with exit code 2 if the registry does not give the signatures. With `mode: warn`, it moves the tag without a valid signature, and also when the registry does not give the signatures. It then reports `PUSH_SIGNATURE_INVALID` as a warning. [Signatures and trust](/docs/concepts/signing/#modes) compares the modes.
 
 ### Return to an earlier bundle
 
@@ -167,22 +171,9 @@ One `testsuite` named `gwr push`, with one `testcase` for the bundle and one `fa
 
 ### Receipt
 
-The call that moves the tag of the environment writes `push-receipt.json`: gwr push without `--hold`, and gwr push `--existing`. The receipt records which bundle the environment got. It lies in the directory that holds the layout, here next to `bundle/`, and with `--existing` in the current directory. It is not part of the bundle. After the first example, run on 2027-01-15, it holds:
+The call that moves the tag of the environment writes `push-receipt.json`: gwr push without `--hold`, and gwr push `--existing`. The receipt records which bundle the environment got. It lies in the directory that holds the layout, here next to `bundle/`, and with `--existing` in the current directory. It is not part of the bundle. After the first example, run at 10:42:07 UTC on 2027-01-15, it holds:
 
-```json
-{
-  "repository": "registry.example.com/gateway/bundles/main",
-  "digest": "sha256:aa5f5b96a19d1f3b6dad354401801189fe2b576dd84562b3a371b2e89312b230",
-  "tags": [
-    "prod-3f2c1ab9e0d4",
-    "prod"
-  ],
-  "gateway": "main",
-  "environment": "prod",
-  "revision": "3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2",
-  "pushedAt": "2027-01-15T10:42:07Z"
-}
-```
+{{< written "gwr-push/push/push-receipt.json" >}}
 
 - `revision` is the revision as gwr bundle got it.
 - `pushedAt` is the time in UTC, to the second, after the tag moved.
@@ -204,4 +195,4 @@ With exit code 2, gwr writes one line to standard error and nothing to standard 
 
 ## See also
 
-{{< next-steps "reference/cli/gwr-bundle" "docs/guides/platform/rollback" "docs/concepts/delivery" >}}
+{{< next-steps "reference/cli/gwr-bundle" "docs/guides/platform/rollback" "docs/guides/platform/sign-and-verify" "docs/concepts/delivery" "docs/concepts/signing" >}}

@@ -76,7 +76,7 @@ An [environment](/reference/resources/environment/) can require signed bundles w
 - **cosign signs the digest,** never a tag, so nothing can take the place of the bundle in between.
 - **gwr push `--existing prod-3f2c1ab9e0d4` moves `prod`.** It first checks that one of the signers of the environment signed the bundle. With `mode: enforce`, it moves no tag without a valid signature.
 
-The agents check the signature again, against the signers in their own settings. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) shows the commands.
+The agents [check the signature again](/docs/concepts/signing/#who-checks), against the signers in their own settings. [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) shows the commands.
 
 ## The registry
 
@@ -118,4 +118,4 @@ Every bundle keeps its immutable tag, so a rollback renders nothing. gwr push wi
 
 ## Related pages
 
-{{< next-steps "docs/guides/platform/rollback" "reference/cli/gwr-push" "reference/bundle" "reference/agent" >}}
+{{< next-steps "docs/guides/platform/rollback" "docs/guides/platform/sign-and-verify" "docs/concepts/signing" "reference/cli/gwr-push" "reference/bundle" "reference/agent" >}}

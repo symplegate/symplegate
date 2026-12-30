@@ -35,7 +35,7 @@ testdata/catalog/<case>/     # catalog/, repo/, and per run its arguments, outpu
 ## CI
 
 - A change below `catalog/` counts as code: `scripts/code-changed.sh` lists only documents. Every check then runs.
-- `scripts/catalog-unchanged.sh` finds the newest tag of the form `v<version>` and fails if a file below `catalog/policy-definitions/` has changed since. Added and removed files pass, and a renamed file counts as both. Without such a tag it passes, except in a shallow clone, which does not know the tags. It runs in the job `check`, which fetches the tags of the repository. The script has a test in `test/ci/`, like `code-changed.sh`.
+- `scripts/catalog-unchanged.sh` finds the newest tag of the form `v1.2.3` and fails if a file below `catalog/policy-definitions/` has changed since. The tag that a release workflow is about to publish does not count. Added and removed files pass, and a renamed file counts as both. Without such a tag it passes, except in a shallow clone, which does not know the tags. It runs in the job `check`, which fetches the tags of the repository. The script has a test in `test/ci/`, like `code-changed.sh`.
 - `gwr` itself still starts no program and opens no socket for this command (`make guard-imports`).
 
 ## Testing

@@ -6,7 +6,7 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked on 2026-12-27 with the tool named. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -17,7 +17,7 @@ Statements are marked. **Tested** means checked on 2026-12-27 with the tool name
 | F-01 | One open-source license for the whole repository, with `LICENSE` and `NOTICE` in its root | License | MVP (license decided, Andreas, 2026-12-27) |
 | F-02 | Every release artifact carries the licenses of the third-party code it contains | Third-party code | MVP |
 | F-03 | CI fails if a dependency has a license that is not on the allowed list | Third-party code | MVP |
-| F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | Contributions | MVP |
+| F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | Contributions | MVP (sign-off decided, Andreas, 2026-12-29) |
 | F-05 | Security reports through a private channel; `SECURITY.md` states the channel, the answer times and the supported versions | Security reports | MVP |
 | F-06 | A code of conduct | Code of conduct | MVP |
 | F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
@@ -118,7 +118,7 @@ Rules:
 
 - **Allowed licenses** for dependencies: Apache 2.0, BSD 2-clause and 3-clause, MIT, ISC and MPL 2.0. Anything else needs a decision. The Vault API module is under MPL 2.0, which permits linking unchanged files into a program under another license (assessed).
 - **CI checks the list (F-03).** A job reads the license of every module that a binary links and fails on one that is not allowed.
-- **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
+- **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. A Wasm module holds the same texts itself (spec 015, Wasm modules). The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
 - **Copied code** goes into `third_party/` with its license and a note of every change.
 - **Test documents** need a license that permits redistribution. BiPRO documents have none and stay out of the repository (spec 010, plan). The W3C test suite for XSD needs the same check before it is stored.
 
@@ -217,7 +217,7 @@ Tested:
 
 Proposal:
 
-- **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view.
+- **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view. Andreas cannot say yet which he wants (2026-12-29).
 - **Keep the name of the decider** in the docs. A public project may say who decided.
 - **Scan in CI (F-08).** A job runs gitleaks on every pull request, with the 24 places on an allow list in `.gitleaks.toml`. The list also has the directory `testdata/bundles/`, whose keys are made for the tests: every release adds a bundle there (spec 004).
 
@@ -228,8 +228,8 @@ The text is [drafts/CONTRIBUTING.md](drafts/CONTRIBUTING.md). Its rules:
 - **Issue first.** A change other than a small fix starts as an issue, so nobody builds what does not fit.
 - **Spec before code.** A change in behaviour changes `spec.md` in the same pull request. This is the rule the project follows itself.
 - **One topic per pull request,** with tests, and `make check` green. CI runs the Envoy checks.
-- **Sign-off (F-04).** Every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Envoy does the same (documented, its `DCO` file). A CI job checks every commit of a pull request. GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
-- **No contributor license agreement.** It would only be needed to change the license later without asking every contributor. It keeps contributors away, and Apache 2.0 already permits commercial products.
+- **Sign-off (F-04).** Decided (Andreas, 2026-12-29): every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Without the line the project has no statement of the author to point to in a dispute. Envoy does the same (documented, its `DCO` file). A CI job checks every commit of a pull request. GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
+- **No contributor license agreement.** It would only be needed to change the license later without asking every contributor. It keeps contributors away, and Apache 2.0 already permits commercial products. Andreas chose the sign-off over it (2026-12-29).
 - **Language models are allowed.** The contributor has read and tested the change, signs it off and names the tool in the pull request.
 - **Dependencies** need a reason and an allowed license.
 - **Statements about Envoy** say whether they are documented, tested or assessed.
@@ -282,7 +282,7 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license (done), the name and the owner.
+1. Decide the license (done), the sign-off (done), the name, the owner and whether the history stays.
 2. Confirm the rights to the code (done).
 3. If the name changes: register the domain, create the organization, rename in one commit.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the CI jobs for sign-off, licenses and secrets.
@@ -321,6 +321,5 @@ They follow the decisions and are not part of this pull request.
 
 1. **Name.** Keep Gatewright, or choose a new name before the release? If new: which? Andreas is undecided (2026-12-27). `gatewright.org` is his, so the API group is safe if the name stays.
 2. **Owner.** An organization, as proposed, or the user account?
-3. **History.** Keep it, as proposed, or start a new repository?
-4. **Sign-off.** Require it, as proposed? It adds a step for every contributor.
-5. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?
+3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
+4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?

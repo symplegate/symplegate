@@ -315,8 +315,8 @@ func TestLinks(t *testing.T) {
 }
 
 // TestNoExamples checks that the published site holds no file of
-// site/examples. The shortcodes example and output show such a file in a
-// page. The examples are assets, so a link to /examples/... would publish
+// site/examples. The shortcodes example, output, written and change show
+// such a file in a page. The examples are assets, so a link to /examples/... would publish
 // the file: Hextra's hook for links asks for its address.
 func TestNoExamples(t *testing.T) {
 	public, s := scannedSite(t)

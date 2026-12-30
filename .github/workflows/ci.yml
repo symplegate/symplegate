@@ -76,13 +76,16 @@ jobs:
           kill "$agent"
           wait "$agent"
 
-      # These two also run if a step above has failed, as they need none of them.
+      # These three also run if a step above has failed, as they need none of them.
       # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
       - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
         run: make envoy-validate
       # Spec 007, acceptance criteria 1 and 9: gwr verifies what cosign signs.
       - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
         run: make cosign
+      # Spec 015: the scripts of a release, on clones of this commit.
+      - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
+        run: make release-test
       - if: steps.changes.outputs.code != 'false' && github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
         uses: ./.github/actions/go-save
         with:
@@ -147,6 +150,10 @@ jobs:
       # Spec 011, Cluster tests, in this job, which already has Docker and the
       # module cache.
       - run: make cluster
+      # Spec 016, Docker Compose. It restarts Docker, so it comes last.
+      - run: make compose
+        env:
+          GWR_COMPOSE_RESTART: sudo systemctl restart docker
       - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
         uses: ./.github/actions/go-save
         with:

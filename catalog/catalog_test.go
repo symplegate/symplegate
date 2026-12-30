@@ -26,18 +26,7 @@ const definitions = "policy-definitions"
 // TestRules checks rules 1 to 6 of the catalog (spec 014, The catalog).
 // Rule 7 is checked by scripts/catalog-unchanged.sh.
 func TestRules(t *testing.T) {
-	got := broken(t, definitions)
-	// Nothing provides the fact until the module of gwr-client-contract is
-	// published and its definition is here.
-	const open = `policy-definitions/gwr-contract-rate-limit/1.0.0.yaml: rule 3: warning DEF_FACT_UNPROVIDED interface.requires[0]: no definition provides the fact "client-identity"`
-	if _, err := os.Stat(filepath.Join(definitions, "gwr-client-contract")); err != nil {
-		i := slices.Index(got, open)
-		if i < 0 {
-			t.Fatalf("the catalog lacks gwr-client-contract, but nothing misses its fact: %q", got)
-		}
-		got = slices.Delete(got, i, i+1)
-	}
-	for _, problem := range got {
+	for _, problem := range broken(t, definitions) {
 		t.Error(problem)
 	}
 }

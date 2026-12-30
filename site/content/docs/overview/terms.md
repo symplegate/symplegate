@@ -76,7 +76,7 @@ A resource of the kind `Contract` that gives one client access to one API with o
 
 ## Credential
 
-A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/).
+A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/) and [Rotate a client secret](/docs/guides/consumers/rotate-credentials/).
 
 ## Custom policy
 
@@ -88,7 +88,7 @@ A file that a resource names by its path, such as an OpenAPI document. gwr reads
 
 ## Digest
 
-The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
+The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, cosign [signs it](/docs/concepts/signing/#what-is-signed), and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
 
 ## Direction
 
@@ -192,7 +192,7 @@ The place of a policy in a chain. The request has the phases `pre-auth`, `auth`,
 
 ## Plan
 
-A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API. The plan `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+A service level that an API offers, such as `gold`, with its rate limit. A contract names one plan of its API. The plan `gold` of one API has nothing to do with `gold` of another. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Platform
 
@@ -232,7 +232,7 @@ A bundle that gwr render writes for part of the configuration, with `--group`, `
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Receipt
 
@@ -249,6 +249,10 @@ The date for which gwr checks and resolves the configuration: today in UTC, or t
 ## Render
 
 `gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
+
+## Request ID
+
+The ID that the gateway gives each request. An error answer of the gateway and every log line of the request hold it in `requestId`. The backend gets it in the header `x-request-id`. See [Gateway error responses](/reference/error-responses/#request-id) and [Read the logs](/docs/guides/operations/logs/).
 
 ## Resolution
 
@@ -286,6 +290,10 @@ The values that adjust a policy, such as `requests: 100`, in the field `config` 
 
 How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/#severities).
 
+## Signer
+
+A public key or a keyless identity that the field `trust` of an environment names, such as `config-pipeline-prod`. `trust` also says whose signature a bundle needs. Only a signer with a public key makes a signature valid. The pipeline signs a bundle with the private key. gwr push `--existing` and the [agent](#agent) check the signature. See [Signatures and trust](/docs/concepts/signing/) and [Sign and verify bundles](/docs/guides/platform/sign-and-verify/).
+
 ## Source
 
 An input for groups, overrides and contracts, named with `--source`. A bound source, `--source <group-path>=<path>`, accepts only the resources of that group and the groups below it. So a team can change nothing but its own. See [Configuration and inputs](/docs/concepts/configuration/).
@@ -316,4 +324,4 @@ The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, s
 
 ## Workload
 
-What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
+What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. With [Docker Compose](/reference/cli/gwr-workload-render/#docker-compose), it is the same containers on one machine. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).

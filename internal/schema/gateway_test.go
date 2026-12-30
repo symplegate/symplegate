@@ -23,6 +23,8 @@ func TestGatewayForms(t *testing.T) {
 	const drain = "must be a whole number of s, m or h, such as 30s, of at most 24h"
 	const level = "must be one of error, warning, info, debug"
 	const most = "must be at most 2147483647"
+	const machine = "must be a path of 1 to 1024 characters, none of them a control character"
+	const layout = "must be a path of at most 1024 characters that ends with a name, not with /, . or .., without a backslash and control characters"
 	const definition = "must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros"
 	for _, tt := range []struct {
 		field   string // in it, "*" stands for the value
@@ -68,6 +70,12 @@ func TestGatewayForms(t *testing.T) {
 		{"kubernetes: { registrySecret: * }", []string{"registry", "a.b"}, []string{"a_b"}, host},
 		{"kubernetes: { monitoringNamespaces: [*] }", []string{"monitoring"}, []string{"a.b", "Monitoring"}, name},
 		{"kubernetes: { credentialsVolume: { secret: * } }", []string{"{ secretName: a, items: [1] }", "{}"}, []string{"a", "[]"}, "must be a map"},
+		{"compose: { layout: * }", []string{"bundles/main", "main", "/srv/b", "../b", "./b", "~/b/.main", "a/..b", "a/...", "a//b", "'a: b/$c d'", strings.Repeat("x", 1024)},
+			[]string{"''", ".", "..", "/", "bundles/", "bundles/.", "bundles/..", "/..", strings.Repeat("x", 1025), `'a\b'`, `"a\nb"`, `"a\u007f/b"`, `"\ta"`}, layout},
+		{"compose: { layout: * }", nil, []string{"[a]", "5"}, "must be a string"},
+		{"compose: { credentialsEnvFile: * }", []string{"credentials.env", "/srv/x", "'C:\\x'", "\"ü ß\"", strings.Repeat("ü", 1024)}, []string{"''", `"a\nb"`, `"\0"`, `"a\x91b"`}, machine},
+		{"compose: { credentialsDirectory: * }", []string{"credentials", "/", "."}, []string{"''", `"a\tb"`}, machine},
+		{"compose: { registryAuthFile: * }", []string{"~/.docker/config.json"}, []string{"''", strings.Repeat("x", 1025)}, machine},
 		{"apis: { selector: {}, groups: [*] }", []string{"sales", "sales/orders"}, []string{"/sales", "sales/", "sales//orders", "Sales", "''"}, path},
 		{"bundles: { a: { groups: [*] } }", []string{"sales", "sales/orders"}, []string{"/sales", "Sales"}, path},
 		{"bundles: { a: { groups: [sales], except: [*] } }", []string{"sales/orders"}, []string{"/sales", "Sales"}, path},

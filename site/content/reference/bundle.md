@@ -52,55 +52,9 @@ out/
 
 ## Manifest
 
-`bundle.json` says where the bundle belongs and lists every file with its SHA-256. This excerpt shows `out/bundle.json` with spaces and line breaks added and the hashes shortened. gwr writes it on one line:
+`bundle.json` says where the bundle belongs and lists every file with its SHA-256. gwr writes it on one line. Here is `out/bundle.json` of this example, with spaces and line breaks added:
 
-```json
-{
-  "agent": { "minVersion": "0.1.0" },
-  "artifacts": [
-    {
-      "digest": "sha256:4b1e00000000…",
-      "image": "registry.example.com/gateway/policies/gwr-client-contract:1.3.0",
-      "name": "gwr-client-contract",
-      "path": "wasm/gwr-client-contract-4b1e00000000….wasm",
-      "type": "wasm"
-    }
-  ],
-  "credentials": [
-    {
-      "files": ["envoy/rds/billing.yaml"],
-      "format": "sha256-hex-list",
-      "id": "sales.orders.orders-app",
-      "path": "sales/orders/orders-app"
-    }
-  ],
-  "environment": "prod",
-  "envoy": { "version": "1.40.2" },
-  "files": [
-    { "path": "envoy/cds.yaml", "sha256": "91adb19601c4…", "type": "cds" },
-    { "path": "envoy/lds.yaml", "sha256": "c62f7a1a5771…", "type": "lds" },
-    { "path": "envoy/rds/billing.yaml", "sha256": "02181324313f…", "type": "rds" },
-    { "path": "envoy/rds/gwr---ingress.yaml", "sha256": "6b216ffe0647…", "type": "rds" }
-  ],
-  "formatVersion": 1,
-  "gateway": "main",
-  "generator": { "name": "gwr" },
-  "partial": false,
-  "referenceTime": "2027-01-15T00:00:00Z",
-  "schedule": [
-    {
-      "at": "2027-04-01T00:00:00Z",
-      "files": [
-        { "path": "schedule/1/envoy/rds/billing.yaml", "sha256": "013c5eae924d…", "type": "rds" }
-      ],
-      "remove": [],
-      "slice": 1
-    }
-  ],
-  "services": [],
-  "signature": { "required": false }
-}
-```
+{{< written "bundle-format/render/out/bundle.json" >}}
 
 | Field | Meaning |
 | --- | --- |
@@ -111,9 +65,9 @@ out/
 | `revision` | The hash of the commit, as `gwr bundle --revision` gave it. The rendered directory has none. |
 | `partial` | `true` for a [preview](/docs/overview/terms/#preview). gwr push and the agent refuse it. |
 | `generator` | `name` is `gwr`, and `version` its release. A gwr that is no release, such as one built from a branch, writes no `version`. Information only. |
-| `agent.minVersion` | The oldest agent that understands every part of the bundle. An older agent refuses it. gwr render stops with `BUNDLE_AGENT_VERSION` if the agent in `agent.image` of the gateway is older. |
+| `agent.minVersion` | The oldest agent that understands every part of the bundle. An older agent refuses it. A release stands for its candidates too: with `0.4.0`, the agent `0.4.0-rc.1` applies the bundle. gwr render stops with `BUNDLE_AGENT_VERSION` if the agent in `agent.image` of the gateway is older. |
 | `envoy.version` | The version of Envoy in `envoy.image` of the gateway, for which gwr rendered the bundle. The agent refuses a bundle for a newer minor version than its own Envoy. |
-| `signature.required` | `true` if `trust.verify.bundle` of the environment has the mode `enforce`, which is the default. gwr push then uploads the bundle only with `--hold`. |
+| `signature.required` | `true` if `trust.verify.bundle` of the environment has the mode `enforce`, which is the default. gwr push then uploads the bundle only with `--hold`. [Signatures and trust](/docs/concepts/signing/#the-flag-in-the-manifest) explains the flag. |
 | `status` | The mode and the signers with a public key from `trust.verify.status` of the environment. Missing without it or with `mode: off`. |
 | `referenceTime` | Midnight UTC of the reference date. Time slice 0 holds from then on. Information only. |
 | `files` | Every file below `envoy/` and `files/`, sorted by `path`, with its `type` and the SHA-256 of its content. |

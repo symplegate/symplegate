@@ -32,7 +32,7 @@ type workloadFlags struct {
 }
 
 func newWorkloadCommand() *cobra.Command {
-	cmd := newParentCommand("workload", "Build what a cluster needs to run a gateway")
+	cmd := newParentCommand("workload", "Build what a cluster or Docker Compose needs to run a gateway")
 	cmd.AddCommand(newWorkloadRenderCommand())
 	return cmd
 }
@@ -41,7 +41,7 @@ func newWorkloadRenderCommand() *cobra.Command {
 	var fl workloadFlags
 	cmd := &cobra.Command{
 		Use:   "render --platform <path>... [--source [<group-path>=]<path>]... [--gateway <name>] --env <env> [--bundle <name>] --format " + strings.Join(workload.Formats, "|") + " [-o <file>] [--findings text|json|junit]",
-		Short: "Render the pods of a gateway in an environment: containers, volumes, probes and the Envoy bootstrap",
+		Short: "Render the pods of a gateway in an environment, or its containers for Docker Compose, with volumes, probes and the Envoy bootstrap",
 		Args:  noInputArguments,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			fl.given = map[string]bool{}
@@ -121,7 +121,7 @@ func runWorkloadRender(cmd *cobra.Command, fl workloadFlags) error {
 	if err := checkOutputFile(fl.output); err != nil {
 		return err
 	}
-	r, err := validate.Workload(o, fl.target)
+	r, err := validate.Workload(o, fl.target, fl.format)
 	if err != nil {
 		return err
 	}

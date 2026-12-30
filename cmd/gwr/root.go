@@ -6,6 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/andreaseri/gatewright/internal/version"
 )
 
 func newRootCommand() *cobra.Command {
@@ -16,6 +18,18 @@ func newRootCommand() *cobra.Command {
 		SilenceErrors:      true,
 		DisableSuggestions: true, // suggestions would add lines to the error
 		CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
+	}
+	// The --version that cobra adds itself prints another text and has a short form.
+	show := root.Flags().Bool("version", false, "print the version of gwr")
+	root.RunE = func(c *cobra.Command, args []string) error {
+		if err := cobra.NoArgs(c, args); err != nil { // cobra lets those after "--" through
+			return err
+		}
+		if *show {
+			_, err := fmt.Fprintln(c.OutOrStdout(), version.Line("gwr"))
+			return err
+		}
+		return c.Help()
 	}
 	root.SetHelpCommand(newHelpCommand())
 	root.AddCommand(newValidateCommand(), newExplainCommand(), newGatewayCommand(), newRenderCommand(), newBundleCommand(), newPushCommand(), newWorkloadCommand(), newCatalogCommand(), newSchemaCommand())

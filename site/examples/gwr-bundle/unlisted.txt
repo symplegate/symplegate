@@ -1,0 +1,2 @@
+out/.DS_Store:1:1: error BUNDLE_UNLISTED_FILE ".DS_Store" is not listed
+1 error, 0 warnings in 6 files

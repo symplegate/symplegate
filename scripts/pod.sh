@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs gwr-agent with the real Envoy, a registry and a Vault dev server (spec 004,
-# End-to-end tests). It needs Docker. No container has a network, so nothing can
-# reach another host.
+# End-to-end tests). It needs Docker, and oras from $ORAS or from its pinned
+# release. No container has a network, so nothing can reach another host.
 set -eu
 
 arch=$(docker version --format '{{.Server.Arch}}')
@@ -19,10 +19,11 @@ while read -r image path; do
 	docker cp -q "$container:$path" "$dir/tools/"
 done <scripts/pod-images.txt
 for command in gwr gwr-agent; do
-	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -o "$dir/tools/$command" "./cmd/$command"
+	GOOS=linux GOARCH=$arch sh scripts/build.sh "$dir/tools/$command" "./cmd/$command"
 done
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$dir/tools/pod.test" ./test/e2e/pod
-(cd wasm && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$dir/tools/gwr-client-contract.wasm" ./policies/gwr-client-contract)
+# As a release publishes it (spec 015, criterion 1).
+sh scripts/release-module.sh gwr-client-contract 1.3.0 "$dir/tools/module"
 cp test/e2e/render/testdata/definitions/gwr-*.yaml "$dir/tools/"
 GWR_LARGE=$dir/large go test -count=1 -run '^TestLargeBundles$' ./test/e2e/pod
 chmod -R a+rX "$dir"

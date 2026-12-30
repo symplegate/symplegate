@@ -27,3 +27,8 @@ spec:
     registrySecret: registry
     credentialsVolume: { secret: { secretName: gateway-credentials } }
     monitoringNamespaces: [monitoring]
+  compose:
+    layout: bundles/main
+    credentialsEnvFile: credentials.env
+    credentialsDirectory: credentials
+    registryAuthFile: registry.json

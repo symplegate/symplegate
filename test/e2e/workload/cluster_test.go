@@ -1,7 +1,7 @@
-// Package workload_test runs what gwr workload render writes in a kind
-// cluster (spec 011, Cluster tests). scripts/cluster.sh creates the cluster
-// and the images and names them in the environment; without it the tests
-// are skipped.
+// Package workload_test checks the reference chart (spec 016) and runs what
+// gwr workload render writes in a kind cluster (spec 011, Cluster tests).
+// scripts/cluster.sh names Helm, the cluster and the images in the
+// environment; a test without what it needs is skipped.
 package workload_test
 
 import (
@@ -281,6 +281,7 @@ func TestCluster(t *testing.T) {
 		name string
 		run  func(*testing.T)
 	}{
+		{"upgrade", c.upgrade},
 		{"rights", c.rights},
 		{"metrics", c.metrics},
 		{"network policy", c.networkPolicy},
@@ -474,14 +475,17 @@ func (c *cluster) formats(t *testing.T) {
 	want := podOf(t, manifests)
 
 	c.write("chart/Chart.yaml", "apiVersion: v2\nname: gateway\nversion: 0.1.0\n")
-	c.write("chart/templates/deployment.yaml", `apiVersion: apps/v1
+	c.write("chart/templates/deployment.yaml", `{{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+apiVersion: apps/v1
 kind: Deployment
-metadata: { name: gateway }
+metadata:
+  name: {{ $g.name }}
 spec:
-  selector: { matchLabels: { app: gateway } }
+  selector:
+    matchLabels: {{- toYaml $g.labels | nindent 6 }}
   template:
-    metadata: { labels: { app: gateway } }
-{{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+    metadata:
+      labels: {{- toYaml $g.labels | nindent 8 }}
     spec:
       {{- toYaml $g.pod | nindent 6 }}
       initContainers: {{- toYaml $g.initContainers | nindent 8 }}
@@ -492,8 +496,12 @@ spec:
 `)
 	c.write("values.yaml", c.workload("helm-values", "main", "finance"))
 	for _, major := range []string{"3", "4"} {
-		if got := podOf(t, c.tool(c.helm[major], "template", "gateway", "chart", "-f", "values.yaml")); !reflect.DeepEqual(got, want) {
+		out := c.tool(c.helm[major], "template", "gateway", "chart", "-f", "values.yaml")
+		if got := podOf(t, out); !reflect.DeepEqual(got, want) {
 			t.Errorf("Helm %s gives another pod:\n%v\nwant\n%v", major, got, want)
+		}
+		if got := parse(t, out)["Deployment/gatewright-main--finance"]; got == nil || !reflect.DeepEqual(at(got, "spec", "selector"), at(parse(t, manifests)["Deployment/gatewright-main--finance"], "spec", "selector")) {
+			t.Errorf("Helm %s gives another name or selector:\n%s", major, out)
 		}
 	}
 
@@ -702,11 +710,30 @@ func (c *cluster) deliver(gateway, bundle, revision, to string) {
 	c.tool(c.gwr, "push", dir+"/layout", "--to", c.push+"/gatewright/"+to)
 }
 
-// deploy applies the workloads and pushes their bundles.
+// install installs a gateway with the reference chart, or upgrades it, with
+// more values in YAML. Its release has the name of its resources.
+func (c *cluster) install(major, gateway, bundle, more string) {
+	c.Helper()
+	chart, err := filepath.Abs(chartDir)
+	if err != nil {
+		c.Fatal(err)
+	}
+	release := "gatewright-" + gateway
+	if bundle != "" {
+		release += "--" + bundle
+	}
+	values, options := "values/"+release+".yaml", "values/"+release+".options.yaml"
+	c.write(values, c.workload("helm-values", gateway, bundle))
+	c.write(options, more)
+	c.tool(c.helm[major], "upgrade", "--install", release, chart, "--kubeconfig", c.kubeconfig, "--namespace", gateways, "-f", values, "-f", options)
+}
+
+// deploy installs the workloads, half of them with Helm 3 and half with
+// Helm 4, and pushes their bundles.
 func (c *cluster) deploy() {
 	c.Helper()
-	for _, g := range [][2]string{{"main", "finance"}, {"main", "sales"}, {"limits", ""}, {"overload", ""}} {
-		c.apply(gateways, c.workload("kubernetes", g[0], g[1]))
+	for i, g := range [][2]string{{"main", "finance"}, {"main", "sales"}, {"limits", ""}, {"overload", ""}} {
+		c.install([]string{"3", "4"}[i%2], g[0], g[1], "")
 		to := g[0]
 		if g[1] != "" {
 			to += "/" + g[1]
@@ -752,6 +779,30 @@ func (c *cluster) traffic(t *testing.T) {
 		r := c.check(monitoring, "get", "http://"+ip+":"+port+"/metrics")
 		if status(r) != 200 || strings.Contains(r["body"].(string), "gwr_helper_requests_total 0\n") {
 			t.Errorf("the service on %s got no request: %v", port, r)
+		}
+	}
+}
+
+// Spec 016, criterion 4: an upgrade that only adds a disruption budget
+// replaces no pod.
+func (c *cluster) upgrade(t *testing.T) {
+	for _, g := range [][2]string{{"3", "finance"}, {"4", "sales"}} {
+		major, bundle := g[0], g[1]
+		instance := "main--" + bundle
+		revision := func() string {
+			return c.must("get", "-n", gateways, "deploy/gatewright-"+instance, "-o", "jsonpath={.metadata.generation}")
+		}
+		pod, _ := c.pod(instance)
+		before := revision()
+		c.install(major, "main", bundle, "podDisruptionBudget: { create: true }\n")
+		if n := c.must("get", "pdb", "-n", gateways, "gatewright-"+instance, "-o", "jsonpath={.spec.maxUnavailable}"); n != "1" {
+			t.Errorf("Helm %s: the disruption budget allows %s", major, n)
+		}
+		if after := revision(); after != before {
+			t.Errorf("Helm %s changes the Deployment from generation %s to %s", major, before, after)
+		}
+		if again, _ := c.pod(instance); again != pod {
+			t.Errorf("Helm %s replaces the pod %s by %s", major, pod, again)
 		}
 	}
 }

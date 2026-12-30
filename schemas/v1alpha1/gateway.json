@@ -56,11 +56,11 @@
           "items": { "$ref": "policy.json#/$defs/definitionRef" }
         },
         "logging": {
-          "description": "The log level of custom policies, for all of them or per definition.",
+          "description": "The log level of the policies built as a Wasm module or a local service, for all of them or per definition.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "level": { "description": "The log level of all custom policies: error, warning, info or debug. Default info.", "$ref": "#/$defs/level" },
+            "level": { "description": "The log level of all these policies: error, warning, info or debug. Default info.", "$ref": "#/$defs/level" },
             "policies": {
               "description": "A log level per policy definition, by its name without a version. It wins over level.",
               "$comment": "The keys are definition references of the form name (REF_FORM).",
@@ -108,7 +108,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "image": { "description": "The image of the agent. Its tag is the release version: MAJOR.MINOR.PATCH without v. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
+            "image": { "description": "The image of the agent. Its tag is the version of the agent: MAJOR.MINOR.PATCH without v, with -rc.1 or the like for a candidate. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
             "digest": { "description": "The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.", "$ref": "policydefinition.json#/$defs/digest" },
             "pollInterval": { "description": "How often the agent looks for a new bundle, from 5s to 24h. Default 30s.", "$ref": "#/$defs/pollInterval" },
             "credentialRefreshInterval": { "description": "How often the agent reads the credentials that pin no version from the secret store again, from 1m to 24h. Default 15m.", "$ref": "#/$defs/credentialRefreshInterval" },
@@ -145,6 +145,17 @@
               "type": "array",
               "items": { "$ref": "group.json#/$defs/name" }
             }
+          }
+        },
+        "compose": {
+          "description": "Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. gwr reads none of them. A relative path starts at the directory of the Compose file.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "layout": { "description": "The directory with the bundle as an OCI image layout, such as bundles/main; with bundles, the name of each bundle is appended. Without it the agent loads the bundle from bundle.repository.", "$ref": "#/$defs/layoutPath" },
+            "credentialsEnvFile": { "description": "The file with the variables of a secret store of type env, one per line.", "$ref": "#/$defs/machinePath" },
+            "credentialsDirectory": { "description": "The directory with the credentials of a secret store of type file. The agent finds it at the pathPrefix of the store.", "$ref": "#/$defs/machinePath" },
+            "registryAuthFile": { "description": "A file in the form of a Docker config.json with the agent's login to the registry.", "$ref": "#/$defs/machinePath" }
           }
         }
       }
@@ -206,6 +217,19 @@
       "description": "A whole number with s, m or h, at most 24h. Envoy and Kubernetes take whole seconds, so ms is not allowed.",
       "type": "string",
       "pattern": "^0*(?:(?:0|[1-9][0-9]{0,3}|[1-7][0-9]{4}|8[0-5][0-9]{3}|86[0-3][0-9]{2}|86400)s|(?:0|[1-9][0-9]{0,2}|1[0-3][0-9]{2}|14[0-3][0-9]|1440)m|(?:[0-9]|1[0-9]|2[0-4])h)$"
+    },
+    "machinePath": {
+      "description": "A path on the machine that runs the containers, without control characters.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+    },
+    "layoutPath": {
+      "description": "A path on the machine whose last segment is a name, because the agent reads the layout under this name. A backslash is not allowed, so that it never hides a separator.",
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^(?:[^\\x00-\\x1f\\x7f-\\x9f\\\\]*/)?[^\\x00-\\x1f\\x7f-\\x9f\\\\/]+$",
+      "not": { "pattern": "(?:^|/)\\.{1,2}$" }
     },
     "volume": {
       "description": "One Kubernetes volume source of a kind that the Pod Security Standard restricted allows. gwr does not check what stands below its key.",

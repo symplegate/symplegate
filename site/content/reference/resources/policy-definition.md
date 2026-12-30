@@ -16,7 +16,7 @@ A `PolicyDefinition` describes one version of a policy. Its `interface` tells te
 
 ## Example
 
-In version 1.3.0, the standard policy `gwr-client-contract` runs on the request in the phase `auth`. It can reject a request, provides the fact `client-identity` and takes no settings:
+This example is a shorter form of `gwr-client-contract`. It runs on the request in the phase `auth`, can reject a request, provides the fact `client-identity` and takes no settings. The definition that gwr carries has the setting `idHeader`.
 
 {{< example "resource-policy-definition/platform/policy-definitions/gwr-client-contract/1.3.0.yaml" >}}
 

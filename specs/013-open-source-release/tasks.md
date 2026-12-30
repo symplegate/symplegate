@@ -9,7 +9,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
 - [ ] (owner) Owner of the repository: organization or user account
 - [ ] (owner) History: keep it, or start a new repository
-- [ ] (owner) Sign-off on every commit
+- [x] (owner) Sign-off on every commit: required (2026-12-29)
 - [ ] Record the decisions in `docs/concept.md`, open decision 8, and update this spec
 
 ## Name
@@ -23,7 +23,7 @@ Only if the name changes.
 
 ## Files
 
-- [ ] `LICENSE` and `NOTICE`
+- [x] `LICENSE` and `NOTICE` (with spec 015)
 - [ ] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
 - [ ] `CODE_OF_CONDUCT.md`
 - [ ] `README.md`: status, license, trademark line, links
@@ -36,7 +36,7 @@ Only if the name changes.
 - [ ] CI job for the licenses of linked modules, with the allowed list
 - [ ] CI job for secrets, with `.gitleaks.toml`
 - [ ] `.github/dependabot.yml`; actions pinned by commit
-- [ ] Script that writes the notices file; the release workflow adds it, `LICENSE` and `NOTICE` to every archive and image (with spec 015)
+- [x] Script that writes the notices file; the release scripts add it, `LICENSE` and `NOTICE` to every archive, image and Wasm module (with spec 015)
 
 ## Release
 

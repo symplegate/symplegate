@@ -34,6 +34,9 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] `site/examples/` with the sample organization
 - [x] Shortcodes `example` and `output`
 - [x] Test that runs the commands and compares the outputs
+- [x] Commands in the files of an earlier one, and a registry for `gwr push`
+- [x] Files that a command writes, and changes before a command; shortcodes `written` and `change`
+- [x] Signing a bundle before a command, with a key for the examples only
 
 ## Workflow
 
@@ -54,10 +57,11 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 
 ## Pages with their features
 
-- [ ] Spec 003: the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies
-- [x] Spec 004: Agent, Secrets and credentials, Operate a gateway
+- [x] Spec 003: Gateway error responses, Log formats, Call an API through the gateway, Offer plans and limit traffic
+- [ ] Spec 003: the policy pages, Custom policy contract, `gwr render`, How a request passes the gateway, the other guides that use policies
+- [x] Spec 004: Agent, Secrets and credentials, Operate a gateway, Rotate a client secret
 - [x] Spec 005: Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
-- [ ] Spec 007: Signatures and trust, Sign and verify bundles
+- [x] Spec 007: Signatures and trust, Sign and verify bundles
 - [ ] Spec 010: `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
 - [x] Spec 011: `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes
 - [ ] Spec 011: the two tutorials with a gateway. The first runs one on your machine, which needs `gwr run` (C-05), and the second brings that gateway into a cluster

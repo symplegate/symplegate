@@ -399,12 +399,13 @@ func (l *Loader) signature(ctx context.Context, s source, b *Bundle) *Refusal {
 			return nil
 		case p == nil:
 			l.report.Signature(class, status.Valid)
-			if class == "state" {
-				return nil // the volume has them already, and may be full
-			}
-			for _, n := range []note{notes.manifest, notes.data} {
-				if err := l.blobs.Put(n.digest, files.Bytes(n.content)); err != nil {
-					return l.failed(s, err, "", "", "")
+			// The volume has a kept signature already, and may be full. It
+			// stays a part of the bundle, so the next start finds it again.
+			if class != "state" {
+				for _, n := range []note{notes.manifest, notes.data} {
+					if err := l.blobs.Put(n.digest, files.Bytes(n.content)); err != nil {
+						return l.failed(s, err, "", "", "")
+					}
 				}
 			}
 			l.signed = []string{notes.manifest.digest, notes.data.digest}
@@ -467,7 +468,7 @@ func (l *Loader) accepts(b *Bundle, data []byte) *Refusal {
 	b.Manifest = m
 	c := l.c
 	switch {
-	case l.version != "" && bundle.Compare(l.version, m.Agent.MinVersion) < 0:
+	case l.version != "" && !bundle.Understands(l.version, m.Agent.MinVersion):
 		return refusal(Never, status.Version, "the bundle needs the agent %q or a newer one, and this is %s", bundle.Short(m.Agent.MinVersion), l.version)
 	case m.Gateway != c.Gateway || m.Bundle != c.Bundle.Name || m.Environment != c.Environment:
 		return refusal(Never, status.Target, "the bundle is for %s, and the agent is for %s",

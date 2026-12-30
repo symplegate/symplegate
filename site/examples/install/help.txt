@@ -1,6 +1,7 @@
 Check Gatewright configurations, render them for Envoy, pack and push them
 
 Usage:
+  gwr [flags]
   gwr [command]
 
 Available Commands:
@@ -13,9 +14,10 @@ Available Commands:
   render      Render the Envoy configuration of a gateway in an environment
   schema      Work with the JSON Schemas of the resource kinds
   validate    Check a configuration against the resource model
-  workload    Build what a cluster needs to run a gateway
+  workload    Build what a cluster or Docker Compose needs to run a gateway
 
 Flags:
-  -h, --help   help for gwr
+  -h, --help      help for gwr
+      --version   print the version of gwr
 
 Use "gwr [command] --help" for more information about a command.
