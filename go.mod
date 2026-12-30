@@ -43,5 +43,8 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260720211330-0afa2a65878a // indirect
 )
 
-// A copy with six changes: see third_party/README.md.
+// A copy with eight changes: see third_party/README.md.
 replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema
+
+// A copy with two changes: see third_party/README.md.
+replace github.com/getkin/kin-openapi => ./third_party/kin-openapi
