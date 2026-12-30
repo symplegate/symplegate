@@ -6,22 +6,31 @@ import (
 	"unicode/utf8"
 )
 
-// plainParams reports whether the parameters of the Content-Type of a
-// JSON, a form, a multipart or a text body read alike in every backend
-// (spec 010, Media types, Charsets by one list): each as eachParam reads
-// it, and none encoded.
-// Go's mime package reads charset* as charset, Spring and Express as a
-// parameter of its own name, so the two would judge other charsets.
-func plainParams(contentType string) bool {
+// paramsRule gives the rule of the first fault of the parameters of the
+// Content-Type of a JSON, a form, a multipart or a text body (spec 010,
+// Media types, Charsets by one list), "" for none: each must read as
+// eachParam reads it, and none may be encoded. Go's mime package reads
+// charset* as charset, Spring and Express as a parameter of its own name,
+// so the two would judge other charsets. RuleSyntax stands for a fault
+// without a rule of its own.
+func paramsRule(contentType string) string {
 	i := strings.IndexByte(contentType, ';')
 	if i < 0 {
-		return true
+		return ""
 	}
 	var names [][]byte
-	plain := true
-	return eachParam([]byte(contentType[i:]), &names, false, func(name, _ []byte) {
-		plain = plain && !encoded(name)
-	}) && plain
+	return eachParam([]byte(contentType[i:]), &names, false, encoded, func(_, _ []byte) string { return "" })
+}
+
+// contentTypeViolation is the 415 of a fault of the parameters of
+// Content-Type: with the detail of its rule, or without one for a fault
+// of the form that has no rule of its own (spec 010, rules, Without a
+// switch).
+func contentTypeViolation(rule string) *Violation {
+	if rule == RuleSyntax {
+		return unsupportedMediaType
+	}
+	return &Violation{Code: CodeMediaType, Status: 415, In: InHeader, At: "Content-Type", Rule: rule}
 }
 
 // RuleCharsetMissing is a text/plain body beyond ASCII that names no

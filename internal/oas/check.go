@@ -5,6 +5,7 @@
 package oas
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -47,6 +48,21 @@ const (
 // case (spec 010, Finding the operation).
 const RulePathCase = "pathCase"
 
+// The rules of a path that a backend could read as another, which lie
+// beyond the document and have no switch (spec 010, rules, Without a
+// switch). Each is a 404.
+const (
+	// RuleDotSegment is a segment . or .. once decoded, or once cut at
+	// each ;.
+	RuleDotSegment = "dotSegment"
+	// RuleEncodedSlash is a path whose %2F leads to another operation
+	// than its decoded form, or to none.
+	RuleEncodedSlash = "encodedSlash"
+	// RulePathSemicolon is a path that leads to another operation once
+	// cut at each ;.
+	RulePathSemicolon = "pathSemicolon"
+)
+
 // Violation is what a check found: the code and status of the answer, and
 // the place and rule for its detail. In is the part of the request, At a
 // JSON pointer into the body or the name of a parameter. Neither holds a
@@ -66,10 +82,31 @@ type Request struct {
 	// ext_proc gives them; pseudo headers such as :authority are ignored.
 	Headers []Header
 	Body    []byte // nil for none; an empty body counts as none
+	// Step writes a step of the check at the level debug, nil none (spec
+	// 010, Logs and metrics): the base path and the media type of the
+	// document, never a value of the request.
+	Step func(message string, data any)
 }
 
 // Header is one line of a header.
 type Header struct{ Name, Value string }
+
+// step writes a step if the request takes them.
+func (r *Request) step(message string, data any) {
+	if r.Step != nil {
+		r.Step(message, data)
+	}
+}
+
+// basePathOf gives the base path of the server that a route came from, in
+// the form of the routes, which the load made of its URL; / for a
+// document without servers (spec 010, Finding the operation).
+func basePathOf(route *routers.Route) string {
+	if route.Server == nil {
+		return "/"
+	}
+	return route.Server.URL
+}
 
 // Reserve is what the check of a body will hold (spec 010, Memory): the
 // values that the reading of the body counts, as its work bound counts
@@ -200,6 +237,7 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	}
 	f.operation = route.Method + " " + c.documentPath(route.Path)
 	f.method = route.Method
+	r.step("found the operation", map[string]string{"basePath": basePathOf(route)})
 	header := http.Header{}
 	for _, h := range r.Headers {
 		if !strings.HasPrefix(h.Name, ":") {
@@ -214,17 +252,19 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 			return f, v, err
 		}
 	}
-	var base string
-	var params map[string]string
-	f.mt, f.json, base, params, v = mediaType(route.Operation, header, r.Body, c.options.AllowCharset)
-	if v == nil && c.bodies != nil {
-		switch base {
+	m, v := mediaType(route.Operation, header, r.Body, c.options.AllowCharset, c.bodies)
+	f.mt, f.json = m.mt, m.json
+	if m.mt != nil {
+		r.step("matched the media type", map[string]string{"mediaType": m.key})
+	}
+	if v == nil && c.bodies.strict(m.base, f.mt) {
+		switch m.base {
 		case formType:
 			f.form = c.bodies.forms[f.mt]
 		case multipartType:
 			f.parts = c.bodies.parts[f.mt]
 		case textType:
-			_, f.text = c.bodies.texts[f.mt]
+			f.text = true
 		}
 	}
 	if f.form == nil && f.parts == nil && !f.text {
@@ -233,20 +273,20 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	// The parameters and the charset of a form, a multipart or a text
 	// body (spec 010, Charsets by one list).
 	contentType := header.Get("Content-Type")
-	if !plainParams(contentType) {
-		return f, unsupportedMediaType, nil
+	if rule := paramsRule(contentType); rule != "" {
+		return f, contentTypeViolation(rule), nil
 	}
 	if f.parts != nil {
-		var ok bool
-		if f.boundary, ok = boundaryOf(contentType); !ok {
-			return f, unsupportedMediaType, nil
+		var rule string
+		if f.boundary, rule = boundaryOf(contentType); rule != "" {
+			return f, contentTypeViolation(rule), nil
 		}
 	}
 	// A form and a multipart body need no charset: browsers never send
 	// one. A text body beyond ASCII needs one that allows such a byte.
 	// rules.charset reads every named charset as UTF-8, and
 	// rules.charsetMissing a text body without one.
-	cs, named := params["charset"]
+	cs, named := m.params["charset"]
 	switch {
 	case named && !c.options.AllowCharset:
 		switch charsetOf(cs) {
@@ -278,9 +318,13 @@ func target(path string) (*url.URL, *Violation) {
 var (
 	notFound      = &Violation{Code: CodeNotFound, Status: 404}
 	methodMissing = &Violation{Code: CodeMethod, Status: 405}
-	// otherCase is the 404 of rules.pathCase, which names its rule, as
-	// every violation of a rule with a switch does (spec 010, rules).
-	otherCase = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathCase}
+	// The 404 of rules.pathCase and those of the rules without a switch
+	// name their rule, as every violation of a rule beyond the document
+	// does (spec 010, rules).
+	otherCase    = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathCase}
+	dotPath      = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RuleDotSegment}
+	slashPath    = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RuleEncodedSlash}
+	semicolonCut = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathSemicolon}
 )
 
 // find gives the operation of the decoded path, as the backend reads it
@@ -291,9 +335,12 @@ var (
 func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values, cut map[string]string, v *Violation, err error) {
 	// The public listener has removed the dot segments that the client
 	// wrote; one that it encoded, as %2e%2e, Tomcat removes after it decodes
-	// the path, while the router reads it as a value.
-	if dotSegment(u.Path) {
-		return nil, nil, nil, notFound, nil
+	// the path, while the router reads it as a value. Tomcat also cuts the
+	// path at each ; first, so /api/..;/admin reaches /admin there. Both
+	// count before the lookup, whatever the path leads to.
+	plain, semicolon := cutPath(u.EscapedPath())
+	if dotSegment(u.Path) || semicolon && dotSegment(plain) {
+		return nil, nil, nil, dotPath, nil
 	}
 	decoded := routePath(u.Path)
 	route, vars, err := lookup(c.router, method, u.Path, decoded)
@@ -308,7 +355,7 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 	if sent := canonicalPath(u.EscapedPath()); sent != decoded {
 		other, _, err := lookup(c.router, method, u.Path, sent)
 		if err != nil || other.Path != route.Path || other.Operation != route.Operation {
-			return nil, nil, nil, notFound, nil
+			return nil, nil, nil, slashPath, nil
 		}
 	}
 	// ASP.NET Core routes without regard to case. A path that leads to
@@ -329,32 +376,37 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 	// must not lead to another operation; a path that leads to none keeps
 	// its operation, so that a value with a ; still works. If it leads to
 	// the same one, its values are checked too.
-	if escaped := u.EscapedPath(); strings.Contains(escaped, ";") {
-		segments := strings.Split(escaped, "/")
-		for i, s := range segments {
-			segments[i], _, _ = strings.Cut(s, ";")
+	if semicolon {
+		other, vars, err := lookup(c.router, method, plain, routePath(plain))
+		if err == nil && (other.Path != route.Path || other.Operation != route.Operation) {
+			return nil, nil, nil, semicolonCut, nil
 		}
-		if plain, err := url.PathUnescape(strings.Join(segments, "/")); err == nil {
-			// Tomcat cuts, decodes and then removes dot segments, so
-			// /api/..;/admin reaches /admin there.
-			if dotSegment(plain) {
-				return nil, nil, nil, notFound, nil
+		if err == nil {
+			var bound map[string]string
+			if bound, v = pathValues(vars); v != nil {
+				return nil, nil, nil, v, nil
 			}
-			other, vars, err := lookup(c.router, method, plain, routePath(plain))
-			if err == nil && (other.Path != route.Path || other.Operation != route.Operation) {
-				return nil, nil, nil, notFound, nil
-			}
-			if err == nil {
-				if cut, v = pathValues(vars); v != nil {
-					return nil, nil, nil, v, nil
-				}
-				if maps.Equal(cut, values) {
-					cut = nil
-				}
+			if !maps.Equal(bound, values) {
+				return route, values, bound, nil, nil
 			}
 		}
 	}
-	return route, values, cut, nil, nil
+	return route, values, nil, nil, nil
+}
+
+// cutPath gives a path as sent without the text from a ; to the end of
+// each segment, decoded, as Tomcat and Spring read it; cut is false for a
+// path without a ;, or one whose cut form does not decode.
+func cutPath(escaped string) (plain string, cut bool) {
+	if !strings.Contains(escaped, ";") {
+		return "", false
+	}
+	segments := strings.Split(escaped, "/")
+	for i, s := range segments {
+		segments[i], _, _ = strings.Cut(s, ";")
+	}
+	plain, err := url.PathUnescape(strings.Join(segments, "/"))
+	return plain, err == nil
 }
 
 // dotSegment reports whether a decoded path has a segment . or .. (RFC
@@ -406,80 +458,131 @@ var (
 	noCharset    = &Violation{Code: CodeMediaType, Status: 415, In: InHeader, At: "Content-Type", Rule: RuleCharsetMissing}
 )
 
+// media is the media type of the document that a body meets: its key, as
+// the document writes it, whether the body is JSON, which the check reads
+// against its schema, and the type and parameters of Content-Type.
+type media struct {
+	mt     *openapi3.MediaType // nil for a request without a body
+	key    string
+	json   bool
+	base   string
+	params map[string]string
+}
+
 // mediaType checks the media type of the body and whether the operation
-// declares a body (spec 010, Media types). It gives the media type of the
-// document that the body meets, whether the body is JSON, which the check
-// reads against its schema, and the type and parameters of Content-Type.
-// The caller decides whether the key that the body meets reads a form, a
-// multipart or a text body. With allowCharset, a JSON body may name any
-// charset and is read as UTF-8 (rules.charset).
-func mediaType(op *openapi3.Operation, header http.Header, body []byte, allowCharset bool) (mt *openapi3.MediaType, json bool, base string, params map[string]string, v *Violation) {
+// declares a body (spec 010, Media types), and gives the media type of the
+// document that the body meets. A 415 of the parameters of a JSON body
+// still gives the key and the media type that it met. The caller decides
+// whether the key that the body meets reads a form, a multipart or a text
+// body (bodies.strict), which b holds. With allowCharset, a JSON body may
+// name any charset and is read as UTF-8 (rules.charset).
+func mediaType(op *openapi3.Operation, header http.Header, body []byte, allowCharset bool, b *bodies) (media, *Violation) {
 	var rb *openapi3.RequestBody
 	if op.RequestBody != nil {
 		rb = op.RequestBody.Value
 	}
 	if len(body) == 0 {
 		if rb != nil && rb.Required {
-			return nil, false, "", nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleRequired}
+			return media{}, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleRequired}
 		}
-		return nil, false, "", nil, nil
+		return media{}, nil
 	}
 	// Unpacking could multiply the size of a body, and passing it unchecked
 	// would be a way around the policy.
 	if !identity(header.Values("Content-Encoding")) {
-		return nil, false, "", nil, unsupportedMediaType
+		return media{}, unsupportedMediaType
 	}
 	if rb == nil {
-		return nil, false, "", nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleUndeclared}
+		return media{}, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleUndeclared}
 	}
 	// With two, the backend may read another one than the check.
 	types := header.Values("Content-Type")
 	if len(types) > 1 {
-		return nil, false, "", nil, unsupportedMediaType
+		return media{}, unsupportedMediaType
 	}
+	var m media
 	var ct string
 	if len(types) == 1 {
 		ct = types[0]
 		var err error
-		if base, params, err = mime.ParseMediaType(ct); err != nil {
-			return nil, false, "", nil, unsupportedMediaType // it names no media type, so none that is declared
+		if m.base, m.params, err = mime.ParseMediaType(ct); err != nil {
+			return unreadable(rb.Content, ct, b)
 		}
 	}
-	mt = lookupContent(rb.Content, ct, base)
-	if mt == nil {
-		return nil, false, "", nil, unsupportedMediaType
+	m.key, m.mt = lookupContent(rb.Content, ct, m.base)
+	if m.mt == nil {
+		return media{}, unsupportedMediaType
 	}
 	switch {
-	case jsonType(base):
+	case jsonType(m.base):
 		// Express, Django REST Framework and Spring decode the body with the
 		// charset that the client names, e.g. UTF-7, so the backend would
 		// read another JSON than the check (spec 010, Media types). Go reads
 		// charset* as charset, body-parser the charset beside it.
-		if !plainParams(ct) {
-			return nil, false, "", nil, unsupportedMediaType
+		met := media{mt: m.mt, key: m.key}
+		if rule := paramsRule(ct); rule != "" {
+			return met, contentTypeViolation(rule)
 		}
-		if cs, ok := params["charset"]; ok && !allowCharset && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
-			return nil, false, "", nil, otherCharset
+		if cs, ok := m.params["charset"]; ok && !allowCharset && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
+			return met, otherCharset
 		}
-		return mt, true, base, params, nil
+		m.json = true
 	case ct == "":
 		// Only */* takes a body without a Content-Type; its schema, if it
 		// has one, is compiled for JSON (spec 010, Media types).
-		return mt, mt.Schema != nil, base, params, nil
+		m.json = m.mt.Schema != nil
 	}
 	// Every other media type is only declared (spec 010, Media types), but
 	// for a form, a multipart and a text body that meet a key of their type
 	// (spec 010, Forms, multipart and text).
-	return mt, false, base, params, nil
+	return m, nil
+}
+
+// unreadable is the 415 of a Content-Type that Go cannot read (spec 010,
+// Media types). It names no media type of the document, unless the type
+// before the first ; meets a key whose parameters the check reads
+// strictly, as mediaType reads them: then a parameter that breaks a rule
+// of its own names it, such as a name twice, which Go refuses where the
+// values differ.
+func unreadable(content openapi3.Content, ct string, b *bodies) (media, *Violation) {
+	// A type that Go cannot read either is "", which is no JSON and no
+	// strict key.
+	typ, _, _ := strings.Cut(ct, ";")
+	base, _, _ := mime.ParseMediaType(typ)
+	key, mt := lookupContent(content, ct, base)
+	if mt == nil || !jsonType(base) && !b.strict(base, mt) {
+		return media{}, unsupportedMediaType
+	}
+	return media{mt: mt, key: key}, contentTypeViolation(cmp.Or(paramsRule(ct), RuleSyntax))
+}
+
+// strict reports whether a form, a multipart or a text body of a type
+// meets a key of its own type, which reads it strictly, with the
+// parameters of its Content-Type (spec 010, Forms, multipart and text). A
+// body that meets a wildcard key is only declared.
+func (b *bodies) strict(base string, mt *openapi3.MediaType) bool {
+	if b == nil || mt == nil {
+		return false
+	}
+	switch base {
+	case formType:
+		return b.forms[mt] != nil
+	case multipartType:
+		return b.parts[mt] != nil
+	case textType:
+		_, ok := b.texts[mt]
+		return ok
+	}
+	return false
 }
 
 // lookupContent finds the media type of the document that a request's
-// Content-Type meets, in the order of the library (openapi3.Content.Get):
-// the type with its parameters, the type alone, a key of the same type with
-// other parameters, the type's wildcard, */*. A request without a
-// Content-Type meets only */*. Of two keys at the same level, the first in
-// sort order counts.
-func lookupContent(content openapi3.Content, ct, base string) *openapi3.MediaType {
+// Content-Type meets, and its key, in the order of the library
+// (openapi3.Content.Get): the type with its parameters, the type alone, a
+// key of the same type with other parameters, the type's wildcard, */*. A
+// request without a Content-Type meets only */*. Of two keys at the same
+// level, the first in sort order counts.
+func lookupContent(content openapi3.Content, ct, base string) (string, *openapi3.MediaType) {
 	if ct == "" {
 		return lookupRange(content, "*/*", false)
 	}
@@ -489,16 +592,16 @@ func lookupContent(content openapi3.Content, ct, base string) *openapi3.MediaTyp
 		want  string
 		alone bool // compare the range without its parameters
 	}{{full, false}, {base, false}, {base, true}, {typ + "/*", true}, {"*/*", true}} {
-		if mt := lookupRange(content, level.want, level.alone); mt != nil {
-			return mt
+		if key, mt := lookupRange(content, level.want, level.alone); mt != nil {
+			return key, mt
 		}
 	}
-	return nil
+	return "", nil
 }
 
 // lookupRange finds the first key in sort order that lists a media range,
 // with or without its parameters.
-func lookupRange(content openapi3.Content, want string, alone bool) *openapi3.MediaType {
+func lookupRange(content openapi3.Content, want string, alone bool) (string, *openapi3.MediaType) {
 	var key string
 	var mt *openapi3.MediaType
 	for k, v := range content {
@@ -517,7 +620,7 @@ func lookupRange(content openapi3.Content, want string, alone bool) *openapi3.Me
 			}
 		}
 	}
-	return mt
+	return key, mt
 }
 
 // compiled reports whether a JSON body of the media type is checked against

@@ -1,7 +1,8 @@
 # The switches of rules against rules-3.0.yaml and rules-3.1.yaml (spec
 # 010, rules; acceptance criterion 25). Each switch has a row for the same
 # request with each value; the rows after them show that allow turns off
-# only its own rule. The format is described in internal/oas/tables_test.go.
+# only its own rule. The rules without a switch close the table (acceptance
+# criterion 27). The format is described in internal/oas/tables_test.go.
 load rules
 
 # alias
@@ -113,7 +114,7 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded; charset*=utf-8''utf-8
 
 qty=1
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
 
 # charsetMissing
 
@@ -270,7 +271,7 @@ GET /users/ME
 
 === a dot segment stays 404 [rules.pathCase: allow]
 GET /api/%2e%2e/admin
---- operation_not_found 404 -
+--- operation_not_found 404 path: dotSegment
 
 # repeated
 
@@ -399,3 +400,160 @@ Content-Type: application/x-www-form-urlencoded
 
 qty=2&role=admin
 --- pass @ POST /orders
+
+# Without a switch: each rule of this table in spec 010, rules, names its
+# detail, also on a 404 or 415, and a fault next to it keeps its own.
+
+=== a dot segment
+GET /api/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut, whose decoded path is not in the document
+GET /x/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut, deeper
+GET /x/y/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut and decoded
+GET /x/.%2e;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once decoded
+GET /x/%2e%2e/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut comes before a method that the path lacks
+DELETE /api/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== an encoded slash that leads to another operation
+GET /users%2Fme
+--- operation_not_found 404 path: encodedSlash
+
+=== an encoded slash whose decoded path is not in the document has no detail
+GET /users/a%2Fb
+--- operation_not_found 404 -
+
+=== a ; that leads to another operation
+GET /users/me;x
+--- operation_not_found 404 path: pathSemicolon
+
+=== a ; that leads to the same operation
+GET /users/7;x
+--- pass @ GET /users/{id}
+
+=== a ; in a query pair
+GET /orders?qty=1;page_size=2
+--- request_invalid 400 query: semicolon @ GET /orders
+
+=== an invalid escape in a query pair is syntax
+GET /orders?qty=%zz
+--- request_invalid 400 query: syntax @ GET /orders
+
+=== the first pair with a fault counts, an escape
+GET /orders?qty=%zz&page_size=1;x
+--- request_invalid 400 query: syntax @ GET /orders
+
+=== the first pair with a fault counts, a ;
+GET /orders?qty=1;x&page_size=%zz
+--- request_invalid 400 query: semicolon @ GET /orders
+
+=== an encoded parameter of a JSON body
+POST /orders
+Content-Type: application/json; charset*=utf-8''utf-8
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
+
+=== a backslash in a quoted parameter of a JSON body
+POST /orders
+Content-Type: application/json; v="a\b"
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: quotedPair @ POST /orders
+
+=== a parameter of a JSON body twice
+POST /orders
+Content-Type: application/json; charset=utf-8; Charset=utf-16
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /orders
+
+=== a parameter that is neither a token nor a quoted string has no detail
+POST /orders
+Content-Type: application/json; v=a b
+
+{"qty":1}
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a Content-Type that Go cannot read names no rule for a type that is only declared
+POST /types
+Content-Type: application/xml; a*=x; a*=y
+
+<a/>
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that the document does not declare
+POST /types
+Content-Type: text/csv; a="x\y"; b
+
+a
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a name twice of such a type
+POST /types
+Content-Type: text/csv; a=1; a=2
+
+a
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that cannot be read
+POST /types
+Content-Type: application/json/x; charset*=utf-8''x
+
+{}
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that cannot be read, also where a wildcard key would take it
+POST /anything
+Content-Type: x y/z+json; a=1; a=2
+
+{}
+--- media_type_unsupported 415 - @ POST /anything
+
+=== nor for a form that meets a wildcard key
+POST /anything
+Content-Type: application/x-www-form-urlencoded; a=1; a=2
+
+a=1
+--- media_type_unsupported 415 - @ POST /anything
+
+=== a JSON body that meets a wildcard key names the rule
+POST /anything
+Content-Type: application/json; a=1; a=2
+
+{}
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /anything
+
+=== a form whose parameter Go cannot read names the rule
+POST /types
+Content-Type: application/x-www-form-urlencoded; a=1; a=2
+
+a=1
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types
+
+=== so does a multipart body
+POST /types
+Content-Type: multipart/form-data; boundary=b; boundary=c
+
+--b--
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types
+
+=== and a text body
+POST /types
+Content-Type: text/plain; a=1; A=2
+
+a
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types

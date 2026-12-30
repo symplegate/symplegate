@@ -268,37 +268,29 @@ func (i *instance) checker(r *extproc.Request) (*oas.Checker, error) {
 }
 
 // Cost reads the body and reserves what its check will hold, by the
-// Memory table of spec 010 (oas.Checker.Cost). A violation of an earlier
-// step is left to Check, which finds it again. A fault with a rule of the
-// scan answers here, because Check does not scan a JSON body again. The
-// line names the operation in both cases.
+// Memory table of spec 010 (oas.Checker.Cost). A violation of the body
+// answers here: Check does not scan a JSON body again, and would read a
+// form or a multipart body again outside any reserve. A violation of an
+// earlier step is left to Check, which finds it again. The line names the
+// operation in both cases. Cost writes the steps of the base path and the
+// media type; Check finds the same and does not write them again.
 func (i *instance) Cost(r *extproc.Request) (int64, *extproc.Violation) {
 	c, err := i.checker(r)
 	if err != nil {
 		return 0, nil // Check reports it
 	}
-	operation, reserve, v := c.Cost(request(r))
+	req := request(r)
+	req.Step = r.Step
+	operation, reserve, v := c.Cost(req)
 	r.SetOperation(operation)
 	if v != nil {
-		if !scanned(v) {
+		if v.In != oas.InBody {
 			return 0, nil
 		}
 		return 0, violation(v)
 	}
 	r.Step("counted the values of the body", map[string]int64{"values": reserve.Values})
 	return reserve.Bytes, nil
-}
-
-// scanned reports whether a violation comes from the scan of a JSON body.
-func scanned(v *oas.Violation) bool {
-	if v.In != oas.InBody || v.At != "" {
-		return false
-	}
-	switch v.Rule {
-	case oas.RuleSyntax, oas.RuleDuplicateName, oas.RuleUTF8, oas.RuleByteOrderMark, oas.RuleTrailingData, oas.RuleNumber, oas.RuleDepth:
-		return true
-	}
-	return false
 }
 
 // Check checks the request; the check of a body stops when ctx ends at the

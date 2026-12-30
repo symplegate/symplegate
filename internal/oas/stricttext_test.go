@@ -94,11 +94,11 @@ func TestCheckText(t *testing.T) {
 		{"an empty charset", text("/text", "abc", "charset="+`""`), charset415, ""},
 		// The charset that a backend reads is the one judged: Go reads
 		// charset* as charset, Spring and Express as a name of its own.
-		{"an encoded charset", text("/text", "abc", "charset*=utf-8''utf-8"), CodeMediaType, ""},
-		{"an encoded charset next to one", text("/text", "\u20ac", "charset=utf-16", "charset*=utf-8''utf-8"), CodeMediaType, ""},
-		{"another encoded parameter", text("/text", "abc", "x*=y"), CodeMediaType, ""},
-		{"a charset twice", text("/text", "abc", "charset=utf-8", "charset=utf-8"), CodeMediaType, ""},
-		{"an escape in a quoted charset", text("/text", "abc", `charset="utf\-8"`), CodeMediaType, ""},
+		{"an encoded charset", text("/text", "abc", "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"an encoded charset next to one", text("/text", "\u20ac", "charset=utf-16", "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"another encoded parameter", text("/text", "abc", "x*=y"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"a charset twice", text("/text", "abc", "charset=utf-8", "charset=utf-8"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
+		{"an escape in a quoted charset", text("/text", "abc", `charset="utf\-8"`), "media_type_unsupported header Content-Type: quotedPair", ""},
 		{"another parameter", text("/text", "abc", "format=flowed"), "pass", ""},
 		// Only valid UTF-8, and a 415 before every fault of the body.
 		{"no UTF-8", text("/text", "\xff", "charset=utf-8"), "request_invalid body: utf8", ""},

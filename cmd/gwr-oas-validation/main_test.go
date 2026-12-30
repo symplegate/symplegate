@@ -254,7 +254,9 @@ func TestConfigure(t *testing.T) {
 }
 
 // In report mode, the line of a 404 of pathCase and of a 415 of charset
-// names the rule (spec 010, rules: the rule in report mode).
+// names the rule (spec 010, rules: the rule in report mode), and so does
+// the line of a 404 and a 415 of a rule without a switch, dotSegment and
+// encodedParameter (acceptance criterion 27).
 func TestLogRules(t *testing.T) {
 	files := t.TempDir()
 	p := filepath.Join(files, "billing", "@0123456789ab", "openapi.yaml")
@@ -276,6 +278,12 @@ func TestLogRules(t *testing.T) {
 			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=iso-8859-1"}},
 			Body:    []byte(`{"customer":"a"}`),
 		}, `{"in":"header","at":"Content-Type","rule":"charset"}`},
+		{"a dot segment", proctest.Call{Config: config, Method: "POST", Path: "/v1/items/%2e%2e/new"}, `{"in":"path","rule":"dotSegment"}`},
+		{"an encoded parameter", proctest.Call{
+			Config: config, Method: "POST", Path: "/v1/invoices",
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset*=utf-8''utf-8"}},
+			Body:    []byte(`{"customer":"a"}`),
+		}, `{"in":"header","at":"Content-Type","rule":"encodedParameter"}`},
 	} {
 		got, err := proctest.Do(proctest.Service{Configure: configure, Loader: loader{}, Files: files}, c.call)
 		if err != nil {
@@ -299,6 +307,78 @@ func TestLogRules(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%s: no reported line with the violation %s:\n%s", c.name, c.want, got.Lines)
+		}
+	}
+}
+
+// At the level debug, the check writes the base path of the server that
+// the operation came from and the media type key that the body met, once
+// each, and no value of the request (spec 010, Logs and metrics). The log
+// test keeps the marker out of every line at every level (TestLog).
+func TestSteps(t *testing.T) {
+	files := t.TempDir()
+	p := filepath.Join(files, "billing", "@0123456789ab", "openapi.yaml")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(document), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := logtest.Marker
+	config := `{"spec":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml","mode":"reject"}`
+	for _, c := range []struct {
+		name string
+		call proctest.Call
+		want []string // the steps of the check, as message and data
+	}{
+		{"a JSON body", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/invoices?q=" + m,
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=utf-8"}},
+			Body:    []byte(`{"customer":"` + m + `"}`),
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+			`matched the media type {"mediaType":"application/json"}`,
+		}},
+		{"a 415 of a charset still names the media type", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/invoices",
+			Headers: []extproc.Header{{Name: "content-type", Value: "application/json; charset=iso-8859-1"}},
+			Body:    []byte(`{"customer":"a"}`),
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+			`matched the media type {"mediaType":"application/json"}`,
+		}},
+		{"no body", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/items/" + m,
+		}, []string{
+			`found the operation {"basePath":"/v1"}`,
+		}},
+		{"no operation", proctest.Call{
+			Config: config, LogLevel: policylog.Debug, Method: "POST", Path: "/v1/" + m,
+		}, nil},
+	} {
+		got, err := proctest.Do(proctest.Service{Configure: configure, Loader: loader{}, Files: files}, c.call)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var steps []string
+		for _, line := range strings.Split(string(got.Lines), "\n") {
+			var l struct {
+				Event   string          `json:"event"`
+				Message string          `json:"message"`
+				Data    json.RawMessage `json:"data"`
+			}
+			if json.Unmarshal([]byte(line), &l) != nil || l.Event != "policy_step" {
+				continue
+			}
+			if l.Message == "found the operation" || l.Message == "matched the media type" {
+				steps = append(steps, l.Message+" "+string(l.Data))
+			}
+		}
+		if !slices.Equal(steps, c.want) {
+			t.Errorf("%s: steps %q, want %q:\n%s", c.name, steps, c.want, got.Lines)
+		}
+		if strings.Contains(string(got.Lines), m) {
+			t.Errorf("%s: the marker in a line:\n%s", c.name, got.Lines)
 		}
 	}
 }
@@ -339,9 +419,9 @@ func loaded(t *testing.T) *oas.Document {
 
 // Cost reserves what oas.Checker.Cost gives: 128 bytes for each value of a
 // JSON body plus 3 for each of its bytes, and for a multipart body 512 for
-// each part and 3 for each byte but those of its files. It answers only the
-// violations of the scan; every other one Check reports, with the
-// operation for the line.
+// each part and 3 for each byte but those of its files. It answers the
+// violations of the body, which it has read; every other one Check
+// reports, with the operation for the line.
 func TestCostAndCheck(t *testing.T) {
 	d := loaded(t)
 	i := &instance{spec: "s"}
@@ -372,7 +452,7 @@ func TestCostAndCheck(t *testing.T) {
 		{"a valid body", request("POST", "/v1/invoices", `{"customer":"a","amount":1}`, json...), 6*128 + 3*27, "", "POST /invoices", ""},
 		// Many values and a long string at once need both.
 		{"a long string", request("POST", "/v1/invoices", `{"customer":"`+strings.Repeat("a", 1<<20)+`","amount":1}`, json...), 6*128 + 3*(26+1<<20), "", "POST /invoices", ""},
-		{"no body", request("POST", "/v1/invoices", ""), 0, "", "POST /invoices", "request_invalid body  required"},
+		{"no body", request("POST", "/v1/invoices", ""), 0, "required", "POST /invoices", ""},
 		{"a value", request("POST", "/v1/invoices", `{"customer":"a","amount":-1}`, json...), 6*128 + 3*28, "", "POST /invoices", "request_invalid body /amount minimum"},
 		{"a scan violation", request("POST", "/v1/invoices", `{"a":1,"a":1}`, json...), 0, "duplicateName", "POST /invoices", ""},
 		{"a depth violation", request("POST", "/v1/invoices", strings.Repeat("[", 101), json...), 0, "depth", "POST /invoices", ""},
@@ -381,6 +461,10 @@ func TestCostAndCheck(t *testing.T) {
 		{"a media type", request("POST", "/v1/invoices", `{}`, "content-type", "text/plain"), 0, "", "POST /invoices", "media_type_unsupported   "},
 		{"a file", request("POST", "/v1/uploads", upload("abc"), multipart...), 2*512 + 3*int64(len(upload("abc"))-1<<20), "", "POST /uploads", ""},
 		{"a field against its schema", request("POST", "/v1/uploads", upload("abcd"), multipart...), 2*512 + 3*int64(len(upload("abcd"))-1<<20), "", "POST /uploads", "request_invalid body /note maxLength"},
+		// The reading of a multipart body answers too, at the place of the
+		// body or of a part.
+		{"a part header", request("POST", "/v1/uploads", "--b\r\nContent-Disposition: form-data; name=\"=?x\"\r\n\r\na\r\n--b--\r\n", multipart...), 0, "encodedWord", "POST /uploads", ""},
+		{"the splitter", request("POST", "/v1/uploads", "--b\r\nContent-Disposition: form-data; name=note\r\n\r\na\r\n--b", multipart...), 0, "syntax", "POST /uploads", ""},
 	} {
 		cost, v := i.Cost(c.r)
 		if cost != c.cost || (v == nil) != (c.costRule == "") || v != nil && v.Rule != c.costRule {

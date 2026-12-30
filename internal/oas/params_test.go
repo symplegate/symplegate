@@ -1355,3 +1355,32 @@ func TestKinPattern(t *testing.T) {
 		}
 	}
 }
+
+// The rule of a query that url.ParseQuery refuses (spec 010, Query and
+// cookie syntax): more pieces than Go reads are syntax, else the first pair
+// with a fault counts, a ; as semicolon and an invalid escape as syntax.
+func TestQueryRule(t *testing.T) {
+	many := strings.Repeat("a=1&", 10_000) + "b;=1"
+	for raw, want := range map[string]string{
+		"a=1;b=2":          RuleSemicolon,
+		"a;":               RuleSemicolon,
+		"a=%3B&b=1;c":      RuleSemicolon,
+		"a=1;b&c=%zz":      RuleSemicolon,
+		"c=%zz&a=1;b":      RuleSyntax,
+		"a=%2&b;":          RuleSyntax,
+		"a=%&b;":           RuleSyntax,
+		"a=%2z&b;":         RuleSyntax,
+		"a=%z2&b;":         RuleSyntax,
+		"%zz=1&b;":         RuleSyntax,
+		"a=%41%42&b;":      RuleSemicolon,
+		many:               RuleSyntax,
+		many[len("a=1&"):]: RuleSemicolon,
+	} {
+		if _, err := url.ParseQuery(raw); err == nil {
+			t.Fatalf("%.20q: url.ParseQuery accepts it", raw)
+		}
+		if got := queryRule(raw); got != want {
+			t.Errorf("%.20q: %s, want %s", raw, got, want)
+		}
+	}
+}

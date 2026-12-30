@@ -303,7 +303,8 @@ var memoryLine = regexp.MustCompile(`(?m)^memory row: values (\d+) bytes (\d+) r
 // its reserve on the CI runner and 77 % under Rosetta (tested, 2026-12-29).
 // A process measures its check up to three times and keeps the lowest
 // peak. Each row must give its verdict, and its peak must stay a tenth
-// below its reserve; more, if given, checks a row further.
+// below its reserve or within peakNoise; more, if given, checks a row
+// further.
 func measureRows(t *testing.T, test string, rows []memoryRow, more func(t *testing.T, row memoryRow, r memoryResult)) {
 	t.Helper()
 	for _, row := range rows {
@@ -314,13 +315,26 @@ func measureRows(t *testing.T, test string, rows []memoryRow, more func(t *testi
 		if r.verdict != row.want {
 			t.Errorf("%s: %s, want %s", row.name, r.verdict, row.want)
 		}
-		if r.peak > r.reserve*9/10 {
+		if !peakWithin(r.peak, r.reserve) {
 			t.Errorf("%s needed %.2f MB at its peak, %.0f bytes per value; it reserves %.2f MB, of which it may use nine tenths", row.name, float64(r.peak)/1e6, perValue, float64(r.reserve)/1e6)
 		}
 		if more != nil {
 			more(t, row, r)
 		}
 	}
+}
+
+// peakNoise is the peak below which a memory row passes whatever its
+// reserve. The heap metric counts a small object only when the runtime
+// hands its span of 8 KiB or more back, so it reads a small peak only to a
+// few spans: 50 pairs of a form reserve 14 KB, and their peak read 81 % of
+// it (tested, 2026-12-30).
+const peakNoise = 64 << 10
+
+// peakWithin reports whether a peak stays a tenth below its reserve or
+// within peakNoise.
+func peakWithin(peak, reserve int64) bool {
+	return peak <= max(reserve*9/10, peakNoise)
 }
 
 // runMemoryRow runs a test process that measures one row of a memory test.
@@ -383,7 +397,7 @@ func measureChild(t *testing.T, rows []memoryRow) bool {
 		if try == 0 || p < peak {
 			peak, allocated, took = p, a, d
 		}
-		if int64(peak) <= m.reserve*9/10 {
+		if peakWithin(int64(peak), m.reserve) {
 			break
 		}
 	}

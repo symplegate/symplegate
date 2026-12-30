@@ -3,11 +3,11 @@ package oas
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The list of charsets is closed, and case does not matter, but only for
@@ -58,8 +58,10 @@ func TestReadForm(t *testing.T) {
 		{"a=%3B", false, "a=;", 1},
 		{"a=caf%C3%A9&b=\xc3\xa9", false, "a=café&b=é", 2},
 		// The faults of the reading, in the order of the body.
-		{"a=1;b=2", false, "request_invalid body: syntax", 0},
-		{"a;=1", false, "request_invalid body: syntax", 0},
+		{"a=1;b=2", false, "request_invalid body: semicolon", 0},
+		{"a;=1", false, "request_invalid body: semicolon", 0},
+		{"a;=1&b=%zz", false, "request_invalid body: semicolon", 0},
+		{"a=%zz&b;=1", false, "request_invalid body: syntax", 0},
 		{"a=%zz", false, "request_invalid body: syntax", 0},
 		{"a=%2", false, "request_invalid body: syntax", 0},
 		{"a=%", false, "request_invalid body: syntax", 0},
@@ -518,10 +520,11 @@ func TestCheckForm(t *testing.T) {
 		{"us-ascii beyond ASCII", form("/form", "qty=1&note=%C3%A9", "charset=us-ascii"), charset415, ""},
 		{"iso-8859-1 beyond ASCII", form("/form", "qty=1&note=%E9", "charset=ISO-8859-1"), charset415, ""},
 		{"windows-1252, ASCII", form("/form", "qty=1&note=%7E", "charset=windows-1252"), "pass", ""},
-		{"an encoded charset", form("/form", "qty=1&note=caf%C3%A9", "charset=utf-16", "charset*=utf-8''utf-8"), CodeMediaType, ""},
-		{"another encoded parameter", form("/form", "qty=1", "x*=y"), CodeMediaType, ""},
-		{"an escape in a quoted charset", form("/form", "qty=1", `charset="utf\-8"`), CodeMediaType, ""},
-		{"a charset twice", form("/form", "qty=1", "charset=utf-8", "charset=utf-8"), CodeMediaType, ""},
+		{"an encoded charset", form("/form", "qty=1&note=caf%C3%A9", "charset=utf-16", "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"another encoded parameter", form("/form", "qty=1", "x*=y"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"an escape in a quoted charset", form("/form", "qty=1", `charset="utf\-8"`), "media_type_unsupported header Content-Type: quotedPair", ""},
+		{"a charset twice", form("/form", "qty=1", "charset=utf-8", "charset=utf-8"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
+		{"a parameter that is no token", form("/form", "qty=1", "x=a b"), CodeMediaType, ""},
 		{"no UTF-8", form("/form", "qty=1&note=%ff%fe"), "request_invalid body: utf8", ""},
 		// A field _charset_ by the same list, before every other name.
 		{"_charset_", form("/form", "qty=1&_charset_=UTF-8&note=caf%C3%A9"), "pass", ""},
@@ -648,7 +651,7 @@ func TestCheckFormOptions(t *testing.T) {
 		{"rules.charset: allow, _charset_", Options{AllowCharset: true}, form("/form", "qty=1&_charset_=iso-8859-1"), "pass"},
 		{"rules.charset: allow, the body", Options{AllowCharset: true}, form("/form", "qty=1&note=caf%C3%A9", "charset=iso-8859-1"), "pass"},
 		{"rules.charset: allow, no UTF-8", Options{AllowCharset: true}, form("/form", "qty=1&note=%E9", "charset=iso-8859-1"), "request_invalid body: utf8"},
-		{"rules.charset: allow, the parameters stay strict", Options{AllowCharset: true}, form("/form", "qty=1", "charset*=utf-8''utf-7"), CodeMediaType},
+		{"rules.charset: allow, the parameters stay strict", Options{AllowCharset: true}, form("/form", "qty=1", "charset*=utf-8''utf-7"), "media_type_unsupported header Content-Type: encodedParameter"},
 		{"rules.charset: allow, another charset", Options{AllowCharset: true}, form("/form", "qty=1", "charset=utf-7"), "pass"},
 		{"rules.alias: allow, a query name", Options{AllowAlias: true}, form("/form?qty=99", "qty=1"), "pass"},
 		{"rules.methodOverride: allow", Options{AllowMethodOverride: true}, form("/form", "qty=1&_method=DELETE"), "pass"},
@@ -745,7 +748,7 @@ func TestCheckFormWork(t *testing.T) {
 // schema once per key (spec 010, Arrays and objects). Each check runs
 // within the hang guard and must give its verdict exactly, and it may take
 // at most as long as the million items of TestCheckSchemasTime in the same
-// run. Before, 3,333 keys
+// run, measured as there (bestRatio). Before, 3,333 keys
 // against an allOf of 2,000 members took 3.4 to 3.7 s and held 105 MB, 40
 // times the reserve; against 4,000 members the time limit ended them after
 // 13.5 s, and without it they were refused after 14 s. The keys now hold
@@ -772,9 +775,9 @@ func TestCheckFormKeyWork(t *testing.T) {
 	}
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		// Under the race detector, only the hang guard counts.
-		limit := hangGuard
+		ref, most := &reference{last: span{wall: hangGuard}}, math.Inf(1)
 		if !raceEnabled {
-			limit = millionItems(t, version)
+			ref, most = millionItems(t, version), 1
 		}
 		c := checkerOf(t, `openapi: `+version+`
 info: { title: t, version: "1" }
@@ -802,13 +805,13 @@ paths:
 			{"keys against two members, a type", "h[a]=x", "request_invalid body /h: additionalProperties", false},
 		} {
 			r := form("/f", x.body)
-			got, took := fastestCheck(t, c, r, limit)
-			t.Logf("%s, %s: %s in %v", version, x.name, got, took.Round(time.Millisecond))
+			got, ratio := bestRatio(t, c, r, ref, most)
+			t.Logf("%s, %s: %s, %.2f times the reference", version, x.name, got, ratio)
 			if got != x.want {
 				t.Errorf("%s, %s: %s, want %s", version, x.name, got, x.want)
 			}
-			if took > limit {
-				t.Errorf("%s, %s: %v, want at most the reference, %v", version, x.name, took.Round(time.Millisecond), limit.Round(time.Millisecond))
+			if ratio > most {
+				t.Errorf("%s, %s: %.2f times the reference, want at most %v", version, x.name, ratio, most)
 			}
 			if raceEnabled || !x.many {
 				continue
@@ -841,7 +844,7 @@ func lowestPeak(c *Checker, r Request) uint64 {
 // reserves 256 bytes per pair, a name and a value of 128 bytes each, plus
 // 3 per byte of the body. As for JSON (TestBodiesMemory), each form is
 // measured in a test process of its own, and its peak must stay a tenth
-// below the reserve (measureRows). Run with -v to see the numbers.
+// below the reserve or within peakNoise (measureRows). Run with -v to see the numbers.
 func TestCheckFormMemory(t *testing.T) {
 	// pairs gives a form of n pairs: first, then n-1 others.
 	pairs := func(first string, n int, pair func(i int) string) func() string {

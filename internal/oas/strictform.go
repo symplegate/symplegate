@@ -28,6 +28,10 @@ const (
 	// RuleUndeclaredField is a field or a part that the schema does not
 	// declare where it is silent, under rules.undeclaredField: reject.
 	RuleUndeclaredField = "undeclaredField"
+	// RuleSemicolon is a ; in a pair of the query or a form, a rule
+	// without a switch (spec 010, rules, Without a switch): Go drops such
+	// a pair, and other parsers split there or keep it.
+	RuleSemicolon = "semicolon"
 )
 
 // MaxPairs is the most pairs that a form may hold (spec 010, Memory).
@@ -139,11 +143,12 @@ func (fr *formReader) read(body []byte, ascii bool, fb *fieldsBody) (pairs int64
 }
 
 // scan reads the pairs of a form in their order and calls fn with each,
-// which holds a name and a value only during the call. A ; and an invalid
-// escape are syntax, as Go's url.ParseQuery refuses them; so is a control
-// character in a name. A + is a space. A name or a value that is no valid
-// UTF-8 once decoded is utf8. Empty pieces between two & hold no pair, as
-// Go reads them. It stops at the first fault, of a pair or of fn.
+// which holds a name and a value only during the call. Go's url.ParseQuery
+// refuses a ; and an invalid escape: a ; is semicolon, an invalid escape
+// syntax, and so is a control character in a name. A + is a space. A name
+// or a value that is no valid UTF-8 once decoded is utf8. Empty pieces
+// between two & hold no pair, as Go reads them. It stops at the first
+// fault, of a pair or of fn.
 func (fr *formReader) scan(body []byte, fn func(name, value []byte) *Violation) *Violation {
 	for rest := body; len(rest) > 0; {
 		var piece []byte
@@ -152,7 +157,7 @@ func (fr *formReader) scan(body []byte, fn func(name, value []byte) *Violation) 
 			continue
 		}
 		if bytes.IndexByte(piece, ';') >= 0 {
-			return invalidBody(CodeInvalid, RuleSyntax)
+			return invalidBody(CodeInvalid, RuleSemicolon)
 		}
 		rawName, rawValue, _ := bytes.Cut(piece, []byte("="))
 		name, okName := unescapeForm(&fr.name, rawName)

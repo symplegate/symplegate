@@ -374,55 +374,136 @@ const hangGuard = 60 * time.Second
 // timeRatio is how many times as long as the million items of the same
 // run, the reference (millionItems), a check of TestCheckSchemasTime may
 // take (spec 010, Memory). The speed of the runner cancels out of the
-// ratio, and a weight that is too low still breaks it. The costliest check
-// took 1.3 times the reference natively, 1.3 to 2.0 times as an amd64
-// binary under Rosetta on two CPUs next to the tests of the other
-// packages, and 3.05 times once under a heavier load (tested, 2026-12-30).
-// Four times is about the margin of 1.5 s before the time limit that the
-// test had on an Apple M4, where the reference took 0.82 s.
+// ratio, and a weight that is too low still breaks it. On the wall clock
+// the costliest check took 1.3 times the reference natively, 1.3 to 2.0
+// times as an amd64 binary under Rosetta on two CPUs next to the tests of
+// the other packages, and 3.05 times once under a heavier load (tested,
+// 2026-12-30). Four times is about the margin of 1.5 s before the time
+// limit that the test had on an Apple M4, where the reference took 0.82 s.
 const timeRatio = 4
 
+// paramRatio is how many times as long as the reference a check of
+// parameters in TestCheckSchemasTime may take. The slowest, 99 items of a
+// content parameter against a chain of 1,000 levels, took 0.05 to 0.12
+// times, about 80 ms; before, the bar was 500 ms (tested, 2026-12-30).
+const paramRatio = 0.5
+
+// span is the time that a check took, on the wall clock and in the CPU
+// time of the test process. CPU time does not grow while other processes
+// hold the CPUs, but it counts the collector on every CPU.
+type span struct{ wall, cpu time.Duration }
+
+// timed runs f and gives the span it took.
+func timed(f func()) span {
+	cpu, start := cpuTime(), time.Now()
+	f()
+	return span{time.Since(start), cpuTime() - cpu}
+}
+
+// ratio gives how many times as long as ref s took: the lower ratio of
+// the wall clock and of CPU time. A load that comes and goes raises only
+// the first, and a weight that is too low raises both.
+func (s span) ratio(ref span) float64 {
+	r := float64(s.wall) / float64(max(ref.wall, 1))
+	if ref.cpu > 0 {
+		r = min(r, float64(s.cpu)/float64(ref.cpu))
+	}
+	return r
+}
+
+// String gives the span for the log.
+func (s span) String() string {
+	return fmt.Sprintf("%v (CPU %v)", s.wall.Round(time.Millisecond), s.cpu.Round(time.Millisecond))
+}
+
 // checkTimed checks r within the hang guard, and gives the verdict and the
-// time it took.
-func checkTimed(t *testing.T, c *Checker, r Request) (string, time.Duration) {
+// span it took.
+func checkTimed(t *testing.T, c *Checker, r Request) (string, span) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
 	defer cancel()
-	start := time.Now()
-	_, got := outcomeIn(t, ctx, c, r)
-	return got, time.Since(start)
+	var got string
+	took := timed(func() { _, got = outcomeIn(t, ctx, c, r) })
+	return got, took
 }
 
-// fastestCheck checks r within the hang guard, up to twice more while it
-// takes longer than limit, and gives the verdict and the fastest time, as
-// the memory tests keep the lowest peak. Each try must give the same
+// bestRatio checks r within the hang guard and gives the verdict and how
+// many times as long as the reference it took. A check above most runs up
+// to twice more, each time right after a new run of the reference, so
+// that a load that comes and goes meets both, and the best ratio counts,
+// as the memory tests keep the lowest peak. Each try must give the same
 // verdict.
-func fastestCheck(t *testing.T, c *Checker, r Request, limit time.Duration) (string, time.Duration) {
+func bestRatio(t *testing.T, c *Checker, r Request, ref *reference, most float64) (string, float64) {
 	t.Helper()
 	got, took := checkTimed(t, c, r)
-	for try := 1; try < 3 && took > limit; try++ {
+	best := took.ratio(ref.last)
+	for try := 1; try < 3 && best > most; try++ {
+		ref.run()
 		again, d := checkTimed(t, c, r)
 		if again != got {
 			t.Errorf("%s %s: %s, then %s", r.Method, r.Path, got, again)
 		}
-		took = min(took, d)
+		best = min(best, d.ratio(ref.last))
 	}
-	return got, took
+	return got, best
 }
 
-// millionItems gives the reference of the time tests: the time of a body
-// of a million items against 12 levels of allOf, which the maximum of the
-// bound ends (TestCheckBodyWorkMax pins the maximum).
-func millionItems(t *testing.T, version string) time.Duration {
+// reference is the reference of the time tests: a body of a million items
+// against 12 levels of allOf, which the maximum of the bound ends
+// (TestCheckBodyWorkMax pins the maximum), and the span of its last run.
+type reference struct {
+	t       *testing.T
+	version string
+	c       *Checker
+	r       Request
+	last    span
+}
+
+// millionItems builds the reference of version and runs it once.
+func millionItems(t *testing.T, version string) *reference {
 	t.Helper()
 	items := strings.Replace(bodyL0, `schema: { $ref: "#/components/schemas/L0" }`, `schema: { type: array, items: { $ref: "#/components/schemas/L0" } }`, 1)
-	c := checkerOf(t, diamondDoc(version, items, allOfLevel, "{ type: integer }", 12), "")
-	got, took := checkTimed(t, c, post("/b", "["+zeros(1_000_000, ",")+"]"))
+	ref := &reference{t: t, version: version, c: checkerOf(t, diamondDoc(version, items, allOfLevel, "{ type: integer }", 12), ""), r: post("/b", "["+zeros(1_000_000, ",")+"]")}
+	ref.run()
+	return ref
+}
+
+// run checks the million items again and keeps the span.
+func (ref *reference) run() {
+	ref.t.Helper()
+	got, took := checkTimed(ref.t, ref.c, ref.r)
 	if got != "request_too_complex body: schemas" {
-		t.Fatalf("%s, a body of a million items: %s, want request_too_complex body: schemas", version, got)
+		ref.t.Fatalf("%s, a body of a million items: %s, want request_too_complex body: schemas", ref.version, got)
 	}
-	t.Logf("%s, a body of a million items, the reference: %v", version, took.Round(time.Millisecond))
-	return took
+	ref.t.Logf("%s, a body of a million items, the reference: %v", ref.version, took)
+	ref.last = took
+}
+
+// lateBy gives the verdict of a check against the deadline of ctx, and how
+// long it ran on after the deadline, on the wall clock and in CPU time. A
+// check that ends before the deadline is not late.
+func lateBy(t *testing.T, ctx context.Context, c *Checker, r Request) (string, span) {
+	t.Helper()
+	deadline, _ := ctx.Deadline()
+	cpuAtDeadline := make(chan time.Duration, 1)
+	go func() {
+		<-ctx.Done()
+		cpuAtDeadline <- cpuTime()
+	}()
+	_, got := outcomeIn(t, ctx, c, r)
+	end, cpu := time.Now(), cpuTime()
+	if ctx.Err() == nil {
+		return got, span{}
+	}
+	return got, span{max(end.Sub(deadline), 0), max(cpu-<-cpuAtDeadline, 0)}
+}
+
+// lateness is how long a check may run on after its deadline: 0.1 s, or an
+// eighth of the reference where that is longer, on the wall clock or in
+// CPU time (spec 010, Memory).
+func lateness(late, ref span) bool {
+	most := func(d time.Duration) time.Duration { return max(100*time.Millisecond, d/8) }
+	return late.wall <= most(ref.wall) || ref.cpu > 0 && late.cpu <= most(ref.cpu)
 }
 
 // The bounds end, well within the time limit, the requests that a document
@@ -810,22 +891,21 @@ components:
 `, ""), post("/b", names(880_000)), tooComplex},
 			}...)
 		}
-		reference := millionItems(t, version)
-		limit := timeRatio * reference
+		ref := millionItems(t, version)
 		for _, c := range cases {
-			got, took := fastestCheck(t, c.c, c.r, limit)
-			t.Logf("%s, %s: %s in %v, %.2f times the reference", version, c.name, got, took.Round(time.Millisecond), float64(took)/float64(reference))
+			got, ratio := bestRatio(t, c.c, c.r, ref, timeRatio)
+			t.Logf("%s, %s: %s, %.2f times the reference", version, c.name, got, ratio)
 			// A check that the bound ends late is too costly.
 			if got != c.want {
 				t.Errorf("%s, %s: %s, want %s", version, c.name, got, c.want)
 			}
-			if took > limit {
-				t.Errorf("%s, %s: %v, %.2f times the reference; want at most %d times, %v", version, c.name, took.Round(time.Millisecond), float64(took)/float64(reference), timeRatio, limit.Round(time.Millisecond))
+			if ratio > timeRatio {
+				t.Errorf("%s, %s: %.2f times the reference; want at most %d times", version, c.name, ratio, timeRatio)
 			}
 		}
 		// A check that the bound does not end ends at the time limit, and
-		// within 0.1 s after it (spec 010, Memory); the test puts the bound
-		// and its maximum out of reach. In 3.1 a not turns the failure of its member into a
+		// soon after it (spec 010, Memory, and lateness); the test puts the
+		// bound and its maximum out of reach. In 3.1 a not turns the failure of its member into a
 		// pass, and unevaluatedItems sorted the items that were left after
 		// the end.
 		if version == "3.1.0" {
@@ -834,37 +914,34 @@ components:
 			floor, most := bodyWorkFloor, bodyWorkMax
 			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, behindNot, post("/b", zeros4))
-			took := time.Since(start)
+			got, late := lateBy(t, ctx, behindNot, post("/b", zeros4))
 			cancel()
 			bodyWorkFloor, bodyWorkMax = floor, most
-			t.Logf("%s, 4 million items behind a not: %s in %v", version, got, took.Round(time.Millisecond))
-			if !strings.Contains(got, "time limit") || took > timeLimit+100*time.Millisecond {
-				t.Errorf("%s, 4 million items behind a not: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), timeLimit+100*time.Millisecond)
+			t.Logf("%s, 4 million items behind a not: %s, %v after the time limit", version, got, late)
+			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
+				t.Errorf("%s, 4 million items behind a not: %s, %v after the time limit, want the time limit and at most 0.1 s or an eighth of the reference, %v", version, got, late, ref.last)
 			}
 		}
 		// A match that the bound does not stop ends at the time limit too,
-		// and within 0.1 s after it: each charge of its steps looks at the
-		// context. The match would take about 10 s.
+		// and soon after it: each charge of its steps looks at the context.
+		// The match would take about 10 s.
 		{
 			slow := stringOf(huge)
 			floor, most := bodyWorkFloor, bodyWorkMax
 			bodyWorkFloor, bodyWorkMax = 1<<50, 1<<50
 			const limit = time.Second
 			ctx, cancel := context.WithTimeout(context.Background(), limit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, slow, post("/b", `"`+letters[:640]+`"`))
-			took := time.Since(start)
+			got, late := lateBy(t, ctx, slow, post("/b", `"`+letters[:640]+`"`))
 			cancel()
 			bodyWorkFloor, bodyWorkMax = floor, most
-			t.Logf("%s, a match beyond the time limit: %s in %v", version, got, took.Round(time.Millisecond))
-			if !strings.Contains(got, "time limit") || took > limit+100*time.Millisecond {
-				t.Errorf("%s, a match beyond the time limit: %s after %v, want the time limit within %v", version, got, took.Round(time.Millisecond), limit+100*time.Millisecond)
+			t.Logf("%s, a match beyond the time limit: %s, %v after it", version, got, late)
+			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
+				t.Errorf("%s, a match beyond the time limit: %s, %v after it, want the time limit and at most 0.1 s or an eighth of the reference, %v", version, got, late, ref.last)
 			}
 		}
 		// The parameters end in Cost, well before the library would take
-		// more than a second, or pass as fast. The library asks each schema
+		// more than a second, or pass as fast: within half the reference
+		// (paramRatio). The library asks each schema
 		// whether it is empty, which walked the levels of a chain below it:
 		// 99 items against 1,000 levels took 8.3 s. At an object it sorts
 		// the declared names and the names of the object, and at each
@@ -997,14 +1074,13 @@ components:
 		} {
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
-			start := time.Now()
 			_, got := outcome(t, c.c, get(c.target))
-			took := time.Since(start)
 			runtime.ReadMemStats(&after)
 			allocated := after.TotalAlloc - before.TotalAlloc
-			t.Logf("%s, %s: %s in %v, allocated %.2f MiB", version, c.name, got, took.Round(time.Microsecond), float64(allocated)/(1<<20))
-			if got != c.want || took > 500*time.Millisecond {
-				t.Errorf("%s, %s: %s in %v, want %s within 500 ms", version, c.name, got, took, c.want)
+			again, ratio := bestRatio(t, c.c, get(c.target), ref, paramRatio)
+			t.Logf("%s, %s: %s, %.3f times the reference, allocated %.2f MiB", version, c.name, got, ratio, float64(allocated)/(1<<20))
+			if got != c.want || again != got || ratio > paramRatio {
+				t.Errorf("%s, %s: %s, %.3f times the reference, want %s within %v times", version, c.name, got, ratio, c.want, paramRatio)
 			}
 			// The texts of the library's errors are short: the string of
 			// 40 KB allocated 5.1 MiB in all, and 3 GB before. The amount

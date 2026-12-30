@@ -1091,7 +1091,10 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 func (c *converter) caseNames(s *openapi3.Schema) []string {
 	names, ok := c.onValue[s]
 	if !ok {
-		names = declaredOn(schemasOnValue([]*openapi3.Schema{s}, nil))
+		// The load bounds the schemas on one value (maxExpansion), so
+		// none is left out.
+		on, _ := schemasOnValue([]*openapi3.Schema{s}, nil)
+		names = declaredOn(on)
 		c.onValue[s] = names
 	}
 	return names

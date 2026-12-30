@@ -514,12 +514,12 @@ func TestLookupContent(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if mt := lookupContent(content, ct, base); mt == nil || mt.Extensions["key"] != want {
-			t.Errorf("lookupContent(%q) = %v, want %s", ct, mt, want)
+		if key, mt := lookupContent(content, ct, base); mt == nil || mt.Extensions["key"] != want || key != want {
+			t.Errorf("lookupContent(%q) = %q, %v, want %s", ct, key, mt, want)
 		}
 	}
-	if mt := lookupContent(openapi3.Content{"application/json": &openapi3.MediaType{}}, "text/plain", "text/plain"); mt != nil {
-		t.Errorf("text/plain meets %v", mt)
+	if key, mt := lookupContent(openapi3.Content{"application/json": &openapi3.MediaType{}}, "text/plain", "text/plain"); mt != nil || key != "" {
+		t.Errorf("text/plain meets %q, %v", key, mt)
 	}
 }
 

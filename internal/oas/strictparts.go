@@ -25,6 +25,37 @@ const (
 	RuleContentType = "contentType"
 )
 
+// The rules of a Content-Type and of the headers of a part that lie beyond
+// the document and have no switch (spec 010, rules, Without a switch): the
+// grammar of the header allows them, but backends read them in different
+// ways.
+const (
+	// RuleEncodedParameter is an encoded parameter of RFC 2231, such as
+	// charset* or name*0.
+	RuleEncodedParameter = "encodedParameter"
+	// RuleQuotedPair is a backslash in a quoted string.
+	RuleQuotedPair = "quotedPair"
+	// RuleRepeatedParameter is a parameter name twice, in any case.
+	RuleRepeatedParameter = "repeatedParameter"
+	// RuleApostrophe is a ' in a token of the headers of a part.
+	RuleApostrophe = "apostrophe"
+	// RulePHPBoundary is a Content-Type in which PHP finds another
+	// boundary than the check.
+	RulePHPBoundary = "phpBoundary"
+	// RuleEncodedWord is =? in the name or the filename of a part.
+	RuleEncodedWord = "encodedWord"
+	// RuleEmptyFilename is an empty filename in a part that is not empty.
+	RuleEmptyFilename = "emptyFilename"
+	// RuleTransferEncoding is a Content-Transfer-Encoding of a part other
+	// than 7bit, 8bit and binary.
+	RuleTransferEncoding = "transferEncoding"
+	// RuleMixedPart is a part of multipart/mixed.
+	RuleMixedPart = "mixedPart"
+	// RuleNameWhiteSpace is white space at either end of the name of a
+	// part.
+	RuleNameWhiteSpace = "nameWhiteSpace"
+)
+
 // ---- the parameters of a header ----
 
 // eachParam reads the parameters of a header value after its media type or
@@ -32,16 +63,22 @@ const (
 // token or a quoted string, with spaces and tabs around the ;, and at most
 // one ; at the end (spec 010, The headers of a part). It calls f with each
 // name and value as slices of v, a quoted string without its quotes, and
-// reports false for any other form. A quoted string holds no backslash:
-// backends read an escape in different ways, Go's mime package as the
-// character after it, Commons FileUpload as both, so a name or a boundary
-// would differ. It holds no control character but the tab either. No name
-// comes twice, in any case: Go's mime package refuses a header with two
+// gives the rule of the first fault in the order of the parameters, ""
+// for none; f may give one too, which ends the reading. A name that
+// encodedName reports is RuleEncodedParameter before the form of its
+// value counts: an encoded value of RFC 2231 holds a ' after its
+// charset. A quoted string holds no backslash, RuleQuotedPair: backends
+// read an escape in different ways, Go's mime package as the character
+// after it, Commons FileUpload as both, so a name or a boundary would
+// differ. In the headers of a part, a token holds no ', RuleApostrophe:
+// PHP reads it as a quote, so it would read other parameters
+// (main/rfc1867.c, php_ap_getword). Any other fault of the form is
+// RuleSyntax, also a control character but the tab in a quoted string.
+// Once every parameter reads, no name may come twice, in any case,
+// RuleRepeatedParameter: Go's mime package refuses a header with two
 // values of one name, so a backend on Go would read no name of such a
-// part. names is a buffer for that test, which the caller may reuse. In
-// the headers of a part, a token holds no ': PHP reads it as a quote, so it
-// would read other parameters (main/rfc1867.c, php_ap_getword).
-func eachParam(v []byte, names *[][]byte, part bool, f func(name, value []byte)) bool {
+// part. names is a buffer for that test, which the caller may reuse.
+func eachParam(v []byte, names *[][]byte, part bool, encodedName func(name []byte) bool, f func(name, value []byte) string) string {
 	*names = (*names)[:0]
 	for {
 		v = trimOWS(v)
@@ -49,14 +86,19 @@ func eachParam(v []byte, names *[][]byte, part bool, f func(name, value []byte))
 			return distinctNames(*names)
 		}
 		if v[0] != ';' {
-			return false
+			return RuleSyntax
 		}
 		if v = trimOWS(v[1:]); len(v) == 0 {
 			return distinctNames(*names)
 		}
 		n := tokenLen(v)
-		if n == 0 || n == len(v) || v[n] != '=' || part && bytes.IndexByte(v[:n], '\'') >= 0 {
-			return false
+		switch {
+		case n == 0 || n == len(v) || v[n] != '=':
+			return RuleSyntax
+		case part && bytes.IndexByte(v[:n], '\'') >= 0:
+			return RuleApostrophe
+		case encodedName(v[:n]):
+			return RuleEncodedParameter
 		}
 		name := v[:n]
 		v = v[n+1:]
@@ -64,37 +106,45 @@ func eachParam(v []byte, names *[][]byte, part bool, f func(name, value []byte))
 		if len(v) > 0 && v[0] == '"' {
 			end := 1
 			for ; end < len(v) && v[end] != '"'; end++ {
-				if c := v[end]; c == '\\' || c < ' ' && c != '\t' || c == 0x7f {
-					return false
+				switch c := v[end]; {
+				case c == '\\':
+					return RuleQuotedPair
+				case c < ' ' && c != '\t' || c == 0x7f:
+					return RuleSyntax
 				}
 			}
 			if end == len(v) {
-				return false
+				return RuleSyntax
 			}
 			value, v = v[1:end], v[end+1:]
 		} else {
 			n := tokenLen(v)
-			if n == 0 || part && bytes.IndexByte(v[:n], '\'') >= 0 {
-				return false
+			switch {
+			case n == 0:
+				return RuleSyntax
+			case part && bytes.IndexByte(v[:n], '\'') >= 0:
+				return RuleApostrophe
 			}
 			value, v = v[:n], v[n:]
 		}
 		*names = append(*names, name)
-		f(name, value)
+		if rule := f(name, value); rule != "" {
+			return rule
+		}
 	}
 }
 
-// distinctNames reports whether no two names are the same in any case.
-// It sorts them, so that a header of many parameters costs n·log n
-// compares, not n².
-func distinctNames(names [][]byte) bool {
+// distinctNames gives RuleRepeatedParameter if two names are the same in
+// any case, "" if not. It sorts them, so that a header of many parameters
+// costs n·log n compares, not n².
+func distinctNames(names [][]byte) string {
 	slices.SortFunc(names, foldCompare)
 	for i := 1; i < len(names); i++ {
 		if foldCompare(names[i-1], names[i]) == 0 {
-			return false
+			return RuleRepeatedParameter
 		}
 	}
-	return true
+	return ""
 }
 
 // foldCompare orders two names of token characters, which are ASCII, as
@@ -146,28 +196,32 @@ func encoded(name []byte) bool { return bytes.IndexByte(name, '*') >= 0 }
 // boundaryOf gives the boundary of a multipart body from its Content-Type
 // (spec 010, The boundary): exactly one parameter boundary, its name in any
 // case, of 1 to 70 characters that RFC 2046 allows, no encoded parameter,
-// and the boundary that PHP finds (phpBoundary). ok is false for any other
-// Content-Type, which is 415.
-func boundaryOf(contentType string) (boundary string, ok bool) {
+// and the boundary that PHP finds (phpBoundary). For any other
+// Content-Type, which is 415, rule gives why: a rule of eachParam,
+// RulePHPBoundary, or RuleSyntax for a boundary that is missing or that
+// RFC 2046 does not allow.
+func boundaryOf(contentType string) (boundary, rule string) {
 	i := strings.IndexByte(contentType, ';')
 	if i < 0 {
-		return "", false
+		return "", RuleSyntax
 	}
 	var b []byte // nil without a boundary, which ValidBoundary refuses
 	var names [][]byte
-	plain := true
-	if !eachParam([]byte(contentType[i:]), &names, false, func(name, value []byte) {
-		plain = plain && !encoded(name)
+	if rule := eachParam([]byte(contentType[i:]), &names, false, encoded, func(name, value []byte) string {
 		if bytes.EqualFold(name, []byte("boundary")) {
 			b = value
 		}
-	}) || !plain || !mimeparts.ValidBoundary(string(b)) {
-		return "", false
+		return ""
+	}); rule != "" {
+		return "", rule
+	}
+	if !mimeparts.ValidBoundary(string(b)) {
+		return "", RuleSyntax
 	}
 	if php, ok := phpBoundary(contentType); !ok || php != string(b) {
-		return "", false
+		return "", RulePHPBoundary
 	}
-	return string(b), true
+	return string(b), ""
 }
 
 // phpBoundary gives the boundary that PHP finds in a Content-Type
@@ -207,59 +261,70 @@ func phpBoundary(contentType string) (string, bool) {
 // disposition reads the Content-Disposition of a part (spec 010, The
 // headers of a part): the type form-data, in any case, with exactly one
 // name and at most one filename, in any case, and no encoded form of
-// either, name* or filename* with or without a number. A name or a
-// filename holds no =?: Tomcat and ASP.NET Core decode it as an encoded
-// word of RFC 2047, so they would read another name, or an empty filename.
-// Other parameters are ignored. name and filename are slices of v; names
-// is the buffer of eachParam.
-func disposition(v []byte, names *[][]byte) (name, filename []byte, file, ok bool) {
+// either, name* or filename* with or without a number,
+// RuleEncodedParameter. A name or a filename holds no =?, RuleEncodedWord:
+// Tomcat and ASP.NET Core decode it as an encoded word of RFC 2047, so
+// they would read another name, or an empty filename. Other parameters are
+// ignored. name and filename are slices of v; names is the buffer of
+// eachParam. rule is the first fault, as eachParam gives it, "" for none.
+func disposition(v []byte, names *[][]byte) (name, filename []byte, file bool, rule string) {
 	n := tokenLen(v)
 	if !bytes.EqualFold(v[:n], []byte("form-data")) {
-		return nil, nil, false, false
+		return nil, nil, false, RuleSyntax
 	}
-	named, plain := false, true
-	ok = eachParam(v[n:], names, true, func(k, value []byte) {
-		base, _, star := bytes.Cut(k, []byte("*"))
-		isName, isFile := bytes.EqualFold(base, []byte("name")), bytes.EqualFold(base, []byte("filename"))
+	named := false
+	rule = eachParam(v[n:], names, true, encodedName, func(k, value []byte) string {
+		isName, isFile := bytes.EqualFold(k, []byte("name")), bytes.EqualFold(k, []byte("filename"))
 		switch {
-		case star && (isName || isFile):
-			plain = false
 		case (isName || isFile) && bytes.Contains(value, []byte("=?")):
-			plain = false
+			return RuleEncodedWord
 		case isName:
 			named, name = true, value
 		case isFile:
 			file, filename = true, value
 		}
+		return ""
 	})
-	return name, filename, file, ok && plain && named
+	if rule == "" && !named {
+		rule = RuleSyntax
+	}
+	if rule != "" {
+		return nil, nil, false, rule
+	}
+	return name, filename, file, ""
+}
+
+// encodedName reports whether a parameter of a Content-Disposition is an
+// encoded form of name or filename, with or without a number.
+func encodedName(k []byte) bool {
+	base, _, star := bytes.Cut(k, []byte("*"))
+	return star && (bytes.EqualFold(base, []byte("name")) || bytes.EqualFold(base, []byte("filename")))
 }
 
 // partType reads the Content-Type of a part: a type and a subtype of token
 // characters, in lower case, and at most one charset, without encoded
 // parameters. charset is a slice of v, nil without one; names is the
-// buffer of eachParam.
-func partType(v []byte, names *[][]byte) (typ string, charset []byte, ok bool) {
+// buffer of eachParam. rule is the first fault, as eachParam gives it, or
+// RuleSyntax without a type and a subtype; "" for none.
+func partType(v []byte, names *[][]byte) (typ string, charset []byte, rule string) {
 	t := tokenLen(v)
 	if t == 0 || t == len(v) || v[t] != '/' {
-		return "", nil, false
+		return "", nil, RuleSyntax
 	}
 	sub := tokenLen(v[t+1:])
 	if sub == 0 {
-		return "", nil, false
+		return "", nil, RuleSyntax
 	}
 	end := t + 1 + sub
-	plain := true
-	ok = eachParam(v[end:], names, true, func(name, value []byte) {
-		plain = plain && !encoded(name)
+	if rule := eachParam(v[end:], names, true, encoded, func(name, value []byte) string {
 		if bytes.EqualFold(name, []byte("charset")) {
 			charset = value
 		}
-	})
-	if !ok || !plain {
-		return "", nil, false
+		return ""
+	}); rule != "" {
+		return "", nil, rule
 	}
-	return asciiLower(string(v[:end])), charset, true
+	return asciiLower(string(v[:end])), charset, ""
 }
 
 // plainEncoding reports whether a Content-Transfer-Encoding leaves a part
@@ -350,11 +415,14 @@ func readParts(body []byte, boundary string, ascii, allowCharset bool, fb *field
 // part): exactly one Content-Disposition, at most one Content-Type and one
 // Content-Transfer-Encoding, each in a form that every backend reads alike,
 // and a name of valid UTF-8 without a control character, as a name of a
-// form, and without white space at either end. An empty filename is
-// syntax unless the part is empty too, as a browser sends a file input
-// without a file: Go and ASP.NET Core read such a part as a field, PHP and
-// Tomcat as a file. So is a part of multipart/mixed, which Tomcat splits
-// into files of its name. A charset that the part names outside the list
+// form, and without white space at either end, RuleNameWhiteSpace. An
+// empty filename is RuleEmptyFilename unless the part is empty too, as a
+// browser sends a file input without a file: Go and ASP.NET Core read such
+// a part as a field, PHP and Tomcat as a file. A Content-Transfer-Encoding
+// that would decode the part is RuleTransferEncoding, and a part of
+// multipart/mixed, which Tomcat splits into files of its name,
+// RuleMixedPart. Each fault has the place body; the first counts, in the
+// order of these checks. A charset that the part names outside the list
 // breaks charset. The splitter has refused a folded line. Other header
 // fields are ignored (RFC 7578, section 4.8). A part whose headers do not
 // read counts as a field, also with a filename (spec 010, Charsets by one
@@ -378,26 +446,27 @@ func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *f
 			cte = value
 		}
 	})
-	syntax := invalidBody(CodeInvalid, RuleSyntax)
 	if cds != 1 || cts > 1 || ctes > 1 {
-		return p, syntax
+		return p, invalidBody(CodeInvalid, RuleSyntax)
 	}
-	name, filename, file, ok := disposition(cd, names)
-	if !ok || file && len(filename) == 0 && len(p.data) > 0 {
-		return p, syntax
-	}
-	if ctes == 1 && !plainEncoding(cte) {
-		return p, syntax
+	name, filename, file, rule := disposition(cd, names)
+	switch {
+	case rule != "":
+		return p, invalidBody(CodeInvalid, rule)
+	case file && len(filename) == 0 && len(p.data) > 0:
+		return p, invalidBody(CodeInvalid, RuleEmptyFilename)
+	case ctes == 1 && !plainEncoding(cte):
+		return p, invalidBody(CodeInvalid, RuleTransferEncoding)
 	}
 	if cts == 1 {
 		// Commons FileUpload splits a part whose type begins with
 		// multipart/mixed, in any case, into files under its name.
 		if len(ct) >= len(mixedType) && bytes.EqualFold(ct[:len(mixedType)], []byte(mixedType)) {
-			return p, syntax
+			return p, invalidBody(CodeInvalid, RuleMixedPart)
 		}
-		typ, charset, ok := partType(ct, names)
-		if !ok {
-			return p, syntax
+		typ, charset, rule := partType(ct, names)
+		if rule != "" {
+			return p, invalidBody(CodeInvalid, rule)
 		}
 		p.typ = typ
 		if charset != nil && !allowCharset {
@@ -407,8 +476,10 @@ func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *f
 	switch {
 	case !utf8.Valid(name):
 		return p, invalidBody(CodeInvalid, RuleUTF8)
-	case bytes.ContainsFunc(name, unicode.IsControl), spaceAtEnd(name):
-		return p, syntax
+	case bytes.ContainsFunc(name, unicode.IsControl):
+		return p, invalidBody(CodeInvalid, RuleSyntax)
+	case spaceAtEnd(name):
+		return p, invalidBody(CodeInvalid, RuleNameWhiteSpace)
 	}
 	// Only now is the part a file, if it has a filename: a part whose
 	// headers do not read counts as a field.

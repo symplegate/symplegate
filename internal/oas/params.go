@@ -157,7 +157,7 @@ type sent struct {
 func (c *Checker) parameters(route *routers.Route, path map[string]string, u *url.URL, header http.Header, onlyPath bool) (*Violation, error) {
 	query, err := url.ParseQuery(u.RawQuery)
 	if err != nil {
-		return &Violation{Code: CodeInvalid, Status: 400, In: InQuery, Rule: RuleSyntax}, nil
+		return &Violation{Code: CodeInvalid, Status: 400, In: InQuery, Rule: queryRule(u.RawQuery)}, nil
 	}
 	req := &http.Request{Method: route.Method, URL: u, Header: header}
 	cookies, ok := readCookies(req)
@@ -333,6 +333,39 @@ func readCookies(req *http.Request) ([]*http.Cookie, bool) {
 	cookies := req.Cookies()
 	// Go drops all cookies of a request that has more than it allows.
 	return cookies, len(cookies) == n
+}
+
+// queryRule gives the rule of a query that url.ParseQuery refuses (spec
+// 010, Query and cookie syntax). Go refuses a query of more pieces than it
+// reads before it reads a pair, which is syntax. Else the first pair with
+// a fault counts, as in a form (formReader.scan): a ; is semicolon, an
+// invalid escape syntax.
+func queryRule(raw string) string {
+	if _, err := url.ParseQuery(strings.Repeat("&", strings.Count(raw, "&"))); err != nil {
+		return RuleSyntax
+	}
+	for piece := range strings.SplitSeq(raw, "&") {
+		switch {
+		case strings.Contains(piece, ";"):
+			return RuleSemicolon
+		case !validEscapes(piece):
+			return RuleSyntax
+		}
+	}
+	return RuleSyntax
+}
+
+// validEscapes reports whether every % of a pair of the query starts an
+// escape of two hexadecimal digits, as url.QueryUnescape wants it. No
+// escape holds the = between name and value, so the pair counts as a
+// whole.
+func validEscapes(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && (i+2 >= len(s) || !hexByte(s[i+1]) || !hexByte(s[i+2])) {
+			return false
+		}
+	}
+	return true
 }
 
 // effective gives the parameters of an operation in its order.

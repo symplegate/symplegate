@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -211,11 +212,11 @@ func TestCheckFindOperation(t *testing.T) {
 		{"an encoded value", get("/v1/invoices/%37?verbose=true", withID...), "pass", "GET /invoices/{id}"},
 		{"a value decoded before its check", get("/v1/files/a%2Eb"), "pass", "GET /files/{name}"},
 		{"a value decoded before its length", get("/v1/r%C3%A4ume/%C3%A4%C3%A4%C3%A4%C3%A4%C3%A4"), "pass", "GET /räume/{id}"},
-		{"an encoded slash that leads to another operation", get("/v1/invoices%2Flatest"), CodeNotFound, ""},
+		{"an encoded slash that leads to another operation", get("/v1/invoices%2Flatest"), "operation_not_found path: encodedSlash", ""},
 		{"an encoded slash that leads to no operation", get("/v1/files/a%2Fb"), CodeNotFound, ""},
 		// Tomcat and Spring drop the text from a ; to the end of a segment.
-		{"a ; that leads to another operation", get("/v1/invoices/latest;x"), CodeNotFound, ""},
-		{"a session id that leads to another operation", get("/v1/invoices/latest;jsessionid=1"), CodeNotFound, ""},
+		{"a ; that leads to another operation", get("/v1/invoices/latest;x"), "operation_not_found path: pathSemicolon", ""},
+		{"a session id that leads to another operation", get("/v1/invoices/latest;jsessionid=1"), "operation_not_found path: pathSemicolon", ""},
 		{"a ; in an earlier segment", get("/v1/invoices;x/latest"), CodeNotFound, ""},
 		{"a ; that leads to the same operation", get("/v1/invoices/7;x"), "request_invalid path id: type", "GET /invoices/{id}"},
 		{"an encoded ;", get("/v1/invoices/latest%3Bx"), "request_invalid path id: type", "GET /invoices/{id}"},
@@ -437,19 +438,20 @@ paths:
   /admin:
     get: { responses: { "204": { description: done } } }
 `
+	const dot = "operation_not_found path: dotSegment"
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		c := checkerOf(t, fmt.Sprintf(doc, version), "")
 		for target, want := range map[string]string{
 			"/api/v1/users":      "pass",
 			"/api/v1;x/users":    "pass",
-			"/api/..;/admin":     CodeNotFound,
-			"/api/..;x/admin":    CodeNotFound,
-			"/api/.;/admin":      CodeNotFound,
-			"/api/..;/actuator":  CodeNotFound,
-			"/api/%2e%2e;/admin": CodeNotFound,
-			"/api/%2e%2e/admin":  CodeNotFound,
-			"/api/%2E/admin":     CodeNotFound,
-			"/api/v1/..;":        CodeNotFound,
+			"/api/..;/admin":     dot,
+			"/api/..;x/admin":    dot,
+			"/api/.;/admin":      dot,
+			"/api/..;/actuator":  dot,
+			"/api/%2e%2e;/admin": dot,
+			"/api/%2e%2e/admin":  dot,
+			"/api/%2E/admin":     dot,
+			"/api/v1/..;":        dot,
 			"/api/...;/admin":    "pass", // no dot segment
 			"/api/%2e%2ex/admin": "pass",
 			"/api/v1/users%3B..": "pass", // an encoded ; is part of the value
@@ -558,7 +560,7 @@ func TestCheckParameters(t *testing.T) {
 		{"U+001F in a key of an open object", get("/v1/invoices?opts[a%1Fb]=1"), "request_invalid query opts: style", ""},
 		{"an undeclared key of an object", get("/v1/invoices?range=from,1,other,2"), "request_invalid query range: additionalProperties", ""},
 		// Query and cookie syntax, also for an undeclared name.
-		{"a semicolon", get("/v1/invoices?limit=5;other=1"), "request_invalid query: syntax", ""},
+		{"a semicolon", get("/v1/invoices?limit=5;other=1"), "request_invalid query: semicolon", ""},
 		{"an invalid escape", get("/v1/invoices?other=%zz"), "request_invalid query: syntax", ""},
 		{"a cookie without =", get("/v1/invoices", "cookie", "session=abc; other"), "request_invalid cookie: syntax", ""},
 		{"a cookie with a byte it may not hold", get("/v1/invoices", "cookie", "other=a\"b"), "request_invalid cookie: syntax", ""},
@@ -797,10 +799,16 @@ components:
 			{`application/json; charset="utf8"`, `{"role":"user"}`, "pass"},
 			// Go reads charset* as the charset, body-parser the charset
 			// beside it.
-			{"application/json; charset=utf-7; charset*=utf-8''utf-8", utf7, CodeMediaType},
-			{"application/json; charset*=utf-8''utf-8", `{"role":"user"}`, CodeMediaType},
-			{"application/json; charset=utf-8; charset=utf-8", `{"role":"user"}`, CodeMediaType},
-			{`application/json; v="a\\b"`, `{"role":"user"}`, CodeMediaType},
+			{"application/json; charset=utf-7; charset*=utf-8''utf-8", utf7, "media_type_unsupported header Content-Type: encodedParameter"},
+			{"application/json; charset*=utf-8''utf-8", `{"role":"user"}`, "media_type_unsupported header Content-Type: encodedParameter"},
+			{"application/json; charset=utf-8; charset=utf-8", `{"role":"user"}`, "media_type_unsupported header Content-Type: repeatedParameter"},
+			// Go refuses a name twice with two values, and the rule
+			// still counts.
+			{"application/json; charset=utf-8; Charset=utf-16", `{"role":"user"}`, "media_type_unsupported header Content-Type: repeatedParameter"},
+			{`application/json; v="a\\b"`, `{"role":"user"}`, "media_type_unsupported header Content-Type: quotedPair"},
+			// A fault of the form without a rule of its own has no detail.
+			{`application/json; v="a`, `{"role":"user"}`, CodeMediaType},
+			{"application/json; v=a b", `{"role":"user"}`, CodeMediaType},
 			{"application/json; v=1; charset=utf-8", `{"role":"user"}`, "pass"},
 			{"text/json", `{"role":"user","x":1}`, "request_invalid body: additionalProperties"},
 			{"text/json", `{"role":"admin"}`, "request_invalid body /role: enum"},
@@ -947,6 +955,71 @@ paths:
 		} {
 			if _, got := outcome(t, c, get(target)); got != want {
 				t.Errorf("%s, %s: %s, want %s", version, target, got, want)
+			}
+		}
+	}
+}
+
+// The steps of the check at the level debug (spec 010, Logs and metrics):
+// the base path of the server that the operation came from, / without one
+// or the configured basePath, and the media type key that the body meets,
+// as the document writes it. Neither holds a value of the request.
+func TestCheckSteps(t *testing.T) {
+	const doc = `
+openapi: %s
+info: { title: steps, version: "1" }
+%s
+paths:
+  /items/{id}:
+    post:
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        content:
+          Application/JSON: { schema: { type: object } }
+          "*/*": {}
+      responses: { "204": { description: done } }
+`
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, c := range []struct {
+			name, servers, basePath string
+			request                 Request
+			want                    []string
+		}{
+			{"a server", "servers: [ { url: https://example.com/v1/ } ]", "", send("POST", "/v1/items/a", "application/json; charset=utf-8", "{}"), []string{
+				`found the operation map[basePath:/v1]`, `matched the media type map[mediaType:Application/JSON]`,
+			}},
+			{"no server", "", "", send("POST", "/items/a", "text/plain", "x"), []string{
+				`found the operation map[basePath:/]`, `matched the media type map[mediaType:*/*]`,
+			}},
+			{"basePath", "", "/api/v2", send("POST", "/api/v2/items/a", "", "x"), []string{
+				`found the operation map[basePath:/api/v2]`, `matched the media type map[mediaType:*/*]`,
+			}},
+			{"a 415 of the charset still names the key", "", "", send("POST", "/items/a", "application/json; charset=utf-7", "{}"), []string{
+				`found the operation map[basePath:/]`, `matched the media type map[mediaType:Application/JSON]`,
+			}},
+			{"a 415 of a parameter that Go cannot read names the key", "", "", send("POST", "/items/a", "application/json; a=1; a=2", "{}"), []string{
+				`found the operation map[basePath:/]`, `matched the media type map[mediaType:Application/JSON]`,
+			}},
+			{"a type that Go cannot read names none", "", "", send("POST", "/items/a", "text/csv; a=1; a=2", "x"), []string{
+				`found the operation map[basePath:/]`,
+			}},
+			{"no body", "", "", send("POST", "/items/a", "", ""), []string{
+				`found the operation map[basePath:/]`,
+			}},
+			{"no operation", "", "", send("POST", "/other", "", ""), nil},
+		} {
+			checker := checkerOf(t, fmt.Sprintf(doc, version, c.servers), c.basePath)
+			var steps []string
+			r := c.request
+			r.Step = func(message string, data any) { steps = append(steps, fmt.Sprint(message, " ", data)) }
+			checker.Cost(&r)
+			if !slices.Equal(steps, c.want) {
+				t.Errorf("%s, %s: steps %q, want %q", version, c.name, steps, c.want)
+			}
+			// Without Step, the check writes none and runs as before.
+			r.Step = nil
+			if _, _, err := checker.Check(context.Background(), &r); err != nil {
+				t.Errorf("%s, %s: %v", version, c.name, err)
 			}
 		}
 	}

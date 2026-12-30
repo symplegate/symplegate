@@ -188,7 +188,7 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded
 
 qty=2;note=a
---- request_invalid 400 body: syntax @ POST /orders
+--- request_invalid 400 body: semicolon @ POST /orders
 
 === an invalid escape
 POST /orders
@@ -323,14 +323,14 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-16; charset*=utf-8''utf-8
 
 qty=2
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
 
 === a charset parameter twice
 POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-8; Charset=utf-8
 
 qty=2
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /orders
 
 === a 415 before a fault of the reading
 POST /orders

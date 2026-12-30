@@ -102,7 +102,7 @@ POST /notes
 Content-Type: text/plain; charset=utf-8; charset*=utf-8''utf-7
 
 a short note
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /notes
 
 === invalid UTF-8 with charset=utf-8
 POST /notes

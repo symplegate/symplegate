@@ -97,7 +97,7 @@ Content-Disposition: form-data; name="qty"
 
 2
 --b--
---- media_type_unsupported 415 - @ POST /uploads
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /uploads
 
 === a boundary of 71 characters
 POST /uploads
@@ -135,6 +135,39 @@ Content-Disposition: form-data; name="qty"
 === an encoded boundary
 POST /uploads
 Content-Type: multipart/form-data; boundary*=utf-8''b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+2
+--b--
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /uploads
+
+=== a backslash in a quoted boundary
+POST /uploads
+Content-Type: multipart/form-data; boundary="b\c"
+
+--bc
+Content-Disposition: form-data; name="qty"
+
+2
+--bc--
+--- media_type_unsupported 415 header Content-Type: quotedPair @ POST /uploads
+
+=== a boundary that PHP finds in another parameter
+POST /uploads
+Content-Type: multipart/form-data; xboundary=evil; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+2
+--b--
+--- media_type_unsupported 415 header Content-Type: phpBoundary @ POST /uploads
+
+=== a boundary that is neither a token nor a quoted string has no detail
+POST /uploads
+Content-Type: multipart/form-data; boundary=b c
 
 --b
 Content-Disposition: form-data; name="qty"
@@ -254,7 +287,7 @@ Content-Disposition: form-data; name="qty"; name="role"
 
 2
 --b--
---- request_invalid 400 body: syntax @ POST /open
+--- request_invalid 400 body: repeatedParameter @ POST /open
 
 === a parameter name twice, in another case
 POST /uploads
@@ -265,7 +298,7 @@ Content-Disposition: form-data; name="qty"; NAME="qty"
 
 2
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: repeatedParameter @ POST /uploads
 
 === an encoded name
 POST /uploads
@@ -276,7 +309,7 @@ Content-Disposition: form-data; name*=utf-8''qty
 
 2
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: encodedParameter @ POST /uploads
 
 === an encoded filename
 POST /uploads
@@ -291,7 +324,7 @@ Content-Disposition: form-data; name="file"; filename*=utf-8''a.bin
 
 x
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: encodedParameter @ POST /uploads
 
 === a backslash in a quoted parameter
 POST /uploads
@@ -302,7 +335,93 @@ Content-Disposition: form-data; name="q\ty"
 
 2
 --b--
+--- request_invalid 400 body: quotedPair @ POST /uploads
+
+=== an unterminated quoted parameter is syntax
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty
+
+2
+--b--
 --- request_invalid 400 body: syntax @ POST /uploads
+
+=== a name of an encoded word
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="=?utf-8?B?cXR5?="
+
+2
+--b--
+--- request_invalid 400 body: encodedWord @ POST /uploads
+
+=== an empty filename of a part with content
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+2
+--b
+Content-Disposition: form-data; name="file"; filename=""
+
+x
+--b--
+--- request_invalid 400 body: emptyFilename @ POST /uploads
+
+=== a token with an apostrophe
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name='qty'
+
+2
+--b--
+--- request_invalid 400 body: apostrophe @ POST /uploads
+
+=== a name with a space at its end
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty "
+
+2
+--b--
+--- request_invalid 400 body: nameWhiteSpace @ POST /uploads
+
+=== a name with a tab is syntax
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="q${hex:09}ty"
+
+2
+--b--
+--- request_invalid 400 body: syntax @ POST /uploads
+
+=== an encoded parameter in the Content-Type of a part
+POST /uploads
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+2
+--b
+Content-Disposition: form-data; name="note"
+Content-Type: text/plain; charset*=utf-8''utf-8
+
+abc
+--b--
+--- request_invalid 400 body: encodedParameter @ POST /uploads
 
 === kin: Content-Transfer-Encoding quoted-printable; Go decodes =32 to 2
 POST /uploads
@@ -314,7 +433,7 @@ Content-Transfer-Encoding: quoted-printable
 
 =32
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: transferEncoding @ POST /uploads
 
 === Content-Transfer-Encoding 8bit
 POST /uploads
@@ -1079,7 +1198,7 @@ Content-Type: multipart/mixed; boundary=c
 
 ${150*--c${CRLF}Content-Disposition: file; filename="%d.txt"${CRLF}${CRLF}x${CRLF}}--c--
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: mixedPart @ POST /uploads
 
 === a nested multipart/mixed is refused before the rules of its name
 POST /uploads
@@ -1099,7 +1218,7 @@ Content-Disposition: file; filename="1.txt"
 x
 --c--
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: mixedPart @ POST /uploads
 
 # The charset of the body, and _charset_.
 
@@ -1211,7 +1330,7 @@ Content-Transfer-Encoding: base64
 
 x
 --b--
---- request_invalid 400 body: syntax @ POST /uploads
+--- request_invalid 400 body: transferEncoding @ POST /uploads
 
 === a field _charset_ outside the list
 POST /uploads
