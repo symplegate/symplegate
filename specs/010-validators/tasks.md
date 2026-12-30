@@ -60,6 +60,10 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [x] Tables in `testdata/oas/` and `internal/wsdl/testdata/` with the marks `[rules.<switch>: allow]` and `[rules.<switch>: reject]` and the rows of plan, Testing, Switches, in both versions (acceptance criterion 25)
 - [x] The golden case of the merge in `testdata/validate/` and the case in `testdata/explain/` (acceptance criterion 26)
 - [x] `TestConfigure`, the log test and the marker test of both commands with `rules`; the work and memory tests of `rules.repeated`
+- [x] OpenAPI: a rule of its own for each rule of the table Without a switch: `dotSegment`, `encodedSlash` and `pathSemicolon` on the `404`; `semicolon` in the query and in a form; `encodedParameter`, `quotedPair` and `repeatedParameter` on the `415` of `Content-Type` and in the headers of a part, and `phpBoundary` on the `415`; `encodedWord`, `emptyFilename`, `mixedPart`, `nameWhiteSpace`, `apostrophe` and `transferEncoding` in the headers of a part; rows in `testdata/oas/` that pin each detail in both versions, and `TestLogRules` with a `404` and a `415` of them, and `TestQueryRule` (acceptance criterion 27)
+- [x] WSDL: a rule of its own for each of its rules of the table: `restType`, `repeatedParameter`, `unknownParameter`, `actionInValue`, `boundaryCase`, `boundaryInValue`, `charsetCase`, `charsetInValue`, `repeatedAction` and `afterBody`, and `wsdlBody` and `singleWsdl` on the `405`; rows in `internal/wsdl/testdata/` in both versions, `TestTablesCoverTheFixedRules`, and `TestLogRules` with a `405` and a `415` of them (acceptance criterion 27)
+- [x] OpenAPI: the debug steps of the media type and the base path through `Request.Step`, and `TestSteps` and `TestCheckSteps` (Logs and metrics)
+- [x] WSDL: the debug steps of the media type and the elements from Cost, and `TestSteps` and `TestCostSteps` (Logs and metrics)
 
 ## Pipeline and catalog
 
@@ -80,3 +84,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 ## Documentation
 
 - [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
+
+## Later, when a client needs it
+
+- [ ] A switch for a rule of the table Without a switch, named like its detail, as a minor version of the definition (spec 014, Versions of a definition)
