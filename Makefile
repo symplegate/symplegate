@@ -22,8 +22,11 @@ build: go-version
 	go build -o bin/gwr ./cmd/gwr
 	go build -o bin/gwr-agent ./cmd/gwr-agent
 
+# The tests of internal/oas took 191 s under make check on an Apple M4
+# (2026-12-30). A runner with two CPUs could reach the default limit of 10
+# minutes per package.
 test: go-version
-	go test ./...
+	go test -timeout 20m ./...
 
 lint: go-version
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "gofmt needed:"; echo "$$unformatted"; exit 1; fi
