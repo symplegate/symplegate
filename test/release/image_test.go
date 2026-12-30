@@ -79,8 +79,8 @@ func unpack(t *testing.T, path string) (map[string]file, digest.Digest) {
 	}
 }
 
-// TestImages publishes the images of the agent and of a validator (criterion
-// 8), and runs them.
+// TestImages publishes the images of the agent and of both validators
+// (criterion 8), and runs them.
 func TestImages(t *testing.T) {
 	oras := os.Getenv("ORAS")
 	r, reg := clone(t), newRegistry(t)
@@ -104,6 +104,21 @@ func TestImages(t *testing.T) {
 				"-v", test+":/agent.test:ro", "--entrypoint", "/agent.test", image, "-test.run=^TestRoots$", "-test.v")
 			if !strings.Contains(out, "--- PASS: TestRoots") {
 				t.Errorf("TestRoots did not run in the image: %s", out)
+			}
+		}},
+		{"validators/gwr-oas-validation/v1.0.0", "gwr-oas-validation", "validators/gwr-oas-validation", "1.0.0", "github.com/getkin/kin-openapi", func(t *testing.T, image string) {
+			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777",
+				"-e", "GWR_PROC_SERVICE=oas", "-e", "GWR_PROC_LISTEN=127.0.0.1:9000", "-e", "GWR_PROC_MEMORY_LIMIT=268435456", image)
+			t.Cleanup(func() { r.run("docker", "rm", "-f", id) })
+			var out string
+			for range 50 {
+				if out = r.run("docker", "logs", id); strings.Contains(out, "the service started") {
+					break
+				}
+				time.Sleep(200 * time.Millisecond)
+			}
+			if !strings.Contains(out, `"version":"1.0.0"`) {
+				t.Errorf("the validator logs %s", out)
 			}
 		}},
 		{"validators/gwr-wsdl-validation/v1.0.0", "gwr-wsdl-validation", "validators/gwr-wsdl-validation", "1.0.0", "internal/wsdl/envelope11.xsd", func(t *testing.T, image string) {
