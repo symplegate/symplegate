@@ -174,6 +174,7 @@ A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/gwr-client-con
 
 - **The agent of a candidate runs.** A `Gateway` may name `gwr-agent:0.1.0-rc.1` (spec 011), and this agent applies the bundles of its `gwr` (spec 004, Upgrades and versions). So a candidate can be tried on a gateway before the release.
 - **A candidate does not freeze the catalog.** Rule 7 of spec 014 counts from the newest tag of the form `v1.2.3`, and `scripts/catalog-unchanged.sh` skips every other tag (its source). A definition may still change after a candidate.
+- **The service name of a validator candidate leaves out the pre-release part** (decided, Andreas, 2026-12-30). The tag `validators/gwr-oas-validation/v1.0.0-rc.1` gives the image `gwr-oas-validation:1.0.0-rc.1`, and its service is `gwr-oas-validation-1-0-0` (spec 010, Releases). A gateway therefore runs one candidate of a version at a time: `1.0.0-rc.2` replaces `1.0.0-rc.1` under the same name, and `1.0.0` replaces the last candidate.
 - **Everything before `v0.1.0` is a candidate.** The names are open: the owner, the project, and perhaps the command `gwr`, whose letters begin the name of every standard policy (spec 013, F-09). They stand in every `image` of the catalog, in every `Gateway` and in what platforms import. `v0.1.0` fixes them. Until they are decided, `gwr`, the modules and the validators get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
 - **The first release** then publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `v0.1.0`.
 - **If only the owner changes,** an artifact is copied to the new prefix and keeps its digest (see Wasm modules; for images assessed, as in spec 014).
@@ -230,4 +231,3 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 
 1. **An image of `gwr` for pipelines.** The concept lists one. A GitLab job needs a shell in its image, so this image would need a base system that must be kept up to date. Proposal: none in the MVP; a pipeline downloads the archive and compares its checksum.
 2. **Windows.** `gwr` compiles for it (tested), but no test runs there, and some tests are for Unix only. Proposal: no archive for Windows until someone needs one.
-3. **The service name of a validator candidate.** The name holds the version of the image (spec 010, Releases). Proposal: without the pre-release part, so `gwr-oas-validation-1-0-0` for `1.0.0-rc.1`; a gateway then runs one candidate at a time.
