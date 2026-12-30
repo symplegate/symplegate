@@ -33,7 +33,7 @@ In scope:
 - The check of the name and what a new name changes.
 - Where the project lives: owner, module path, image names, domain.
 - What becomes public with the repository, and what was found in it.
-- The rules for contributions and for security reports. Their texts are drafts in [drafts/](drafts/).
+- The rules for contributions and for security reports. Their texts are in the root of the repository.
 - The settings of the repository and the order of the steps.
 
 Out of scope:
@@ -84,6 +84,7 @@ Proposal.
 - `LICENSE`: the unchanged text of the Apache License 2.0.
 - `NOTICE`: the name of the project and the line `Copyright 2026 The Gatewright Authors`. Git records who the authors are. Whoever redistributes Gatewright must pass the file on (documented, section 4).
 - No header in each file. The license does not require one (assessed), and almost 12,000 test files would each need it. A release archive and every image contain `LICENSE` and `NOTICE`.
+- `CODE_OF_CONDUCT.md` is not ours: its text is under CC BY-SA 4.0, as its last section says (see Code of conduct).
 - `README.md` names the license and says that Envoy is a trademark of The Linux Foundation. Its guidelines ask third parties not to make a mark part of a product name, to prefer forms such as "for Envoy", and to acknowledge the owner (documented, [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage)). "Built on Envoy" in running text describes a fact and stays (assessed). The Envoy logo is not used.
 - The catalog files that `gwr catalog import` copies into a configuration repository stay under the license. An organization may use and change them freely.
 
@@ -111,13 +112,15 @@ Planned by other specs, read from the latest release of each module:
 Copies in the tree:
 
 - `third_party/jsonschema/`: Apache 2.0, with its `LICENSE`; `third_party/README.md` and a comment at each changed place state the change, as section 4 requires.
+- `third_party/regexp/`: BSD 3-clause, the matching part of Go's `regexp`, with Go's `LICENSE`; `third_party/README.md` and a comment at each changed place state the changes.
 - `.claude/skills/`: MIT, with `LICENSE.mattpocock-skills`.
 - FlexSearch and Mermaid come into `site/assets/js/vendor/` with spec 012. Each needs its license file next to it.
 
 Rules:
 
 - **Allowed licenses** for dependencies: Apache 2.0, BSD 2-clause and 3-clause, MIT, ISC and MPL 2.0. Anything else needs a decision. The Vault API module is under MPL 2.0, which permits linking unchanged files into a program under another license (assessed).
-- **CI checks the list (F-03).** A job reads the license of every module that a binary links and fails on one that is not allowed.
+- **`make check` checks the list (F-03),** so CI needs no job of its own for it. It reads the license files of every module that a released binary or Wasm module links, for each system of a release. `third_party/licenses.txt` holds a hash for each license text that a person has read, with the name of the license. A text that is not in the file fails, and so does a name that is not on the list above. The hash leaves out the lines that name the owner of the copyright, so most new modules pass without a new line.
+- **`LICENSE.docs`** covers the documents of a module, which no binary holds. The check skips it. One module has such a file, `github.com/opencontainers/go-digest`, under CC BY-SA 4.0.
 - **Releases carry the notices (F-02).** Each binary archive and each image contains a file with the license texts of the linked modules. A Wasm module holds the same texts itself (spec 015, Wasm modules). The BSD and MIT licenses require their text to accompany a binary (documented, their texts).
 - **Copied code** goes into `third_party/` with its license and a note of every change.
 - **Test documents** need a license that permits redistribution. BiPRO documents have none and stay out of the repository (spec 010, plan). The W3C test suite for XSD needs the same check before it is stored.
@@ -219,16 +222,20 @@ Proposal:
 
 - **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view. Andreas cannot say yet which he wants (2026-12-29).
 - **Keep the name of the decider** in the docs. A public project may say who decided.
-- **Scan in CI (F-08).** A job runs gitleaks on every pull request, with the 24 places on an allow list in `.gitleaks.toml`. The list also has the directory `testdata/bundles/`, whose keys are made for the tests: every release adds a bundle there (spec 004).
+- **Scan in CI (F-08).** A step of the job `smoke` runs gitleaks on the commits of every pull request, merges included: a secret can come in while a person resolves a conflict. `.gitleaks.toml` allows the places in the test data, each by its rule and its path. The list also has the directory `testdata/bundles/`, whose keys are made for the tests: every release adds a bundle there (spec 004). A comment `gitleaks:allow` in a file does not count, and a file `.gitleaksignore` fails, so every exception stands in the list.
+- **Scanned again on 2026-12-30** (tested, gitleaks 8.30.1): all 881 commits of all branches, merges included. It reported 28 places, and none of them is a secret. Besides the test data above they are the keys in the bundles of the tests, the key that signs the examples of the site, two example passwords in its pages, names in minified code, and paths in a test of the merge.
 
 ## Contributions
 
-The text is [drafts/CONTRIBUTING.md](drafts/CONTRIBUTING.md). Its rules:
+The text is [CONTRIBUTING.md](../../CONTRIBUTING.md). Its rules:
 
 - **Issue first.** A change other than a small fix starts as an issue, so nobody builds what does not fit.
 - **Spec before code.** A change in behaviour changes `spec.md` in the same pull request. This is the rule the project follows itself.
 - **One topic per pull request,** with tests, and `make check` green. CI runs the Envoy checks.
-- **Sign-off (F-04).** Decided (Andreas, 2026-12-29): every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Without the line the project has no statement of the author to point to in a dispute. Envoy does the same (documented, its `DCO` file). A CI job checks every commit of a pull request. GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
+- **Sign-off (F-04).** Decided (Andreas, 2026-12-29): every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Without the line the project has no statement of the author to point to in a dispute. Envoy does the same (documented, its `DCO` file). GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
+- **The check of the sign-off.** A step of the job `smoke` reads every commit of a pull request, also if only documents change. It wants a line with the address of the author or of the committer. The committer counts because a person may sign off what a program has written: commits from cloud sessions of Claude Code name Claude as author and committer, and a person who signs them off with `git rebase --signoff` becomes their committer. Merges need no line. Dependabot signs with another address than its commits carry, and the check knows both.
+- **From when it holds.** The check starts with the merge that brings it to `main`. A pull request that was open before needs no sign-off, and neither does a commit that was written before. So the history stays as it is, and no open pull request is blocked. Both exceptions go once the older pull requests are merged or closed, and at the latest before the repository becomes public.
+- **Only a person signs off.** A tool leaves the line out unless the person it works for has told it to add it. The maintainer has told the sessions of Claude Code on their machine to add it to every commit (decided, Andreas, 2026-12-30). `CLAUDE.md` holds that order, and it covers nobody else.
 - **No contributor license agreement.** It would only be needed to change the license later without asking every contributor. It keeps contributors away, and Apache 2.0 already permits commercial products. Andreas chose the sign-off over it (2026-12-29).
 - **Language models are allowed.** The contributor has read and tested the change, signs it off and names the tool in the pull request.
 - **Dependencies** need a reason and an allowed license.
@@ -241,14 +248,14 @@ Forms (F-07), in `.github/`:
 
 - Bug report: version of `gwr`, of the agent and of Envoy; what was done, expected and seen; a small configuration.
 - Feature request: the problem, who has it, a proposal.
-- `config.yml` switches blank issues off and points to Discussions and to the security policy.
+- `config.yml` switches blank issues off and points to Discussions and to the security policy. Its links must be full addresses, so they name the owner and the repository and change with them.
 - Pull request template: what changes and why, the spec that changed, how it was tested, a box for the sign-off.
 
 Governance (F-10) follows when a second maintainer joins. Until then `CONTRIBUTING.md` says that one person decides.
 
 ## Security reports
 
-The text is [drafts/SECURITY.md](drafts/SECURITY.md). Its rules:
+The text is [SECURITY.md](../../SECURITY.md). Its rules:
 
 - **Channel:** GitHub's private vulnerability reporting. The reporter clicks "Report a vulnerability" on the Security tab; only the maintainers see the report (documented, [GitHub Docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository)). It is available for public repositories and is switched on in the settings. Envoy names the same channel as its preferred one (documented, its `SECURITY.md`). No e-mail address is published at first.
 - **Never in public:** no issue, discussion or pull request for a vulnerability.
@@ -269,7 +276,9 @@ Handling a report, for the maintainer:
 
 ## Code of conduct
 
-Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, the latest version (documented), unchanged, as `CODE_OF_CONDUCT.md`. It needs a way to report a breach. Until the project has a mail address at its domain, this is a private message to the maintainer on GitHub.
+Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, the latest version (documented), as `CODE_OF_CONDUCT.md`. Two notes to the editor in its text are resolved, and nothing else changes: one asks for the way to report a breach, the other says that the steps against a breach are suggestions. They stay as suggested.
+
+**The way to report.** GitHub has no private messages (assessed). Until the project has a mail address at its domain, the file points to the address on the maintainer's GitHub profile and does not print it. GitHub shows that address only to users who are logged in (documented, [GitHub Docs](https://docs.github.com/en/rest/users/users#get-a-user)). Open question 5 asks for a better one.
 
 ## Repository settings
 
@@ -278,6 +287,7 @@ Set by the owner; not code. Proposal:
 - **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
 - **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
 - **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
+- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library, of which `third_party/` holds a changed copy; the XSD library, which must pass the W3C suite first (spec 010); and the theme of the site, which goes with Hugo (spec 012).
 - **GitHub Pages** as in spec 012.
 
 ## Order of the steps
@@ -285,7 +295,7 @@ Set by the owner; not code. Proposal:
 1. Decide the license (done), the sign-off (done), the name, the owner and whether the history stays.
 2. Confirm the rights to the code (done).
 3. If the name changes: register the domain, create the organization, rename in one commit.
-4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the CI jobs for sign-off, licenses and secrets.
+4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
 5. Reach the first runnable version with policies (open decision 8).
 6. Transfer the repository. Set the settings. Repeat the scan for secrets.
 7. Switch the repository to public. Set the ruleset.
@@ -307,9 +317,9 @@ They follow the decisions and are not part of this pull request.
 ## Acceptance criteria
 
 1. `LICENSE` holds the unchanged license text, and `NOTICE` exists. Every release archive and image contains both.
-2. CI fails on a pull request that adds a dependency under a license that is not allowed.
+2. CI fails on a pull request after which a released binary or Wasm module would link a module under a license that is not allowed. The review checks the license of a module that only tests use.
 3. Every release archive and image contains the license texts of the modules its binary links.
-4. CI fails on a pull request with a commit that lacks `Signed-off-by`.
+4. CI fails on a pull request with a commit that lacks `Signed-off-by`. It passes one that was open before the check came to `main`, and a commit that was written before.
 5. CI fails on a pull request that adds a secret that gitleaks knows; the test data on the allow list passes.
 6. `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in the root, and GitHub's community profile lists them.
 7. The Security tab offers "Report a vulnerability".
@@ -322,4 +332,5 @@ They follow the decisions and are not part of this pull request.
 1. **Name.** Keep Gatewright, or choose a new name before the release? If new: which? Andreas is undecided (2026-12-27). `gatewright.org` is his, so the API group is safe if the name stays.
 2. **Owner.** An organization, as proposed, or the user account?
 3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
-4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports?
+4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
+5. **The contact for the code of conduct.** The address on the maintainer's GitHub profile, as now, or an address at the domain of the project?

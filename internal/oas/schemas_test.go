@@ -371,6 +371,9 @@ const timeLimit = 5 * time.Second
 // what any check of the time tests takes, so it never decides a verdict.
 const hangGuard = 60 * time.Second
 
+// lateBar is how long any check may run on after its deadline (lateness).
+const lateBar = bar(100 * time.Millisecond)
+
 // timeRatio is how many times as long as the million items of the same
 // run, the reference (millionItems), a check of TestCheckSchemasTime may
 // take (spec 010, Memory). The speed of the runner cancels out of the
@@ -520,12 +523,18 @@ func lateBy(t *testing.T, ctx context.Context, c *Checker, r Request) (string, s
 	return got, late
 }
 
-// lateness is how long a check may run on after its deadline: 0.1 s, or an
-// eighth of the reference where that is longer, on the wall clock or in
-// CPU time (spec 010, Memory).
+// lateness is how long a check may run on after its deadline: 0.1 s on the
+// Apple M4 (lateBar), or an eighth of the reference where that is longer,
+// on the wall clock or in CPU time (spec 010, Memory).
 func lateness(late, ref span) bool {
-	most := func(d time.Duration) time.Duration { return max(100*time.Millisecond, d/8) }
-	return late.wall <= most(ref.wall) || ref.cpu > 0 && late.cpu <= most(ref.cpu)
+	if late.wall <= ref.wall/8 || ref.cpu > 0 && late.cpu <= ref.cpu/8 {
+		return true
+	}
+	least := late.wall
+	if ref.cpu > 0 {
+		least = min(least, late.cpu)
+	}
+	return lateBar.allows(least)
 }
 
 // The bounds end, well within the time limit, the requests that a document
@@ -941,7 +950,7 @@ components:
 			bodyWorkFloor, bodyWorkMax = floor, most
 			t.Logf("%s, 4 million items behind a not: %s, %v after the time limit", version, got, late)
 			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
-				t.Errorf("%s, 4 million items behind a not: %s, %v after the time limit, want the time limit and at most 0.1 s or an eighth of the reference, %v", version, got, late, ref.last)
+				t.Errorf("%s, 4 million items behind a not: %s, %v after the time limit, want the time limit and at most the %v or an eighth of the reference, %v", version, got, late, lateBar, ref.last)
 			}
 		}
 		// A match that the bound does not stop ends at the time limit too,
@@ -958,7 +967,7 @@ components:
 			bodyWorkFloor, bodyWorkMax = floor, most
 			t.Logf("%s, a match beyond the time limit: %s, %v after it", version, got, late)
 			if !strings.Contains(got, "time limit") || !lateness(late, ref.last) {
-				t.Errorf("%s, a match beyond the time limit: %s, %v after it, want the time limit and at most 0.1 s or an eighth of the reference, %v", version, got, late, ref.last)
+				t.Errorf("%s, a match beyond the time limit: %s, %v after it, want the time limit and at most the %v or an eighth of the reference, %v", version, got, late, lateBar, ref.last)
 			}
 		}
 		// The parameters end in Cost, well before the library would take
@@ -1156,8 +1165,8 @@ paths:
 			var got string
 			took := timed(func() { _, got = outcome(t, c, get(tc.target, tc.headers...)) })
 			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
-			if got != tc.want || !raceEnabled && took.lower() > 200*time.Millisecond {
-				t.Errorf("%s, %s: %s after %v, want %s within 200 ms", version, tc.name, got, took, tc.want)
+			if b := bar(200 * time.Millisecond); got != tc.want || !raceEnabled && took.over(b) {
+				t.Errorf("%s, %s: %s after %v, want %s, %v", version, tc.name, got, took, tc.want, b)
 			}
 		}
 	}
@@ -1201,8 +1210,8 @@ paths:
 		} {
 			got, took := checkTimed(t, c, tc.r)
 			t.Logf("%s, %s: %s in %v", version, tc.name, got, took)
-			if got != "pass" || took.lower() > 500*time.Millisecond {
-				t.Errorf("%s, %s: %s after %v, want pass within 500 ms", version, tc.name, got, took)
+			if b := bar(500 * time.Millisecond); got != "pass" || took.over(b) {
+				t.Errorf("%s, %s: %s after %v, want pass, %v", version, tc.name, got, took, b)
 			}
 		}
 	}
@@ -1317,8 +1326,10 @@ func TestCheckBodyWorkMax(t *testing.T) {
 // take (spec 010, Memory): the bound ends a costly check well before the
 // time limit, so the body is request_too_complex within the hang guard,
 // and the check ends before the time limit of 5 s, on the wall clock or in
-// CPU time. Before the bound had a maximum, the anyOf ended at the time
-// limit after 5.0 to 5.1 s, and passed after 8.6 to 16 s without one.
+// CPU time. The time limit is what the check must beat on the machine that
+// runs it, so it does not count the speed of the machine (bar). Before the
+// bound had a maximum, the anyOf ended at the time limit after 5.0 to
+// 5.1 s, and passed after 8.6 to 16 s without one.
 func TestCheckSameVerdictInTime(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
@@ -1349,7 +1360,7 @@ paths:
 			got, took := checkTimed(t, c.c, post("/b", c.body))
 			t.Logf("%s, %s: %s in %v", version, c.name, got, took)
 			if got != "request_too_complex body: schemas" || took.lower() >= timeLimit {
-				t.Errorf("%s, %s: %s after %v, want request_too_complex body: schemas within %v", version, c.name, got, took, timeLimit)
+				t.Errorf("%s, %s: %s after %v, want request_too_complex body: schemas within the time limit of %v on any machine", version, c.name, got, took, timeLimit)
 			}
 		}
 	}

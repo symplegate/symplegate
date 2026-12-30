@@ -140,8 +140,10 @@ func TestLoadTime(t *testing.T) {
 			if len(data) < 1<<20 {
 				t.Errorf("the document has only %d KB", len(data)>>10)
 			}
+			// Criterion 16 states its 2 s for a CI runner, so the bar does not
+			// count the speed of the machine (bar).
 			if took.lower() > 2*time.Second {
-				t.Errorf("%s %s: the load took %v", version, shape, took)
+				t.Errorf("%s %s: the load took %v, bar 2s on any machine (criterion 16)", version, shape, took)
 			}
 		}
 	}

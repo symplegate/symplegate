@@ -1,0 +1,14 @@
+# The license texts of linked modules that a person has read (spec 013, Third-party
+# code): the hash of the text, its license and one module that has it. make licenses
+# names the line that is missing for a new text. Two texts of one license differ in the
+# title, in the name of an owner or in the part that explains how to apply it.
+0649bc87ac07c40d996369e9e058b11734e3eedb25ae8be9e6293f1efb340353 Apache-2.0 cel.dev/expr/LICENSE
+037c3ea46e3f4deec831c69f22e4d6feb15ebaa6008be920c3c6b03c58ab8c63 Apache-2.0 github.com/envoyproxy/go-control-plane/envoy/LICENSE
+1f414e87382fd65904f09599f8411ac3b8561127230e11dbca73fadf7fb3c460 Apache-2.0 github.com/opencontainers/go-digest/LICENSE
+287eef0b6f35f8f1230b1c355c9f4137c31ae1ea9e201df42b316590e03816ff Apache-2.0 github.com/opencontainers/image-spec/LICENSE
+09ae9bf1886f530f7338889ef805f37b288ec6adedd1e1e32058921acf05a782 Apache-2.0 github.com/spf13/cobra/LICENSE.txt
+d9257b6bcd2f9506ac795965214b99ec2f9bc95b94657043037027e5c6b2dda4 BSD-3-Clause github.com/munnerz/goautoneg/LICENSE
+8ab6e442375769f45c2c6c374b82e352b44cf4cdc2dd19f3a65dca7383396f36 BSD-3-Clause golang.org/x/mod/LICENSE
+62026297ff963401183d38bdf53c2af078617e9d6178d8ebc339658404883295 BSD-3-Clause google.golang.org/protobuf/LICENSE
+fe2a9817987f862eaced948f0468c7f51d2fedfc48c5c505b246a49a3870e9a5 MIT github.com/beorn7/perks/LICENSE
+7c9b48b52decb9837c70f608678129e1ac79e056829c8d1e82e8cdd8aed562f8 MIT github.com/jacoelho/xsd/LICENSE

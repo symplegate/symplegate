@@ -479,8 +479,9 @@ components:
 		fmt.Fprintf(&sb, "    X%d: { type: object, required: [%s] }\n", k, strings.Join(names, ", "))
 		var findings []Finding
 		var err error
-		if took := timed(func() { _, findings, err = newBodies(loadDoc(t, []byte(sb.String())), 0) }); took.lower() > time.Second {
-			t.Errorf("%s: newBodies took %v", version, took)
+		took := timed(func() { _, findings, err = newBodies(loadDoc(t, []byte(sb.String())), 0) })
+		if b := bar(time.Second); took.over(b) {
+			t.Errorf("%s: newBodies took %v, %v", version, took, b)
 		}
 		if err != nil || len(findings) != 1 || findings[0].Code != CodeDocumentUnsupported || !strings.Contains(findings[0].Message, "readOnly") {
 			t.Errorf("%s: %v, %+v", version, err, findings)

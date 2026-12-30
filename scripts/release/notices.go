@@ -24,8 +24,13 @@ type listed struct {
 	GoFiles, SFiles, HFiles, EmbedFiles []string
 }
 
+const own = "github.com/andreaseri/gatewright"
+
 var (
-	licenseFile = regexp.MustCompile(`^(LICEN[CS]E|COPYING|NOTICE|PATENTS)`)
+	// termsFile finds a file with the terms of a license, which can also be called
+	// GO-LICENSE or License.txt.
+	termsFile  = regexp.MustCompile(`^(LICEN[CS]E|COPYING)|(?i)^(.*[-_.])?(licen[cs]e|copying)([-_.]|$)`)
+	noticeFile = regexp.MustCompile(`^(NOTICE|PATENTS)`)
 	// granted finds a license in a comment, whose words can stand on several lines.
 	granted = regexp.MustCompile(`Permission is hereby granted|Permission to use, copy|Redistribution and use in source`)
 	// root is the first line of a schema after its comments.
@@ -33,8 +38,7 @@ var (
 )
 
 // notices writes the licenses and notices of the code of others in one binary
-// (spec 013, F-02). The package is written as for scripts/build.sh, and GOOS and
-// GOARCH name another system. A license stands in one of four places:
+// (spec 013, F-02). A license stands in one of four places:
 //
 //   - a file of Go, or of a module that the binary links
 //   - a comment in a source file that the binary links
@@ -45,26 +49,16 @@ var (
 // embeds files and has no third_party/notices/<package>.txt, because a file such
 // as a list of certificates can have another license than the code around it.
 func notices(w io.Writer, pkg string) error {
-	dir, env := ".", []string{"CGO_ENABLED=0"}
-	if rest, ok := strings.CutPrefix(pkg, "./wasm/"); ok {
-		dir, pkg, env = "wasm", "./"+rest, append(env, "GOOS=wasip1", "GOARCH=wasm")
-	}
-	golang := func(args ...string) ([]byte, error) {
-		c := exec.Command("go", args...)
-		c.Dir, c.Env, c.Stderr = dir, append(os.Environ(), env...), os.Stderr
-		return c.Output()
-	}
-	about, err := golang("env", "GOROOT", "GOVERSION")
+	about, err := golang(pkg, "env", "GOROOT", "GOVERSION")
 	if err != nil {
 		return err
 	}
 	goroot, version, _ := strings.Cut(strings.TrimSpace(string(about)), "\n")
-	data, err := golang("list", "-deps", "-json=ImportPath,Dir,Standard,Module,GoFiles,SFiles,HFiles,EmbedFiles", pkg)
+	packages, err := linked(pkg)
 	if err != nil {
 		return err
 	}
 
-	const own = "github.com/andreaseri/gatewright"
 	// texts holds what stands in files, by its heading, and comments the headings of
 	// the files that hold a license in a comment, by the comment.
 	texts, comments := map[string]string{}, map[string][]string{}
@@ -79,17 +73,10 @@ func notices(w io.Writer, pkg string) error {
 			return err
 		}
 	}
-	for d := json.NewDecoder(bytes.NewReader(data)); ; {
-		var p listed
-		if err := d.Decode(&p); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			return err
-		}
-		of, top, ours := golangName, goroot, false
+	for _, p := range packages {
+		of, top := golangName, goroot
 		if !p.Standard {
 			of, top = p.Module.Path+" "+p.Module.Version, p.Module.Dir
-			ours = p.Module.Path == own || strings.HasPrefix(p.Module.Path, own+"/")
 		}
 		for _, name := range slices.Concat(p.GoFiles, p.SFiles, p.HFiles) {
 			path := filepath.Join(p.Dir, name)
@@ -108,7 +95,7 @@ func notices(w io.Writer, pkg string) error {
 		switch {
 		case p.Standard:
 			continue
-		case ours:
+		case p.ours():
 			for _, name := range p.EmbedFiles {
 				data, err := os.ReadFile(filepath.Join(p.Dir, name))
 				if err != nil {
@@ -120,34 +107,16 @@ func notices(w io.Writer, pkg string) error {
 			}
 			continue
 		}
-		// A directory below the root of the module can hold a license of its own.
-		for at := p.Dir; ; at = filepath.Dir(at) {
-			entries, err := os.ReadDir(at)
-			if err != nil {
+		files, err := p.licenseFiles()
+		if err != nil {
+			return err
+		}
+		for _, name := range files {
+			if err := add(of+", "+name, filepath.Join(top, name)); err != nil {
 				return err
 			}
-			found := false
-			for _, e := range entries {
-				if e.IsDir() || !licenseFile.MatchString(e.Name()) {
-					continue
-				}
-				within, err := filepath.Rel(top, filepath.Join(at, e.Name()))
-				if err != nil {
-					return err
-				}
-				if err := add(of+", "+filepath.ToSlash(within), filepath.Join(at, e.Name())); err != nil {
-					return err
-				}
-				found = true
-			}
-			if at == top {
-				if !found {
-					return fmt.Errorf("%s has no license file", of)
-				}
-				break
-			}
 		}
-		err := add(of+", "+p.ImportPath, filepath.Join("third_party/notices", filepath.FromSlash(p.ImportPath)+".txt"))
+		err = add(of+", "+p.ImportPath, filepath.Join("third_party/notices", filepath.FromSlash(p.ImportPath)+".txt"))
 		if errors.Is(err, fs.ErrNotExist) {
 			delete(texts, of+", "+p.ImportPath)
 			if len(p.EmbedFiles) > 0 {
@@ -171,6 +140,82 @@ func notices(w io.Writer, pkg string) error {
 	}
 	_, err = io.WriteString(w, b.String())
 	return err
+}
+
+// golang runs go in the module of a package. The package is written as for
+// scripts/build.sh, and GOOS and GOARCH name another system.
+func golang(pkg string, args ...string) ([]byte, error) {
+	c := exec.Command("go", args...)
+	c.Env, c.Stderr = append(os.Environ(), "CGO_ENABLED=0"), os.Stderr
+	if strings.HasPrefix(pkg, "./wasm/") {
+		c.Dir, c.Env = "wasm", append(c.Env, "GOOS=wasip1", "GOARCH=wasm")
+	}
+	return c.Output()
+}
+
+// linked returns the packages that a binary links.
+func linked(pkg string) ([]listed, error) {
+	within := pkg
+	if rest, ok := strings.CutPrefix(pkg, "./wasm/"); ok {
+		within = "./" + rest
+	}
+	data, err := golang(pkg, "list", "-deps", "-json=ImportPath,Dir,Standard,Module,GoFiles,SFiles,HFiles,EmbedFiles", within)
+	if err != nil {
+		return nil, err
+	}
+	var out []listed
+	for d := json.NewDecoder(bytes.NewReader(data)); ; {
+		var p listed
+		if err := d.Decode(&p); errors.Is(err, io.EOF) {
+			return out, nil
+		} else if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+}
+
+// ours says whether a package belongs to a module of this repository.
+func (p listed) ours() bool {
+	return !p.Standard && (p.Module.Path == own || strings.HasPrefix(p.Module.Path, own+"/"))
+}
+
+// hasTerms says whether a file of this name holds the terms of a license for code.
+// LICENSE.docs is about documents, which no binary links.
+func hasTerms(name string) bool {
+	return termsFile.MatchString(name) && !strings.HasSuffix(name, ".docs")
+}
+
+// licenseFiles returns the licenses and notices of a package of a module, with their
+// paths in the module: those of its directory and of every directory above it, because
+// one below the root of the module can hold a license of its own. A module of others
+// without a license in its root is an error.
+func (p listed) licenseFiles() ([]string, error) {
+	var out []string
+	for at := p.Dir; ; at = filepath.Dir(at) {
+		licensed := false
+		entries, err := os.ReadDir(at)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if e.IsDir() || strings.HasSuffix(e.Name(), ".go") || !termsFile.MatchString(e.Name()) && !noticeFile.MatchString(e.Name()) {
+				continue
+			}
+			licensed = licensed || hasTerms(e.Name())
+			within, err := filepath.Rel(p.Module.Dir, filepath.Join(at, e.Name()))
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, filepath.ToSlash(within))
+		}
+		if at == p.Module.Dir {
+			if !licensed && !p.ours() {
+				return nil, fmt.Errorf("%s %s has no license file", p.Module.Path, p.Module.Version)
+			}
+			return out, nil
+		}
+	}
 }
 
 // licenses returns the comments of a source file that hold a license, without the

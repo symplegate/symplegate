@@ -464,8 +464,8 @@ func TestManyOperations(t *testing.T) {
 		t.Errorf("%d operations on getShipment, want 100,000", n)
 	}
 	t.Logf("%v", took)
-	if !raceEnabled && took.lower() > time.Second {
-		t.Errorf("took %v", took)
+	if b := bar(time.Second); !raceEnabled && took.over(b) {
+		t.Errorf("took %v, %v", took, b)
 	}
 }
 

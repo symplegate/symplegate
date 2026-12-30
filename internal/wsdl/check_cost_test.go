@@ -202,7 +202,8 @@ func TestValueWork(t *testing.T) {
 // and the time limit leave room. The pace grows with the limit, though:
 // with the library's default the check took 1.0 to 1.05 s alone and 1.1 to
 // 1.9 s under load, within ten times its pace. So the check must also end
-// within half a second of the time limit. A ceiling of 1 s let that run pass
+// within half a second of the time limit on the Apple M4 (bar); the time
+// limit is a wait and counts as it is. A ceiling of 1 s let that run pass
 // on an idle machine. With the limits, pace and check stayed between 65 and
 // 180 ms under load (tested, 2026-12-28).
 func TestDeadline(t *testing.T) {
@@ -227,8 +228,8 @@ func TestDeadline(t *testing.T) {
 	default:
 		t.Errorf("%+v %v", v, err)
 	}
-	if took.lower() > timeLimit+10*pace.lower() || took.lower() > timeLimit+500*time.Millisecond {
-		t.Errorf("took %v, at a pace of %v per tripped limit", took, pace)
+	if b := bar(500 * time.Millisecond); took.lower() > timeLimit+10*pace.lower() || !b.allows(took.lower()-timeLimit) {
+		t.Errorf("took %v, at a pace of %v per tripped limit; want the time limit of %v and at most ten times the pace or the %v", took, pace, timeLimit, b)
 	}
 	t.Logf("%+v %v in %v, pace %v", v, err, took, pace)
 }
@@ -246,8 +247,8 @@ func TestDeepRefusedFast(t *testing.T) {
 	if err != nil || v == nil || *v != *tooComplexAt("", "depth") {
 		t.Errorf("%+v %v", v, err)
 	}
-	if !raceEnabled && took.lower() > 50*time.Millisecond {
-		t.Errorf("took %v", took)
+	if b := bar(50 * time.Millisecond); !raceEnabled && took.over(b) {
+		t.Errorf("took %v, %v", took, b)
 	}
 	t.Logf("%v", took)
 }
@@ -354,11 +355,11 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 // with a time limit of 50 ms ended only after it (tested, 2026-12-29). Both
 // checks would end in a violation if they ran on: the body element carries
 // xsi:schemaLocation, and an empty Body fits many operations. A check may
-// run on for 0.1 s after the deadline on the wall clock or in the CPU time
-// of the test process, which does not count the time the process waits for
-// a CPU: under make check, the wall clock alone once measured 130 ms
-// (tested, 2026-12-30). Where the CPU time reads 0, the wall clock decides
-// alone.
+// run on for 0.1 s on the Apple M4 (bar) after the deadline, on the wall
+// clock or in the CPU time of the test process, which does not count the
+// time the process waits for a CPU: under make check, the wall clock alone
+// once measured 130 ms (tested, 2026-12-30). Where the CPU time reads 0,
+// the wall clock decides alone.
 func TestTargetPiecesEndAtDeadline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("measures time")
@@ -402,8 +403,8 @@ func TestTargetPiecesEndAtDeadline(t *testing.T) {
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("%s: %+v %v", message, v, err)
 		}
-		if late > 100*time.Millisecond && lateCPU > 100*time.Millisecond {
-			t.Errorf("%s: ran on for %v after the deadline, %v in CPU time", message, late, lateCPU)
+		if b := bar(100 * time.Millisecond); !b.allows(min(late, lateCPU)) {
+			t.Errorf("%s: ran on for %v after the deadline, %v in CPU time, %v", message, late, lateCPU, b)
 		}
 		t.Logf("%s: %v after the deadline, %v in CPU time", message, late, lateCPU)
 	}
@@ -424,8 +425,8 @@ func TestTargetOfDotsInLinearTime(t *testing.T) {
 	if got := verdictOf(op, v); err != nil || got != "action_mismatch 400 path: targetAction" {
 		t.Fatalf("%s %v", got, err)
 	}
-	if took.lower() > time.Second {
-		t.Errorf("took %v", took)
+	if b := bar(time.Second); took.over(b) {
+		t.Errorf("took %v, %v", took, b)
 	}
 }
 

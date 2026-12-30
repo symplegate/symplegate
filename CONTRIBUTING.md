@@ -25,7 +25,7 @@ One person, Andreas Eri, maintains the project and decides what goes in.
 2. Install the Go version named in `.tool-versions`. The README shows how.
 3. Make the change. Keep one topic per pull request.
 4. Add a test for new behaviour. A bug fix gets a test that fails without the fix.
-5. Run `make check`. It runs gofmt, go vet, staticcheck and the tests.
+5. Run `make check`. It runs gofmt, go vet, staticcheck, the tests, and checks of the imports and the licenses.
 6. Sign off every commit (see below).
 7. Open the pull request. Say what changes and why, which spec you changed and how you tested.
 
@@ -49,7 +49,9 @@ Signed-off-by: Ada Example <ada@example.com>
 
 `git commit -s` adds it. With the line you certify the [Developer Certificate of Origin 1.1](https://developercertificate.org/): you wrote the change, or you have the right to submit it, under the license of the project. Use a name you are known by and an address that reaches you.
 
-CI checks every commit of a pull request. To add a missing line to the last commit, run `git commit --amend -s`.
+CI checks every commit of a pull request except merges. The address must be that of the commit's author or committer, as `git commit -s` writes it.
+
+To add a missing line to the last commit, run `git commit --amend -s`. To add it to every commit of your branch, run the command that the failed check prints. It drops merges and what you changed in them; `git diff ORIG_HEAD` shows what is missing. Then push with `git push --force-with-lease`.
 
 ## License
 
@@ -57,13 +59,17 @@ Gatewright is under the [Apache License 2.0](LICENSE). Your contribution is unde
 
 ## Code written with a language model
 
-You may use one. You are the author all the same: read the change, test it, and sign it off. Name the tool in the pull request.
+You may use one. You are the author all the same: read the change, test it, and sign it off. The tool must not sign off on its own. Name it in the pull request.
 
 ## Dependencies and copied code
 
-- A new dependency needs a reason in the pull request and one of these licenses: Apache 2.0, BSD, MIT, ISC or MPL 2.0. CI checks it.
+- A new dependency needs a reason in the pull request and one of these licenses: Apache 2.0, BSD, MIT, ISC or MPL 2.0. `make check` fails if a release would link a module with any other. It also fails for a license text that it does not know, and prints the line to add to `third_party/licenses.txt` once you have read the text. The review checks the license of a module that only tests use.
 - Copied code goes into `third_party/` with its license file and a note of every change in `third_party/README.md`.
 - Test documents need a license that allows redistribution.
+
+## Secrets
+
+CI looks for secrets in every commit. If it finds one, replace the secret first, because a pushed commit can be read, and then take it out of the commits. Test data that looks like a secret goes on the list in `.gitleaks.toml`.
 
 ## Review
 

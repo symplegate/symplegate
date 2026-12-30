@@ -1,0 +1,23 @@
+name: Feature request
+description: Something is missing. Open this before you write code.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+      description: What do you want to do, and what stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who has it?
+      description: For example a platform team, a team that owns an API, or the owner of a client.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+      description: How would it look in the configuration or on the command line? Leave this empty if you do not know yet.

@@ -69,8 +69,10 @@ func TestBodiesCompileTime(t *testing.T) {
 		if v := checkBody(t, b, bodyOf(t, doc, "/s7"), `{"id":"x","next":{"id":"y","list":[{"id":"z","kind":"c"}]}}`); verdict(v) != "/next/list/0/kind: enum" {
 			t.Errorf("a body through the circle = %q", verdict(v))
 		}
+		// Criterion 16 states its 2 s for a CI runner, so the bar does not
+		// count the speed of the machine (bar).
 		if took.lower() > 2*time.Second {
-			t.Errorf("%s: compiling took %v, want well below 2 s", version, took)
+			t.Errorf("%s: compiling took %v, bar 2s on any machine (criterion 16)", version, took)
 		}
 	}
 }

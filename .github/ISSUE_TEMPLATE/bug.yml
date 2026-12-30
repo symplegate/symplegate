@@ -1,0 +1,51 @@
+name: Bug report
+description: Something does not work as the documentation says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a security problem here. The [security policy](../security/policy) says how to report one in private.
+  - type: input
+    id: gwr
+    attributes:
+      label: Version of gwr
+      description: What `gwr --version` prints.
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Version of the agent
+      description: The tag of its image, if the bug shows in a running gateway.
+  - type: input
+    id: envoy
+    attributes:
+      label: Version of Envoy
+      description: The tag of its image, if the bug shows in a running gateway.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The commands or the request, step by step.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What happened?
+      description: The output, the response or the log lines. Take out secrets, real hosts and the names of clients.
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: A small configuration that shows the bug
+      description: The smallest set of files is best. Use invented names and `example.com`.
+      render: yaml

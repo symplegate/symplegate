@@ -8,6 +8,8 @@
 //     a custom section, which engines skip.
 //   - release notices <package> prints the licenses of the code of others in a
 //     binary.
+//   - release licenses <package>... fails if a binary links a module under a license
+//     that is not allowed.
 //   - release images prints a line for each module and image that the catalog of
 //     this tree names: the policy, its kind, the image and the digest.
 //   - release notes <image of the agent> <digest> prints the notes of a release of
@@ -69,6 +71,8 @@ func run(args []string) error {
 		return f.Close()
 	case len(args) == 2 && args[0] == "notices":
 		return notices(os.Stdout, args[1])
+	case len(args) > 1 && args[0] == "licenses":
+		return checkLicenses(args[1:])
 	case len(args) == 1 && args[0] == "images":
 		named, err := artifacts(catalog.Definitions)
 		if err != nil {
