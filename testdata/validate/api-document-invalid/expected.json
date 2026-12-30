@@ -11,6 +11,14 @@
     {
       "code": "API_DOCUMENT_INVALID",
       "severity": "error",
+      "file": "groups/rest/specs/empty.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The path \"/orders/{}\" holds a template variable without a name, and the router cannot build its route: name the variable."
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
       "file": "groups/rest/specs/paren.yaml",
       "line": 7,
       "column": 1,
@@ -74,7 +82,7 @@
     }
   ],
   "summary": {
-    "errors": 9,
+    "errors": 10,
     "warnings": 0,
     "files": 7
   }

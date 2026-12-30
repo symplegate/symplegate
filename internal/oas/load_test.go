@@ -493,7 +493,8 @@ func routeSent(t *testing.T, c *Checker, method, target string) (string, error) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return lookupIn(c, method, u, oasload.CanonicalPath(u.EscapedPath()))
+	sent, _, _ := strings.Cut(target, "?")
+	return lookupIn(c, method, u, oasload.CanonicalPath(sent))
 }
 
 func lookupIn(c *Checker, method string, u *url.URL, raw string) (string, error) {
@@ -638,8 +639,6 @@ paths:
   /plain/{id}:
     parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
     get: { responses: { "204": { description: done } } }
-  /a%2fb:
-    get: { responses: { "204": { description: done } } }
   /a/b:
     get: { responses: { "204": { description: done } } }
 `
@@ -663,13 +662,14 @@ paths:
 			t.Errorf("GET %s: %q %v, want %q", target, op, err, want)
 		}
 	}
-	// As sent, an encoded slash stays inside its segment.
+	// As sent, an encoded slash stays inside its segment, so /a%2Fb is no
+	// /a/b.
 	for target, want := range map[string]string{
 		"/plain/a%2Fb":  "GET /plain/{id}",
-		"/a%2Fb":        "GET /a%2fb",
+		"/a%2Fb":        "",
 		"/r%c3%a4ume/7": "GET /räume/{id}",
 	} {
-		if op, err := routeSent(t, c, http.MethodGet, target); err != nil || op != want {
+		if op, err := routeSent(t, c, http.MethodGet, target); want == "" && !errors.Is(err, routers.ErrPathNotFound) || want != "" && (err != nil || op != want) {
 			t.Errorf("GET %s as sent: %q %v, want %q", target, op, err, want)
 		}
 	}

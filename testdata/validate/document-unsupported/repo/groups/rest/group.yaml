@@ -48,6 +48,10 @@ spec:
       host: host-path.rest.example.com
       upstream: https://host-path.internal
       openapi: specs/host-path.yaml  # servers whose paths the router reads as a host or a scheme
+    unreachable:
+      host: unreachable.rest.example.com
+      upstream: https://unreachable.internal
+      openapi: specs/unreachable.yaml  # a path and a server that no request reaches
     read-only:
       host: read-only.rest.example.com
       upstream: https://read-only.internal

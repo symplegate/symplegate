@@ -206,6 +206,11 @@ func (r *reader) serverPaths(servers openapi3.Servers) (openapi3.Servers, []Find
 					"The server %s gives the base path %s, which the router reads as a host or a scheme: remove the empty segment or the ://.", Quote(raw), Quote(p))))
 				continue
 			}
+			if why := unreachable(p); why != "" {
+				findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "url"), fmt.Sprintf(
+					"The server %s gives the base path %s, which holds %s.", Quote(raw), Quote(p), why)))
+				continue
+			}
 			if seen[p] {
 				continue
 			}
@@ -234,7 +239,7 @@ func extraRoutes(doc *openapi3.T) int64 {
 		case len(doc.Servers) > 0:
 			extra = len(doc.Servers) - 1
 		}
-		n += int64(extra) * (bytesPerRoute + bytesPerVariable*int64(len(VariableRE.FindAllStringIndex(p, -1))))
+		n += int64(extra) * (bytesPerRoute + bytesPerVariable*routeVariables(p))
 	}
 	return n
 }
@@ -268,6 +273,27 @@ func braceRun(p string) string {
 func hostOrScheme(p string) bool {
 	q := strings.ReplaceAll(p, "%2F", "/")
 	return strings.HasPrefix(q, "//") || strings.Contains(q, "://")
+}
+
+// unreachable tells what keeps every request from a route or a base path
+// and how to write it instead, "" if nothing does (spec 010,
+// DOCUMENT_UNSUPPORTED). The check looks a request up by its decoded path,
+// in which %2F is a slash, and refuses a segment . or .. there before the
+// lookup (Finding the operation). p is in the form of the routes, which
+// writes an encoded slash as %2F and an encoded dot as a dot. The names of
+// template variables do not count, because the router matches a value
+// there.
+func unreachable(p string) string {
+	text := VariableRE.ReplaceAllString(p, "{}")
+	if strings.Contains(text, "%2F") {
+		return "%2F, and the check looks up the decoded path of a request, so no request reaches it: write the path as the client sends it, decoded"
+	}
+	for s := range strings.SplitSeq(text, "/") {
+		if s == "." || s == ".." {
+			return fmt.Sprintf("the segment %s, and the check refuses such a segment in a request, so no request reaches it: write the path as the client sends it, with its dot segments resolved", Quote(s))
+		}
+	}
+	return ""
 }
 
 var errTooManyPaths = errors.New("too many server paths")
@@ -437,12 +463,22 @@ func (r *reader) routePaths(doc *openapi3.T) (map[string]*openapi3.PathItem, map
 			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(message, Quote(p), Quote(v))))
 			continue
 		}
+		if emptyVariable(p) {
+			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(
+				"The path %s holds a template variable without a name, and the router cannot build its route: name the variable.", Quote(p))))
+			continue
+		}
 		if v := repeatedVariable(p); v != "" {
 			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(
 				"The path %s names the template variable %s twice, and the router keeps only its last value: give each a name of its own.", Quote(p), Quote(v))))
 			continue
 		}
 		key := routeKey(p)
+		if why := unreachable(key); why != "" {
+			findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(item.Origin, ""), fmt.Sprintf(
+				"The path %s holds %s.", Quote(p), why)))
+			continue
+		}
 		unnamed := VariableRE.ReplaceAllString(key, "{}")
 		if first, taken := same[unnamed]; taken {
 			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(
@@ -513,12 +549,55 @@ func repeatedVariable(p string) string {
 	return ""
 }
 
+// emptyVariable reports whether a path holds a template variable without a
+// name, {}, on whose route the build of gorilla/mux fails (spec 010,
+// API_DOCUMENT_INVALID). kin-openapi refuses it only in a path with
+// operations, whose parameters it checks against the variables.
+func emptyVariable(p string) bool {
+	return strings.Contains(p, "{}")
+}
+
 // foldedRoutes is the estimate of the folded router: a route per path and
 // server, as the router of the document's own servers holds.
 func foldedRoutes(doc *openapi3.T) int64 {
 	var n int64
 	for p := range doc.Paths.Map() {
-		n += bytesPerRoute + bytesPerVariable*int64(len(VariableRE.FindAllStringIndex(p, -1)))
+		n += bytesPerRoute + bytesPerVariable*routeVariables(p)
 	}
 	return n + extraRoutes(doc)
+}
+
+// escapeRoutes estimates the patterns of whole escapes in the first route
+// of each path of the router of the document's own servers. The terms of
+// estimate hold that route, but were fitted to routes without the pattern.
+func escapeRoutes(doc *openapi3.T) int64 {
+	var n int64
+	for p, item := range doc.Paths.Map() {
+		if item != nil {
+			n += bytesPerVariable * escapeVariables(p)
+		}
+	}
+	return n
+}
+
+// routeVariables counts the template variables of a path for the estimate
+// of a route, those of escapeVariables twice.
+func routeVariables(p string) int64 {
+	return int64(len(VariableRE.FindAllStringIndex(p, -1))) + escapeVariables(p)
+}
+
+// escapeVariables counts the template variables of a path that a
+// hexadecimal digit or another variable follows in the form of the routes.
+// The router gives each the pattern of whole escapes, which held about 2 KB
+// more per route (spec 010, Finding the operation; third_party/README.md,
+// kin-openapi).
+func escapeVariables(p string) int64 {
+	key := routeKey(p)
+	var n int64
+	for _, m := range VariableRE.FindAllStringIndex(key, -1) {
+		if m[1] < len(key) && (HexByte(key[m[1]]) || key[m[1]] == '{') {
+			n++
+		}
+	}
+	return n
 }

@@ -188,6 +188,21 @@ func smallDoc(n int) []byte {
 	return []byte(sb.String())
 }
 
+// hexDoc makes a document of n paths whose variable a hexadecimal digit
+// follows, so that the router gives it the pattern of whole escapes (plan
+// 010, Whole escapes).
+func hexDoc(n int) []byte {
+	var sb strings.Builder
+	sb.WriteString("openapi: 3.1.0\ninfo: { title: t, version: \"1\" }\nservers: [ { url: https://api.example.com/v1 } ]\npaths:\n")
+	for i := range n {
+		fmt.Fprintf(&sb, `  /p%d/{id}A:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: ok } } }
+`, i)
+	}
+	return []byte(sb.String())
+}
+
 // baseDoc gives a document of bigDoc a server with n base paths.
 func baseDoc(data []byte, n int) []byte {
 	var enum []string
@@ -232,6 +247,12 @@ func TestLoadMemory(t *testing.T) {
 		doc{"3.0.3 tree 25, 256 base paths", baseDoc(bigDoc("3.0.3", "tree", 25), 256)},
 		doc{"3.1.0 tree 250, 16 base paths", baseDoc(bigDoc("3.1.0", "tree", 250), 16)},
 		doc{"small 500, 64 base paths", baseDoc([]byte(strings.Replace(string(smallDoc(500)), "paths:", "servers: [ { url: https://api.example.com/v1 } ]\npaths:", 1)), 64)},
+		// A variable that a hexadecimal digit follows counts twice in every
+		// route: once only, the estimate was 0.71 of the heap, and with one
+		// base path 0.748, where the first route of each path counted it
+		// once.
+		doc{"hex 250, 2 base paths", baseDoc(hexDoc(250), 2)},
+		doc{"hex 1000", hexDoc(1000)},
 		doc{"small 10", smallDoc(10)},
 		doc{"small 1000", smallDoc(1000)},
 		doc{"minimal", fmt.Appendf(nil, minimal, "3.1.0")},

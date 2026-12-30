@@ -3,6 +3,7 @@ package oas
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -219,6 +220,12 @@ func TestCheckFindOperation(t *testing.T) {
 		{"a value decoded before its length", get("/v1/r%C3%A4ume/%C3%A4%C3%A4%C3%A4%C3%A4%C3%A4"), "pass", "GET /räume/{id}"},
 		{"an encoded slash that leads to another operation", get("/v1/invoices%2Flatest"), "operation_not_found path: encodedSlash", ""},
 		{"an encoded slash that leads to no operation", get("/v1/files/a%2Fb"), CodeNotFound, ""},
+		// The path as sent is the client's, also next to a byte that Go
+		// escapes, which url.URL.EscapedPath would write anew.
+		{"an encoded slash next to a |", get("/v1/invoices%2Flatest|"), "operation_not_found path: encodedSlash", ""},
+		{"an encoded slash next to a byte beyond ASCII", get("/v1/invoices%2Flatest\u00e4"), "operation_not_found path: encodedSlash", ""},
+		{"an encoded ; after .. next to a |", get("/v1/files/..%3Bx|"), "request_invalid path name: pattern", "GET /files/{name}"},
+		{"a ; after .. next to a |", get("/v1/files/..;x|"), "operation_not_found path: dotSegment", ""},
 		// Tomcat and Spring drop the text from a ; to the end of a segment.
 		{"a ; that leads to another operation", get("/v1/invoices/latest;x"), "operation_not_found path: pathSemicolon", ""},
 		{"a session id that leads to another operation", get("/v1/invoices/latest;jsessionid=1"), "operation_not_found path: pathSemicolon", ""},
@@ -464,6 +471,91 @@ paths:
 		} {
 			if _, got := outcome(t, c, get(target)); got != want {
 				t.Errorf("%s, %s: %s, want %s", version, target, got, want)
+			}
+		}
+	}
+}
+
+// A template variable matches whole bytes of the path in the form of the
+// routes and never ends inside an escape (spec 010, Finding the operation;
+// third_party/README.md, the third change of kin-openapi). gorilla/mux gave
+// each variable [^/]+, so with /one/{name}A9 the request /one/%C3%A9 gave
+// name %C3%, a 400 syntax. Next to /two/{a}, the folded router matched the
+// other path, a 404 pathCase; /low/%c2%a9 met it only there, because the
+// folded path is in upper case. The servers of a path and a base path come
+// before the variables in the same template.
+func TestCheckPathEscapes(t *testing.T) {
+	doc := `openapi: %s
+info: { title: t, version: "1" }
+paths:
+  /one/{name}A9:
+    parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /two/{a}:
+    parameters: [ { name: a, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /two/{name}A9:
+    parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /low/{a}:
+    parameters: [ { name: a, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /low/{name}a9:
+    parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /pair/{a}{b}:
+    parameters:
+      - { name: a, in: path, required: true, schema: { type: string } }
+      - { name: b, in: path, required: true, schema: { type: string } }
+    get: { responses: { "204": { description: done } } }
+  /{a}:
+    servers: [ { url: /srv } ]
+    parameters: [ { name: a, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+  /{name}A9:
+    servers: [ { url: /srv } ]
+    parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+    get: { responses: { "204": { description: done } } }
+`
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, base := range []string{"", "/Base"} {
+			prefix, own := "", "/srv" // own is the server of a path
+			if base != "" {
+				prefix, own = base, base
+			}
+			c := checkerOf(t, fmt.Sprintf(doc, version), base)
+			for _, x := range []struct {
+				target, op, want string
+				values           map[string]string
+			}{
+				{prefix + "/one/%C3%A9", "", CodeNotFound, nil},
+				{prefix + "/one/%c3%a9", "", CodeNotFound, nil},
+				{prefix + "/one/%C3%A9%C3%A9", "", CodeNotFound, nil},
+				{prefix + "/one/%C3%A9A9", "GET /one/{name}A9", "pass", map[string]string{"name": "é"}},
+				{prefix + "/one/%C3%A9x%C3%A9A9", "GET /one/{name}A9", "pass", map[string]string{"name": "éxé"}},
+				{prefix + "/one/%c3%a9x%c3%a9A9", "GET /one/{name}A9", "pass", map[string]string{"name": "éxé"}},
+				{prefix + "/two/%C3%A9", "GET /two/{a}", "pass", map[string]string{"a": "é"}},
+				{prefix + "/two/%C3%A9A9", "GET /two/{name}A9", "pass", map[string]string{"name": "é"}},
+				{prefix + "/low/%c2%a9", "GET /low/{a}", "pass", map[string]string{"a": "©"}},
+				{prefix + "/low/%C2%A9a9", "GET /low/{name}a9", "pass", map[string]string{"name": "©"}},
+				{prefix + "/pair/a%20", "GET /pair/{a}{b}", "pass", map[string]string{"a": "a", "b": " "}},
+				{prefix + "/pair/%C3%A9", "GET /pair/{a}{b}", "pass", map[string]string{"a": "\xc3", "b": "\xa9"}},
+				{own + "/%C3%A9", "GET /{a}", "pass", map[string]string{"a": "é"}},
+				{own + "/%C3%A9A9", "GET /{name}A9", "pass", map[string]string{"name": "é"}},
+			} {
+				for _, allow := range []bool{false, true} {
+					cc := c.With(Options{AllowPathCase: allow})
+					if op, got := outcome(t, cc, get(x.target)); op != x.op || got != x.want {
+						t.Errorf("%s %q, pathCase allow %v, GET %s: %q %s, want %q %s", version, base, allow, x.target, op, got, x.op, x.want)
+					}
+				}
+				if x.values == nil {
+					continue
+				}
+				u, sent, _ := target(x.target)
+				if _, values, _, v, err := c.find("GET", u, sent); v != nil || err != nil || !maps.Equal(values, x.values) {
+					t.Errorf("%s %q, GET %s: values %q, %+v, %v; want %q", version, base, x.target, values, v, err, x.values)
+				}
 			}
 		}
 	}

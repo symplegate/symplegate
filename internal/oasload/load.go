@@ -258,7 +258,7 @@ func load(dir fs.FS, name string, origins bool) (*Document, []Finding, error) {
 	if origins {
 		d.size = d.size * originsPercent / 100
 	}
-	d.size += extraRoutes(doc) + foldedRoutes(doc)
+	d.size += extraRoutes(doc) + foldedRoutes(doc) + escapeRoutes(doc)
 	return d, f.sorted(), nil
 }
 
@@ -297,8 +297,11 @@ func (f *findings) sorted() []Finding {
 // the document's own servers: one route per path is in the terms above, and
 // each further base path adds a route per path, of 2.3 KB and 1.7 KB more
 // per variable of the path (measured 2.3 KB for /p1, 3.5 to 4.1 KB for
-// /r1/{id}). The router in another case (foldedRouter, in internal/oas)
-// holds a route per path and server again.
+// /r1/{id}). A variable that a hexadecimal digit or another variable
+// follows counts 1.7 KB more again in every route, the first of each path
+// too, for its pattern of whole escapes (measured 2 KB more per route for
+// /p1/{id}A; routeVariables and escapeRoutes). The router in another case
+// (foldedRouter, in internal/oas) holds a route per path and server again.
 const (
 	bytesPerByte     = 6
 	bytesPerSchema   = 2800

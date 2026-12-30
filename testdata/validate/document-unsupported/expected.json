@@ -251,6 +251,22 @@
     {
       "code": "DOCUMENT_UNSUPPORTED",
       "severity": "error",
+      "file": "groups/rest/specs/unreachable.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The server \"https://api.example.com/v1/%2E%2E/v2\" gives the base path \"/v1/../v2\", which holds the segment \"..\", and the check refuses such a segment in a request, so no request reaches it: write the path as the client sends it, with its dot segments resolved."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/unreachable.yaml",
+      "line": 6,
+      "column": 1,
+      "message": "The path \"/files/a%2Fb\" holds %2F, and the check looks up the decoded path of a request, so no request reaches it: write the path as the client sends it, decoded."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
       "file": "groups/soap/wsdl/attachments.wsdl",
       "line": 17,
       "column": 1,
@@ -458,7 +474,7 @@
     }
   ],
   "summary": {
-    "errors": 57,
+    "errors": 59,
     "warnings": 0,
     "files": 7
   }

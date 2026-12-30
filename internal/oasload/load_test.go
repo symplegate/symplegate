@@ -843,7 +843,6 @@ func TestLoadServerMisread(t *testing.T) {
 		{"https://example.com/a//", "", loads},
 		{"https://example.com//", "", loads},
 		{"https://example.com/a:b/v1", "", loads},
-		{"/a%2Fb", "", loads},
 		{"/a%7Bb%7D", "", loads},
 		{prefix, "{ basePath: { default: v2 } }", loads},
 	} {
@@ -866,6 +865,103 @@ func TestLoadServerMisread(t *testing.T) {
 				t.Errorf("server %q %s (of a path: %v): findings %v, want %v", c.url, c.variables, i == 1, places(findings), want)
 			} else if m := findings[0].Message; !strings.HasSuffix(m, c.want) || strings.Count(m, ". ") > 0 {
 				t.Errorf("server %q %s: message %q", c.url, c.variables, m)
+			}
+		}
+	}
+}
+
+// No request reaches a path or a base path that holds %2F, or a segment .
+// or .., also where a dot is written %2E: the check looks a request up by
+// its decoded path and refuses such a segment there. Such a path is
+// unsupported at its line, such a base path at the server that gives it
+// (spec 010, DOCUMENT_UNSUPPORTED). A dot written %2E in another segment,
+// a segment such as ..;v, which a request reaches with %3B, and the name of
+// a template variable load. So do . and .. written plainly in a server URL,
+// which resolves them.
+func TestLoadUnreachable(t *testing.T) {
+	const (
+		slash = "%2F, and the check looks up the decoded path of a request, so no request reaches it: write the path as the client sends it, decoded."
+		loads = ""
+	)
+	dot := func(s string) string {
+		return "the segment " + Quote(s) + ", and the check refuses such a segment in a request, so no request reaches it: write the path as the client sends it, with its dot segments resolved."
+	}
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, c := range []struct {
+			path, want string // want is the message after "holds ", loads for none
+		}{
+			{"/a%2Fb/{id}", slash},
+			{"/a%2fb", slash},
+			{"/files/{name}%2F{ext}", slash},
+			{"/a/%2E%2E%2Fb", slash},
+			{"/a/./b", dot(".")},
+			{"/a/../b", dot("..")},
+			{"/a/%2E%2E/b", dot("..")},
+			{"/a/%2e/b", dot(".")},
+			{"/a/.%2e/{id}", dot("..")},
+			{"/a/.", dot(".")},
+			{"/..", dot("..")},
+			{"/{id}/..", dot("..")},
+			{"/files/a%2Ejson", loads},
+			{"/a/.%2E.", loads},
+			{"/a/..b/b.", loads},
+			{"/.well-known/x", loads},
+			{"/a/..;v/b", loads},
+			{"/a/.;v/b", loads},
+			{"/a/{x%2Fy}", loads},
+			{"/a%252Fb", loads},
+		} {
+			var params []string
+			for _, m := range VariableRE.FindAllStringSubmatch(c.path, -1) {
+				params = append(params, fmt.Sprintf("{ name: %q, in: path, required: true, schema: { type: string } }", m[1]))
+			}
+			doc := fmt.Sprintf("openapi: %s\ninfo: { title: t, version: \"1.0.0\" }\npaths:\n  %q:\n    get:\n      parameters: [%s]\n      responses: { \"204\": { description: done } }\n", version, c.path, strings.Join(params, ", "))
+			if c.want == loads {
+				mustLoad(t, files("openapi.yaml", doc), "openapi.yaml")
+				continue
+			}
+			findings := loadFindings(t, files("openapi.yaml", doc), "openapi.yaml")
+			if got := places(findings); !slices.Equal(got, []string{"openapi.yaml:4 DOCUMENT_UNSUPPORTED"}) {
+				t.Errorf("%s %s: findings %v", version, c.path, got)
+			} else if m, want := findings[0].Message, "The path "+Quote(c.path)+" holds "+c.want; m != want {
+				t.Errorf("%s %s: message %q, want %q", version, c.path, m, want)
+			}
+		}
+		for _, c := range []struct {
+			url, variables, base, want string // want as above
+		}{
+			{"/a%2Fb", "", "/a%2Fb", slash},
+			{"https://example.com/a%2fb/v1", "", "/a%2Fb/v1", slash},
+			{"/a/%2E%2E/v1", "", "/a/../v1", dot("..")},
+			{"https://example.com/a/%2e/v1", "", "/a/./v1", dot(".")},
+			{"/v1/%2E", "", "/v1/.", dot(".")},
+			{"/{v}", `{ v: { default: v1, enum: [v1, "a%2Fb"] } }`, "/a%2Fb", slash},
+			{"/{v}/x", `{ v: { default: "%2E%2E" } }`, "/../x", dot("..")},
+			{"/a/../v1", "", "", loads},
+			{"https://example.com/a/./v1", "", "", loads},
+			{"../v1", "", "", loads},
+			{"/{v}/x", `{ v: { default: ".." } }`, "", loads},
+			{"/v1%2Ejson", "", "", loads},
+			{"/v1/..;x", "", "", loads},
+			{"/a%252Fb", "", "", loads},
+		} {
+			server := fmt.Sprintf("url: %q", c.url)
+			if c.variables != "" {
+				server += ", variables: " + c.variables
+			}
+			doc := strings.Replace(fmt.Sprintf(minimal, version), "paths:", fmt.Sprintf("servers:\n  - { %s }\npaths:", server), 1)
+			path := strings.Replace(fmt.Sprintf(minimal, version), "    post:", fmt.Sprintf("    servers:\n      - { %s }\n    post:", server), 1)
+			for i, data := range []string{doc, path} {
+				if c.want == loads {
+					mustLoad(t, files("openapi.yaml", data), "openapi.yaml")
+					continue
+				}
+				findings := loadFindings(t, files("openapi.yaml", data), "openapi.yaml")
+				if want := []string{fmt.Sprintf("openapi.yaml:%d DOCUMENT_UNSUPPORTED", 4+2*i)}; !slices.Equal(places(findings), want) {
+					t.Errorf("%s server %q %s (of a path: %v): findings %v, want %v", version, c.url, c.variables, i == 1, places(findings), want)
+				} else if m := findings[0].Message; !strings.Contains(m, " gives the base path "+Quote(c.base)+", which holds "+c.want) {
+					t.Errorf("%s server %q %s: message %q", version, c.url, c.variables, m)
+				}
 			}
 		}
 	}
@@ -979,6 +1075,41 @@ func TestLoadRepeatedVariable(t *testing.T) {
 				t.Errorf("%s %s: message %q", version, c.path, m)
 			}
 		}
+	}
+}
+
+// A template variable without a name makes the document invalid, at the
+// line of its path, also in a path without operations, which kin-openapi
+// accepts: the build of gorilla/mux fails on its route (spec 010,
+// API_DOCUMENT_INVALID). In a path with operations kin-openapi refuses it
+// itself.
+func TestLoadEmptyVariable(t *testing.T) {
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		for _, c := range []struct {
+			path, item string
+		}{
+			{"/{}", "{}"},
+			{"/{}", ""},
+			{"/a/{}x", "{ parameters: [] }"},
+			{"/a{}b", "{ summary: s }"},
+			{"/a/{}/{}", "{}"},
+			{"/a/{x}/{}", "{}"},
+			{"/a/}{}", "{}"},
+		} {
+			doc := fmt.Sprintf("openapi: %s\ninfo: { title: t, version: \"1.0.0\" }\npaths:\n  %q: %s\n", version, c.path, c.item)
+			findings := loadFindings(t, files("openapi.yaml", doc), "openapi.yaml")
+			want := "The path " + Quote(c.path) + " holds a template variable without a name, and the router cannot build its route: name the variable."
+			if got := places(findings); !slices.Equal(got, []string{"openapi.yaml:4 API_DOCUMENT_INVALID"}) {
+				t.Errorf("%s %s: findings %v", version, c.path, got)
+			} else if m := findings[0].Message; m != want {
+				t.Errorf("%s %s: message %q, want %q", version, c.path, m, want)
+			}
+		}
+	}
+	doc := "openapi: 3.1.0\ninfo: { title: t, version: \"1.0.0\" }\npaths:\n  /{}:\n    get: { responses: { \"204\": { description: done } } }\n"
+	findings := loadFindings(t, files("openapi.yaml", doc), "openapi.yaml")
+	if got := places(findings); !slices.Equal(got, []string{"openapi.yaml:4 API_DOCUMENT_INVALID"}) || !strings.HasPrefix(findings[0].Message, "The document is not valid OpenAPI") {
+		t.Errorf("with an operation: findings %v", findings)
 	}
 }
 

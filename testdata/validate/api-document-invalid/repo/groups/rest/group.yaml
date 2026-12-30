@@ -20,6 +20,10 @@ spec:
       host: twice.rest.example.com
       upstream: https://twice.internal
       openapi: specs/twice.yaml  # a path that names a variable twice
+    empty:
+      host: empty.rest.example.com
+      upstream: https://empty.internal
+      openapi: specs/empty.yaml  # a template variable without a name, in a path without operations
     same:
       host: same.rest.example.com
       upstream: https://same.internal

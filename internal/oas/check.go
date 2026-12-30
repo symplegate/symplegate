@@ -230,11 +230,11 @@ type found struct {
 // prepare finds the operation and checks the parameters and the media type.
 func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	var f found
-	u, v := target(r.Path)
+	u, sent, v := target(r.Path)
 	if v != nil {
 		return f, v, nil
 	}
-	route, vars, cut, v, err := c.find(r.Method, u)
+	route, vars, cut, v, err := c.find(r.Method, u, sent)
 	if v != nil || err != nil {
 		return f, v, err
 	}
@@ -309,13 +309,17 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 
 // target parses :path. Only the form that a request sends to a server
 // counts: an absolute path with an optional query (RFC 9112, section
-// 3.2.1).
-func target(path string) (*url.URL, *Violation) {
+// 3.2.1). sent is the path as the client sent it, before the query.
+// url.URL.EscapedPath writes the path anew from the decoded one if it holds
+// a byte that Go escapes, such as | or é, and so drops the %2F and %3B of
+// the client.
+func target(path string) (u *url.URL, sent string, v *Violation) {
 	u, err := url.ParseRequestURI(path)
 	if err != nil || u.Scheme != "" || u.Host != "" || u.Opaque != "" || u.User != nil || !strings.HasPrefix(u.Path, "/") {
-		return nil, &Violation{Code: CodeInvalid, Status: 400, In: InPath, Rule: RuleSyntax}
+		return nil, "", &Violation{Code: CodeInvalid, Status: 400, In: InPath, Rule: RuleSyntax}
 	}
-	return u, nil
+	sent, _, _ = strings.Cut(path, "?")
+	return u, sent, nil
 }
 
 var (
@@ -333,15 +337,16 @@ var (
 // find gives the operation of the decoded path, as the backend reads it
 // (spec 010, Finding the operation). The path as sent must lead to the same
 // operation; it differs from the decoded one only where the client encoded
-// a slash, which a backend may read as either. The path values are decoded.
-// cut holds them as Tomcat and Spring bind them, if that differs.
-func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values, cut map[string]string, v *Violation, err error) {
+// a slash, which a backend may read as either. sent is the path as sent,
+// from target. The path values are decoded. cut holds them as Tomcat and
+// Spring bind them, if that differs.
+func (c *Checker) find(method string, u *url.URL, sent string) (route *routers.Route, values, cut map[string]string, v *Violation, err error) {
 	// The public listener has removed the dot segments that the client
 	// wrote; one that it encoded, as %2e%2e, Tomcat removes after it decodes
 	// the path, while the router reads it as a value. Tomcat also cuts the
 	// path at each ; first, so /api/..;/admin reaches /admin there. Both
 	// count before the lookup, whatever the path leads to.
-	plain, semicolon := cutPath(u.EscapedPath())
+	plain, semicolon := cutPath(sent)
 	if dotSegment(u.Path) || semicolon && dotSegment(plain) {
 		return nil, nil, nil, dotPath, nil
 	}
@@ -355,8 +360,8 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 	case err != nil:
 		return nil, nil, nil, nil, errors.New("oas: the router failed")
 	}
-	if sent := oasload.CanonicalPath(u.EscapedPath()); sent != decoded {
-		other, _, err := lookup(c.router, method, u.Path, sent)
+	if raw := oasload.CanonicalPath(sent); raw != decoded {
+		other, _, err := lookup(c.router, method, u.Path, raw)
 		if err != nil || other.Path != route.Path || other.Operation != route.Operation {
 			return nil, nil, nil, slashPath, nil
 		}

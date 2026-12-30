@@ -83,6 +83,10 @@ paths:
     servers:
       - url: /a--------------------------------------------------b # want DOCUMENT_UNSUPPORTED
       - url: https://example.com//v1 # want DOCUMENT_UNSUPPORTED
+      - url: /a/%2E%2E/v1 # want DOCUMENT_UNSUPPORTED
+    get:
+      responses: { "204": { description: done } }
+  /files/a%2Fb: # want DOCUMENT_UNSUPPORTED
     get:
       responses: { "204": { description: done } }
   /copies:
