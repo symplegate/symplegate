@@ -6,7 +6,7 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked on 2026-12-27 with the tool named. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -19,7 +19,7 @@ Statements are marked. **Tested** means checked on 2026-12-27 with the tool name
 | F-03 | CI fails if a dependency has a license that is not on the allowed list | Third-party code | MVP |
 | F-04 | Rules for contributions in `CONTRIBUTING.md`; every commit is signed off | Contributions | MVP (sign-off decided, Andreas, 2026-12-29) |
 | F-05 | Security reports through a private channel; `SECURITY.md` states the channel, the answer times and the supported versions | Security reports | MVP |
-| F-06 | A code of conduct | Code of conduct | MVP |
+| F-06 | A code of conduct | Code of conduct | MVP (contact decided, Andreas, 2026-12-30) |
 | F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
 | F-08 | The tree and the history hold no secret; CI scans every pull request | What becomes public | MVP |
 | F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP |
@@ -194,6 +194,7 @@ The check of a candidate is a search for the exact word. Before a mark is regist
 - The word appears 36,443 times in 9,425 files (tested, `git grep -i`). Nearly all are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...` in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
 - The domain of the API group changes with the name, so the new `.org` domain is registered first. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
 - The repository, the Go module path, the JSON Schema addresses, the project instructions and the project memory follow.
+- The address for reports about the code of conduct moves to the new domain.
 - `gwr`, `gwr-` and `GWR_*` stay if the name keeps the three letters.
 
 If the name stays: the organization needs another name, such as `gatewright-gateway`, and the README says in its first lines that the project is not related to the others.
@@ -278,7 +279,7 @@ Handling a report, for the maintainer:
 
 Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, the latest version (documented), as `CODE_OF_CONDUCT.md`. Two notes to the editor in its text are resolved, and nothing else changes: one asks for the way to report a breach, the other says that the steps against a breach are suggestions. They stay as suggested.
 
-**The way to report.** GitHub has no private messages (assessed). Until the project has a mail address at its domain, the file points to the address on the maintainer's GitHub profile and does not print it. GitHub shows that address only to users who are logged in (documented, [GitHub Docs](https://docs.github.com/en/rest/users/users#get-a-user)). Open question 5 asks for a better one.
+**The way to report.** Decided (Andreas, 2026-12-30): reports go to `conduct@gatewright.org`, and the file prints the address. GitHub has no private messages (assessed), so a report needs mail. The address is an alias at the domain of the project, and the file names who reads its mail: today the maintainer. A second reader (open question 4) gets a forward, and the address stays. Rejected: a pointer to the address on the maintainer's GitHub profile. GitHub shows that address only to users who are logged in (documented, [GitHub Docs](https://docs.github.com/en/rest/users/users#get-a-user)), and it ties the reports to one person's mailbox.
 
 ## Repository settings
 
@@ -333,4 +334,3 @@ They follow the decisions and are not part of this pull request.
 2. **Owner.** An organization, as proposed, or the user account?
 3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
 4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
-5. **The contact for the code of conduct.** The address on the maintainer's GitHub profile, as now, or an address at the domain of the project?
