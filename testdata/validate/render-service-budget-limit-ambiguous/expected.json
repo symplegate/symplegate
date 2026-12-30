@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 18,
-      "message": "apis.orders.policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this on billing:orders default (in prod)"
+      "message": "apis.orders.policies[0].ref: could belong to several instances of its definition, see binding a; an id solves this on billing:orders default (in prod): test"
     },
     {
       "code": "RESOLVE_CONFIG",

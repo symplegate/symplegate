@@ -68,7 +68,7 @@ func orderProblem(c render.Clash) *resolve.Problem {
 		p.Places = []resolve.Place{c.Later.Entries[0].ReferencePlace(text), c.First.Entries[0].ReferencePlace(runs(c.First, c.Later))}
 		p.Lacks, p.Bindings = c.First.ID, bindingsOf(c.Later.Entries[0], c.First.Entries[0])
 	}
-	p.About = func(*model.Group) string { return text }
+	p.About = func(*model.Group) resolve.Said { return resolve.Said{Text: text} }
 	return p
 }
 
@@ -88,7 +88,7 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 	return &resolve.Problem{
 		Code: codeRenderConflict, Policy: c.Later.ID, Lacks: c.First.ID,
 		Places:   []resolve.Place{later.ReferencePlace(text(c.Later, c.First)), first.ReferencePlace(text(c.First, c.Later))},
-		About:    func(*model.Group) string { return text(c.Later, c.First) },
+		About:    func(*model.Group) resolve.Said { return resolve.Said{Text: text(c.Later, c.First)} },
 		Bindings: bindingsOf(later, first),
 	}
 }
@@ -103,7 +103,7 @@ func addressProblem(i *resolve.Instance) *resolve.Problem {
 	text := "policy " + i.ID + " calls the service " + quote(d.V.Service.V) + ", which has no local block and no address in the environment"
 	return &resolve.Problem{
 		Code: codeRenderServiceAddress, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
-		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) string { return text },
+		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },
 	}
 }
 

@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/a.yaml",
       "line": 8,
       "column": 15,
-      "message": "require[0].policy: binding z forbids the policy logs on billing:invoices default (in prod)"
+      "message": "require[0].policy: binding z forbids the policy logs on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

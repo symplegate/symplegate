@@ -54,7 +54,7 @@
           }
         },
         "exemptible": { "description": "Whether an exemption can lift what the binding requires or forbids. Default true.", "type": "boolean" },
-        "reason": { "description": "Why the binding exists, in a sentence. gwr explain shows it with the binding.", "type": "string" }
+        "reason": { "description": "Why the binding exists, in a sentence. gwr explain shows it with the binding. A finding that names the binding by its name ends with it.", "type": "string" }
       }
     }
   },

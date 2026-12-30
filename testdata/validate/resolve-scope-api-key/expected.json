@@ -6,7 +6,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.orders: policy amb: binding sales:own cannot be told apart from binding a on sales/orders:orders default (in prod)"
+      "message": "apis.orders: policy amb: binding sales:own cannot be told apart from binding a on sales/orders:orders default (in prod): An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -14,7 +14,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.orders: policy bad: binding a forbids the policy bad, which exemption e adds on sales/orders:orders default (in prod)"
+      "message": "apis.orders: policy bad: binding a forbids the policy bad, which exemption e adds on sales/orders:orders default (in prod): An example"
     },
     {
       "code": "RESOLVE_LOCKED",
@@ -22,7 +22,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.orders: policy locked: binding sales:own sets config.n to a value that is not allowed below binding a on sales/orders:orders default (in prod)"
+      "message": "apis.orders: policy locked: binding sales:own sets config.n to a value that is not allowed below binding a on sales/orders:orders default (in prod): An example"
     },
     {
       "code": "RESOLVE_VERSION_CONFLICT",
@@ -30,7 +30,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.orders: policy ver: binding sales:own resolves to ver@2.0.0, but binding a to ver@1.0.0 on sales/orders:orders default (in prod)"
+      "message": "apis.orders: policy ver: binding sales:own resolves to ver@2.0.0, but binding a to ver@1.0.0 on sales/orders:orders default (in prod): An example"
     }
   ],
   "summary": {

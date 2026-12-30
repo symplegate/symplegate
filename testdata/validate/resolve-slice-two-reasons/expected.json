@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: binding need requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod, test)"
+      "message": "apis.invoices: binding need requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod, test): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",

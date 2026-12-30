@@ -46,7 +46,7 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] Effective capabilities with `when` and `directions`; `forbid` by capability and definition
 - [x] `allow` for prohibitions; leave out entries after an expired `allow`
 - [x] Category requirements and dependencies
-- [ ] Findings end with the reasons of the bindings and exemptions that they name (Reporting, Reasons)
+- [x] Findings end with the reasons of the bindings and exemptions that they name (Reporting, Reasons)
 - [x] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
 - [x] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
 

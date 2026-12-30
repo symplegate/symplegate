@@ -14,7 +14,7 @@
       "file": "platform/exemptions/invoices.yaml",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "expires: after this date, binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

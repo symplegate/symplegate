@@ -10,5 +10,5 @@ changes
 
 findings
 groups/billing/group.yaml:31:18: error RESOLVE_DROP_UNKNOWN apis.invoices.routes[1].drop[0]: neither the API nor a binding has the policy "nothing" on billing:invoices /b (in prod)
-platform/exemptions/fixed.yaml:6:8: error EXEMPTION_NOT_EXEMPTIBLE ref: binding baseline allows no exemption (in prod)
+platform/exemptions/fixed.yaml:6:8: error EXEMPTION_NOT_EXEMPTIBLE ref: binding baseline allows no exemption (in prod): An example
 platform/exemptions/none.yaml:11:17: error EXEMPTION_ROUTE_NOT_FOUND scope.routes[0].path: the API has no route /none (in prod)

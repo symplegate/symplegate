@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 16,
       "column": 18,
-      "message": "apis.payments.policies[0].ref: binding quiet forbids the capability logs-headers on billing:payments default (in prod)"
+      "message": "apis.payments.policies[0].ref: binding quiet forbids the capability logs-headers on billing:payments default (in prod): Headers can identify a person"
     }
   ],
   "summary": {

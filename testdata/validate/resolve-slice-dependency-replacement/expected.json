@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: policy quota#2, which exemption waf adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default (in prod)"
+      "message": "apis.invoices: policy quota#2, which exemption waf adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_DEPENDENCY",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: policy quota, which binding baseline adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "apis.invoices: policy quota, which binding baseline adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

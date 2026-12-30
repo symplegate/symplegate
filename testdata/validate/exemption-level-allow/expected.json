@@ -6,7 +6,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 9,
       "column": 12,
-      "message": "exemptions.logging.ref: no binding of the group forbids the policy, but binding sales:no-bodies does; an exemption from it belongs in group sales"
+      "message": "exemptions.logging.ref: no binding of the group forbids the policy, but binding sales:no-bodies does; an exemption from it belongs in group sales: An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -14,7 +14,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 20,
       "column": 16,
-      "message": "apis.orders.policies[0].ref: binding sales:no-bodies forbids the capability logs-body on 2 routes (first: sales/orders:orders /orders) (in prod)"
+      "message": "apis.orders.policies[0].ref: binding sales:no-bodies forbids the capability logs-body on 2 routes (first: sales/orders:orders /orders) (in prod): An example"
     }
   ],
   "summary": {

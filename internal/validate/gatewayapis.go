@@ -179,7 +179,7 @@ func gatewayProblems(ix *index.Index, ctx *index.RuleContext, visits []visit, pa
 // selects, and in which of its bundles they are.
 func (x *servingGateway) placement(group string) []*resolve.Problem {
 	problem := func(code finding.Code, place resolve.Place, api string) *resolve.Problem {
-		return &resolve.Problem{Code: code, Places: []resolve.Place{place}, About: func(*model.Group) string { return api }}
+		return &resolve.Problem{Code: code, Places: []resolve.Place{place}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: api} }}
 	}
 	if !gateway.Serves(x.Gateway, group) {
 		if !x.groupsKnown {
@@ -235,7 +235,7 @@ func (p *pods) problems(i *resolve.Instance) []*resolve.Problem {
 func (p *pods) judge(first *resolve.Entry, d *model.PolicyDefinition) []*resolve.Problem {
 	problem := func(code finding.Code, at, about string, in resolve.Place) *resolve.Problem {
 		in.Units = p.Units
-		out := &resolve.Problem{Code: code, Places: []resolve.Place{first.ReferencePlace(at), in}, About: func(*model.Group) string { return about }}
+		out := &resolve.Problem{Code: code, Places: []resolve.Place{first.ReferencePlace(at), in}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: about} }}
 		if first.Binding != nil {
 			out.Bindings = []*resolve.Binding{first.Binding}
 		}
@@ -274,7 +274,7 @@ func (p *pods) serviceProblems(ix *index.Index, a *resolve.API, c *resolve.Chain
 		in.Units = p.Units
 		return &resolve.Problem{
 			Code: code, Bindings: bindingsOf(first),
-			Places: []resolve.Place{first.ReferencePlace(text), in}, About: func(*model.Group) string { return text },
+			Places: []resolve.Place{first.ReferencePlace(text), in}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },
 		}
 	}
 	apis := func(text string) resolve.Place {

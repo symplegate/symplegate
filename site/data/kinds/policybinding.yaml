@@ -77,7 +77,7 @@ levels:
     type:
     - text: string
     required: true
-    description: Why the binding exists, in a sentence. gwr explain shows it with the binding.
+    description: Why the binding exists, in a sentence. gwr explain shows it with the binding. A finding that names the binding by its name ends with it.
 - path: spec.require[]
   fields:
   - name: ref

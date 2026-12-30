@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 13,
       "column": 31,
-      "message": "apis.looser.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on sales:looser default (in prod)"
+      "message": "apis.looser.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on sales:looser default (in prod): An example"
     },
     {
       "code": "RESOLVE_LOOSENED",
@@ -14,7 +14,7 @@
       "file": "groups/sales/group.yaml",
       "line": 13,
       "column": 42,
-      "message": "apis.looser.policies[0].config.burst: must be less than or equal to the value that binding baseline sets on sales:looser default (in prod)"
+      "message": "apis.looser.policies[0].config.burst: must be less than or equal to the value that binding baseline sets on sales:looser default (in prod): An example"
     }
   ],
   "summary": {

@@ -238,6 +238,10 @@ type Finding struct {
 	Severity Severity
 	Position
 	Message string
+	// Reasons are those of the bindings and exemptions that the message
+	// names. The message ends with them once it has its suffixes (spec 002,
+	// Reporting, Reasons).
+	Reasons []string
 	Units   []Unit
 	// Parts are the positions of the other nodes of the same resource that
 	// take part. A finding that occurs only after merging and whose position
@@ -249,6 +253,16 @@ type Finding struct {
 	// of the first; the finding itself is at the later occurrence (spec 001,
 	// Findings that involve two resources).
 	Other *Finding
+}
+
+// WithReasons is the finding with its reasons at the end of its message,
+// after ": ", separated by "; " (spec 002, Reporting, Reasons).
+func (f Finding) WithReasons() Finding {
+	if len(f.Reasons) > 0 {
+		f.Message += ": " + strings.Join(f.Reasons, "; ")
+		f.Reasons = nil
+	}
+	return f
 }
 
 // Compare orders findings by file (byte by byte), line, column, code and

@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: binding auth requires one of jwt-auth@1, hmac@1 for the category authentication on 2 routes (first: billing:invoices /reports) (in prod, test)"
+      "message": "apis.invoices: binding auth requires one of jwt-auth@1, hmac@1 for the category authentication on 2 routes (first: billing:invoices /reports) (in prod, test): An example"
     },
     {
       "code": "RESOLVE_REQUIREMENT_UNMET",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 24,
       "column": 11,
-      "message": "apis.orders.routes[0]: binding auth requires one of jwt-auth@1, hmac@1 for the category authentication on billing:orders GET /health (in prod, test)"
+      "message": "apis.orders.routes[0]: binding auth requires one of jwt-auth@1, hmac@1 for the category authentication on billing:orders GET /health (in prod, test): An example"
     }
   ],
   "summary": {

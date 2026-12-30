@@ -6,7 +6,7 @@
       "file": "platform/bindings/b.yaml",
       "line": 7,
       "column": 65,
-      "message": "require[0].config.maxRequestBytes: sets another value than binding a on the same level on billing:orders default (in prod)"
+      "message": "require[0].config.maxRequestBytes: sets another value than binding a on the same level on billing:orders default (in prod): test"
     }
   ],
   "summary": {

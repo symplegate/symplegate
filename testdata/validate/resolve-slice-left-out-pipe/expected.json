@@ -6,7 +6,7 @@
       "file": "platform/exemptions/filter.yaml",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, policy ident: binding forbid forbids the policy ident, which binding require adds on billing:invoices default from 2027-09-01 (in prod)"
+      "message": "expires: after this date, policy ident: binding forbid forbids the policy ident, which binding require adds on billing:invoices default from 2027-09-01 (in prod): An example"
     }
   ],
   "summary": {

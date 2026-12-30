@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: body-logs
+spec:
+  environments: [prod]
+  selector: { gatewright.org/group: sales }
+  require:
+    - ref: logs@1
+      config: { includeBody: true }
+  reason: Sales keeps the bodies for its audit

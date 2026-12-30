@@ -18,4 +18,4 @@ changes
   none
 
 findings
-groups/billing/group.yaml:12:16: warning RESOLVE_ALLOW_EXPIRED apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption invoices-incident-logging, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices default (in prod)
+groups/billing/group.yaml:12:16: warning RESOLVE_ALLOW_EXPIRED apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption invoices-incident-logging, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices default (in prod): An example; Analysis of incident INC-4711

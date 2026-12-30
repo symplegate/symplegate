@@ -347,7 +347,7 @@ func problemsOf(a *API) []string {
 		}
 		line += atAPI
 		if p.About != nil && !p.Placed {
-			line += " | " + p.About(a.Group)
+			line += " | " + p.About(a.Group).Text
 		}
 		if !slices.Contains(out, line) {
 			out = append(out, line)

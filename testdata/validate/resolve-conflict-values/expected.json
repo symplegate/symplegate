@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/b-limits.yaml",
       "line": 9,
       "column": 46,
-      "message": "require[0].config.zone: sets another value than binding a-limits on the same level on 3 routes (first: billing:invoices default) (in prod)"
+      "message": "require[0].config.zone: sets another value than binding a-limits on the same level on 3 routes (first: billing:invoices default) (in prod): An example"
     },
     {
       "code": "RESOLVE_CONFLICT",
@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/b-limits.yaml",
       "line": 9,
       "column": 56,
-      "message": "require[0].config.allow: leaves no element when it is combined with the lists before it on the same level, the first one in binding a-limits on 3 routes (first: billing:invoices default) (in prod)"
+      "message": "require[0].config.allow: leaves no element when it is combined with the lists before it on the same level, the first one in binding a-limits on 3 routes (first: billing:invoices default) (in prod): An example"
     }
   ],
   "summary": {

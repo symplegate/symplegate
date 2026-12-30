@@ -59,7 +59,7 @@ In `prod`, the API `invoices` sends its requests to another backend, and the pla
 - An override cannot unset a value. `null` is an error.
 - An override holds no bindings and no exemptions. These limit themselves to environments with their field `environments`.
 
-gwr validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`. It reports an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only after gwr merges an override ends with its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
+gwr validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`. It reports an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only after gwr merges an override names its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
 
 {{< output "environments-mistakes/validate" >}}
 

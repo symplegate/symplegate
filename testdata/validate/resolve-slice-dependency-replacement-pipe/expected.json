@@ -14,7 +14,7 @@
       "file": "platform/exemptions/quota.yaml",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, policy quota, which binding baseline adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "expires: after this date, policy quota, which binding baseline adds, needs the fact client-identity, but no policy of the request provides it on billing:invoices default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

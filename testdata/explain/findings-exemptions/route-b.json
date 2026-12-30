@@ -99,7 +99,7 @@
       "file": "platform/exemptions/fixed.yaml",
       "line": 6,
       "column": 8,
-      "message": "ref: binding baseline allows no exemption (in prod)"
+      "message": "ref: binding baseline allows no exemption (in prod): An example"
     },
     {
       "code": "EXEMPTION_ROUTE_NOT_FOUND",

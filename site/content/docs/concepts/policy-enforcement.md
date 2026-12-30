@@ -85,7 +85,7 @@ In `prod`, the line of `gwr-rate-limit` says `requests narrowed from platform bi
 
 {{< output "policy-enforcement-mistakes/validate" >}}
 
-Both findings end with `(in prod)`, because `prod-baseline` applies only there. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. gwr never settles such a conflict. Validation fails until one of the bindings changes.
+Both findings occur only in `prod`, because `prod-baseline` applies only there. They end with its reason. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. gwr never settles such a conflict. Validation fails until one of the bindings changes.
 
 ## Phases
 

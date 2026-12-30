@@ -1,0 +1,5 @@
+groups/billing/group.yaml:12:16: error RESOLVE_FORBIDDEN apis.invoices.policies[0].ref: binding blank forbids the policy logs on billing:invoices default (in prod)
+groups/billing/group.yaml:12:16: error RESOLVE_FORBIDDEN apis.invoices.policies[0].ref: binding no-logs forbids the policy logs on billing:invoices default (in prod): Billing writes no logs of its own
+groups/billing/group.yaml:12:16: error RESOLVE_FORBIDDEN apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body on billing:invoices default (in prod): Baseline for APIs reachable from outside
+platform/policy-bindings/prod-baseline.yaml:8:28: error RESOLVE_REQUIRE_FORBID_CONFLICT forbid.capabilities[0]: binding body-logs requires the policy logs, which this forbids on sales:orders default (in prod): Sales keeps the bodies for its audit
+4 errors, 0 warnings in 9 files
