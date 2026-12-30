@@ -113,7 +113,8 @@ func newMuxRoute(muxRouter *mux.Router, path, host string, schemes []string) (mu
 	// No mux Methods() matcher: it uppercases methods whereas custom
 	// (additionalOperations) method names are case-sensitive.
 	// FindRoute matches the request method exactly instead.
-	muxRoute = muxRouter.Path(path)
+	// A change of this copy (third_party/README.md, 3): wholeEscapes.
+	muxRoute = muxRouter.Path(wholeEscapes(path))
 	if len(schemes) != 0 {
 		muxRoute.Schemes(schemes...)
 	}
@@ -121,6 +122,63 @@ func newMuxRoute(muxRouter *mux.Router, path, host string, schemes []string) (mu
 		muxRoute.Host(host)
 	}
 	return muxRoute, muxRoute.GetError()
+}
+
+// A change of this copy: a template variable without a pattern of its own
+// matches whole escapes (third_party/README.md). The router matches the
+// escaped path, and the default pattern of gorilla/mux, [^/]+, lets a
+// variable end inside an escape: with /f/{name}A9, the request /f/%C3%A9
+// gave name the value %C3%, which decodes to nothing. The routes keep their
+// order, because newRouter orders the paths before it hands them over.
+
+// escapePattern is the pattern of a variable: bytes other than / and %, and
+// escapes %XX. It holds no brace, so the braces of a template stay as
+// gorilla/mux counts them.
+const escapePattern = "(?:[^/%]|%[0-9A-Fa-f][0-9A-Fa-f])+"
+
+// wholeEscapes gives escapePattern to each variable of a path template
+// that a hexadecimal digit or another variable follows, and that has a name
+// and no pattern of its own. Only such a variable can end inside an
+// escape: a /, a %, any other byte and the end of the path come after an
+// escape, never inside one. The default pattern costs half the memory, so
+// the other variables keep it, and they match as before. wholeEscapes finds
+// the variables as gorilla/mux does (braceIndices), and leaves a template
+// with unbalanced braces alone, so that gorilla/mux reports it as before.
+func wholeEscapes(tpl string) string {
+	var sb strings.Builder
+	level, start, last := 0, 0, 0
+	for i := 0; i < len(tpl); i++ {
+		switch tpl[i] {
+		case '{':
+			if level++; level == 1 {
+				start = i
+			}
+		case '}':
+			if level--; level < 0 {
+				return tpl
+			}
+			inner := tpl[start+1 : i]
+			if level != 0 || inner == "" || strings.Contains(inner, ":") || i+1 == len(tpl) || !splits(tpl[i+1]) {
+				continue
+			}
+			sb.WriteString(tpl[last:i])
+			sb.WriteString(":" + escapePattern)
+			last = i
+		}
+	}
+	if level != 0 || last == 0 {
+		return tpl
+	}
+	sb.WriteString(tpl[last:])
+	return sb.String()
+}
+
+// splits reports whether a variable that the byte c follows can end inside
+// an escape: c is a hexadecimal digit, or the brace of another variable.
+// Lower case matters only for a path with lower-case escapes, which
+// internal/oas never hands over; the copy takes it for any caller.
+func splits(c byte) bool {
+	return '0' <= c && c <= '9' || 'A' <= c && c <= 'F' || 'a' <= c && c <= 'f' || c == '{'
 }
 
 // FindRoute extracts the route and parameters of an http.Request
