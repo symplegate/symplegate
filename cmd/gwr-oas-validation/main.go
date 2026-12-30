@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"io/fs"
@@ -59,82 +60,186 @@ func (loader) Load(dir fs.FS, name string) (extproc.Document, error) {
 // config is the configuration of an instance (catalog definition
 // gwr-oas-validation 1.0.0).
 type config struct {
-	Spec             string `json:"spec"`
-	Mode             string `json:"mode"`
-	BasePath         string `json:"basePath"`
-	AliasNames       string `json:"aliasNames"`
-	PathCase         string `json:"pathCase"`
-	MethodOverride   string `json:"methodOverride"`
-	UndeclaredFields string `json:"undeclaredFields"`
+	Spec     text  `json:"spec"`
+	Mode     mode  `json:"mode"`
+	BasePath path  `json:"basePath"`
+	Rules    rules `json:"rules"`
 }
+
+// rules holds the switches of the strict rules (spec 010, rules). A
+// switch that the configuration leaves out keeps its default.
+type rules struct {
+	Alias           choice `json:"alias"`
+	Charset         choice `json:"charset"`
+	CharsetMissing  choice `json:"charsetMissing"`
+	MethodOverride  choice `json:"methodOverride"`
+	NameCase        choice `json:"nameCase"`
+	PathCase        choice `json:"pathCase"`
+	Repeated        choice `json:"repeated"`
+	UndeclaredField choice `json:"undeclaredField"`
+}
+
+// choice is the value of a switch: allow or reject, "" where the
+// configuration leaves it out.
+type choice string
+
+const (
+	allow  choice = "allow"
+	reject choice = "reject"
+)
+
+// text is an option that holds a string.
+type text string
+
+// mode is the value of mode: reject or report, "" where the configuration
+// leaves it out.
+type mode string
+
+// path is the value of basePath, "" where the configuration leaves it out.
+type path string
 
 // The texts of a refused configuration: they are logged, so they quote
 // nothing of it.
 var (
-	errConfig           = errors.New("the configuration must be an object with spec, mode, basePath, aliasNames, pathCase, methodOverride and undeclaredFields only")
-	errSpec             = errors.New("the configuration names no document in spec")
-	errMode             = errors.New("mode must be reject or report")
-	errBasePath         = errors.New("basePath must be a path that starts with exactly one /, without a query")
-	errAlias            = errors.New("aliasNames must be allow or reject")
-	errPathCase         = errors.New("pathCase must be allow or reject")
-	errMethodOverride   = errors.New("methodOverride must be allow or reject")
-	errUndeclaredFields = errors.New("undeclaredFields must be allow or reject")
-	errDocument         = errors.New("the instance has no OpenAPI document")
+	errConfig   = errors.New("the configuration must be an object with spec, mode, basePath and rules only")
+	errSpec     = errors.New("the configuration names no document in spec")
+	errMode     = errors.New("mode must be reject or report")
+	errBasePath = errors.New("basePath must be a path that starts with exactly one /, without a query")
+	errRules    = errors.New("rules must be an object with alias, charset, charsetMissing, methodOverride, nameCase, pathCase, repeated and undeclaredField only")
+	errDocument = errors.New("the instance has no OpenAPI document")
+
+	// errChoice and errText are what a value that is no switch, no string
+	// or no mode gives; refused turns them into one of the texts.
+	errChoice = errors.New("no allow or reject")
+	errText   = errors.New("no string")
 )
 
-// configure reads the configuration of an instance strictly: an unknown key
-// is refused, so a misspelt option does not silently switch something off.
-// Without a mode, aliasNames, pathCase or methodOverride, reject applies,
-// and without undeclaredFields allow (spec 010, Policies).
+// errSwitch gives the text of a wrong value for each switch.
+var errSwitch = map[string]error{}
+
+func init() {
+	for _, name := range []string{"alias", "charset", "charsetMissing", "methodOverride", "nameCase", "pathCase", "repeated", "undeclaredField"} {
+		errSwitch[name] = errors.New("rules." + name + " must be allow or reject")
+	}
+}
+
+// errMember gives the text of a wrong value of an option.
+var errMember = map[jsontext.Pointer]error{"/spec": errSpec, "/mode": errMode, "/basePath": errBasePath, "/rules": errRules}
+
+// UnmarshalJSON takes "allow" and "reject" only. encoding/json/v2 reads
+// null as the empty string, which is neither.
+func (c *choice) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil || s != string(allow) && s != string(reject) {
+		return errChoice
+	}
+	*c = choice(s)
+	return nil
+}
+
+// UnmarshalJSON takes a string only, and refuses null.
+func (t *text) UnmarshalJSON(b []byte) error {
+	var s string
+	if string(b) == "null" || json.Unmarshal(b, &s) != nil {
+		return errText
+	}
+	*t = text(s)
+	return nil
+}
+
+// UnmarshalJSON takes "reject" and "report" only, as the enum of the
+// definition does; "" is neither.
+func (m *mode) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil || s != "reject" && s != "report" {
+		return errText
+	}
+	*m = mode(s)
+	return nil
+}
+
+// UnmarshalJSON takes a string that is not empty: the pattern of the
+// definition refuses "", which would leave the base path of the document
+// in place.
+func (p *path) UnmarshalJSON(b []byte) error {
+	var s string
+	if string(b) == "null" || json.Unmarshal(b, &s) != nil || s == "" {
+		return errText
+	}
+	*p = path(s)
+	return nil
+}
+
+// UnmarshalJSON takes an object of known switches only, and refuses null,
+// which encoding/json/v2 would read as an empty object. The options of the
+// outer call do not reach a method, so it refuses unknown switches itself.
+func (r *rules) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return errRules
+	}
+	type plain rules // without this method
+	err := json.Unmarshal(b, (*plain)(r), json.RejectUnknownMembers(true))
+	var se *json.SemanticError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errChoice) && errors.As(err, &se) && errSwitch[se.JSONPointer.LastToken()] != nil:
+		return errSwitch[se.JSONPointer.LastToken()]
+	}
+	return errRules
+}
+
+// refused gives the text of a configuration that does not read: the text
+// of the option or switch that holds a wrong value, else errConfig.
+func refused(err error) error {
+	for _, e := range errSwitch {
+		if errors.Is(err, e) {
+			return e
+		}
+	}
+	var se *json.SemanticError
+	if errors.As(err, &se) && !errors.Is(err, json.ErrUnknownName) {
+		if e := errMember[se.JSONPointer]; e != nil {
+			return e
+		}
+	}
+	return errConfig
+}
+
+// configure reads the configuration of an instance strictly: an unknown
+// option or switch, a value of another type and null are refused, so a
+// misspelt option does not silently switch something off (spec 010,
+// rules, Strict). Without a mode, reject applies, and each switch left out
+// takes its default: reject, and allow for undeclaredField.
 func configure(d *policylog.Document) (extproc.Instance, error) {
 	var c config
 	if err := json.Unmarshal(d.Config, &c, json.RejectUnknownMembers(true)); err != nil {
-		return nil, errConfig
+		return nil, refused(err)
 	}
 	if c.Spec == "" {
 		return nil, errSpec
 	}
-	switch c.Mode {
-	case "", "reject", "report":
-	default:
-		return nil, errMode
-	}
-	if c.BasePath != "" {
-		u, err := url.Parse(c.BasePath)
+	if base := string(c.BasePath); base != "" {
+		u, err := url.Parse(base)
 		// //host/api would name a host, not a path.
-		if err != nil || !strings.HasPrefix(c.BasePath, "/") || strings.HasPrefix(c.BasePath, "//") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		if err != nil || !strings.HasPrefix(base, "/") || strings.HasPrefix(base, "//") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 			return nil, errBasePath
 		}
 	}
-	switch c.AliasNames {
-	case "", "reject", "allow":
-	default:
-		return nil, errAlias
-	}
-	switch c.PathCase {
-	case "", "reject", "allow":
-	default:
-		return nil, errPathCase
-	}
-	switch c.MethodOverride {
-	case "", "reject", "allow":
-	default:
-		return nil, errMethodOverride
-	}
-	switch c.UndeclaredFields {
-	case "", "allow", "reject":
-	default:
-		return nil, errUndeclaredFields
-	}
+	r := c.Rules
 	return &instance{
-		spec:     c.Spec,
-		basePath: c.BasePath,
+		spec:     string(c.Spec),
+		basePath: string(c.BasePath),
 		report:   c.Mode == "report",
 		options: oas.Options{
-			AllowAliases:           c.AliasNames == "allow",
-			AllowPathCase:          c.PathCase == "allow",
-			AllowMethodOverride:    c.MethodOverride == "allow",
-			RejectUndeclaredFields: c.UndeclaredFields == "reject",
+			AllowAlias:            r.Alias == allow,
+			AllowCharset:          r.Charset == allow,
+			AllowCharsetMissing:   r.CharsetMissing == allow,
+			AllowMethodOverride:   r.MethodOverride == allow,
+			AllowNameCase:         r.NameCase == allow,
+			AllowPathCase:         r.PathCase == allow,
+			AllowRepeated:         r.Repeated == allow,
+			RejectUndeclaredField: r.UndeclaredField == reject,
 		},
 	}, nil
 }

@@ -99,6 +99,8 @@ paths:
   /name-refused: { post: { requestBody: { content: { application/json: { schema: { type: object, required: [x], properties: { x: { type: integer } } } } } }, responses: { "204": { description: done } } } }
   /mixed: { post: { requestBody: { content: { application/json: { schema: { type: object, properties: { o: { type: array, items: { type: object, properties: { a: { type: integer } } } }, s: { type: string } } } } } }, responses: { "204": { description: done } } } }
   /mixed-refused: { post: { requestBody: { content: { application/json: { schema: { type: object, properties: { o: { type: array, items: { type: object, properties: { a: { type: integer } } } }, s: { type: string, maxLength: 3 } } } } } }, responses: { "204": { description: done } } } }
+  /spellings: { post: { requestBody: { content: { application/json: { schema: { type: array, items: { anyOf: [ { type: object, properties: { a: { type: integer } } }, { type: object, properties: { A: { type: integer } } } ] } } } } }, responses: { "204": { description: done } } } }
+  /spellings-refused: { post: { requestBody: { content: { application/json: { schema: { type: array, items: { anyOf: [ { type: object, properties: { a: { type: integer } } }, { type: object, properties: { A: { type: integer } } } ], required: [refused] } } } } }, responses: { "204": { description: done } } } }
 components:
   schemas:
 ` + invoiceSchema
@@ -217,6 +219,10 @@ func TestBodiesMemory(t *testing.T) {
 			return repeated(size, func(int) string { return `"` + strings.Repeat("a", 8<<10) + `"` })
 		}},
 		{"name", func() []byte { return []byte(`{"` + strings.Repeat("a", size) + `":0}`) }},
+		// Each object has a name in another case for the first member,
+		// which the second declares: the check of names in another case
+		// reads the schemas on each object from the document.
+		{"spellings", func() []byte { return repeated(size, func(int) string { return `{"A":1}` }) }},
 		{"mixed", func() []byte {
 			return []byte(`{"o":[` + strings.Repeat(`{"a":1},`, 1<<15-1) + `{"a":1}],"s":"\n` + strings.Repeat("a", size) + `"}`)
 		}},
@@ -437,26 +443,32 @@ func partsMemoryRows() []memoryRow {
 	shapes := []struct {
 		name, kind string
 		body       func() string
+		options    Options
 	}{
 		{"invoices and a file", "parts", func() string {
 			return mpBody(mpField("qty", "1"), data(`{"invoices":`+string(repeated(size, func(i int) string { return fmt.Sprintf(invoice, i) }))+`}`), file("file"))
-		}},
+		}, Options{}},
 		{"zeros and a file", "parts", func() string {
 			return mpBody(data(`{"zeros":`+string(repeated(size, func(int) string { return "0" }))+`}`), file("file"))
-		}},
+		}, Options{}},
 		{"objects and a file", "parts", func() string {
 			return mpBody(data(`{"objects":`+string(repeated(size, func(int) string { return `{"a":1}` }))+`}`), file("file"))
-		}},
+		}, Options{}},
 		{"a long field and a file", "parts", func() string {
 			return mpBody(mpField("note", strings.Repeat("a", size)), file("file"))
-		}},
+		}, Options{}},
 		{"a long escape and a file", "parts", func() string {
 			return mpBody(data(`{"s":"\n`+strings.Repeat("a", size)+`"}`), file("file"))
-		}},
+		}, Options{}},
 		{"fields of 80 KB", "parts", func() string {
 			return mpBody(append(slicesRepeat(mpField("notes", strings.Repeat("a", 80<<10)), 99), file("file"))...)
-		}},
-		{"a long text", "text", func() string { return strings.Repeat("a", size) }},
+		}, Options{}},
+		{"a long text", "text", func() string { return strings.Repeat("a", size) }, Options{}},
+		// Under rules.repeated: allow, a field sent once keeps its value in
+		// every check, so the reserve covers one object at a time.
+		{"a field 20 times next to a long field", "parts", func() string {
+			return mpBody(append(slicesRepeat(mpField("qty", "1"), 20), mpField("note", strings.Repeat("a", size)), file("file"))...)
+		}, Options{AllowRepeated: true}},
 	}
 	var rows []memoryRow
 	for _, version := range []string{"3.0", "3.1"} {
@@ -467,7 +479,7 @@ func partsMemoryRows() []memoryRow {
 					name, want = name+", refused", "refused"
 				}
 				rows = append(rows, memoryRow{name: name, want: want, build: func(t *testing.T) memoryCheck {
-					c := checkerOf(t, fmt.Sprintf(memoryPartsDoc, version), "")
+					c := checkerOf(t, fmt.Sprintf(memoryPartsDoc, version), "").With(shape.options)
 					post := mpPost
 					if shape.kind == "text" {
 						post = text

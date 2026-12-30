@@ -315,13 +315,25 @@ func (b *bodies) check(ctx context.Context, mt *openapi3.MediaType, body []byte)
 		// Never the text of err: it can quote the body.
 		return nil, errors.New("oas: a body that ScanJSON accepted does not decode")
 	}
-	return b.validate(ctx, sch, v, bodyWork(v, len(body)))
+	work := bodyWork(v, len(body))
+	return b.validate(ctx, sch, []*openapi3.Schema{mt.Schema.Value}, v, &work)
 }
 
-// validate checks a decoded body against its compiled schema within work
-// units of work, as check does.
-func (b *bodies) validate(ctx context.Context, sch *jsonschema.Schema, v any, work int64) (*Violation, error) {
-	err := sch.ValidateFirstWithin(ctx, v, work)
+// validate checks a decoded body against its compiled schema within the
+// units of *work, as check does, and leaves in *work the units that the
+// check left, for the next check of the same body on the same bound. top
+// holds the schemas on the value of the body, from which the check of names
+// in another case reads what an object declares (caseCheck); none for a
+// body that has no objects.
+func (b *bodies) validate(ctx context.Context, sch *jsonschema.Schema, top []*openapi3.Schema, v any, work *int64) (*Violation, error) {
+	ctx, cc := withCaseCheck(ctx, top, v, b.declared)
+	left, err := sch.ValidateFirstLeft(ctx, v, *work)
+	*work = left
+	if cc != nil && cc.at != nil {
+		// The place is the object, or the parent of a name above it that
+		// the document does not declare; the rule stays nameCase.
+		return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: pointer(cc.at[:b.declaredPrefix(cc.at, v)]), Rule: RuleNameCase}, nil
+	}
 	switch {
 	case err == nil:
 		return nil, nil
@@ -414,8 +426,6 @@ func ruleOf(k jsonschema.ErrorKind) (string, bool) {
 	switch k.(type) {
 	case *kind.FalseSchema:
 		return "false", true
-	case nameCaseKind:
-		return RuleNameCase, true
 	case *kind.Not:
 		return "not", true
 	case *kind.Type, *kind.Const, *kind.Format,

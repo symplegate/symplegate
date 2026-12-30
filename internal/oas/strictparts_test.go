@@ -291,20 +291,20 @@ func TestReadParts(t *testing.T) {
 		{"the headers of a part before its content", mpBody(mpField("meta", "{", jsonPart, "Content-Transfer-Encoding: base64")), false, "request_invalid body: syntax"},
 		// The charset of the body lets the fields hold ASCII alone.
 		{"ASCII", mpBody(mpField("note", "abc"), mpFile("f", "\xff")), true, "pass"},
-		{"a field beyond ASCII", mpBody(mpField("note", "caf\u00e9")), true, CodeMediaType},
-		{"a JSON part beyond ASCII", mpBody(mpField("meta", "{\"a\":\"\u00e9\"}", jsonPart)), true, CodeMediaType},
-		{"a field with a charset of its own beyond ASCII", mpBody(mpField("note", "caf\u00e9", "Content-Type: text/plain; charset=utf-8")), true, CodeMediaType},
-		{"a part of another type beyond ASCII", mpBody(mpField("x", "\xff", "Content-Type: image/png")), true, CodeMediaType},
+		{"a field beyond ASCII", mpBody(mpField("note", "caf\u00e9")), true, charset415},
+		{"a JSON part beyond ASCII", mpBody(mpField("meta", "{\"a\":\"\u00e9\"}", jsonPart)), true, charset415},
+		{"a field with a charset of its own beyond ASCII", mpBody(mpField("note", "caf\u00e9", "Content-Type: text/plain; charset=utf-8")), true, charset415},
+		{"a part of another type beyond ASCII", mpBody(mpField("x", "\xff", "Content-Type: image/png")), true, charset415},
 		{"a file beyond ASCII", mpBody(mpFile("note", "caf\u00e9")), true, "pass"},
 		{"a name beyond ASCII", mpBody(mpField("caf\u00e9", "1")), true, "pass"},
-		{"415 before a fault of the parts", mpBody(mpField("note", "\xff"), mpField("note", "\u00e9")), true, CodeMediaType},
-		{"415 for a part whose headers do not read", mpBody(mpPart("\u00e9", "Content-Type: text/plain")), true, CodeMediaType},
-		{"415 before a fault of the splitter", mpBody(mpField("note", "\u00e9")) + "x", true, CodeMediaType},
-		{"415 after a fault of a part", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("note", "\u00e9")), true, CodeMediaType},
+		{"415 before a fault of the parts", mpBody(mpField("note", "\xff"), mpField("note", "\u00e9")), true, charset415},
+		{"415 for a part whose headers do not read", mpBody(mpPart("\u00e9", "Content-Type: text/plain")), true, charset415},
+		{"415 before a fault of the splitter", mpBody(mpField("note", "\u00e9")) + "x", true, charset415},
+		{"415 after a fault of a part", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("note", "\u00e9")), true, charset415},
 		{"the first fault under an ASCII charset", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("meta", "{", jsonPart)), true, "request_invalid body: syntax"},
 		{"no 415 after a fault of the splitter", "--b\r\n" + mpField("a", "1") + "\r\n--b\n" + mpField("note", "\u00e9") + "\r\n--b--", true, "request_invalid body: syntax"},
 	} {
-		_, v := readParts([]byte(c.body), "b", c.ascii, fb)
+		_, v := readParts([]byte(c.body), "b", c.ascii, false, fb)
 		if got := describe(t, v); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
@@ -321,7 +321,7 @@ func TestReadPartsParts(t *testing.T) {
 		mpField("m", `{"a":[1,2]}`, "Content-Type: application/json; charset=us-ascii"),
 		mpField("x", "<a/>", "Content-Type: Application/XML; charset=UTF-8"),
 	))
-	parts, v := readParts(body, "b", false, &fieldsBody{})
+	parts, v := readParts(body, "b", false, false, &fieldsBody{})
 	if v != nil {
 		t.Fatal(describe(t, v))
 	}
@@ -377,7 +377,7 @@ func FuzzReadParts(f *testing.F) {
 		f.Add(r.Body)
 	}
 	f.Fuzz(func(t *testing.T, body []byte) {
-		parts, v := readParts(body, "b", false, &fieldsBody{})
+		parts, v := readParts(body, "b", false, false, &fieldsBody{})
 		if v != nil {
 			return
 		}
@@ -747,12 +747,12 @@ func TestCheckMultipart(t *testing.T) {
 		{"a field that is no UTF-8", mpPost("/upload", mpBody(qty, mpField("note", "\xff\xfe"))), "request_invalid body: utf8", ""},
 		// The charset of the body.
 		{"utf-8", mpPost("/upload", mpBody(qty, mpField("note", "caf\u00e9")), "charset=UTF-8"), "pass", ""},
-		{"utf-7", mpPost("/upload", mpBody(qty), "charset=utf-7"), CodeMediaType, ""},
+		{"utf-7", mpPost("/upload", mpBody(qty), "charset=utf-7"), charset415, ""},
 		{"an encoded charset", mpPost("/upload", mpBody(qty, mpField("note", "caf\u00e9")), "charset=utf-16", "charset*=utf-8''utf-8"), CodeMediaType, ""},
 		{"us-ascii", mpPost("/upload", mpBody(qty, mpFile("file", "\u00e9")), "charset=us-ascii"), "pass", ""},
-		{"us-ascii beyond ASCII", mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), CodeMediaType, ""},
-		{"iso-8859-1 beyond ASCII in a JSON part", mpPost("/upload", mpBody(qty, mpField("meta", "{\"lang\":\"\u00e9\"}", jsonPart)), "charset=iso-8859-1"), CodeMediaType, ""},
-		{"415 before every fault of the body", mpPost("/upload", mpBody(mpField("qty", "2"), mpField("qty", "\xe9")), "charset=us-ascii"), CodeMediaType, ""},
+		{"us-ascii beyond ASCII", mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), charset415, ""},
+		{"iso-8859-1 beyond ASCII in a JSON part", mpPost("/upload", mpBody(qty, mpField("meta", "{\"lang\":\"\u00e9\"}", jsonPart)), "charset=iso-8859-1"), charset415, ""},
+		{"415 before every fault of the body", mpPost("/upload", mpBody(mpField("qty", "2"), mpField("qty", "\xe9")), "charset=us-ascii"), charset415, ""},
 		// A field _charset_.
 		{"_charset_", mpPost("/upload", mpBody(mpField("_charset_", "UTF-8"), qty, mpField("note", "caf\u00e9"))), "pass", ""},
 		{"_charset_ outside the list", mpPost("/upload", mpBody(qty, qty, mpField("_charset_", "utf-7"))), "request_invalid body: charset", ""},
@@ -876,17 +876,25 @@ func TestCheckMultipartOptions(t *testing.T) {
 		r    Request
 		want string
 	}{
-		{"aliasNames: allow", Options{AllowAliases: true}, mpPost("/upload", mpBody(qty, mpField("Note", "abcdefgh"))), "pass"},
-		{"aliasNames: allow, a query name", Options{AllowAliases: true}, mpPost("/upload?note=x", mpBody(qty)), "pass"},
-		{"methodOverride: allow", Options{AllowMethodOverride: true}, mpPost("/upload", mpBody(qty, mpField("_method", "DELETE"))), "pass"},
-		{"undeclaredFields: reject, declared", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpFile("file", "x"), mpField("meta", "{}", jsonPart))), "pass"},
-		{"undeclaredFields: reject", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, a file", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpFile("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, before the schema", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(mpField("qty", "99"), mpField("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, _charset_", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpField("_charset_", "utf-8"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, additionalProperties decides", Options{RejectUndeclaredFields: true}, mpPost("/open", mpBody(mpField("x", "true"))), "pass"},
-		{"undeclaredFields: reject, no schema", Options{RejectUndeclaredFields: true}, mpPost("/raw", mpBody(mpField("role", "admin"))), "pass"},
-		{"undeclaredFields: allow", Options{}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "pass"},
+		{"rules.alias: allow", Options{AllowAlias: true}, mpPost("/upload", mpBody(qty, mpField("Note", "abcdefgh"))), "pass"},
+		{"rules.alias: allow, a query name", Options{AllowAlias: true}, mpPost("/upload?note=x", mpBody(qty)), "pass"},
+		{"rules.methodOverride: allow", Options{AllowMethodOverride: true}, mpPost("/upload", mpBody(qty, mpField("_method", "DELETE"))), "pass"},
+		{"rules.charset: reject, the charset of a part", Options{}, mpPost("/upload", mpBody(qty, mpField("note", "abc", "Content-Type: text/plain; charset=utf-7"))), "request_invalid body /note: charset"},
+		{"rules.charset: allow, the charset of a part", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "abc", "Content-Type: text/plain; charset=utf-7"))), "pass"},
+		{"rules.charset: allow, a part beyond ASCII under us-ascii", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "\u00e9", "Content-Type: text/plain; charset=us-ascii"))), "pass"},
+		{"rules.charset: allow, the charset of the body", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), "pass"},
+		{"rules.repeated: allow, a part twice", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("qty", "2"))), "pass"},
+		{"rules.repeated: allow, a later part", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("qty", "99"))), "request_invalid body /qty: maximum"},
+		{"rules.repeated: allow, a later part of additionalProperties", Options{AllowRepeated: true}, mpPost("/open", mpBody(mpField("x", "true"), mpField("x", "1"))), "request_invalid body: additionalProperties"},
+		{"rules.repeated: allow, a part sent once keeps its value", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("note", "abc"), mpField("qty", "2"))), "pass"},
+		{"rules.undeclaredField: reject, declared", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpFile("file", "x"), mpField("meta", "{}", jsonPart))), "pass"},
+		{"rules.undeclaredField: reject", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, a file", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpFile("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, before the schema", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(mpField("qty", "99"), mpField("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, _charset_", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpField("_charset_", "utf-8"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, additionalProperties decides", Options{RejectUndeclaredField: true}, mpPost("/open", mpBody(mpField("x", "true"))), "pass"},
+		{"rules.undeclaredField: reject, no schema", Options{RejectUndeclaredField: true}, mpPost("/raw", mpBody(mpField("role", "admin"))), "pass"},
+		{"rules.undeclaredField: allow", Options{}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "pass"},
 	} {
 		for _, version := range []string{"3.0", "3.1"} {
 			if _, got := outcome(t, cs[version].With(c.o), c.r); got != c.want {
@@ -918,7 +926,7 @@ func TestCheckMultipartCost(t *testing.T) {
 		{mpPost("/upload", "--b--"), true, 0, 0, 0, 0, "pass"},
 		{mpPost("/raw", mpBody(mpField("a", "1"))), false, 0, 0, 0, 0, "pass"},
 		{mpPost("/upload", mpBody(mpField("qty", "\xff"))), false, 0, 0, 0, 0, "request_invalid body: utf8"},
-		{mpPost("/upload", mpBody(mpField("qty", "\u00e9")), "charset=us-ascii"), false, 0, 0, 0, 0, CodeMediaType},
+		{mpPost("/upload", mpBody(mpField("qty", "\u00e9")), "charset=us-ascii"), false, 0, 0, 0, 0, charset415},
 		{send("POST", "/upload", multipartType, "--b--"), false, 0, 0, 0, 0, CodeMediaType},
 	} {
 		want := Reserve{}
@@ -1036,7 +1044,7 @@ func TestCheckMultipartMemory(t *testing.T) {
 			objects := make([]map[string]any, checks)
 			before := heap()
 			for i := range checks {
-				parts, v := readParts(r.Body, f.boundary, f.ascii, f.parts)
+				parts, v := readParts(r.Body, f.boundary, f.ascii, false, f.parts)
 				if v != nil {
 					t.Fatalf("%s %s: %s", version, shape.name, describe(t, v))
 				}
@@ -1062,7 +1070,8 @@ func TestCheckMultipartMemory(t *testing.T) {
 			runtime.KeepAlive(kept)
 			start := allocated()
 			for _, obj := range objects {
-				if v, err := c.bodies.validate(context.Background(), f.parts.schema, obj, 1<<30); v != nil || err != nil {
+				work := int64(1 << 30)
+				if v, err := c.bodies.validate(context.Background(), f.parts.schema, f.parts.on, obj, &work); v != nil || err != nil {
 					t.Fatalf("%s %s: %s, %v", version, shape.name, describe(t, v), err)
 				}
 			}

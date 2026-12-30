@@ -45,6 +45,16 @@ paths:
       parameters:
         - { name: o, in: query, schema: { type: object, additionalProperties: { type: integer } } }
       responses: { "204": { description: done } }
+  /f:
+    post:
+      requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object, properties: { qty: { type: integer, minimum: 0 } } } } } }
+      responses: { "204": { description: done } }
+  /r:
+    get:
+      parameters:
+        - { name: n, in: query, schema: { type: integer, allOf: [` + strings.TrimSuffix(strings.Repeat("{ type: integer, minimum: 0 }, ", 20), ", ") + `] } }
+        - { name: c, in: cookie, schema: { type: string, maxLength: 4 } }
+      responses: { "204": { description: done } }
 `
 }
 
@@ -130,6 +140,83 @@ func TestCheckSchemas(t *testing.T) {
 	}
 }
 
+// Under rules.repeated: allow, each check of a parameter sent more than
+// once counts on the one schema budget of the request, and each check
+// after the first counts one unit more for each name of the query (spec
+// 010, Parameters). The schema of n meets 21 schemas for each value, so
+// one value passes and 5,000 values together pass the budget.
+func TestCheckSchemasRepeated(t *testing.T) {
+	defer func(p int64) { maxParameterSchemas = p }(maxParameterSchemas)
+	n := func(k int) Request { return get("/r?n=" + zeros(k, "&n=")) }
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		c := checkerOf(t, schemasDoc(version), "").With(Options{AllowRepeated: true})
+		// The schemas that one check meets.
+		var one int64
+		for maxParameterSchemas = 1; one == 0; maxParameterSchemas++ {
+			switch _, got := outcome(t, c, n(1)); {
+			case got == "pass":
+				one = maxParameterSchemas
+			case maxParameterSchemas == 1000:
+				t.Fatalf("%s, one value: %s", version, got)
+			}
+		}
+		t.Logf("%s: one check meets %d schemas", version, one)
+		for _, cc := range []struct {
+			name   string
+			budget int64
+			r      Request
+			want   string
+		}{
+			{"three checks within the budget", 3*one + 2, n(3), "pass"},
+			{"three checks one above it", 3*one + 1, n(3), "request_too_complex query n: schemas"},
+			{"each check alone within it", one, n(3), "request_too_complex query n: schemas"},
+			{"one value", 100_000, n(1), "pass"},
+			{"5,000 values", 100_000, n(5000), "request_too_complex query n: schemas"},
+		} {
+			maxParameterSchemas = cc.budget
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+		// A cookie sent k times among m cookies: each check after the
+		// first counts m units, because set writes the Cookie header
+		// again from all m cookies. 3,000 cookies of one name would
+		// otherwise make 3,000 checks of 3,000 cookies each, 9 million
+		// steps, for about 9,000 units.
+		cookies := func(k int, others ...string) Request {
+			line := strings.TrimSuffix(strings.Repeat("c=a; ", k), "; ")
+			for _, o := range others {
+				line += "; " + o
+			}
+			return get("/r", "Cookie", line)
+		}
+		var oneCookie int64
+		for maxParameterSchemas = 1; oneCookie == 0; maxParameterSchemas++ {
+			switch _, got := outcome(t, c, cookies(1)); {
+			case got == "pass":
+				oneCookie = maxParameterSchemas
+			case maxParameterSchemas == 1000:
+				t.Fatalf("%s, one cookie: %s", version, got)
+			}
+		}
+		for _, cc := range []struct {
+			name   string
+			budget int64
+			r      Request
+			want   string
+		}{
+			{"three checks of five cookies within the budget", 3*oneCookie + 2*5, cookies(3, "x=1", "y=2"), "pass"},
+			{"three checks of five cookies one above it", 3*oneCookie + 2*5 - 1, cookies(3, "x=1", "y=2"), "request_too_complex cookie c: schemas"},
+			{"3,000 cookies of one name", 100_000, cookies(3000), "request_too_complex cookie c: schemas"},
+		} {
+			maxParameterSchemas = cc.budget
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+	}
+}
+
 // The check of a body may do bodyWorkFloor units of work, and
 // bodyWorkPerValue more for each value that the scan counts and for each
 // 16 bytes of the body (spec 010, Memory). The test lowers them. [0,…] of n
@@ -169,6 +256,59 @@ func TestCheckBodyWork(t *testing.T) {
 			if _, got := outcome(t, c, cc.r); got != cc.want {
 				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
 			}
+		}
+	}
+}
+
+// Under rules.repeated: allow, the objects of a form count on its one work
+// bound, and each check after the first counts one unit for each pair and
+// each 16 bytes of the body, which its object reads again (spec 010, A
+// name twice). This needs the eighth change in third_party/jsonschema.
+func TestCheckBodyWorkRepeated(t *testing.T) {
+	defer func(f, p int64) { bodyWorkFloor, bodyWorkPerValue = f, p }(bodyWorkFloor, bodyWorkPerValue)
+	var others []string
+	for i := range 5000 {
+		others = append(others, "x"+strconv.Itoa(i)+"=1")
+	}
+	wide := form("/f", strings.Repeat("qty=1&", 5000)+strings.Join(others, "&"))
+	long := form("/f", strings.Repeat("qty=1&", 1000)+"note="+strings.Repeat("a", 7<<20))
+	for _, version := range []string{"3.0.3", "3.1.0"} {
+		c := checkerOf(t, schemasDoc(version), "").With(Options{AllowRepeated: true})
+		bodyWorkPerValue = 0
+		// The units of one check.
+		var one int64
+		for bodyWorkFloor = 1; one == 0; bodyWorkFloor++ {
+			switch _, got := outcome(t, c, form("/f", "qty=1")); {
+			case got == "pass":
+				one = bodyWorkFloor
+			case bodyWorkFloor == 1000:
+				t.Fatalf("%s, one value: %s", version, got)
+			}
+		}
+		// qty=1&qty=2: two checks, and 2 pairs read again.
+		twice := form("/f", "qty=1&qty=2")
+		for _, cc := range []struct {
+			name       string
+			floor, per int64
+			r          Request
+			want       string
+		}{
+			{"two checks within the bound", 2*one + 2, 0, twice, "pass"},
+			{"two checks one above it", 2*one + 1, 0, twice, "request_too_complex body: schemas"},
+			{"each check alone within it", one, 0, twice, "request_too_complex body: schemas"},
+			{"one name 5,000 times next to 5,000 other names", 5_000_000, 16, wide, "request_too_complex body: schemas"},
+			{"one name 1,000 times next to a value of 7 MB", 5_000_000, 16, long, "request_too_complex body: schemas"},
+			{"one name 20 times next to a value of 7 MB", 5_000_000, 16, form("/f", strings.Repeat("qty=1&", 20)+"note="+strings.Repeat("a", 7<<20)), "pass"},
+		} {
+			bodyWorkFloor, bodyWorkPerValue = cc.floor, cc.per
+			if _, got := outcome(t, c, cc.r); got != cc.want {
+				t.Errorf("%s, %s: %s, want %s", version, cc.name, got, cc.want)
+			}
+		}
+		// Without the switch, the second qty is repeated.
+		bodyWorkFloor, bodyWorkPerValue = 5_000_000, 16
+		if _, got := outcome(t, c.With(Options{}), wide); got != "request_invalid body /qty: repeated" {
+			t.Errorf("%s, without the switch: %s", version, got)
 		}
 	}
 }

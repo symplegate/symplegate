@@ -1027,7 +1027,7 @@ components:
 
 // A query, header or cookie name that a backend may read as a declared
 // parameter counts as it (spec 010, Parameters; decided, Andreas,
-// 2026-12-28). aliasNames: allow turns the check off.
+// 2026-12-28). rules.alias: allow turns the check off.
 func TestCheckAliases(t *testing.T) {
 	doc := `openapi: %s
 info: { title: t, version: "1" }
@@ -1159,8 +1159,34 @@ paths:
 			if _, got := outcome(t, c, x.r); got != x.want {
 				t.Errorf("%s, %s %v: %s, want %s", version, x.r.Path, x.r.Headers, got, x.want)
 			}
-			if _, got := outcome(t, c.With(Options{AllowAliases: true}), x.r); got != "pass" && got == x.want {
-				t.Errorf("%s, aliasNames allow, %s %v: %s, want no alias", version, x.r.Path, x.r.Headers, got)
+			// Each switch turns off only its own rule: under rules.alias:
+			// allow an alias next to the name is still repeated, under
+			// rules.repeated: allow it breaks alias, and with both it is an
+			// undeclared name.
+			alias, repeated, both := x.want, x.want, "pass"
+			if strings.HasSuffix(x.want, ": alias") {
+				alias = "pass"
+			}
+			// A name with a control character breaks style at an exploded
+			// object, which reads every name of the query.
+			if strings.Contains(x.r.Path, "%00") {
+				alias, both = "request_invalid query shape: style", "request_invalid query shape: style"
+			}
+			if r, ok := strings.CutSuffix(x.want, ": repeated"); ok {
+				repeated = r + ": alias"
+			}
+			for _, o := range []struct {
+				name string
+				o    Options
+				want string
+			}{
+				{"rules.alias: allow", Options{AllowAlias: true}, alias},
+				{"rules.repeated: allow", Options{AllowRepeated: true}, repeated},
+				{"both", Options{AllowAlias: true, AllowRepeated: true}, both},
+			} {
+				if _, got := outcome(t, c.With(o.o), x.r); got != o.want {
+					t.Errorf("%s, %s, %s %v: %s, want %s", version, o.name, x.r.Path, x.r.Headers, got, o.want)
+				}
 			}
 		}
 	}
@@ -1235,8 +1261,8 @@ paths:
 			if _, got := outcome(t, c, x.r); got != x.want {
 				t.Errorf("%s, %s %s: %s, want %s", version, x.r.Method, x.r.Path, got, x.want)
 			}
-			if _, got := outcome(t, c.With(Options{AllowAliases: true}), x.r); got != "pass" {
-				t.Errorf("%s, aliasNames allow, %s %s: %s, want pass", version, x.r.Method, x.r.Path, got)
+			if _, got := outcome(t, c.With(Options{AllowAlias: true}), x.r); got != "pass" {
+				t.Errorf("%s, rules.alias: allow, %s %s: %s, want pass", version, x.r.Method, x.r.Path, got)
 			}
 		}
 	}

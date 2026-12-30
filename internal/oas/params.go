@@ -145,6 +145,7 @@ type sent struct {
 	header  http.Header
 	cookies []*http.Cookie
 	folded  []queryName // the names of the query, folded once for alias
+	options Options
 }
 
 // parameters checks the parameters of the operation in its order: those
@@ -163,7 +164,7 @@ func (c *Checker) parameters(route *routers.Route, path map[string]string, u *ur
 	if !ok {
 		return &Violation{Code: CodeInvalid, Status: 400, In: InCookie, Rule: RuleSyntax}, nil
 	}
-	s := &sent{path: path, query: query, header: header, cookies: cookies}
+	s := &sent{path: path, query: query, header: header, cookies: cookies, options: c.options}
 	params := effective(route)
 	b := &schemaBudget{left: maxParameterSchemas}
 	options := *paramOptions
@@ -184,28 +185,33 @@ func (c *Checker) parameters(route *routers.Route, path map[string]string, u *ur
 		if ignoredHeader(p) || onlyPath && p.In != openapi3.ParameterInPath {
 			continue
 		}
-		if v := s.repeated(p, params); v != nil {
-			return v, nil
-		}
-		if !c.options.AllowAliases {
-			if v := s.alias(p, params); v != nil {
+		if !c.options.AllowRepeated {
+			if v := s.repeated(p, params); v != nil {
 				return v, nil
 			}
 		}
-		if !b.parameter(s, p, params) {
-			return tooManySchemas(p.In, p.Name), nil
+		if v := s.alias(p, params); v != nil {
+			return v, nil
 		}
-		v, err := s.check(in, p, top)
-		// A pattern match that the budget stopped did not match, and a
-		// not or an anyOf can turn that into a pass.
-		if b.left < 0 {
-			return tooManySchemas(p.In, p.Name), nil
-		}
+		// Under rules.repeated: allow, each value of a repeated name or
+		// key of p is checked (eachValue).
+		v, err := s.eachValue(p, params, b, header, func() (*Violation, error) {
+			if !b.parameter(s, p, params) {
+				return tooManySchemas(p.In, p.Name), nil
+			}
+			v, err := s.check(in, p, top)
+			// A pattern match that the budget stopped did not match, and
+			// a not or an anyOf can turn that into a pass.
+			if b.left < 0 {
+				return tooManySchemas(p.In, p.Name), nil
+			}
+			return v, err
+		})
 		if v != nil || err != nil {
 			return v, err
 		}
 	}
-	if !onlyPath && !c.options.AllowAliases {
+	if !onlyPath && !c.options.AllowAlias {
 		return bodyAlias(route.Operation, params, query), nil
 	}
 	return nil, nil
@@ -304,7 +310,7 @@ func (s *sent) contentCase(p *openapi3.Parameter) *Violation {
 	if raw == "" || json.Unmarshal([]byte(raw), &value) != nil {
 		return nil // no value, or one that decodeContent has refused
 	}
-	if caseClash([]*openapi3.Schema{mt.Schema.Value}, value, 0) {
+	if !s.options.AllowNameCase && caseClash([]*openapi3.Schema{mt.Schema.Value}, value, 0) {
 		return at(p, nil, RuleNameCase)
 	}
 	return nil
@@ -443,39 +449,10 @@ func (s *sent) repeated(p *openapi3.Parameter, params []*openapi3.Parameter) *Vi
 	if err != nil {
 		return nil
 	}
-	shape := ""
-	if p.Content == nil {
-		shape = shapeOf(p.Schema)
-	}
-	twice := false
-	switch p.In {
-	case openapi3.ParameterInQuery:
-		switch {
-		case shape != "" && sm.Style == openapi3.SerializationDeepObject:
-			for key, values := range s.query {
-				twice = twice || strings.HasPrefix(key, p.Name+"[") && len(values) > 1
-			}
-		case shape == openapi3.TypeObject && sm.Style == openapi3.SerializationForm && sm.Explode:
-			for _, key := range s.explodedKeys(p, params) {
-				twice = twice || len(s.query[key]) > 1
-			}
-		case shape == openapi3.TypeArray && sm.Explode:
-		default:
-			twice = len(s.query[p.Name]) > 1
-		}
-	case openapi3.ParameterInHeader:
-		// The library joins the lines of an array header.
-		twice = shape != openapi3.TypeArray && len(s.header.Values(p.Name)) > 1
-	case openapi3.ParameterInCookie:
-		twice = s.cookieCount(p.Name) > 1
-	}
-	if !twice && shape == openapi3.TypeObject {
+	twice := len(s.repeats(p, params)) > 0
+	if !twice && p.Content == nil && shapeOf(p.Schema) == openapi3.TypeObject {
 		keys, _ := s.objectKeys(p, sm)
-		seen := map[string]bool{}
-		for _, k := range keys {
-			twice = twice || seen[k]
-			seen[k] = true
-		}
+		twice = mostOften(keys) > 1
 	}
 	if twice {
 		return at(p, nil, RuleRepeated)
@@ -740,76 +717,96 @@ func (s *sent) objectKeys(p *openapi3.Parameter, sm *openapi3.SerializationMetho
 // objectPairs gives the keys of an object parameter that is written in its
 // value with their values, as objectKeys does.
 func (s *sent) objectPairs(p *openapi3.Parameter, sm *openapi3.SerializationMethod) (keys, vals []string, ok bool) {
-	var raw, prefix, props, values string
+	f, ok := s.objectForm(p, sm)
+	if !ok {
+		return nil, nil, false
+	}
+	return f.split()
+}
+
+// objectValue is the value of an object parameter that is written in its
+// value, with the form of its style: the prefix, the separator between two
+// pairs, and the one between a key and its value. Where the two separators
+// are the same, keys and values alternate.
+type objectValue struct{ raw, prefix, props, values string }
+
+// objectForm gives the value of an object parameter that is written in its
+// value, as the library reads it: the value of the path, the first value
+// of the query, the lines of a header joined with commas, or the first
+// cookie of the name.
+func (s *sent) objectForm(p *openapi3.Parameter, sm *openapi3.SerializationMethod) (objectValue, bool) {
+	var f objectValue
 	switch p.In {
 	case openapi3.ParameterInPath:
-		if raw = s.path[p.Name]; raw == "" {
-			return nil, nil, false
+		if f.raw = s.path[p.Name]; f.raw == "" {
+			return f, false
 		}
 		switch {
 		case sm.Style == openapi3.SerializationSimple:
-			props, values = ",", ","
+			f.props, f.values = ",", ","
 		case sm.Style == openapi3.SerializationLabel && !sm.Explode:
-			prefix, props, values = ".", ",", ","
+			f.prefix, f.props, f.values = ".", ",", ","
 		case sm.Style == openapi3.SerializationLabel:
-			prefix, props, values = ".", ".", "="
+			f.prefix, f.props, f.values = ".", ".", "="
 		case sm.Style == openapi3.SerializationMatrix && !sm.Explode:
-			prefix, props, values = ";"+p.Name+"=", ",", ","
+			f.prefix, f.props, f.values = ";"+p.Name+"=", ",", ","
 		case sm.Style == openapi3.SerializationMatrix:
-			prefix, props, values = ";", ";", "="
+			f.prefix, f.props, f.values = ";", ";", "="
 		default:
-			return nil, nil, false
+			return f, false
 		}
 		if sm.Style == openapi3.SerializationSimple && sm.Explode {
-			values = "="
+			f.values = "="
 		}
 	case openapi3.ParameterInQuery:
 		vs := s.query[p.Name]
 		if len(vs) == 0 {
-			return nil, nil, false
+			return f, false
 		}
-		raw = vs[0]
+		f.raw = vs[0]
 		switch {
 		case sm.Style == openapi3.SerializationForm && !sm.Explode:
-			props, values = ",", ","
+			f.props, f.values = ",", ","
 		case sm.Style == openapi3.SerializationSpaceDelimited && !sm.Explode:
-			props, values = " ", " "
+			f.props, f.values = " ", " "
 		case sm.Style == openapi3.SerializationPipeDelimited && !sm.Explode:
-			props, values = "|", "|"
+			f.props, f.values = "|", "|"
 		default:
-			return nil, nil, false
+			return f, false
 		}
 	case openapi3.ParameterInHeader:
 		vs := s.header.Values(p.Name)
 		if len(vs) == 0 || sm.Style != openapi3.SerializationSimple {
-			return nil, nil, false
+			return f, false
 		}
-		raw, props, values = strings.Join(vs, ","), ",", ","
+		f.raw, f.props, f.values = strings.Join(vs, ","), ",", ","
 		if sm.Explode {
-			values = "="
+			f.values = "="
 		}
 	case openapi3.ParameterInCookie:
 		if sm.Style != openapi3.SerializationForm || sm.Explode {
-			return nil, nil, false
+			return f, false
 		}
 		for _, c := range s.cookies {
 			if c.Name == p.Name {
-				raw, props, values = c.Value, ",", ","
+				f.raw, f.props, f.values = c.Value, ",", ","
 				break
 			}
 		}
-		if raw == "" {
-			return nil, nil, false
+		if f.raw == "" {
+			return f, false
 		}
 	default:
-		return nil, nil, false
+		return f, false
 	}
-	src, ok := strings.CutPrefix(raw, prefix)
-	if !ok {
-		return nil, nil, false
-	}
-	pairs := strings.Split(src, props)
-	if props == values {
+	return f, strings.HasPrefix(f.raw, f.prefix)
+}
+
+// split gives the keys of the value with their values; ok is false for a
+// value that the library refuses.
+func (f objectValue) split() (keys, vals []string, ok bool) {
+	pairs := strings.Split(strings.TrimPrefix(f.raw, f.prefix), f.props)
+	if f.props == f.values {
 		if len(pairs)%2 != 0 {
 			return nil, nil, false
 		}
@@ -819,13 +816,28 @@ func (s *sent) objectPairs(p *openapi3.Parameter, sm *openapi3.SerializationMeth
 		return keys, vals, true
 	}
 	for _, pair := range pairs {
-		if strings.Count(pair, values) != 1 {
+		if strings.Count(pair, f.values) != 1 {
 			return nil, nil, false
 		}
-		k, v, _ := strings.Cut(pair, values)
+		k, v, _ := strings.Cut(pair, f.values)
 		keys, vals = append(keys, k), append(vals, v)
 	}
 	return keys, vals, true
+}
+
+// join writes keys and their values in the form of f, as split reads them.
+func (f objectValue) join(keys, vals []string) string {
+	var b strings.Builder
+	b.WriteString(f.prefix)
+	for i, k := range keys {
+		if i > 0 {
+			b.WriteString(f.props)
+		}
+		b.WriteString(k)
+		b.WriteString(f.values)
+		b.WriteString(vals[i])
+	}
+	return b.String()
 }
 
 // undeclaredAt walks the tokens of a key through the schema. At the first

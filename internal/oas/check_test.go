@@ -57,6 +57,14 @@ func send(method, target, contentType, body string, headers ...string) Request {
 // statuses are the statuses of the codes.
 var statuses = map[string]int{CodeNotFound: 404, CodeMethod: 405, CodeMediaType: 415, CodeInvalid: 400, CodeTooComplex: 400}
 
+// The 415 of a charset and of a body without one, and the 404 of a path
+// in another case, which name their rule (spec 010, rules).
+const (
+	charset415        = CodeMediaType + " header Content-Type: charset"
+	charsetMissing415 = CodeMediaType + " header Content-Type: charsetMissing"
+	pathCase404       = CodeNotFound + " path: pathCase"
+)
+
 // describe writes a violation as the code and the detail of spec 010,
 // Errors, e.g. "request_invalid query limit: maximum".
 func describe(t testing.TB, v *Violation) string {
@@ -212,7 +220,7 @@ func TestCheckFindOperation(t *testing.T) {
 		{"a ; that leads to the same operation", get("/v1/invoices/7;x"), "request_invalid path id: type", "GET /invoices/{id}"},
 		{"an encoded ;", get("/v1/invoices/latest%3Bx"), "request_invalid path id: type", "GET /invoices/{id}"},
 		// A path in another case must not lead to another operation.
-		{"a fixed path in another case", get("/v1/invoices/LATEST"), CodeNotFound, ""},
+		{"a fixed path in another case", get("/v1/invoices/LATEST"), pathCase404, ""},
 		{"a value in another case", get("/v1/invoices/7?verbose=true", withID...), "pass", "GET /invoices/{id}"},
 		{"a path of the document in another case", get("/v1/R%C3%84UME/abc"), CodeNotFound, ""},
 		{"a path that cannot be decoded", get("/%zz"), "request_invalid path: syntax", ""},
@@ -343,26 +351,26 @@ paths:
 				want, allow string
 			}{
 				{get(prefix + "/users/me"), "pass", "pass"},
-				{get(prefix + "/users/ME"), CodeNotFound, "pass"},
-				{get(prefix + "/users/Me"), CodeNotFound, "pass"},
-				{send("HEAD", prefix+"/users/ME", "", ""), CodeNotFound, "pass"},
+				{get(prefix + "/users/ME"), pathCase404, "pass"},
+				{get(prefix + "/users/Me"), pathCase404, "pass"},
+				{send("HEAD", prefix+"/users/ME", "", ""), pathCase404, "pass"},
 				{get(prefix + "/users/x"), "pass", "pass"},
 				{get(prefix + "/a/b"), "pass", "pass"}, // two paths that fold to the same
 				{get(prefix + "/A/b"), "pass", "pass"},
 				{send("POST", prefix+"/A/b", "", ""), "pass", "pass"},
 				{get(prefix + "/c/1"), "pass", "pass"},
 				{send("POST", prefix+"/C/1", "", ""), "pass", "pass"},
-				{get(prefix + "/posts/NEW"), "pass", "pass"},  // the other path has no GET
-				{get(prefix + "/x/ME"), CodeNotFound, "pass"}, // the GET of /X/me, merged with /x/me
+				{get(prefix + "/posts/NEW"), "pass", "pass"}, // the other path has no GET
+				{get(prefix + "/x/ME"), pathCase404, "pass"}, // the GET of /X/me, merged with /x/me
 				{send("POST", prefix+"/x/me", "", ""), "pass", "pass"},
-				{get(prefix + "/r%C3%A4ume/EINS"), CodeNotFound, "pass"},
+				{get(prefix + "/r%C3%A4ume/EINS"), pathCase404, "pass"},
 				{get(prefix + "/r%C3%84ume/eins"), CodeNotFound, CodeNotFound},
 				{get(prefix + "/r%C3%A4ume/zwei"), "pass", "pass"},
-				{get(prefix + "/k/%C5%BF"), CodeNotFound, "pass"},    // ſ folds to s, though its lower case is ſ
-				{get(prefix + "/k/%E2%84%AA"), CodeNotFound, "pass"}, // the Kelvin sign folds to k
+				{get(prefix + "/k/%C5%BF"), pathCase404, "pass"},    // ſ folds to s, though its lower case is ſ
+				{get(prefix + "/k/%E2%84%AA"), pathCase404, "pass"}, // the Kelvin sign folds to k
 				{get(prefix + "/k/x"), "pass", "pass"},
 				{get(own + "/v/me"), "pass", "pass"},
-				{get(own + "/v/ME"), CodeNotFound, "pass"},
+				{get(own + "/v/ME"), pathCase404, "pass"},
 				{get(own + "/v/x"), "pass", "pass"},
 			} {
 				if _, got := outcome(t, c, x.r); got != x.want {
@@ -628,9 +636,20 @@ func TestCheckParameters(t *testing.T) {
 		{"the schema of the override", send("DELETE", "/v1/invoices/abcdef", "", ""), "request_invalid path id: maxLength", ""},
 		// Accept, Content-Type and Authorization are no parameters.
 		{"an Authorization parameter", get("/v1/invoices", "authorization", "Bearer x", "authorization", "Bearer y"), "pass", ""},
-		// Go drops every cookie of a request with more than 3000.
+		// Go drops every cookie of a request with more than 3000 (spec
+		// 010, Query and cookie syntax), where an empty Cookie line counts
+		// as one, and reads no query of more than 10,000 pieces between
+		// &, empty ones included.
 		{"too many cookies", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 1600)+"a=1", "cookie", strings.Repeat("a=1; ", 1600)+"a=1"), "request_invalid cookie: syntax", ""},
 		{"many cookies", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 1400)+"a=1", "cookie", strings.Repeat("a=1; ", 1400)+"a=1"), "pass", ""},
+		{"3,000 cookies", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 2999)+"a=1"), "pass", ""},
+		{"3,001 cookies", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 3000)+"a=1"), "request_invalid cookie: syntax", ""},
+		{"3,000 cookies on two lines", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 1499)+"a=1", "cookie", strings.Repeat("a=1; ", 1499)+"a=1"), "pass", ""},
+		{"3,001 cookies on two lines", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 1499)+"a=1", "cookie", strings.Repeat("a=1; ", 1500)+"a=1"), "request_invalid cookie: syntax", ""},
+		{"3,000 cookies and an empty line", get("/v1/invoices", "cookie", strings.Repeat("a=1; ", 2999)+"a=1", "cookie", ""), "request_invalid cookie: syntax", ""},
+		{"10,000 pieces of a query", get("/v1/invoices?" + strings.Repeat("z=1&", 9999) + "z=1"), "pass", ""},
+		{"10,001 pieces of a query", get("/v1/invoices?" + strings.Repeat("z=1&", 10000) + "z=1"), "request_invalid query: syntax", ""},
+		{"10,001 pieces of a query, most of them empty", get("/v1/invoices?z=1" + strings.Repeat("&", 10000)), "request_invalid query: syntax", ""},
 		// security is not checked.
 		{"security", get("/v1/secure"), "pass", "GET /secure"},
 	})
@@ -658,7 +677,7 @@ func TestCheckBodies(t *testing.T) {
 		{"a +json type against its schema", send("PATCH", "/v1/invoices/7", "application/merge-patch+json", `{"other":1}`), "request_invalid body: additionalProperties", ""},
 		{"a key with parameters", send("POST", "/v1/charset", "application/json", "{}"), "request_invalid body /a: required", "POST /charset"},
 		{"a key with other parameters", send("POST", "/v1/charset", "application/json; v=2", `{"a":1}`), "pass", ""},
-		{"a key with another charset", send("POST", "/v1/charset", "application/json; charset=iso-8859-1", `{"a":1}`), CodeMediaType, ""},
+		{"a key with another charset", send("POST", "/v1/charset", "application/json; charset=iso-8859-1", `{"a":1}`), charset415, ""},
 		{"a key with parameters, another type", send("POST", "/v1/charset", "application/merge-patch+json", `{"a":1}`), CodeMediaType, ""},
 		{"*/* without Content-Type", send("POST", "/v1/anything", "", "x"), "request_invalid body: syntax", "POST /anything"},
 		{"*/* without Content-Type, JSON", send("POST", "/v1/anything", "", "{}"), "request_invalid body /a: required", ""},
@@ -769,10 +788,10 @@ components:
 		}
 		for _, x := range []struct{ contentType, body, want string }{
 			{"application/json", `{"role":"admin"}`, "request_invalid body /role: enum"},
-			{"application/json; charset=utf-7", utf7, CodeMediaType},
-			{"application/json; charset=UTF-7", `{"role":"user"}`, CodeMediaType},
-			{"application/json; charset=iso-8859-1", `{"role":"user"}`, CodeMediaType},
-			{`application/json; charset="utf-16"`, `{"role":"user"}`, CodeMediaType},
+			{"application/json; charset=utf-7", utf7, charset415},
+			{"application/json; charset=UTF-7", `{"role":"user"}`, charset415},
+			{"application/json; charset=iso-8859-1", `{"role":"user"}`, charset415},
+			{`application/json; charset="utf-16"`, `{"role":"user"}`, charset415},
 			{"application/json; charset=utf-8", `{"role":"user"}`, "pass"},
 			{"application/json; charset=UTF-8", `{"role":"user"}`, "pass"},
 			{`application/json; charset="utf8"`, `{"role":"user"}`, "pass"},
@@ -785,9 +804,9 @@ components:
 			{"application/json; v=1; charset=utf-8", `{"role":"user"}`, "pass"},
 			{"text/json", `{"role":"user","x":1}`, "request_invalid body: additionalProperties"},
 			{"text/json", `{"role":"admin"}`, "request_invalid body /role: enum"},
-			{"text/json; charset=utf-7", utf7, CodeMediaType},
+			{"text/json; charset=utf-7", utf7, charset415},
 			{"text/json", `{"role":"user"}`, "pass"},
-			{"application/*+json; charset=utf-7", utf7, CodeMediaType},
+			{"application/*+json; charset=utf-7", utf7, charset415},
 			{"application/*+json", `{"role":"admin"}`, "request_invalid body /role: enum"},
 			{"application/problem+json", `{"role":"user"}`, CodeMediaType}, // application/*+json is no media range
 		} {

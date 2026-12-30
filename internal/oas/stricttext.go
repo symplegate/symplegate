@@ -24,14 +24,18 @@ func plainParams(contentType string) bool {
 	}) && plain
 }
 
-// readText reads a text/plain body (spec 010, Text). With ascii, its
+// RuleCharsetMissing is a text/plain body beyond ASCII that names no
+// charset (spec 010, Text).
+const RuleCharsetMissing = "charsetMissing"
+
+// readText reads a text/plain body (spec 010, Text). With beyond, its
 // charset, or the lack of one, lets it hold ASCII alone, and a byte of
-// 0x80 or more is 415; any other body must be valid UTF-8, or it breaks
-// utf8.
-func readText(body []byte, ascii bool) *Violation {
+// 0x80 or more is that 415; any other body must be valid UTF-8, or it
+// breaks utf8.
+func readText(body []byte, beyond *Violation) *Violation {
 	switch {
-	case ascii && !asciiBytes(body):
-		return unsupportedMediaType
+	case beyond != nil && !asciiBytes(body):
+		return beyond
 	case !utf8.Valid(body):
 		return invalidBody(CodeInvalid, RuleUTF8)
 	}
@@ -43,12 +47,13 @@ func readText(body []byte, ascii bool) *Violation {
 // compiled schema, with the work bound of one value and its bytes. A key
 // without a schema gets the reading alone.
 func (c *Checker) checkText(ctx context.Context, f found, body []byte) (*Violation, error) {
-	if v := readText(body, f.ascii); v != nil {
+	if v := readText(body, f.beyond); v != nil {
 		return v, nil
 	}
 	sch := c.bodies.texts[f.mt]
 	if sch == nil {
 		return nil, nil
 	}
-	return c.bodies.validate(ctx, sch, string(body), workBound(1, len(body)))
+	work := workBound(1, len(body))
+	return c.bodies.validate(ctx, sch, nil, string(body), &work)
 }

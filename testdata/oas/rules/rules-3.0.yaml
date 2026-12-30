@@ -1,0 +1,84 @@
+# The switches of rules in requests.txt in OpenAPI 3.0. rules-3.1.yaml is
+# the same document in 3.1, line by line.
+openapi: 3.0.3
+info: { title: rules, version: "1" }
+paths:
+  /orders:
+    get:
+      parameters:
+        - { name: page_size, in: query, schema: { type: integer, maximum: 100 } }
+        - { name: qty, in: query, schema: { type: integer, minimum: 0 } }
+        - name: f
+          in: query
+          style: deepObject
+          schema: { type: object, properties: { a: { type: integer } } }
+        - { name: range, in: query, style: form, explode: false, schema: { type: object, properties: { from: { type: integer }, to: { type: integer } } } }
+        - { name: x-trace, in: header, schema: { type: string, maxLength: 4 } }
+        - { name: sess, in: cookie, schema: { type: string, maxLength: 4 } }
+        - { name: filter, in: query, content: { application/json: { schema: { type: object, properties: { status: { type: string } } } } } }
+      responses: { "204": { description: done } }
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { qty: { type: integer, minimum: 0 } } }
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { qty: { type: integer, minimum: 0 }, note: { type: string } } }
+      responses: { "204": { description: done } }
+    delete:
+      responses: { "204": { description: done } }
+  /strict:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { qty: { type: integer } } }
+      responses: { "204": { description: done } }
+  /not:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { a: { type: object } }, not: { properties: { a: { type: object, properties: { qty: { type: integer } } } } } }
+      responses: { "204": { description: done } }
+  /choose:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, required: [item], properties: { item: { type: object, properties: { qty: { type: integer, maximum: 10 } } } } }
+                - { type: object, required: [item], properties: { item: { type: object, properties: { sku: { type: string } } } } }
+      responses: { "204": { description: done } }
+  /either:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - { type: object, properties: { item: { type: object, properties: { qty: { type: integer } } } } }
+                - { type: object, properties: { item: { type: object, properties: { QTY: { type: integer } } } } }
+      responses: { "204": { description: done } }
+  /notes:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: string, maxLength: 20 }
+      responses: { "204": { description: done } }
+  /users/me:
+    get: { responses: { "204": { description: done } } }
+  /users/{id}:
+    get:
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses: { "204": { description: done } }
+  /api/{version}/{resource}:
+    get:
+      parameters:
+        - { name: version, in: path, required: true, schema: { type: string } }
+        - { name: resource, in: path, required: true, schema: { type: string } }
+      responses: { "204": { description: done } }
+  /admin:
+    get: { responses: { "204": { description: done } } }

@@ -856,13 +856,17 @@ type Checker struct {
 	options  Options
 }
 
-// Options are the switches of a configuration (spec 010, Policies). The
-// zero value is the default of each.
+// Options are the switches of rules in a configuration (spec 010, rules),
+// one field for each. The zero value of each is the default of its switch.
 type Options struct {
-	AllowAliases           bool // aliasNames: allow
-	AllowPathCase          bool // pathCase: allow
-	AllowMethodOverride    bool // methodOverride: allow
-	RejectUndeclaredFields bool // undeclaredFields: reject
+	AllowAlias            bool // rules.alias: allow
+	AllowCharset          bool // rules.charset: allow
+	AllowCharsetMissing   bool // rules.charsetMissing: allow
+	AllowMethodOverride   bool // rules.methodOverride: allow
+	AllowNameCase         bool // rules.nameCase: allow
+	AllowPathCase         bool // rules.pathCase: allow
+	AllowRepeated         bool // rules.repeated: allow
+	RejectUndeclaredField bool // rules.undeclaredField: reject
 }
 
 // With gives the checker with these options. It shares its routers and

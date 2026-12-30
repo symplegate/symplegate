@@ -76,11 +76,11 @@ func TestReadForm(t *testing.T) {
 		// A charset that lets the body hold ASCII alone: a byte of 0x80 or
 		// more, raw or percent-encoded, is 415 before every other fault.
 		{"a=1&b=%7F", true, "a=1&b=\x7f", 2},
-		{"a=%C3%A9", true, CodeMediaType, 0},
-		{"a=%c3%a9", true, CodeMediaType, 0},
-		{"a=\xc3\xa9", true, CodeMediaType, 0},
-		{"a=%zz&b=%80", true, CodeMediaType, 0},
-		{"a=1;&b=%E9", true, CodeMediaType, 0},
+		{"a=%C3%A9", true, charset415, 0},
+		{"a=%c3%a9", true, charset415, 0},
+		{"a=\xc3\xa9", true, charset415, 0},
+		{"a=%zz&b=%80", true, charset415, 0},
+		{"a=1;&b=%E9", true, charset415, 0},
 		{"a=%8", true, "request_invalid body: syntax", 0},
 		{"a=%zz", true, "request_invalid body: syntax", 0},
 	} {
@@ -513,10 +513,10 @@ func TestCheckForm(t *testing.T) {
 		// The charset of the body by the list.
 		{"utf-8", form("/form", "qty=1&note=caf%C3%A9", "charset=UTF-8"), "pass", ""},
 		{"no charset", form("/form", "qty=1&note=caf%C3%A9"), "pass", ""},
-		{"utf-7", form("/form", "qty=1", "charset=utf-7"), CodeMediaType, ""},
+		{"utf-7", form("/form", "qty=1", "charset=utf-7"), charset415, ""},
 		{"us-ascii", form("/form", "qty=1&note=abc", "charset=us-ascii"), "pass", ""},
-		{"us-ascii beyond ASCII", form("/form", "qty=1&note=%C3%A9", "charset=us-ascii"), CodeMediaType, ""},
-		{"iso-8859-1 beyond ASCII", form("/form", "qty=1&note=%E9", "charset=ISO-8859-1"), CodeMediaType, ""},
+		{"us-ascii beyond ASCII", form("/form", "qty=1&note=%C3%A9", "charset=us-ascii"), charset415, ""},
+		{"iso-8859-1 beyond ASCII", form("/form", "qty=1&note=%E9", "charset=ISO-8859-1"), charset415, ""},
 		{"windows-1252, ASCII", form("/form", "qty=1&note=%7E", "charset=windows-1252"), "pass", ""},
 		{"an encoded charset", form("/form", "qty=1&note=caf%C3%A9", "charset=utf-16", "charset*=utf-8''utf-8"), CodeMediaType, ""},
 		{"another encoded parameter", form("/form", "qty=1", "x*=y"), CodeMediaType, ""},
@@ -533,7 +533,7 @@ func TestCheckForm(t *testing.T) {
 		// The order: the reading, the names in the order of the body, the
 		// values, the schema.
 		{"the reading first", form("/form", "qty=1&qty=2&a=%zz"), "request_invalid body: syntax", ""},
-		{"a 415 before the reading", form("/form", "a=%zz&note=%E9", "charset=us-ascii"), CodeMediaType, ""},
+		{"a 415 before the reading", form("/form", "a=%zz&note=%E9", "charset=us-ascii"), charset415, ""},
 		{"the names in their order", form("/form", "qty=1&QTY=2&_method=PUT"), "request_invalid body /qty: repeated", ""},
 		{"the names in their order, the other way", form("/form", "_method=PUT&qty=1&QTY=2"), "request_invalid body /_method: methodOverride", ""},
 		{"the names before the values", form("/form", "f[a]x=1&qty=1&qty=2"), "request_invalid body /qty: repeated", ""},
@@ -556,7 +556,7 @@ func TestCheckForm(t *testing.T) {
 		{"no schema, the reading", form("/raw", "a=%zz"), "request_invalid body: syntax", ""},
 		{"no schema, a method override", form("/raw", "_method=DELETE"), "request_invalid body /_method: methodOverride", ""},
 		{"no schema, _charset_", form("/raw", "_charset_=utf-16"), "request_invalid body: charset", ""},
-		{"no schema, utf-7", form("/raw", "a=1", "charset=utf-7"), CodeMediaType, ""},
+		{"no schema, utf-7", form("/raw", "a=1", "charset=utf-7"), charset415, ""},
 		// A wildcard checks only JSON; a key that names the form type
 		// checks a form too.
 		{"a wildcard", form("/any", "b=1;c"), "pass", "POST /any"},
@@ -608,16 +608,16 @@ func TestCheckFormPatterns(t *testing.T) {
 		{form("/patterns", "n-1=2"), "pass"},
 		{form("/unevaluated", "z=1"), "pass"},
 		{form("/named", "a=1&n-1=2"), "pass"},
-		{form("/named", "a=1&n-1=2&z=1"), "request_invalid body: undeclared"},
+		{form("/named", "a=1&n-1=2&z=1"), "request_invalid body: undeclaredField"},
 	} {
-		if _, got := outcome(t, c.With(Options{RejectUndeclaredFields: true}), x.r); got != x.want {
-			t.Errorf("undeclaredFields: reject, %s: %s, want %s", x.r.Body, got, x.want)
+		if _, got := outcome(t, c.With(Options{RejectUndeclaredField: true}), x.r); got != x.want {
+			t.Errorf("rules.undeclaredField: reject, %s: %s, want %s", x.r.Body, got, x.want)
 		}
 	}
 }
 
-// The switches of the configuration (spec 010, Policies): aliasNames,
-// methodOverride and undeclaredFields.
+// The switches of rules for a form (spec 010, rules): each turns off only
+// its own rule.
 func TestCheckFormOptions(t *testing.T) {
 	cs := formCheckers(t)
 	for _, c := range []struct {
@@ -626,21 +626,44 @@ func TestCheckFormOptions(t *testing.T) {
 		r    Request
 		want string
 	}{
-		{"aliasNames: allow", Options{AllowAliases: true}, form("/form", "QTY=99&qty=2"), "pass"},
-		{"aliasNames: allow, a query name", Options{AllowAliases: true}, form("/form?qty=99", "qty=1"), "pass"},
-		{"methodOverride: allow", Options{AllowMethodOverride: true}, form("/form", "qty=1&_method=DELETE"), "pass"},
-		{"undeclaredFields: reject", Options{RejectUndeclaredFields: true}, form("/form", "qty=1&role=admin"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, declared", Options{RejectUndeclaredFields: true}, form("/form", "qty=1&f[a]=1&r=from,1"), "pass"},
-		{"undeclaredFields: reject, before the schema", Options{RejectUndeclaredFields: true}, form("/form", "qty=99&role=admin"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, an alias first", Options{RejectUndeclaredFields: true}, form("/form", "QTY=1"), "request_invalid body /qty: alias"},
-		{"undeclaredFields: reject, an alias allowed", Options{RejectUndeclaredFields: true, AllowAliases: true}, form("/form", "QTY=1"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, _charset_", Options{RejectUndeclaredFields: true}, form("/form", "qty=1&_charset_=utf-8"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, _method", Options{RejectUndeclaredFields: true, AllowMethodOverride: true}, form("/form", "qty=1&_method=PUT"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, a member of a oneOf", Options{RejectUndeclaredFields: true}, form("/members", "c=1"), "pass"},
-		{"undeclaredFields: reject, other", Options{RejectUndeclaredFields: true}, form("/members", "c=1&d=1"), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, additionalProperties decides", Options{RejectUndeclaredFields: true}, form("/open", "other=true"), "pass"},
-		{"undeclaredFields: reject, no schema", Options{RejectUndeclaredFields: true}, form("/raw", "other=1"), "pass"},
-		{"undeclaredFields: allow", Options{}, form("/members", "c=1&d=1"), "pass"},
+		{"rules.alias: allow", Options{AllowAlias: true}, form("/form", "qty=1&NOTE=abcdefgh"), "pass"},
+		{"rules.alias: allow, next to the name", Options{AllowAlias: true}, form("/form", "QTY=99&qty=2"), "request_invalid body /qty: repeated"},
+		{"rules.repeated: allow, an alias next to the name", Options{AllowRepeated: true}, form("/form", "QTY=99&qty=2"), "request_invalid body /qty: alias"},
+		{"both, an alias next to the name", Options{AllowAlias: true, AllowRepeated: true}, form("/form", "QTY=99&qty=2"), "pass"},
+		{"rules.repeated: allow", Options{AllowRepeated: true}, form("/form", "qty=2&qty=3"), "pass"},
+		{"rules.repeated: allow, the last value", Options{AllowRepeated: true}, form("/form", "qty=2&qty=99"), "request_invalid body /qty: maximum"},
+		{"rules.repeated: allow, the first value", Options{AllowRepeated: true}, form("/form", "qty=99&qty=2"), "request_invalid body /qty: maximum"},
+		{"rules.repeated: allow, a value between", Options{AllowRepeated: true}, form("/form", "qty=2&qty=99&qty=3"), "request_invalid body /qty: maximum"},
+		{"rules.repeated: allow, each with the last of the other", Options{AllowRepeated: true}, form("/form", "qty=1&note=a&qty=2&note=abcdef&qty=3"), "request_invalid body /note: maxLength"},
+		{"rules.repeated: allow, explode false", Options{AllowRepeated: true}, form("/form", "qty=1&csv=1&csv=x"), "request_invalid body /csv/0: type"},
+		{"rules.repeated: allow, a key of a deepObject", Options{AllowRepeated: true}, form("/form", "qty=1&f[a]=1&f[a]=x"), "request_invalid body /f/a: type"},
+		{"rules.repeated: allow, a key of a deepObject, both valid", Options{AllowRepeated: true}, form("/form", "qty=1&f[a]=1&f[a]=2"), "pass"},
+		{"rules.repeated: allow, an object twice", Options{AllowRepeated: true}, form("/form", "qty=1&r=from,1&r=to,x"), "request_invalid body /r/to: type"},
+		{"rules.repeated: allow, a name twice in an object", Options{AllowRepeated: true}, form("/form", "qty=1&r=from,1,from,x"), "request_invalid body /r/from: type"},
+		{"rules.repeated: allow, a name twice in an object, both valid", Options{AllowRepeated: true}, form("/form", "qty=1&r=from,1,to,2,from,3"), "pass"},
+		{"rules.repeated: allow, an undeclared name", Options{AllowRepeated: true}, form("/form", "qty=1&role=admin&role=user"), "pass"},
+		{"rules.repeated: allow, a name of additionalProperties", Options{AllowRepeated: true}, form("/open", "a=1&x=true&x=1"), "request_invalid body: additionalProperties"},
+		{"rules.repeated: allow, a name sent once keeps its value", Options{AllowRepeated: true}, form("/form", "qty=1&f[a]=1&qty=2&f[b]=x&f[a]=y"), "request_invalid body /f/a: type"},
+		{"rules.repeated: allow, the rules of a later value", Options{AllowRepeated: true}, form("/form", "qty=1&qty=2&_method=DELETE"), "request_invalid body /_method: methodOverride"},
+		{"rules.charset: allow, _charset_", Options{AllowCharset: true}, form("/form", "qty=1&_charset_=iso-8859-1"), "pass"},
+		{"rules.charset: allow, the body", Options{AllowCharset: true}, form("/form", "qty=1&note=caf%C3%A9", "charset=iso-8859-1"), "pass"},
+		{"rules.charset: allow, no UTF-8", Options{AllowCharset: true}, form("/form", "qty=1&note=%E9", "charset=iso-8859-1"), "request_invalid body: utf8"},
+		{"rules.charset: allow, the parameters stay strict", Options{AllowCharset: true}, form("/form", "qty=1", "charset*=utf-8''utf-7"), CodeMediaType},
+		{"rules.charset: allow, another charset", Options{AllowCharset: true}, form("/form", "qty=1", "charset=utf-7"), "pass"},
+		{"rules.alias: allow, a query name", Options{AllowAlias: true}, form("/form?qty=99", "qty=1"), "pass"},
+		{"rules.methodOverride: allow", Options{AllowMethodOverride: true}, form("/form", "qty=1&_method=DELETE"), "pass"},
+		{"rules.undeclaredField: reject", Options{RejectUndeclaredField: true}, form("/form", "qty=1&role=admin"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, declared", Options{RejectUndeclaredField: true}, form("/form", "qty=1&f[a]=1&r=from,1"), "pass"},
+		{"rules.undeclaredField: reject, before the schema", Options{RejectUndeclaredField: true}, form("/form", "qty=99&role=admin"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, an alias first", Options{RejectUndeclaredField: true}, form("/form", "QTY=1"), "request_invalid body /qty: alias"},
+		{"rules.undeclaredField: reject, an alias allowed", Options{RejectUndeclaredField: true, AllowAlias: true}, form("/form", "QTY=1"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, _charset_", Options{RejectUndeclaredField: true}, form("/form", "qty=1&_charset_=utf-8"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, _method", Options{RejectUndeclaredField: true, AllowMethodOverride: true}, form("/form", "qty=1&_method=PUT"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, a member of a oneOf", Options{RejectUndeclaredField: true}, form("/members", "c=1"), "pass"},
+		{"rules.undeclaredField: reject, other", Options{RejectUndeclaredField: true}, form("/members", "c=1&d=1"), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, additionalProperties decides", Options{RejectUndeclaredField: true}, form("/open", "other=true"), "pass"},
+		{"rules.undeclaredField: reject, no schema", Options{RejectUndeclaredField: true}, form("/raw", "other=1"), "pass"},
+		{"rules.undeclaredField: allow", Options{}, form("/members", "c=1&d=1"), "pass"},
 	} {
 		for _, version := range []string{"3.0", "3.1"} {
 			if _, got := outcome(t, cs[version].With(c.o), c.r); got != c.want {
@@ -664,8 +687,8 @@ func TestCheckFormCost(t *testing.T) {
 			{form("/form", "qty=1&csv=1,2,3&f[in][c]=1"), 1 + 3 + 6, "pass"},
 			{form("/form", "qty=1&qty=2"), 2, "pass"}, // the names are Check's
 			{form("/form", "qty=%zz"), 0, "request_invalid body: syntax"},
-			{form("/form", "qty=%E9", "charset=us-ascii"), 0, CodeMediaType},
-			{form("/form", "qty=1", "charset=utf-7"), 0, CodeMediaType},
+			{form("/form", "qty=%E9", "charset=us-ascii"), 0, charset415},
+			{form("/form", "qty=1", "charset=utf-7"), 0, charset415},
 			{form("/raw", "a=1&b=2"), 0, "pass"},
 			{form("/raw", "a=%zz"), 0, "request_invalid body: syntax"},
 			{form("/any", "a=1"), 0, "pass"},
@@ -708,11 +731,11 @@ func TestCheckFormWork(t *testing.T) {
 	for i := range 200 {
 		matched = append(matched, fmt.Sprintf("n-%d=1", i))
 	}
-	reject := c.With(Options{RejectUndeclaredFields: true})
+	reject := c.With(Options{RejectUndeclaredField: true})
 	if _, got := outcome(t, reject, form("/named", "a=1&"+strings.Join(matched, "&")+"&z=1")); got != "request_too_complex body: schemas" {
 		t.Errorf("200 names that meet a pattern: %s", got)
 	}
-	if _, got := outcome(t, reject, form("/named", "a=1&"+strings.Join(matched[:20], "&")+"&z=1")); got != "request_invalid body: undeclared" {
+	if _, got := outcome(t, reject, form("/named", "a=1&"+strings.Join(matched[:20], "&")+"&z=1")); got != "request_invalid body: undeclaredField" {
 		t.Errorf("20 names that meet a pattern: %s", got)
 	}
 }
@@ -834,30 +857,47 @@ func TestCheckFormMemory(t *testing.T) {
 	long := func(format string) func() string {
 		return func() string { return fmt.Sprintf(format, strings.Repeat("a", 8<<20)) }
 	}
+	// every names all fields after the first by declared names that
+	// may come once, so that under rules.repeated: allow each repeats.
+	every := func(i int) string { return []string{"qty", "note", "small", "kind", "free"}[i%5] + "=1" }
 	shapes := []struct {
 		name, path string
 		body       func() string
 		want       string
+		options    Options
 	}{
-		{"names no schema covers", "/form", pairs("qty=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i) }), "pass"},
-		{"names of additionalProperties", "/open", pairs("a=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i) }), "request_invalid body: additionalProperties"},
-		{"names of patterns", "/patterns", pairs("a=1", MaxPairs, func(i int) string { return fmt.Sprintf("n-%d=1", i) }), "pass"},
-		{"names twice", "/form", pairs("qty=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i%10) }), "pass"},
-		{"items", "/form", pairs("qty=1", 2, func(int) string { return "csv=" + strings.Repeat("1,", MaxPairs-2) + "1" }), "pass"},
-		{"exploded items", "/form", pairs("qty=1", MaxPairs, func(int) string { return "tags=a" }), "pass"},
-		{"deepObject keys", "/form", pairs("qty=1", MaxPairs/6, func(i int) string { return fmt.Sprintf("f[deep][%d]=1", i) }), "pass"},
-		{"deepObject objects", "/form", pairs("qty=1", MaxPairs/9, func(i int) string { return fmt.Sprintf("f[deep][x%d][a]=1", i) }), "pass"},
-		{"a long value", "/form", long("qty=1&note2=%s"), "pass"},
-		{"a long escaped value", "/form", long("qty=1&note2=%%41%s"), "pass"},
-		{"a long value of a property", "/form", long("qty=1&note=%s"), "request_invalid body /note: maxLength"},
-		{"a long name", "/form", long("qty=1&%s=1"), "pass"},
-		{"a long escaped name", "/form", long("qty=1&+%s=1"), "pass"},
-		{"a long name of indexes", "/form", func() string { return "qty=1&qty" + strings.Repeat("[]", 4<<20) + "=1" }, "request_invalid body /qty: repeated"},
+		{"names no schema covers", "/form", pairs("qty=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i) }), "pass", Options{}},
+		{"names of additionalProperties", "/open", pairs("a=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i) }), "request_invalid body: additionalProperties", Options{}},
+		{"names of patterns", "/patterns", pairs("a=1", MaxPairs, func(i int) string { return fmt.Sprintf("n-%d=1", i) }), "pass", Options{}},
+		{"names twice", "/form", pairs("qty=1", MaxPairs, func(i int) string { return fmt.Sprintf("x%d=1", i%10) }), "pass", Options{}},
+		{"items", "/form", pairs("qty=1", 2, func(int) string { return "csv=" + strings.Repeat("1,", MaxPairs-2) + "1" }), "pass", Options{}},
+		{"exploded items", "/form", pairs("qty=1", MaxPairs, func(int) string { return "tags=a" }), "pass", Options{}},
+		{"deepObject keys", "/form", pairs("qty=1", MaxPairs/6, func(i int) string { return fmt.Sprintf("f[deep][%d]=1", i) }), "pass", Options{}},
+		{"deepObject objects", "/form", pairs("qty=1", MaxPairs/9, func(i int) string { return fmt.Sprintf("f[deep][x%d][a]=1", i) }), "pass", Options{}},
+		{"a long value", "/form", long("qty=1&note2=%s"), "pass", Options{}},
+		{"a long escaped value", "/form", long("qty=1&note2=%%41%s"), "pass", Options{}},
+		{"a long value of a property", "/form", long("qty=1&note=%s"), "request_invalid body /note: maxLength", Options{}},
+		{"a long name", "/form", long("qty=1&%s=1"), "pass", Options{}},
+		{"a long escaped name", "/form", long("qty=1&+%s=1"), "pass", Options{}},
+		{"a long name of indexes", "/form", func() string { return "qty=1&qty" + strings.Repeat("[]", 4<<20) + "=1" }, "request_invalid body /qty: repeated", Options{}},
+		{"names that all repeat, each checked", "/form", pairs("qty=1", MaxPairs, every), "request_too_complex body: schemas", Options{AllowRepeated: true}},
+		{"names that all repeat, few values", "/form", pairs("qty=1", 50, every), "pass", Options{AllowRepeated: true}},
+		// Under rules.repeated: allow, a name sent once keeps its value
+		// in every check, so a long value is copied once and the reserve
+		// covers one object at a time.
+		{"a name twice next to a long escaped value", "/form", long("qty=1&qty=2&aVeryLongNameOfAProperty=%%41%s"), "pass", Options{AllowRepeated: true}},
+		{"a name 20 times next to a long escaped value", "/form", long(strings.Repeat("qty=1&", 20) + "aVeryLongNameOfAProperty=%%41%s"), "pass", Options{AllowRepeated: true}},
+		{"a name 20 times next to a long escaped value no schema covers", "/form", long(strings.Repeat("qty=1&", 20) + "note2=%%41%s"), "pass", Options{AllowRepeated: true}},
+		{"a long escaped value twice", "/form", func() string {
+			a := strings.Repeat("a", 4<<20)
+			return "qty=1&aVeryLongNameOfAProperty=%41" + a + "&aVeryLongNameOfAProperty=%41" + a
+		}, "pass", Options{AllowRepeated: true}},
+		{"a name 4,999 times in an object value", "/form", func() string { return "qty=1&r=" + strings.Repeat("from,1,", 4998) + "from,1" }, "request_too_complex body: schemas", Options{AllowRepeated: true}},
 	}
 	var rows []memoryRow
 	for _, shape := range shapes {
 		rows = append(rows, memoryRow{name: shape.name, want: shape.want, build: func(t *testing.T) memoryCheck {
-			c := checkerOf(t, formDocument("3.1"), "")
+			c := checkerOf(t, formDocument("3.1"), "").With(shape.options)
 			r := form(shape.path, shape.body())
 			_, cost, v := c.Cost(&r)
 			if v != nil {
@@ -885,6 +925,12 @@ func TestCheckFormMemory(t *testing.T) {
 		if copies, ok := longCopies[row.name]; ok && float64(r.allocated) > (copies+0.1)*float64(r.bytes) {
 			t.Errorf("%s allocated %.2f bytes per byte; it may copy the body %v times", row.name, float64(r.allocated)/float64(r.bytes), copies)
 		}
+		// Each check of an object value reads its split items and makes
+		// maps for its distinct names only: before, the row allocated
+		// 19,000 bytes per byte of the body.
+		if row.name == "a name 4,999 times in an object value" && r.allocated > 100*r.bytes {
+			t.Errorf("%s allocated %.2f bytes per byte; it may allocate 100", row.name, float64(r.allocated)/float64(r.bytes))
+		}
 	})
 }
 
@@ -893,4 +939,6 @@ func TestCheckFormMemory(t *testing.T) {
 var longCopies = map[string]float64{
 	"a long value": 1, "a long escaped value": 2, "a long value of a property": 1,
 	"a long name": 1, "a long escaped name": 2, "a long name of indexes": 1,
+	"a name twice next to a long escaped value": 2, "a name 20 times next to a long escaped value": 2,
+	"a name 20 times next to a long escaped value no schema covers": 2, "a long escaped value twice": 2,
 }

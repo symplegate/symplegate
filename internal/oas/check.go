@@ -43,6 +43,10 @@ const (
 	RuleRequired   = "required"
 )
 
+// RulePathCase is a path that leads to another operation once folded by
+// case (spec 010, Finding the operation).
+const RulePathCase = "pathCase"
+
 // Violation is what a check found: the code and status of the answer, and
 // the place and rule for its detail. In is the part of the request, At a
 // JSON pointer into the body or the name of a parameter. Neither holds a
@@ -116,13 +120,13 @@ func (c *Checker) Cost(r *Request) (operation string, reserve Reserve, v *Violat
 		}
 		return f.operation, Reserve{Values: pairs, Bytes: 2*reservePerValue*pairs + reservePerByte*int64(len(r.Body))}, nil
 	case f.parts != nil:
-		parts, v := readParts(r.Body, f.boundary, f.ascii, f.parts)
+		parts, v := readParts(r.Body, f.boundary, f.ascii, c.options.AllowCharset, f.parts)
 		if v != nil || f.parts.schema == nil {
 			return f.operation, Reserve{}, v
 		}
 		return f.operation, partsReserve(parts, len(r.Body)), nil
 	case f.text:
-		if v := readText(r.Body, f.ascii); v != nil || c.bodies.texts[f.mt] == nil {
+		if v := readText(r.Body, f.beyond); v != nil || c.bodies.texts[f.mt] == nil {
 			return f.operation, Reserve{}, v
 		}
 		return f.operation, Reserve{Values: 1, Bytes: reservePerByte * int64(len(r.Body))}, nil
@@ -147,6 +151,9 @@ func (c *Checker) Cost(r *Request) (operation string, reserve Reserve, v *Violat
 // "POST /invoices"; "" if no operation was found. err is a failure of the
 // check itself, never a violation; its text holds no value of the request.
 func (c *Checker) Check(ctx context.Context, r *Request) (operation string, v *Violation, err error) {
+	if c.options.AllowNameCase {
+		ctx = allowNameCase(ctx)
+	}
 	f, v, err := c.prepare(r)
 	switch {
 	case v != nil || err != nil:
@@ -173,8 +180,11 @@ type found struct {
 	text      bool                // a text/plain body meets a key of the text type
 	boundary  string              // of a multipart body
 	// ascii reports that the charset of a form, a multipart or a text body
-	// lets its fields, or the text, hold ASCII alone.
-	ascii bool
+	// lets its fields, or the text, hold ASCII alone, and beyond is then
+	// the 415 of a byte of 0x80 or more: of charset, or for a text body
+	// without a charset of charsetMissing.
+	ascii  bool
+	beyond *Violation
 }
 
 // prepare finds the operation and checks the parameters and the media type.
@@ -206,7 +216,7 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	}
 	var base string
 	var params map[string]string
-	f.mt, f.json, base, params, v = mediaType(route.Operation, header, r.Body)
+	f.mt, f.json, base, params, v = mediaType(route.Operation, header, r.Body, c.options.AllowCharset)
 	if v == nil && c.bodies != nil {
 		switch base {
 		case formType:
@@ -234,19 +244,21 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	}
 	// A form and a multipart body need no charset: browsers never send
 	// one. A text body beyond ASCII needs one that allows such a byte.
-	kind := charsetAny
-	if f.text {
-		kind = charsetASCII
+	// rules.charset reads every named charset as UTF-8, and
+	// rules.charsetMissing a text body without one.
+	cs, named := params["charset"]
+	switch {
+	case named && !c.options.AllowCharset:
+		switch charsetOf(cs) {
+		case charsetRefused:
+			return f, otherCharset, nil
+		case charsetASCII:
+			f.beyond = otherCharset
+		}
+	case !named && f.text && !c.options.AllowCharsetMissing:
+		f.beyond = noCharset
 	}
-	if cs, ok := params["charset"]; ok {
-		kind = charsetOf(cs)
-	}
-	switch kind {
-	case charsetRefused:
-		return f, unsupportedMediaType, nil
-	case charsetASCII:
-		f.ascii = true
-	}
+	f.ascii = f.beyond != nil
 	return f, nil, nil
 }
 
@@ -266,6 +278,9 @@ func target(path string) (*url.URL, *Violation) {
 var (
 	notFound      = &Violation{Code: CodeNotFound, Status: 404}
 	methodMissing = &Violation{Code: CodeMethod, Status: 405}
+	// otherCase is the 404 of rules.pathCase, which names its rule, as
+	// every violation of a rule with a switch does (spec 010, rules).
+	otherCase = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathCase}
 )
 
 // find gives the operation of the decoded path, as the backend reads it
@@ -302,7 +317,7 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 		folded := foldCase(u.Path)
 		other, _, err := lookup(c.folded, method, folded, routePath(folded))
 		if err == nil && variableRE.ReplaceAllString(other.Path, "{}") != c.foldOf[route.Path] {
-			return nil, nil, nil, notFound, nil
+			return nil, nil, nil, otherCase, nil
 		}
 	}
 	values, v = pathValues(vars)
@@ -383,13 +398,22 @@ func lookup(router routers.Router, method, path, raw string) (*routers.Route, ma
 
 var unsupportedMediaType = &Violation{Code: CodeMediaType, Status: 415}
 
+// The 415 of a charset, which names its rule, as every violation of a
+// rule with a switch does (spec 010, rules): a charset that the body may
+// not name, and a text body beyond ASCII that names none.
+var (
+	otherCharset = &Violation{Code: CodeMediaType, Status: 415, In: InHeader, At: "Content-Type", Rule: RuleCharset}
+	noCharset    = &Violation{Code: CodeMediaType, Status: 415, In: InHeader, At: "Content-Type", Rule: RuleCharsetMissing}
+)
+
 // mediaType checks the media type of the body and whether the operation
 // declares a body (spec 010, Media types). It gives the media type of the
 // document that the body meets, whether the body is JSON, which the check
 // reads against its schema, and the type and parameters of Content-Type.
 // The caller decides whether the key that the body meets reads a form, a
-// multipart or a text body.
-func mediaType(op *openapi3.Operation, header http.Header, body []byte) (mt *openapi3.MediaType, json bool, base string, params map[string]string, v *Violation) {
+// multipart or a text body. With allowCharset, a JSON body may name any
+// charset and is read as UTF-8 (rules.charset).
+func mediaType(op *openapi3.Operation, header http.Header, body []byte, allowCharset bool) (mt *openapi3.MediaType, json bool, base string, params map[string]string, v *Violation) {
 	var rb *openapi3.RequestBody
 	if op.RequestBody != nil {
 		rb = op.RequestBody.Value
@@ -434,8 +458,8 @@ func mediaType(op *openapi3.Operation, header http.Header, body []byte) (mt *ope
 		if !plainParams(ct) {
 			return nil, false, "", nil, unsupportedMediaType
 		}
-		if cs, ok := params["charset"]; ok && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
-			return nil, false, "", nil, unsupportedMediaType
+		if cs, ok := params["charset"]; ok && !allowCharset && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
+			return nil, false, "", nil, otherCharset
 		}
 		return mt, true, base, params, nil
 	case ct == "":

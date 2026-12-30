@@ -36,8 +36,14 @@ func (s *sent) queryNames() []queryName {
 // space and [ in a name as _, qs and others read name[] as name, and CGI
 // and WSGI read - and _ in a header name alike. A name that the operation
 // declares is no alias. Sent alone, an alias breaks the rule alias at p;
-// next to the name of p, repeated.
+// next to the name of p, repeated. Each switch turns off only its own
+// rule: under rules.repeated: allow, an alias next to the name of p breaks
+// alias, and under rules.alias: allow it still breaks repeated there. With
+// both, an alias is an undeclared name.
 func (s *sent) alias(p *openapi3.Parameter, params []*openapi3.Parameter) *Violation {
+	if s.options.AllowAlias && s.options.AllowRepeated {
+		return nil
+	}
 	var own, other bool
 	switch p.In {
 	case openapi3.ParameterInQuery:
@@ -64,9 +70,9 @@ func (s *sent) alias(p *openapi3.Parameter, params []*openapi3.Parameter) *Viola
 		}
 	}
 	switch {
-	case other && own:
+	case other && own && !s.options.AllowRepeated:
 		return at(p, nil, RuleRepeated)
-	case other:
+	case other && !s.options.AllowAlias:
 		return at(p, nil, RuleAlias)
 	}
 	return nil

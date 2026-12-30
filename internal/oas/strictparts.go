@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/andreaseri/gatewright/internal/mimeparts"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // The rules of a part of a multipart body that are not keywords of JSON
@@ -288,6 +289,10 @@ type formPart struct {
 	// values are the values that the scan of a JSON part counts, 0 for
 	// any other part.
 	values int64
+	// json is the decoded value of a JSON part once decoded is true, which
+	// every object of the body takes (fieldCheck.build).
+	json    any
+	decoded bool
 }
 
 // readParts reads a multipart body strictly (spec 010, Multipart): it
@@ -302,9 +307,11 @@ type formPart struct {
 // parts it gave, syntax, or request_too_complex with the rule parts or
 // headerSize. With ascii, the charset of the body lets its fields hold
 // ASCII alone: a byte of 0x80 or more in a field or a JSON part that the
-// splitter gives is 415 before any fault of the reading, so every such
-// part is looked at. A part whose headers do not read counts as a field.
-func readParts(body []byte, boundary string, ascii bool, fb *fieldsBody) ([]formPart, *Violation) {
+// splitter gives is 415 with the rule charset before any fault of the
+// reading, so every such part is looked at. A part whose headers do not
+// read counts as a field. With allowCharset, the charset that a part names
+// does not count, and the part is read as UTF-8 (rules.charset).
+func readParts(body []byte, boundary string, ascii, allowCharset bool, fb *fieldsBody) ([]formPart, *Violation) {
 	var parts []formPart
 	var names [][]byte
 	var first *Violation
@@ -313,7 +320,7 @@ func readParts(body []byte, boundary string, ascii bool, fb *fieldsBody) ([]form
 		if first != nil && !ascii {
 			return
 		}
-		p, v := readHeaders(body, mp, len(parts)+1, fb, &names)
+		p, v := readHeaders(body, mp, len(parts)+1, allowCharset, fb, &names)
 		if ascii && !p.file && !asciiBytes(p.data) {
 			beyond = true
 		}
@@ -328,7 +335,7 @@ func readParts(body []byte, boundary string, ascii bool, fb *fieldsBody) ([]form
 	})
 	switch {
 	case beyond:
-		return nil, unsupportedMediaType
+		return nil, otherCharset
 	case first != nil:
 		return nil, first
 	case f == nil:
@@ -351,9 +358,10 @@ func readParts(body []byte, boundary string, ascii bool, fb *fieldsBody) ([]form
 // breaks charset. The splitter has refused a folded line. Other header
 // fields are ignored (RFC 7578, section 4.8). A part whose headers do not
 // read counts as a field, also with a filename (spec 010, Charsets by one
-// list); a charset outside the list does not change what a part is. names
-// is the buffer of eachParam.
-func readHeaders(body []byte, mp mimeparts.Part, n int, fb *fieldsBody, names *[][]byte) (formPart, *Violation) {
+// list); a charset outside the list does not change what a part is. With
+// allowCharset, the charset of a part does not count. names is the buffer
+// of eachParam.
+func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *fieldsBody, names *[][]byte) (formPart, *Violation) {
 	p := formPart{n: n, data: mp.Bytes(body), typ: textType}
 	var cd, ct, cte []byte
 	cds, cts, ctes := 0, 0, 0
@@ -392,7 +400,7 @@ func readHeaders(body []byte, mp mimeparts.Part, n int, fb *fieldsBody, names *[
 			return p, syntax
 		}
 		p.typ = typ
-		if charset != nil {
+		if charset != nil && !allowCharset {
 			p.named, p.own = true, charsetOf(string(charset))
 		}
 	}
@@ -593,12 +601,15 @@ func (fc *fieldCheck) partValue(p *formPart, info nameOf) (any, bool) {
 		}
 		return readScalar(string(p.data), t)
 	case jsonType(p.typ):
-		v, err := decodeJSON(p.data)
-		if err != nil {
-			fc.failed = true
-			return nil, false
+		if !p.decoded {
+			v, err := decodeJSON(p.data)
+			if err != nil {
+				fc.failed = true
+				return nil, false
+			}
+			p.json, p.decoded = v, true
 		}
-		return v, true
+		return p.json, true
 	}
 	return "part " + strconv.Itoa(p.n), true
 }
@@ -610,7 +621,7 @@ func (fc *fieldCheck) partValue(p *formPart, info nameOf) (any, bool) {
 // no property. Unlike a JSON body, Check reads the body again, JSON parts
 // included, because the parts are its own to read.
 func (c *Checker) checkParts(ctx context.Context, f found, body []byte) (*Violation, error) {
-	parts, v := readParts(body, f.boundary, f.ascii, f.parts)
+	parts, v := readParts(body, f.boundary, f.ascii, c.options.AllowCharset, f.parts)
 	if v != nil {
 		return v, nil
 	}
@@ -632,9 +643,5 @@ func (c *Checker) checkParts(ctx context.Context, f found, body []byte) (*Violat
 	if f.parts.schema == nil {
 		return nil, nil
 	}
-	obj, v := fc.object()
-	if v != nil {
-		return v, nil
-	}
-	return c.bodies.validate(ctx, f.parts.schema, obj, fc.work.left)
+	return c.checkFields(ctx, fc, each, f.parts.schema, values+int64(n/jsonschema.BytesPerUnit))
 }
