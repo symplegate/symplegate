@@ -112,6 +112,7 @@ Planned by other specs, read from the latest release of each module:
 Copies in the tree:
 
 - `third_party/jsonschema/`: Apache 2.0, with its `LICENSE`; `third_party/README.md` and a comment at each changed place state the change, as section 4 requires.
+- `third_party/regexp/`: BSD 3-clause, the matching part of Go's `regexp`, with Go's `LICENSE`; `third_party/README.md` and a comment at each changed place state the changes.
 - `.claude/skills/`: MIT, with `LICENSE.mattpocock-skills`.
 - FlexSearch and Mermaid come into `site/assets/js/vendor/` with spec 012. Each needs its license file next to it.
 
