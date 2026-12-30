@@ -54,7 +54,7 @@ func (e *Environments) Get(name string) (*model.Environment, []finding.Finding, 
 		}
 	}
 	// The rules on an Environment depend on no date.
-	a, err := analyse(Options{Now: time.Time{}}, &loaded)
+	a, err := analyse(Options{Now: time.Time{}}, &loaded, withoutLoads)
 	if err != nil {
 		return nil, nil, err
 	}

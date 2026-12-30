@@ -1,9 +1,16 @@
 package validate
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"io/fs"
+	"maps"
 	"path"
 	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/andreaseri/gatewright/internal/document"
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -78,6 +85,9 @@ type files struct {
 	refs map[followKey][]load.Resolved
 	// packs holds the results of packed.
 	packs map[followKey]pack
+	// versions holds info.version of each OpenAPI document by its absolute
+	// path, nil if it has none to read.
+	versions map[string]*source.Node
 	// namedBy holds the documents that name each file of the inventory,
 	// directly or through documents, and namedAt the same by the absolute
 	// path a value or reference names, also for a file the inventory does
@@ -110,6 +120,7 @@ func collectFiles(b *index.Built) (*files, error) {
 		certificates: map[string]trust.CertificatesProblem{},
 		refs:         map[followKey][]load.Resolved{},
 		packs:        map[followKey]pack{},
+		versions:     map[string]*source.Node{},
 		namedBy:      map[*load.File][]walkDoc{},
 		namedAt:      map[string][]walkDoc{},
 		starts:       map[string][]docStart{},
@@ -431,6 +442,163 @@ func (f *files) packed(v *resolve.Value) (at string, files map[string][]byte) {
 	}
 	f.packs[from] = pack{at, files}
 	return at, files
+}
+
+// docPack is the pack of a document as a validator reads it (spec 010, The
+// same check in the pipeline).
+type docPack struct {
+	// at is where the document lies below the files of its group,
+	// @<digest>/<path>, "" for a value whose file was not read.
+	at string
+	// fsys holds the files of the pack, rooted at @<digest>, and name is the
+	// document below it.
+	fsys fs.FS
+	name string
+	// written holds each name below @<digest> as findings write the file.
+	written map[string]string
+}
+
+// document returns the pack of a value, from the same walk as packed. A
+// file that the pack lacks, such as one outside the input or behind a link,
+// is missing there, as on the gateway.
+func (f *files) document(v *resolve.Value) docPack {
+	at, packed := f.packed(v)
+	if at == "" {
+		return docPack{}
+	}
+	dir, name, _ := strings.Cut(at, "/")
+	root, _ := f.lookup(v.Node)
+	in := f.origin(v.Node).Input
+	byPath := map[string]string{} // as findings write it, by the absolute path with "/"
+	var collect func(abs, written string)
+	collect = func(abs, written string) {
+		k, slashed := followKey{abs, in}, filepath.ToSlash(abs)
+		if _, ok := byPath[slashed]; ok || !f.followed[k] {
+			return
+		}
+		byPath[slashed] = written
+		for _, r := range f.refs[k] {
+			if r.Problem == load.PathOK {
+				collect(r.Abs, r.Written)
+			}
+		}
+	}
+	collect(v.File, root.Written)
+	// Every file lies below the directory in which the document lies at name.
+	below := strings.TrimSuffix(filepath.ToSlash(v.File), name)
+	files, written := packFS{}, map[string]string{}
+	for abs, w := range byPath {
+		rel := strings.TrimPrefix(abs, below)
+		files[rel], written[rel] = packed[dir+"/"+rel], w
+	}
+	return docPack{at, files, name, written}
+}
+
+// packFS holds the files of a pack by their names below @<digest>, and the
+// directories that these names imply: no link and no other kind of file, as
+// on the gateway. testing/fstest would do as well, but it brings
+// testing/iotest and log into gwr.
+type packFS map[string][]byte
+
+// Open opens a file or a directory for reading.
+func (p packFS) Open(name string) (fs.File, error) {
+	if !fs.ValidPath(name) {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+	}
+	if data, ok := p[name]; ok {
+		return &packFile{Reader: bytes.NewReader(data), info: packInfo{path.Base(name), int64(len(data)), false}}, nil
+	}
+	entries, ok := p.entries(name)
+	if !ok {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	return &packDir{info: packInfo{path.Base(name), 0, true}, entries: entries}, nil
+}
+
+// entries lists a directory, false if it is none.
+func (p packFS) entries(dir string) ([]fs.DirEntry, bool) {
+	prefix := dir + "/"
+	if dir == "." {
+		prefix = ""
+	}
+	byName := map[string]packInfo{}
+	for name, data := range p {
+		rest, ok := strings.CutPrefix(name, prefix)
+		if !ok {
+			continue
+		}
+		if child, _, nested := strings.Cut(rest, "/"); nested {
+			byName[child] = packInfo{child, 0, true}
+		} else {
+			byName[child] = packInfo{child, int64(len(data)), false}
+		}
+	}
+	if len(byName) == 0 && dir != "." {
+		return nil, false
+	}
+	out := make([]fs.DirEntry, 0, len(byName))
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		out = append(out, fs.FileInfoToDirEntry(byName[name]))
+	}
+	return out, true
+}
+
+// packInfo describes a file or a directory of a pack.
+type packInfo struct {
+	name string
+	size int64
+	dir  bool
+}
+
+func (i packInfo) Name() string       { return i.name }
+func (i packInfo) Size() int64        { return i.size }
+func (i packInfo) ModTime() time.Time { return time.Time{} }
+func (i packInfo) IsDir() bool        { return i.dir }
+func (i packInfo) Sys() any           { return nil }
+
+func (i packInfo) Mode() fs.FileMode {
+	if i.dir {
+		return fs.ModeDir | 0o555
+	}
+	return 0o444
+}
+
+// packFile is an open file of a pack.
+type packFile struct {
+	*bytes.Reader
+	info packInfo
+}
+
+func (f *packFile) Stat() (fs.FileInfo, error) { return f.info, nil }
+func (f *packFile) Close() error               { return nil }
+
+// packDir is an open directory of a pack.
+type packDir struct {
+	info    packInfo
+	entries []fs.DirEntry
+}
+
+func (d *packDir) Stat() (fs.FileInfo, error) { return d.info, nil }
+func (d *packDir) Close() error               { return nil }
+
+func (d *packDir) Read([]byte) (int, error) {
+	return 0, &fs.PathError{Op: "read", Path: d.info.name, Err: fs.ErrInvalid}
+}
+
+// ReadDir returns the next n entries, or all that are left for n <= 0.
+func (d *packDir) ReadDir(n int) ([]fs.DirEntry, error) {
+	if n <= 0 {
+		out := d.entries
+		d.entries = nil
+		return out, nil
+	}
+	if len(d.entries) == 0 {
+		return nil, io.EOF
+	}
+	n = min(n, len(d.entries))
+	out := d.entries[:n]
+	d.entries = d.entries[n:]
+	return out, nil
 }
 
 // where writes the position of a node for the line of exit code 2, which

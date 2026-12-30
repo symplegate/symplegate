@@ -61,7 +61,7 @@ func Render(o Options, t Target) (*Rendering, error) {
 	if t, err = t.among(loaded); err != nil {
 		return nil, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withLoads)
 	if err != nil {
 		return nil, err
 	}

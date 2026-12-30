@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: soap }
+spec:
+  owner: team-soap@example.com
+  apis:
+    shipments:
+      host: shipments.soap.example.com
+      upstream: https://shipments.internal
+      wsdl: wsdl/shipments.wsdl  # includes a schema outside the input
+      wsdlVersion: 1.0.0

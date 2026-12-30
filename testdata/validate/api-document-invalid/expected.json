@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/soap/wsdl/case.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"types/Common.xsd\" names no file"
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/soap/wsdl/include.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"types/missing.xsd\" names no file"
+    },
+    {
+      "code": "API_DOCUMENT_INVALID",
+      "severity": "error",
+      "file": "groups/soap/wsdl/message.wsdl",
+      "line": 11,
+      "column": 1,
+      "message": "the wsdl:input of the operation \"getShipment\" refers to the message \"{urn:t}NoMessage\", which the document does not declare"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

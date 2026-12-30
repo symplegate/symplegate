@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: soap }
+spec:
+  owner: team-soap@example.com
+  apis:
+    shipments:
+      host: shipments.soap.example.com
+      upstream: https://shipments.internal
+      wsdl: wsdl/api.wsdl  # not loaded: the entry sets spec
+      wsdlVersion: 1.0.0
+      policies:
+        - ref: gwr-wsdl-validation@1
+          config: { spec: wsdl/entry.wsdl }

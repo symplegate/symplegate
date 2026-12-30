@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/shipments.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"../../../shared/common.xsd\" leaves the directory of the document: copy the schema next to the WSDL and refer to it with a relative location"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

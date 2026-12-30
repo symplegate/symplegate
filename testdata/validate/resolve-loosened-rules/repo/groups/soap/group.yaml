@@ -9,6 +9,7 @@ spec:
       host: soap-loosened.example.com
       upstream: https://soap-loosened.internal
       wsdl: files/api-specs/orders.wsdl
+      wsdlVersion: 1.0.0
       policies:
         - ref: gwr-wsdl-validation@1
           config: { rules: { targetAction: allow } }  # the platform sets reject
@@ -16,6 +17,7 @@ spec:
       host: soap-empty.example.com
       upstream: https://soap-empty.internal
       wsdl: files/api-specs/orders.wsdl
+      wsdlVersion: 1.0.0
       policies:
         - ref: gwr-wsdl-validation@1
           config: { rules: {} }

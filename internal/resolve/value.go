@@ -70,6 +70,9 @@ type Value struct {
 	// Mode is the x-merge of the property, "" without one, set when the
 	// merged config is filled in.
 	Mode string
+	// from is the x-from of the property, "" without one, set when the
+	// merged config is filled in, also for a value that an entry sets.
+	from string
 	// holders are the entries that hold a map, in the order of the cascade,
 	// each with the map as it writes it.
 	holders []Written
@@ -129,6 +132,10 @@ func (v *Value) Nodes() []*source.Node {
 // Field returns the field of the API that a value from x-from comes from,
 // such as api.openapi.
 func (v *Value) Field() string { return "api" + v.Path[strings.LastIndexByte(v.Path, '.'):] }
+
+// From returns the x-from of the property that a value of a filled in config
+// stands at, such as api.openapi, whoever sets the value, "" without one.
+func (v *Value) From() string { return v.from }
 
 func (v *Value) isMap() bool  { return v.Node.Resolved().Kind == source.Mapping }
 func (v *Value) isList() bool { return v.Node.Resolved().Kind == source.Sequence }

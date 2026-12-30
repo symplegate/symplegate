@@ -1083,6 +1083,39 @@ func TestPaths(t *testing.T) {
 	}
 }
 
+// A value of the merged config knows the x-from of its property, whether the
+// field of the API fills it in or an entry sets it (spec 010, The same check
+// in the pipeline).
+func TestFrom(t *testing.T) {
+	const schema = "{ properties: { spec: { type: string, x-type: file, x-from: api.openapi }, other: { type: string, x-type: file }, nested: { properties: { doc: { type: string, x-type: file, x-from: api.wsdl } } } } }"
+	for _, tt := range []struct {
+		name, config string
+		want         map[string]string
+	}{
+		{"the field of the API", "{}", map[string]string{"spec": "api.openapi"}},
+		{"an entry", "{ spec: other.yaml, other: b.yaml, nested: { doc: c.wsdl } }", map[string]string{"spec": "api.openapi", "other": "", "nested": "", "nested.doc": "api.wsdl"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := resolver(t, "prod", one("    directions: [request]\n    capabilities: []\n    configSchema: "+schema+"\n",
+				"", "      openapi: api.yaml\n      policies: [{ ref: p@1, config: "+tt.config+" }]\n"))
+			_, _, chain := chainOf(t, r, "billing:x", "default")
+			config := chain.Instances[0].Config
+			if got := config.From(); got != "" {
+				t.Errorf("the config: x-from %q, want none", got)
+			}
+			for at, want := range tt.want {
+				v := config
+				for _, step := range strings.Split(at, ".") {
+					v = v.Props[step]
+				}
+				if got := v.From(); got != want {
+					t.Errorf("%s: x-from %q, want %q", at, got, want)
+				}
+			}
+		})
+	}
+}
+
 // A region about which something is not known makes the chains of its groups
 // incomplete, in the environment it is limited to.
 func TestRegion(t *testing.T) {

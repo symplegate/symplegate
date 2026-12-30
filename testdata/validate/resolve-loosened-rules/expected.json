@@ -12,7 +12,7 @@
       "code": "RESOLVE_LOOSENED",
       "severity": "error",
       "file": "groups/soap/group.yaml",
-      "line": 14,
+      "line": 15,
       "column": 44,
       "message": "apis.loosened.policies[0].config.rules.targetAction: must be greater than or equal to the value that binding soap sets on soap:loosened default (in prod)"
     }

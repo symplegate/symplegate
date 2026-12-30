@@ -286,7 +286,7 @@ func (m *merger) add(p *Problem) {
 // filled in again.
 func (m *merger) fill(d *definition, r *schema.Rules, v *Value, loc []step, brought []string) *Value {
 	out := *v
-	out.Mode = r.Merge()
+	out.Mode, out.from = r.Merge(), r.From()
 	if v.credential || r.Type() == "credential" {
 		out.credential = true
 		return &out
@@ -338,7 +338,7 @@ func (m *merger) missing(d *definition, r *schema.Rules, name string, loc []step
 		}
 		if field.Set() {
 			file, _ := m.know.File(field.Node)
-			return &Value{Origin: FromAPI, Written: Written{nil, field.Key, field.Node, field.Path}, File: file, name: name}
+			return &Value{Origin: FromAPI, Written: Written{nil, field.Key, field.Node, field.Path}, File: file, from: from, name: name}
 		}
 	}
 	at, ok := r.Default()

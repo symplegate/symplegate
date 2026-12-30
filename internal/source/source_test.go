@@ -98,6 +98,28 @@ func TestParseProblems(t *testing.T) {
 	}
 }
 
+// Anchors, aliases, explicit tags and merge keys are valid YAML, which a data
+// file may use; a duplicate or non-scalar key is not.
+func TestParseValidProblems(t *testing.T) {
+	for in, valid := range map[string]bool{
+		"a: &x 1\nb: *x\n":            true,
+		"a: !!str 5\n":                true,
+		"a: &x {k: 1}\nb: {<<: *x}\n": true,
+		"a: 1\na: 2\n":                false,
+		"? [a]\n: 1\n":                false,
+	} {
+		_, problems := Parse("f", []byte(in))
+		if len(problems) == 0 {
+			t.Errorf("%q: no problem", in)
+		}
+		for _, p := range problems {
+			if p.Valid != valid {
+				t.Errorf("%q: %+v, want Valid %v", in, p, valid)
+			}
+		}
+	}
+}
+
 func TestParseAliasIsReportedNotFollowed(t *testing.T) {
 	_, problems := Parse("f", []byte("a: &x {k: 1}\nb: *x\n"))
 	var messages []string

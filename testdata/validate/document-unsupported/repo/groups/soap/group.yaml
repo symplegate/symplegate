@@ -1,0 +1,136 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: soap }
+spec:
+  owner: team-soap@example.com
+  apis:
+    wsdl20:
+      host: wsdl20.soap.example.com
+      upstream: https://wsdl20.internal
+      wsdl: wsdl/wsdl20.wsdl  # WSDL 2.0
+      wsdlVersion: 1.0.0
+    redefine:
+      host: redefine.soap.example.com
+      upstream: https://redefine.internal
+      wsdl: wsdl/redefine.wsdl  # xs:redefine, whose file reaches the pack
+      wsdlVersion: 1.0.0
+    xsd11:
+      host: xsd11.soap.example.com
+      upstream: https://xsd11.internal
+      wsdl: wsdl/xsd11.wsdl  # XSD 1.1
+      wsdlVersion: 1.0.0
+    encoded:
+      host: encoded.soap.example.com
+      upstream: https://encoded.internal
+      wsdl: wsdl/encoded.wsdl  # use="encoded"
+      wsdlVersion: 1.0.0
+    latin1:
+      host: latin1.soap.example.com
+      upstream: https://latin1.internal
+      wsdl: wsdl/latin1.wsdl  # another encoding than UTF-8
+      wsdlVersion: 1.0.0
+    utf16:
+      host: utf16.soap.example.com
+      upstream: https://utf16.internal
+      wsdl: wsdl/utf16.wsdl  # the byte order mark of UTF-16
+      wsdlVersion: 1.0.0
+    doctype:
+      host: doctype.soap.example.com
+      upstream: https://doctype.internal
+      wsdl: wsdl/doctype.wsdl  # a DOCTYPE
+      wsdlVersion: 1.0.0
+    xml11:
+      host: xml11.soap.example.com
+      upstream: https://xml11.internal
+      wsdl: wsdl/xml11.wsdl  # XML 1.1
+      wsdlVersion: 1.0.0
+    undeclared:
+      host: undeclared.soap.example.com
+      upstream: https://undeclared.internal
+      wsdl: wsdl/undeclared.wsdl  # an undeclared entity
+      wsdlVersion: 1.0.0
+    xmlbase:
+      host: xmlbase.soap.example.com
+      upstream: https://xmlbase.internal
+      wsdl: wsdl/xmlbase.wsdl  # xml:base
+      wsdlVersion: 1.0.0
+    oldschema:
+      host: oldschema.soap.example.com
+      upstream: https://oldschema.internal
+      wsdl: wsdl/oldschema.wsdl  # an old XML Schema namespace
+      wsdlVersion: 1.0.0
+    entity:
+      host: entity.soap.example.com
+      upstream: https://entity.internal
+      wsdl: wsdl/entity.wsdl  # the type xs:ENTITY
+      wsdlVersion: 1.0.0
+    wsi:
+      host: wsi.soap.example.com
+      upstream: https://wsi.internal
+      wsdl: wsdl/wsi.wsdl  # document/literal with several body parts
+      wsdlVersion: 1.0.0
+    rpcnamespace:
+      host: rpcnamespace.soap.example.com
+      upstream: https://rpcnamespace.internal
+      wsdl: wsdl/rpcnamespace.wsdl  # rpc/literal without soap:body/@namespace
+      wsdlVersion: 1.0.0
+    typepart:
+      host: typepart.soap.example.com
+      upstream: https://typepart.internal
+      wsdl: wsdl/typepart.wsdl  # document/literal with a type= part
+      wsdlVersion: 1.0.0
+    headertype:
+      host: headertype.soap.example.com
+      upstream: https://headertype.internal
+      wsdl: wsdl/headertype.wsdl  # a header part with type=
+      wsdlVersion: 1.0.0
+    overloaded:
+      host: overloaded.soap.example.com
+      upstream: https://overloaded.internal
+      wsdl: wsdl/overloaded.wsdl  # an overloaded operation
+      wsdlVersion: 1.0.0
+    attachments:
+      host: attachments.soap.example.com
+      upstream: https://attachments.internal
+      wsdl: wsdl/attachments.wsdl  # SOAP with Attachments
+      wsdlVersion: 1.0.0
+    nosoap:
+      host: nosoap.soap.example.com
+      upstream: https://nosoap.internal
+      wsdl: wsdl/nosoap.wsdl  # no SOAP binding over HTTP
+      wsdlVersion: 1.0.0
+    fault:
+      host: fault.soap.example.com
+      upstream: https://fault.internal
+      wsdl: wsdl/fault.wsdl  # a reference to Fault of the SOAP 1.2 envelope
+      wsdlVersion: 1.0.0
+    depth:
+      host: depth.soap.example.com
+      upstream: https://depth.internal
+      wsdl: wsdl/depth.wsdl  # schemas above a limit of the validator
+      wsdlVersion: 1.0.0
+    nonamespace:
+      host: nonamespace.soap.example.com
+      upstream: https://nonamespace.internal
+      wsdl: wsdl/nonamespace.wsdl  # a reference into a namespace without a schema
+      wsdlVersion: 1.0.0
+    scheme:
+      host: scheme.soap.example.com
+      upstream: https://scheme.internal
+      wsdl: wsdl/scheme.wsdl  # a location with a scheme
+      wsdlVersion: 1.0.0
+    backslash:
+      host: backslash.soap.example.com
+      upstream: https://backslash.internal
+      wsdl: wsdl/backslash.wsdl  # a location with a backslash
+      wsdlVersion: 1.0.0
+    reserved:
+      host: reserved.soap.example.com
+      upstream: https://reserved.internal
+      wsdl: wsdl/reserved.wsdl  # a location that starts with gwr:
+      wsdlVersion: 1.0.0
+    hash:
+      host: hash.soap.example.com
+      upstream: https://hash.internal
+      wsdl: wsdl/hash.wsdl  # a location whose path holds #
+      wsdlVersion: 1.0.0

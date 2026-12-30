@@ -26,6 +26,7 @@ spec:
       host: dot.example.com
       upstream: https://dot.internal
       wsdl: .
+      wsdlVersion: 1.0.0
     invoices:
       host: invoices.example.com
       upstream: https://invoices.internal

@@ -1,0 +1,14 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    outside:
+      host: outside.billing.example.com
+      upstream: https://outside.internal
+      wsdl: ../../outside.wsdl  # FILE_LOCATION alone, no wsdlVersion
+    missing:
+      host: missing.billing.example.com
+      upstream: https://missing.internal
+      wsdl: wsdl/missing.wsdl  # POLICY_FILE_NOT_FOUND, and no wsdlVersion

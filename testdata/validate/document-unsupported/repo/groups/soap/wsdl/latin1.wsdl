@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/" xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:t" targetNamespace="urn:t">
+  <types>
+    <xs:schema targetNamespace="urn:t" elementFormDefault="qualified">
+      <xs:element name="getShipment"><xs:complexType><xs:sequence><xs:element name="id" type="xs:string"/></xs:sequence></xs:complexType></xs:element>
+    </xs:schema>
+  </types>
+  <message name="GetShipment"><part name="body" element="tns:getShipment"/></message>
+  <portType name="Shipments">
+    <operation name="getShipment"><input message="tns:GetShipment"/></operation>
+  </portType>
+  <binding name="ShipmentsSoap" type="tns:Shipments">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="getShipment">
+      <soap:operation soapAction="urn:t/getShipment"/>
+      <input><soap:body use="literal"/></input>
+    </operation>
+  </binding>
+</definitions>

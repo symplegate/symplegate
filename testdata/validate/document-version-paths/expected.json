@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 10,
+      "column": 13,
+      "message": "apis.outside.wsdl: \"outside.wsdl\" lies outside --source groups/"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 13,
+      "message": "apis.missing.wsdl: the API has no wsdlVersion, the semantic version of its WSDL document"
+    },
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 14,
+      "column": 13,
+      "message": "apis.missing.wsdl: \"groups/billing/wsdl/missing.wsdl\" does not exist"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 2
+  }
+}

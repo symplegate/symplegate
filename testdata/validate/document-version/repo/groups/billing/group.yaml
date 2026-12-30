@@ -1,0 +1,68 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    short:
+      host: short.billing.example.com
+      upstream: https://short.internal
+      openapi: specs/short.yaml  # not semantic
+    date:
+      host: date.billing.example.com
+      upstream: https://date.internal
+      openapi: specs/date.yaml  # a date, not semantic
+    build:
+      host: build.billing.example.com
+      upstream: https://build.internal
+      openapi: specs/build.yaml  # semantic, with a build part
+    none:
+      host: none.billing.example.com
+      upstream: https://none.internal
+      openapi: specs/none.yaml  # no version to read
+    number:
+      host: number.billing.example.com
+      upstream: https://number.internal
+      openapi: specs/number.yaml  # no string, no version to read
+    broken:
+      host: broken.billing.example.com
+      upstream: https://broken.internal
+      openapi: specs/broken.yaml  # cannot be parsed, no version to read
+    alias:
+      host: alias.billing.example.com
+      upstream: https://alias.internal
+      openapi: specs/alias.yaml  # an alias of a version, not semantic
+    infoalias:
+      host: infoalias.billing.example.com
+      upstream: https://infoalias.internal
+      openapi: specs/infoalias.yaml  # info is an alias of a map, its version not semantic
+    tag:
+      host: tag.billing.example.com
+      upstream: https://tag.internal
+      openapi: specs/tag.yaml  # an explicit tag, not semantic
+    merge:
+      host: merge.billing.example.com
+      upstream: https://merge.internal
+      openapi: specs/merge.yaml  # the version comes through a merge key, not read
+    twodocs:
+      host: twodocs.billing.example.com
+      upstream: https://twodocs.internal
+      openapi: specs/twodocs.yaml  # the first of two documents, not semantic
+    duplicate:
+      host: duplicate.billing.example.com
+      upstream: https://duplicate.internal
+      openapi: specs/duplicate.yaml  # a duplicate key, no version to read
+    missing:
+      host: missing.billing.example.com
+      upstream: https://missing.internal
+      wsdl: wsdl/orders.wsdl  # no wsdlVersion
+    wrong:
+      host: wrong.billing.example.com
+      upstream: https://wrong.internal
+      wsdl: wsdl/orders.wsdl
+      wsdlVersion: "1.0"
+    candidate:
+      host: candidate.billing.example.com
+      upstream: https://candidate.internal
+      wsdl: wsdl/orders.wsdl
+      wsdlVersion: 1.0.0-rc.1

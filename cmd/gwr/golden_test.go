@@ -320,22 +320,23 @@ func TestEveryDefinedCodeHasACase(t *testing.T) {
 	}
 }
 
-// later are the codes in the tables of specs 005 and 008 that a later
+// later are the codes in the tables of specs 005, 008 and 009 that a later
 // command or a later part of the rulesets adds.
 var later = []finding.Code{
 	"PUSH_AGENT_VERSION", "PUSH_STATUS_SIGNATURE",
 	"PROMOTION_REQUIRED", "PROMOTION_RECEIPT", "PROMOTION_ENVIRONMENT", "PROMOTION_REVISION",
-	"API_DOCUMENT_INVALID", "API_VERSION_DUPLICATE", "RULESET_EXPRESSION", "RULESET_OPENAPI", "RULESET_NO_MATCH",
+	"API_VERSION_DUPLICATE", "RULESET_EXPRESSION", "RULESET_OPENAPI", "RULESET_NO_MATCH",
 	"RULE_VIOLATED", "RULE_FAILED", "RULE_NEEDS_BASE", "EXEMPTION_FORM",
+	"DOCUMENT_CHANGED",
 }
 
-// The codes in the tables of specs 001, 002, 003, 005, 008, 011 and 014 are
-// the codes gwr defines, except those that come later, so a code that a spec
-// names but no rule reports, or one that gwr reports but no spec lists, fails
-// (acceptance criterion 2 of specs 001 and 002). Each has the severity of its
-// row in the registry, also where spec 007 repeats it, and "error or
-// warning" is a code with a lower severity (spec 001, The registry of
-// codes).
+// The codes in the tables of specs 001, 002, 003, 005, 008, 009, 010, 011
+// and 014 are the codes gwr defines, except those that come later, so a code
+// that a spec names but no rule reports, or one that gwr reports but no spec
+// lists, fails (acceptance criterion 2 of specs 001 and 002). Each has the
+// severity of its row in the registry, also where spec 007 repeats it, and
+// "error or warning" is a code with a lower severity (spec 001, The
+// registry of codes).
 func TestSpecCodesAreDefined(t *testing.T) {
 	row := regexp.MustCompile("(?m)^\\| `([A-Z][A-Z0-9_]+)` \\| (error|warning|info|error or warning) \\|")
 	inSpec := map[finding.Code]string{}
@@ -343,7 +344,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 	for _, spec := range []struct {
 		dir   string
 		codes int
-	}{{"001-resource-model", 57}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"011-workload", 14}, {"014-catalog-import", 1}} {
+	}{{"001-resource-model", 57}, {"002-policy-resolution", 32}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"009-api-documents", 2}, {"010-validators", 2}, {"011-workload", 14}, {"014-catalog-import", 1}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)

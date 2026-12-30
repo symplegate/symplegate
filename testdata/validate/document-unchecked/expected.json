@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/soap/wsdl/shipments.wsdl",
+      "line": 21,
+      "column": 1,
+      "message": "the binding \"ShipmentsGet\" is not a SOAP binding: the validator refuses requests for operations that only it binds"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 4
+  }
+}

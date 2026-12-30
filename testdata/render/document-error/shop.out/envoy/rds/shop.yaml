@@ -1,0 +1,32 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "shop"
+    "virtual_hosts":
+      - "domains":
+          - "cart.shop.example.com"
+        "name": "shop---cart"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "shop:cart"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "shop:cart"
+            "name": "shop:cart default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---shop---cart"
+              "host_rewrite_literal": "cart.internal"
+              "timeout": "15s"

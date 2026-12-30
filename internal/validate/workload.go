@@ -53,7 +53,7 @@ func Workload(o Options, t Target, format string) (*Workloading, error) {
 	if t, err = t.among(loaded); err != nil {
 		return nil, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withoutLoads)
 	if err != nil {
 		return nil, err
 	}

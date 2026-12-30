@@ -171,7 +171,7 @@ func Run(o Options) (Result, error) {
 	if err := checkSelection(o, loaded); err != nil {
 		return Result{}, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withLoads)
 	if err != nil {
 		return Result{}, err
 	}
@@ -207,9 +207,21 @@ type analysis struct {
 	masked func(finding.Finding) finding.Finding
 }
 
+// loads tells analyse whether it loads the documents of the validators (spec
+// 010, The same check in the pipeline). Only gwr validate and gwr render
+// report their findings, so the other commands spend no time on the loads
+// and fail on no loader.
+type loads bool
+
+const (
+	withLoads    loads = true
+	withoutLoads loads = false
+)
+
 // analyse builds the indexes of what was loaded, runs every rule over them
-// and resolves every API, for the environments of o.
-func analyse(o Options, loaded *load.Result) (*analysis, error) {
+// and resolves every API, for the environments of o, and with withLoads
+// loads the documents of the validators.
+func analyse(o Options, loaded *load.Result, l loads) (*analysis, error) {
 	var envs map[string]bool
 	if o.Envs != nil {
 		envs = map[string]bool{}
@@ -247,6 +259,13 @@ func analyse(o Options, loaded *load.Result) (*analysis, error) {
 	resolved := resolveAll(built, files, unreadBindings(loaded, dropped), ctx, masked)
 	if files.err != nil {
 		return nil, files.err
+	}
+	if l == withLoads {
+		documents, err := loadDocuments(files, resolved.documents.all)
+		if err != nil {
+			return nil, err
+		}
+		found = append(found, documents...)
 	}
 	together := append(exemptionUse(built, resolved, o.Now), apiUnserved(built, dropped)...)
 	if !o.Platform {
@@ -365,11 +384,14 @@ func keyOf(f finding.Finding) seenKey { return seenKey{f.Code, f.Position, f.Mes
 // seen is a finding with the variants it occurs in: the base, or only the
 // environments in envs. For a finding about a gateway, bundles holds the
 // bundles it occurs for in an environment, if these are not all of them.
+// For a finding of a document load, loadedBy holds the APIs whose route
+// chains load the document.
 type seen struct {
 	finding.Finding
-	base    bool
-	envs    []string
-	bundles map[string][]string
+	base     bool
+	envs     []string
+	bundles  map[string][]string
+	loadedBy []loadingAPI
 }
 
 // occurs adds an environment, for some bundles of of or, with none, for
