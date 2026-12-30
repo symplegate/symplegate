@@ -368,6 +368,7 @@ type reader struct {
 	schemas []*openapi3.Schema           // every schema of the document, from validate
 	minor   string                       // of the version: "0" for 3.0, "1" for 3.1
 	warned  map[*openapi3.MediaType]bool // the media types that unchecked has seen
+	dropped map[*openapi3.Encoding]bool  // the encodings that lost a header with a reference, from validate
 	// constNull is set once a file read may hold const: null.
 	constNull bool
 }
@@ -749,7 +750,7 @@ func (r *reader) validate(doc *openapi3.T) []Finding {
 	}
 	cut := cutRefs(doc)
 	defer cut.restore()
-	r.schemas = cut.order
+	r.schemas, r.dropped = cut.order, cut.dropped
 	var out []Finding
 	if err := doc.Validate(context.Background(), opts...); err != nil {
 		out = append(out, r.validateFindings(err)...)
@@ -855,12 +856,13 @@ type Checker struct {
 	options  Options
 }
 
-// Options are the switches of a configuration (spec 010, Configuration).
-// The zero value checks the most.
+// Options are the switches of a configuration (spec 010, Policies). The
+// zero value is the default of each.
 type Options struct {
-	AllowAliases        bool // aliasNames: allow
-	AllowPathCase       bool // pathCase: allow
-	AllowMethodOverride bool // methodOverride: allow
+	AllowAliases           bool // aliasNames: allow
+	AllowPathCase          bool // pathCase: allow
+	AllowMethodOverride    bool // methodOverride: allow
+	RejectUndeclaredFields bool // undeclaredFields: reject
 }
 
 // With gives the checker with these options. It shares its routers and

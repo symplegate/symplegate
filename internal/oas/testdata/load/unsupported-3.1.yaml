@@ -39,6 +39,65 @@ paths:
           content:
             application/json:
               schema: { type: string, pattern: "^(?=x)" }
+  /fields:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded; v=1:
+            schema: false # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded; v=2:
+            schema: { type: ["null", string] } # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded; v=3:
+            schema: { type: [object, "null"] }
+          application/x-www-form-urlencoded; v=4:
+            schema:
+              type: object
+              properties:
+                address: { type: [object, "null"] } # want DOCUMENT_UNSUPPORTED
+                deep: { $ref: "#/components/schemas/Point" }
+                lines: { type: [array, "null"], items: { $ref: "#/components/schemas/Point" } } # want DOCUMENT_UNSUPPORTED
+                tags: { type: array, items: { type: string } }
+              dependentSchemas:
+                tags:
+                  properties:
+                    inner: { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+            encoding:
+              deep: { style: deepObject }
+          multipart/form-data; v=1:
+            schema: true
+          multipart/form-data; v=2:
+            schema: # want DOCUMENT_UNSUPPORTED
+              type: [array, "null"]
+          multipart/form-data; v=3:
+            schema:
+              anyOf:
+                - { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+                - { type: string }
+          multipart/form-data; v=4:
+            schema:
+              type: object
+              allOf:
+                - oneOf:
+                    - { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+          text/plain; v=1:
+            schema: { type: [string, "null"], maxLength: 5 }
+          text/plain; v=2:
+            schema: { type: [integer, "null"] } # want DOCUMENT_UNSUPPORTED
+          text/plain; v=3:
+            schema: false # want DOCUMENT_UNSUPPORTED
+          text/plain; v=4:
+            schema: # want DOCUMENT_UNSUPPORTED
+              oneOf: [ { type: object }, { type: array } ]
+      responses: { "204": { description: done } }
+  /cycles:
+    post:
+      parameters:
+        - { name: loop, in: query, style: deepObject, schema: { $ref: "#/components/schemas/FormLoop" } }
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/FormLoop" }
+      responses: { "204": { description: done } }
   /copies:
     post:
       requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Copy0" } } } }
@@ -171,7 +230,7 @@ paths:
               object: { type: object, properties: { a: { type: integer } }, not: { required: [a] } }
               word: { enum: [a, b], not: { enum: [a] } }
         - { name: diamond, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D0" } }
-        - { name: narrow, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D2" } }
+        - { name: narrow, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D7" } }
       responses: { "204": { description: done } }
 components:
   schemas:
@@ -195,6 +254,11 @@ components:
     Unused:
       type: string
       pattern: "^(?=unused)"
+    Point: { type: object, properties: { x: { type: number } } }
+    FormLoop: # want DOCUMENT_UNSUPPORTED
+      type: object
+      properties: { a: { type: string } }
+      allOf: [ { $ref: "#/components/schemas/FormLoop" } ]
     Loop: # want DOCUMENT_UNSUPPORTED
       allOf: [ { $ref: "#/components/schemas/Loop" } ]
     Deep:

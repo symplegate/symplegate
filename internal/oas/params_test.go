@@ -844,19 +844,20 @@ components:
 }
 
 // The walks through the members of a deepObject meet each schema once, so
-// that a query of 60 KB against 12 levels of anyOf: [$ref L1, $ref L1],
+// that a query of 60 KB against 12 levels of allOf: [$ref L1, $ref L1],
 // just below the bound of the load, takes as long as against a few schemas:
-// 120 ms, and 7.5 s if each walk follows every path (tested, 2026-12-28).
-// The budget of the parameters counts every path and the names of the
-// object at each schema, so the test puts it out of reach: the library
-// stops each anyOf at its first member.
+// 120 ms against anyOf, and 7.5 s if each walk follows every path (tested,
+// 2026-12-28). The load counts each member of an anyOf of a parameter
+// twice, so 12 levels of anyOf no longer load. The budget of the
+// parameters counts every path and the names of the object at each schema,
+// so the test puts it out of reach.
 func TestCheckDeepDiamondQuery(t *testing.T) {
 	if raceEnabled {
 		t.Skip("measures time")
 	}
 	defer func(p int64) { maxParameterSchemas = p }(maxParameterSchemas)
 	maxParameterSchemas = 1 << 50
-	c := checkerOf(t, diamondDoc("3.0.3", deepL0, anyOfLevel, "{ type: object }", 12), "")
+	c := checkerOf(t, diamondDoc("3.0.3", deepL0, allOfLevel, "{ type: object }", 12), "")
 	var keys []string
 	for i, n := 0, 0; n < 60_000; i++ {
 		keys = append(keys, fmt.Sprintf("f[k%d]=x", i))
@@ -874,13 +875,20 @@ func TestCheckDeepDiamondQuery(t *testing.T) {
 // A schema that asserts nothing below it is checked in a parameter as in a
 // body (spec 010, Memory): the load stops the library's question whether a
 // schema is empty, and the library's answer let every value pass these
-// schemas, also where not: {} refuses them.
+// schemas, also where not: {} refuses them. A value that is not an object
+// chooses no branch of a discriminator: a body must fit every branch, and
+// a parameter one branch of a oneOf, so that 1 against two branches that
+// assert nothing passes in a body and breaks oneOf in a parameter (spec
+// 010, discriminator, a known limit).
 func TestCheckEmptySchemas(t *testing.T) {
+	discriminated := `{ oneOf: [ { $ref: "#/components/schemas/A" }, { $ref: "#/components/schemas/B" } ], discriminator: { propertyName: t } }`
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		for _, c := range []struct{ schema, value, param, body string }{
-			{"{ not: {} }", "1", "query f: not", "body: not"},
-			{"{ oneOf: [ {}, {} ] }", "1", "query f: oneOf", "body: oneOf"},
-			{"{ properties: { a: { not: {} } } }", `{"a":1}`, "query f/a: not", "body /a: not"},
+			{"{ not: {} }", "1", "request_invalid query f: not", "request_invalid body: not"},
+			{"{ oneOf: [ {}, {} ] }", "1", "request_invalid query f: oneOf", "request_invalid body: oneOf"},
+			{"{ properties: { a: { not: {} } } }", `{"a":1}`, "request_invalid query f/a: not", "request_invalid body /a: not"},
+			{discriminated, "1", "request_invalid query f: oneOf", "pass"},
+			{discriminated, `"x"`, "request_invalid query f: oneOf", "pass"},
 		} {
 			ch := checkerOf(t, "openapi: "+version+`
 info: { title: t, version: "1" }
@@ -894,12 +902,16 @@ paths:
     post:
       requestBody: { content: { application/json: { schema: `+c.schema+` } } }
       responses: { "204": { description: done } }
+components:
+  schemas:
+    A: { description: a }
+    B: { description: b }
 `, "")
-			if _, got := outcome(t, ch, get("/q?f="+url.QueryEscape(c.value))); got != "request_invalid "+c.param {
-				t.Errorf("%s, %s in a parameter: %s, want request_invalid %s", version, c.schema, got, c.param)
+			if _, got := outcome(t, ch, get("/q?f="+url.QueryEscape(c.value))); got != c.param {
+				t.Errorf("%s, %s, %s in a parameter: %s, want %s", version, c.schema, c.value, got, c.param)
 			}
-			if _, got := outcome(t, ch, post("/b", c.value)); got != "request_invalid "+c.body {
-				t.Errorf("%s, %s in a body: %s, want request_invalid %s", version, c.schema, got, c.body)
+			if _, got := outcome(t, ch, post("/b", c.value)); got != c.body {
+				t.Errorf("%s, %s, %s in a body: %s, want %s", version, c.schema, c.value, got, c.body)
 			}
 		}
 	}
@@ -1048,6 +1060,13 @@ paths:
         - { name: Sess, in: cookie, schema: { type: string } }
         - { name: "tags[]", in: query, schema: { type: array, items: { type: string } } }
       responses: { "204": { description: done } }
+  /d:
+    get:
+      parameters:
+        - { name: "page[size]", in: query, schema: { type: integer, maximum: 10 } }
+        - { name: "filter[status]", in: query, schema: { type: string } }
+        - { name: "fields[articles]", in: query, schema: { type: string } }
+      responses: { "204": { description: done } }
 `
 	cases := []struct {
 		r    Request
@@ -1076,7 +1095,43 @@ paths:
 		{get("/b?page_size=1&page_size[]=99"), "request_invalid query page_size: repeated"},
 		{get("/b?ids[]=x&ids[]=y&ids[]=z"), "request_invalid query ids: alias"},
 		{get("/b?ids=x&ids=y"), "pass"},
-		{get("/b?page_size[x]=99"), "pass"}, // an object, not the number
+		// qs and PHP read name[a] as a member of name: body-parser reads
+		// role[$ne]=user as {"role":{"$ne":"user"}}.
+		{get("/b?page_size[x]=99"), "request_invalid query page_size: alias"},
+		{get("/b?page_size[$ne]=1"), "request_invalid query page_size: alias"},
+		{get("/b?page_size[a][0][]=1"), "request_invalid query page_size: alias"},
+		{get("/b?page_size=1&page_size[a]=99"), "request_invalid query page_size: repeated"},
+		// PHP ignores what follows the ] of an index, unless it is another [.
+		{get("/b?page_size[a]]=99"), "request_invalid query page_size: alias"},
+		{get("/b?page_size[a]x=99"), "request_invalid query page_size: alias"},
+		{get("/b?page_size[x[a]]=99"), "request_invalid query page_size: alias"},
+		{get("/b?page_size]x[=99"), "pass"},
+		// qs reads a name that begins with [c] as c: [qty]=999 as qty, and
+		// [role][$ne]=user as {"role":{"$ne":"user"}}.
+		{get("/b?[page_size]=99"), "request_invalid query page_size: alias"},
+		{get("/b?page_size=1&[page_size]=99"), "request_invalid query page_size: repeated"},
+		{get("/b?[page_size][$ne]=1"), "request_invalid query page_size: alias"},
+		{get("/b?[page_size]x=99"), "request_invalid query page_size: alias"},
+		{get("/b?[Page.Size]=99"), "request_invalid query page_size: alias"},
+		{get("/a?[filter][a]=x"), "request_invalid query filter: alias"},
+		{get("/b?[[page_size]]=99"), "pass"},
+		{get("/b?[page_size=99"), "pass"},
+		{get("/b?%20[page_size]=99"), "pass"},
+		// A declared name with an index other than [] or a number meets
+		// only the names with its base and its first index: PHP and qs
+		// read page[number] as another member of page, and JSON:API and
+		// Rails send such names side by side.
+		{get("/d?page[size]=10&page[number]=2"), "pass"},
+		{get("/d?filter[status]=a&filter[owner]=b"), "pass"},
+		{get("/d?fields[articles]=t&fields[people]=n"), "pass"},
+		{get("/d?fields[people]=n"), "pass"},
+		{get("/d?page=1"), "pass"},
+		{get("/d?PAGE[size]=99"), "request_invalid query page[size]: alias"},
+		{get("/d?page.size]=99"), "pass"},
+		{get("/d?page[size][0]=99"), "request_invalid query page[size]: alias"},
+		{get("/d?page[size]x=99"), "request_invalid query page[size]: alias"},
+		{get("/d?[page][size]=99"), "request_invalid query page[size]: alias"},
+		{get("/d?page[size]=1&page[SIZE]=99"), "request_invalid query page[size]: repeated"},
 		// PHP drops spaces in front of a name and ends it at a NUL; Spring
 		// binds !name as name.
 		{get("/b?+page_size=99"), "request_invalid query page_size: alias"},
@@ -1141,10 +1196,17 @@ paths:
                 a/b: { type: string }
                 tag: { type: string }
               allOf: [ { properties: { team: { type: string } } } ]
-          text/plain:
+          application/xml:
             schema: { type: object, properties: { note: { type: string } } }
       responses: { "204": { description: done } }
     get:
+      responses: { "204": { description: done } }
+  /rails:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { "user[name]": { type: string }, "user[email]": { type: string } } }
       responses: { "204": { description: done } }
 `
 	body := `{"name":"x"}`
@@ -1165,6 +1227,10 @@ paths:
 			{post("/users?dry_run=true&tag=x", body), "pass"}, // declared names
 			{post("/users?other=1&note=x", body), "pass"},
 			{get("/users?role=admin"), "pass"},
+			// A declared name with an index meets only the names with its
+			// base and its first index.
+			{form("/rails?user[remember_me]=1", "user[name]=a&user[email]=b"), "pass"},
+			{form("/rails?user[name]=x", "user[email]=b"), "request_invalid body /user[name]: alias"},
 		} {
 			if _, got := outcome(t, c, x.r); got != x.want {
 				t.Errorf("%s, %s %s: %s, want %s", version, x.r.Method, x.r.Path, got, x.want)

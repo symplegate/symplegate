@@ -32,26 +32,36 @@ const (
 	defBody          = "~body"
 	defRef           = "~ref"
 	defDiscriminator = "~discriminator"
+	defTop           = "~top"
 )
 
-// bodies checks JSON request bodies against their schemas (spec 010,
-// Checking OpenAPI requests). The schemas of both versions are converted to
-// JSON Schema 2020-12 and compiled once, when the document is loaded, so
-// both versions check alike.
+// bodies checks request bodies against their schemas (spec 010, Checking
+// OpenAPI requests). The schemas of both versions are converted to JSON
+// Schema 2020-12 and compiled once, when the document is loaded, so both
+// versions check alike.
 type bodies struct {
-	schemas  map[*openapi3.MediaType]*jsonschema.Schema
-	declared map[string]bool // every property name that a body schema declares
+	schemas map[*openapi3.MediaType]*jsonschema.Schema // of JSON bodies
+	// forms and parts hold each media type whose key names
+	// application/x-www-form-urlencoded or multipart/form-data, also one
+	// without a schema; texts each one whose key names text/plain, with
+	// nil for one without a schema (spec 010, Forms, multipart and text).
+	forms, parts map[*openapi3.MediaType]*fieldsBody
+	texts        map[*openapi3.MediaType]*jsonschema.Schema
+	declared     map[string]bool // every property name that a body schema declares
 	// added counts the schemas that the conversion adds to those of the
-	// document: the if and then of nullable, and the copies for readOnly.
-	// Bytes counts them as schemas of the document.
+	// document: the if and then of nullable, the copies for readOnly and
+	// those of the top of a form or a multipart body. Bytes counts them as
+	// schemas of the document.
 	added int
 }
 
 // newBodies converts and compiles the schema of every request body that a
 // JSON request can meet: application/json, every +json type, and wildcards
-// such as */* or application/*. A schema that cannot be compiled gives a
-// finding; then bodies is nil and the document cannot be used. The error is a
-// failure of newBodies itself.
+// such as */* or application/*. It does the same for the forms, the
+// multipart and the text/plain bodies that a key names, each on its own: a
+// key such as "application/json, multipart/form-data" gets two. A schema
+// that cannot be compiled gives a finding; then bodies is nil and the
+// document cannot be used. The error is a failure of newBodies itself.
 //
 // Every schema that a $ref reaches is an entry of $defs, named after the
 // schema it reaches, not after the $ref: the loader has resolved every
@@ -76,10 +86,13 @@ func newBodies(doc *openapi3.T, schemas int) (*bodies, []Finding, error) {
 		required: map[*openapi3.Schema]map[string]bool{},
 		contexts: map[string]string{},
 		onValue:  map[*openapi3.Schema][]string{},
+		tops:     map[topDefKey]string{},
+		once:     map[*openapi3.Schema]bool{},
 	}
 	type body struct {
 		mt   *openapi3.MediaType
-		name string
+		kind bodyKind
+		name string // the entry of $defs, "" for a key without a schema
 	}
 	var list []body
 	seen := map[*openapi3.MediaType]bool{}
@@ -98,14 +111,36 @@ func newBodies(doc *openapi3.T, schemas int) (*bodies, []Finding, error) {
 				content := rb.Value.Content
 				for _, key := range slices.Sorted(maps.Keys(content)) {
 					mt := content[key]
-					if mt == nil || mt.Schema == nil || seen[mt] || !jsonKey(key) {
+					if mt == nil || seen[mt] {
 						continue
 					}
 					seen[mt] = true
-					name := defBody + strconv.Itoa(len(list))
-					c.places[name] = fmt.Sprintf("the request body of %s %s for %s", method, path, key)
-					c.defs[name] = c.schemaRef(mt.Schema, "/$defs/"+escapeToken(name), nil)
-					list = append(list, body{mt, name})
+					jsonName := ""
+					for _, kind := range keyKinds(key) {
+						switch {
+						case mt.Schema == nil:
+							if kind != kindJSON {
+								list = append(list, body{mt, kind, ""})
+							}
+							continue
+						case kind == kindText && jsonName != "":
+							// A string checks alike as JSON and as text.
+							list = append(list, body{mt, kind, jsonName})
+							continue
+						}
+						name := defBody + strconv.Itoa(len(list))
+						c.places[name] = fmt.Sprintf("the request body of %s %s for %s", method, path, key)
+						c.top = kind
+						if kind == kindMultipart {
+							c.unread = presenceOnly(mt)
+						}
+						c.defs[name] = c.schemaRef(mt.Schema, "/$defs/"+escapeToken(name), nil)
+						c.top, c.unread = kindJSON, nil
+						if kind == kindJSON {
+							jsonName = name
+						}
+						list = append(list, body{mt, kind, name})
+					}
 				}
 			}
 		}
@@ -129,21 +164,40 @@ func newBodies(doc *openapi3.T, schemas int) (*bodies, []Finding, error) {
 	if err := comp.AddResource(bodiesURL, map[string]any{"$defs": c.defs}); err != nil {
 		return nil, nil, err
 	}
-	b := &bodies{schemas: make(map[*openapi3.MediaType]*jsonschema.Schema, len(list)), declared: c.declared, added: c.added}
+	b := &bodies{
+		schemas:  make(map[*openapi3.MediaType]*jsonschema.Schema, len(list)),
+		forms:    map[*openapi3.MediaType]*fieldsBody{},
+		parts:    map[*openapi3.MediaType]*fieldsBody{},
+		texts:    map[*openapi3.MediaType]*jsonschema.Schema{},
+		declared: c.declared,
+		added:    c.added + c.again,
+	}
 	for _, body := range list {
-		sch, err := comp.Compile(bodiesURL + "#/$defs/" + escapeToken(body.name))
-		if err != nil {
-			findings, whole, ok := c.compileFindings(err)
-			if !ok {
-				return nil, nil, err
+		var sch *jsonschema.Schema
+		if body.name != "" {
+			var err error
+			if sch, err = comp.Compile(bodiesURL + "#/$defs/" + escapeToken(body.name)); err != nil {
+				findings, whole, ok := c.compileFindings(err)
+				if !ok {
+					return nil, nil, err
+				}
+				c.findings = append(c.findings, findings...)
+				if whole { // the resource as a whole is invalid: every Compile fails alike
+					break
+				}
+				continue
 			}
-			c.findings = append(c.findings, findings...)
-			if whole { // the resource as a whole is invalid: every Compile fails alike
-				break
-			}
-			continue
 		}
-		b.schemas[body.mt] = sch
+		switch body.kind {
+		case kindJSON:
+			b.schemas[body.mt] = sch
+		case kindForm:
+			b.forms[body.mt] = newFieldsBody(body.mt, sch, kindForm)
+		case kindMultipart:
+			b.parts[body.mt] = newFieldsBody(body.mt, sch, kindMultipart)
+		case kindText:
+			b.texts[body.mt] = sch
+		}
 	}
 	if len(c.findings) > 0 {
 		return nil, c.findings, nil
@@ -261,7 +315,13 @@ func (b *bodies) check(ctx context.Context, mt *openapi3.MediaType, body []byte)
 		// Never the text of err: it can quote the body.
 		return nil, errors.New("oas: a body that ScanJSON accepted does not decode")
 	}
-	err = sch.ValidateFirstWithin(ctx, v, bodyWork(v, len(body)))
+	return b.validate(ctx, sch, v, bodyWork(v, len(body)))
+}
+
+// validate checks a decoded body against its compiled schema within work
+// units of work, as check does.
+func (b *bodies) validate(ctx context.Context, sch *jsonschema.Schema, v any, work int64) (*Violation, error) {
+	err := sch.ValidateFirstWithin(ctx, v, work)
 	switch {
 	case err == nil:
 		return nil, nil
@@ -513,6 +573,34 @@ type converter struct {
 	copying, copyStart int
 	maxAdded           int  // the bound of added with copies
 	tooManyCopies      bool // reported
+	// top is kindForm or kindMultipart while the converter is on the value
+	// of a form or a multipart body, and kindJSON elsewhere. The schemas on
+	// that value are converted as copies of their own, the entries of tops
+	// by schema and kind: they get no nameCase, and in a multipart body the
+	// schema of a file becomes true (assertions).
+	top  bodyKind
+	tops map[topDefKey]string
+	// unread holds, while the converter is on the value of a multipart
+	// body, the properties whose schemas become true because their
+	// encoding.contentType names a type that the check does not read
+	// (presenceOnly).
+	unread map[string]bool
+	// trueItems is an array of files whose items become true (part).
+	trueItems *openapi3.Schema
+	// once holds the schemas converted outside the readOnly copies, and
+	// again counts those converted there once more, mostly for the top of
+	// a body. Bytes counts them; the bound of the readOnly copies does not.
+	once  map[*openapi3.Schema]bool
+	again int
+}
+
+// topDefKey names the copy of a schema for the top of a body. Two
+// multipart bodies whose encodings make other properties true (unread)
+// need copies of their own.
+type topDefKey struct {
+	s      *openapi3.Schema
+	kind   bodyKind
+	unread string
 }
 
 // minCopies is the least number of schemas that the readOnly copies may add.
@@ -543,7 +631,12 @@ func (c *converter) schemaRef(sr *openapi3.SchemaRef, ptr string, readOnly map[s
 		return c.schema(sr.Value, ptr, readOnly)
 	}
 	// A $ref, or an inline schema that contains itself.
-	name := c.def(sr.Value, sr.Ref)
+	var name string
+	if c.top == kindJSON {
+		name = c.def(sr.Value, sr.Ref)
+	} else {
+		name = c.topDef(sr.Value, sr.Ref)
+	}
 	if names := c.requiredReadOnly(sr.Value, readOnly); len(names) > 0 {
 		name = c.readOnlyDef(sr.Value, name, names)
 	}
@@ -649,6 +742,49 @@ func (c *converter) def(s *openapi3.Schema, ref string) string {
 	return name
 }
 
+// topDef gives the entry of $defs for a schema on the value of a form or a
+// multipart body, and converts it the first time. It holds a copy of the
+// schema with the changes of that value (assertions), apart from the entry
+// that def gives the schema elsewhere, e.g. in a JSON body.
+func (c *converter) topDef(s *openapi3.Schema, ref string) string {
+	key := topDefKey{s, c.top, strings.Join(slices.Sorted(maps.Keys(c.unread)), "\x00")}
+	if name, ok := c.tops[key]; ok {
+		return name
+	}
+	name := defTop + strconv.Itoa(len(c.tops))
+	c.tops[key] = name
+	c.places[name] = ref
+	if ref == "" {
+		c.places[name] = "a schema that contains itself"
+	}
+	c.defs[name] = true // reserved, as in def
+	c.defs[name] = c.schema(s, "/$defs/"+escapeToken(name), nil)
+	return name
+}
+
+// part converts the schema of a name of the top of a multipart body: the
+// schema of a file becomes true, and an array of files keeps its keywords
+// with true for its items, so that required, minItems and maxItems still
+// count (spec 010, Files). A file puts a placeholder into the object, and
+// the check does not read its content. So does a part of a property whose
+// encoding.contentType names a type that the check does not read (unread),
+// whose schema becomes true too.
+func (c *converter) part(sr *openapi3.SchemaRef, ptr string, unread bool) any {
+	if sr != nil && sr.Value != nil {
+		switch s := sr.Value; {
+		case binarySchema(s) || unread:
+			c.sources[ptr] = s
+			return true
+		case binaryItems(s) && !c.open[s]:
+			c.trueItems = s
+			out := c.schema(s, ptr, nil)
+			c.trueItems = nil
+			return out
+		}
+	}
+	return c.schemaRef(sr, ptr, nil)
+}
+
 var componentNameRE = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // componentName gives Name for a $ref to #/components/schemas/Name in any
@@ -701,10 +837,29 @@ func (c *converter) schema(s *openapi3.Schema, ptr string, inherited map[string]
 }
 
 // assertions converts the keywords of a schema that assert something.
+//
+// On the value of a form or a multipart body (c.top), the schema gets no
+// nameCase: the names of such a body get alias instead (spec 010, Forms,
+// multipart and text). In a multipart body, the schemas of its names that
+// are binary become true (part). The values below it are no longer the top
+// of a body, and the schemas on its value are.
 func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[string]bool) map[string]any {
 	c.converted++
+	if c.copying == 0 {
+		if c.once[s] {
+			c.again++
+		}
+		c.once[s] = true
+	}
 	c.open[s] = true
 	defer delete(c.open, s)
+	top, trueItems := c.top, c.trueItems == s
+	c.top, c.trueItems = kindJSON, nil
+	defer func() { c.top = top }()
+	child := c.schemaRef
+	if top == kindMultipart {
+		child = func(sr *openapi3.SchemaRef, ptr string, _ map[string]bool) any { return c.part(sr, ptr, false) }
+	}
 	out := map[string]any{}
 
 	var types []string
@@ -783,7 +938,10 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 	if s.UniqueItems {
 		out["uniqueItems"] = true
 	}
-	if s.Items != nil {
+	switch {
+	case trueItems:
+		out["items"] = true
+	case s.Items != nil:
 		out["items"] = c.schemaRef(s.Items, ptr+"/items", nil)
 	}
 	if len(s.PrefixItems) > 0 {
@@ -798,14 +956,18 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 	if s.MaxContains != nil {
 		out["maxContains"] = count(*s.MaxContains)
 	}
-	if v, ok := c.boolSchema(s.UnevaluatedItems, ptr+"/unevaluatedItems"); ok {
+	if v, ok := c.boolSchema(s.UnevaluatedItems, ptr+"/unevaluatedItems", c.schemaRef); ok {
 		out["unevaluatedItems"] = v
 	}
 
 	// Objects. A required property that is readOnly may be missing in a
 	// request (spec 010, readOnly).
 	if len(s.Properties) > 0 {
-		out["properties"] = c.schemas(s.Properties, ptr+"/properties", true)
+		if top == kindMultipart {
+			out["properties"] = c.partProperties(s.Properties, ptr+"/properties")
+		} else {
+			out["properties"] = c.schemas(s.Properties, ptr+"/properties", true, child)
+		}
 	}
 	readOnly := inherited
 	if len(s.Required) > 0 || len(s.AllOf)+len(s.AnyOf)+len(s.OneOf) > 0 || s.Then != nil || s.Else != nil {
@@ -829,18 +991,20 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 	if s.MaxProps != nil {
 		out["maxProperties"] = count(*s.MaxProps)
 	}
-	if v, ok := c.boolSchema(s.AdditionalProperties, ptr+"/additionalProperties"); ok {
+	if v, ok := c.boolSchema(s.AdditionalProperties, ptr+"/additionalProperties", child); ok {
 		out["additionalProperties"] = v
 	}
 	if len(s.PatternProperties) > 0 {
 		pp := map[string]any{}
 		for _, p := range slices.Sorted(maps.Keys(s.PatternProperties)) {
-			pp[goPattern(p)] = c.schemaRef(s.PatternProperties[p], ptr+"/patternProperties/"+escapeToken(p), nil)
+			pp[goPattern(p)] = child(s.PatternProperties[p], ptr+"/patternProperties/"+escapeToken(p), nil)
 		}
 		out["patternProperties"] = pp
 	}
 	if len(s.DependentSchemas) > 0 {
-		out["dependentSchemas"] = c.schemas(s.DependentSchemas, ptr+"/dependentSchemas", false)
+		c.top = top // they check the same value
+		out["dependentSchemas"] = c.schemas(s.DependentSchemas, ptr+"/dependentSchemas", false, c.schemaRef)
+		c.top = kindJSON
 	}
 	if len(s.DependentRequired) > 0 {
 		dr := map[string]any{}
@@ -856,9 +1020,10 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 	if s.PropertyNames != nil {
 		out["propertyNames"] = c.schemaRef(s.PropertyNames, ptr+"/propertyNames", nil)
 	}
-	if v, ok := c.boolSchema(s.UnevaluatedProperties, ptr+"/unevaluatedProperties"); ok {
+	if v, ok := c.boolSchema(s.UnevaluatedProperties, ptr+"/unevaluatedProperties", child); ok {
 		out["unevaluatedProperties"] = v
 	}
+	c.top = top // the combinations check the same value
 
 	// Combinations. The schemas of allOf, anyOf and oneOf check the same
 	// value, so they inherit its readOnly properties. A discriminator takes
@@ -900,6 +1065,9 @@ func (c *converter) assertions(s *openapi3.Schema, ptr string, inherited map[str
 	}
 	if len(allOf) > 0 {
 		out["allOf"] = allOf
+	}
+	if top != kindJSON {
+		return out
 	}
 	if names := c.caseNames(s); len(names) > 0 {
 		out[RuleNameCase] = toAny(names)
@@ -1096,23 +1264,38 @@ func (c *converter) list(l openapi3.SchemaRefs, ptr string, readOnly map[string]
 	return out
 }
 
-func (c *converter) schemas(m openapi3.Schemas, ptr string, declare bool) map[string]any {
+// converts is a way to convert a schema: schemaRef, or part for the names
+// of the top of a multipart body.
+type converts func(sr *openapi3.SchemaRef, ptr string, readOnly map[string]bool) any
+
+func (c *converter) schemas(m openapi3.Schemas, ptr string, declare bool, convert converts) map[string]any {
 	out := make(map[string]any, len(m))
 	for _, name := range slices.Sorted(maps.Keys(m)) {
 		if declare {
 			c.declared[name] = true
 		}
-		out[name] = c.schemaRef(m[name], ptr+"/"+escapeToken(name), nil)
+		out[name] = convert(m[name], ptr+"/"+escapeToken(name), nil)
 	}
 	return out
 }
 
-func (c *converter) boolSchema(b openapi3.BoolSchema, ptr string) (any, bool) {
+// partProperties converts the properties of a schema on the value of a
+// multipart body (part).
+func (c *converter) partProperties(m openapi3.Schemas, ptr string) map[string]any {
+	out := make(map[string]any, len(m))
+	for _, name := range slices.Sorted(maps.Keys(m)) {
+		c.declared[name] = true
+		out[name] = c.part(m[name], ptr+"/"+escapeToken(name), c.unread[name])
+	}
+	return out
+}
+
+func (c *converter) boolSchema(b openapi3.BoolSchema, ptr string, convert converts) (any, bool) {
 	switch {
 	case b.Has != nil:
 		return *b.Has, true
 	case b.Schema != nil:
-		return c.schemaRef(b.Schema, ptr, nil), true
+		return convert(b.Schema, ptr, nil), true
 	}
 	return nil, false
 }

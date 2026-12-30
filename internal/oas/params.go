@@ -49,10 +49,24 @@ const ruleAdditionalProperties = "additionalProperties"
 // is part of a request, in which a required readOnly property may be
 // missing (spec 010, readOnly). The library checks a parameter of a 3.1
 // document with its own validator, because the check gets no route.
+//
+// The text of each error is a fixed sentence (errorText), because the
+// check never reads it (violation). Else the library writes the schema and
+// the value as JSON into the text of each error, and a failed oneOf copies
+// the texts of all its members into its own: a string of 40 KB against a
+// oneOf of 98 members of 100 members each took 1.4 to 1.9 s and 3 GB
+// (spec 010, Memory).
 var paramOptions = &openapi3filter.Options{
-	SkipSettingDefaults:     true,
-	SchemaValidationOptions: []openapi3.SchemaValidationOption{openapi3.VisitAsRequest(), openapi3.DisableReadOnlyValidation()},
+	SkipSettingDefaults: true,
+	SchemaValidationOptions: []openapi3.SchemaValidationOption{
+		openapi3.VisitAsRequest(), openapi3.DisableReadOnlyValidation(),
+		openapi3.SetSchemaErrorMessageCustomizer(func(*openapi3.SchemaError) string { return errorText }),
+	},
 }
+
+// errorText is the text of each error of the library's check of a
+// parameter.
+const errorText = "oas: the value of a parameter breaks its schema"
 
 // patterns holds the patterns of the schemas of the parameters, compiled
 // once at the load with the copy of Go's matcher whose match counts its

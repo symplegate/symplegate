@@ -78,7 +78,7 @@ func uncheckedRanges(key string) []string {
 	for _, r := range mediaRanges(key) {
 		switch {
 		case jsonRange(r):
-		case r == "application/x-www-form-urlencoded", r == "multipart/form-data", r == "text/plain":
+		case r == formType, r == multipartType, r == textType:
 		default:
 			out = append(out, r)
 		}
@@ -162,6 +162,7 @@ func (r *reader) unsupported(doc *openapi3.T) []Finding {
 		}
 	}
 	out = append(out, r.patterns(roots)...)
+	out = append(out, r.unreadable(ops)...)
 
 	out = append(out, r.parameterCycles(doc, params)...)
 
@@ -192,8 +193,8 @@ func (r *reader) unsupported(doc *openapi3.T) []Finding {
 // same value: through $ref, allOf, anyOf, oneOf, not, if, then, else or
 // dependentSchemas, with no property or item between (spec 010,
 // DOCUMENT_UNSUPPORTED). The library fails the check of every request that
-// meets one, or skips it. A schema that a JSON body reaches is left to the
-// compile of the bodies, which reports it once.
+// meets one, or skips it. A schema that a body reaches whose schema is
+// compiled is left to the compile of the bodies, which reports it once.
 func (r *reader) parameterCycles(doc *openapi3.T, params []parameter) []Finding {
 	bodies := map[*openapi3.Schema]bool{}
 	for _, o := range operations(doc) {
@@ -201,7 +202,7 @@ func (r *reader) parameterCycles(doc *openapi3.T, params []parameter) []Finding 
 			continue
 		}
 		for key, mt := range o.op.RequestBody.Value.Content {
-			if mt != nil && jsonKey(key) {
+			if mt != nil && checkedKey(key) {
 				eachSchema(mt.Schema, bodies, func(*openapi3.Schema) {})
 			}
 		}
@@ -483,8 +484,11 @@ const maxExpansion = 10_000
 // walk starts from, so the count does not depend on the order of the
 // document or of Go's maps. A cycle on the same value counts once;
 // parameterCycles and sameValueCycles report it. The counts stop above
-// maxExpansion.
+// maxExpansion. For parameters, each member of a oneOf or an anyOf counts
+// twice, as the check of the parameters counts it (sameValueSchemas): the
+// library checks the member that matched a second time.
 type expander struct {
+	twice   bool        // the members of oneOf and anyOf count twice
 	doc     *openapi3.T // for the local schemas that a mapping names
 	onValue map[*openapi3.Schema]int
 	below   map[*openapi3.Schema]*belowValue
@@ -514,9 +518,14 @@ const counting = -1 // the schema is being counted
 
 func plus(a, b int) int { return min(a+b, maxExpansion+1) }
 
-// newExpander counts every schema of doc that the roots reach.
-func newExpander(doc *openapi3.T, roots []*openapi3.SchemaRef) *expander {
+// times gives n counted w times, which stops above maxExpansion as plus.
+func times(w int64, n int) int { return int(min(w*int64(n), maxExpansion+1)) }
+
+// newExpander counts every schema of doc that the roots reach; with twice,
+// a member of a oneOf or an anyOf counts twice.
+func newExpander(doc *openapi3.T, roots []*openapi3.SchemaRef, twice bool) *expander {
 	e := &expander{
+		twice:     twice,
 		doc:       doc,
 		onValue:   map[*openapi3.Schema]int{},
 		below:     map[*openapi3.Schema]*belowValue{},
@@ -590,13 +599,32 @@ func (e *expander) successors(s *openapi3.Schema) []*openapi3.Schema {
 }
 
 // members gives the schemas that check the value of s itself and that the
-// count follows: those of sameValue, and each schema that the mapping of a
-// discriminator names outside its branches, which the check of a body and
-// of a parameter meets on the same value (discriminator, parameterSchemas).
+// count follows (weighted).
 func (e *expander) members(s *openapi3.Schema) []*openapi3.Schema {
 	var out []*openapi3.Schema
+	for _, m := range e.weighted(s) {
+		out = append(out, m.s)
+	}
+	return out
+}
+
+// weighted gives the schemas that check the value of s itself and that the
+// count follows, each with the times that it counts for s: those of
+// sameValue, and each schema that the mapping of a discriminator names
+// outside its branches, which the check of a body and of a parameter meets
+// on the same value (discriminator, parameterSchemas). With twice, the
+// members of a oneOf or an anyOf count twice.
+func (e *expander) weighted(s *openapi3.Schema) []member {
+	var out []member
 	for _, m := range sameValue(s) {
-		out = append(out, m.Value)
+		out = append(out, member{m.Value, 1})
+	}
+	if e.twice {
+		// sameValue gives the members of allOf, then of anyOf and oneOf.
+		from := present(s.AllOf)
+		for i := from; i < from+present(s.AnyOf)+present(s.OneOf); i++ {
+			out[i].times = 2
+		}
 	}
 	if _, branches := discriminated(s); branches != nil {
 		for _, value := range slices.Sorted(maps.Keys(s.Discriminator.Mapping)) {
@@ -609,18 +637,30 @@ func (e *expander) members(s *openapi3.Schema) []*openapi3.Schema {
 				_, target = localComponent(e.doc, m.Ref)
 			}
 			if target != nil {
-				out = append(out, target)
+				out = append(out, member{target, 1})
 			}
 		}
 	}
 	return out
 }
 
+// present counts the schemas of a list that sameValue gives.
+func present(list openapi3.SchemaRefs) int {
+	n := 0
+	for _, m := range list {
+		if m != nil && m.Value != nil {
+			n++
+		}
+	}
+	return n
+}
+
 // count gives the schemas that the check of one value meets on s and below
 // it.
 func (e *expander) count(s *openapi3.Schema) int { return e.total[s] }
 
-// on gives the schemas on the value of s, s included, counted once per path.
+// on gives the schemas on the value of s, s included, counted once per path;
+// with twice, a member of a oneOf or an anyOf counts twice.
 func (e *expander) on(s *openapi3.Schema) int {
 	switch n, ok := e.onValue[s]; {
 	case n == counting:
@@ -630,8 +670,8 @@ func (e *expander) on(s *openapi3.Schema) int {
 	}
 	e.onValue[s] = counting
 	n := 1
-	for _, m := range e.members(s) {
-		n = plus(n, e.on(m))
+	for _, m := range e.weighted(s) {
+		n = plus(n, times(m.times, e.on(m.s)))
 	}
 	e.onValue[s] = n
 	return n
@@ -680,22 +720,22 @@ func (e *expander) belowOf(s *openapi3.Schema) *belowValue {
 			b.names[name] = b.other
 		}
 	}
-	for _, m := range e.members(s) {
-		mb := e.belowOf(m)
+	for _, m := range e.weighted(s) {
+		mb, w := e.belowOf(m.s), m.times
 		// A name that s declares and m does not goes to the
 		// additionalProperties of m, and the reverse.
 		for name, n := range mb.names {
 			if _, ok := b.names[name]; !ok {
 				b.names[name] = b.other
 			}
-			b.names[name] = plus(b.names[name], n)
+			b.names[name] = plus(b.names[name], times(w, n))
 		}
 		for name := range b.names {
 			if _, ok := mb.names[name]; !ok {
-				b.names[name] = plus(b.names[name], mb.other)
+				b.names[name] = plus(b.names[name], times(w, mb.other))
 			}
 		}
-		b.other, b.items, b.pname = plus(b.other, mb.other), plus(b.items, mb.items), plus(b.pname, mb.pname)
+		b.other, b.items, b.pname = plus(b.other, times(w, mb.other)), plus(b.items, times(w, mb.items)), plus(b.pname, times(w, mb.pname))
 	}
 	e.below[s] = b
 	return b
@@ -724,34 +764,36 @@ func (e *expander) expansion(root *openapi3.SchemaRef) *openapi3.Schema {
 
 // expansions finds the schemas of parameters and of request bodies that
 // meet more than maxExpansion schemas, one finding for each parameter and
-// body.
+// body. The library meets each member of a oneOf or an anyOf of a parameter
+// twice, the check of a body once, so each has a count of its own.
 func (r *reader) expansions(doc *openapi3.T, ops []operation, params []parameter) []Finding {
-	var roots []*openapi3.SchemaRef
+	var paramRoots, bodyRoots []*openapi3.SchemaRef
 	for _, p := range params {
-		roots = append(roots, checkedSchemas(p.p)...)
+		paramRoots = append(paramRoots, checkedSchemas(p.p)...)
 	}
 	for _, o := range ops {
 		if o.op.RequestBody != nil && o.op.RequestBody.Value != nil {
 			content := o.op.RequestBody.Value.Content
 			for _, key := range slices.Sorted(maps.Keys(content)) {
 				if mt := content[key]; mt != nil && checkedKey(key) {
-					roots = append(roots, mt.Schema)
+					bodyRoots = append(bodyRoots, mt.Schema)
 				}
 			}
 		}
 	}
-	e := newExpander(doc, roots)
+	e := newExpander(doc, paramRoots, true)
 	var out []Finding
 	for _, p := range params {
 		for _, root := range checkedSchemas(p.p) {
 			if s := e.expansion(root); s != nil {
 				out = append(out, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, ""), fmt.Sprintf(
-					"The schema of the parameter %s of %s meets more than %d schemas on one value and the values below it, counted once per path, and the library follows every path: refer to each schema once on a value, or give the parameter a simpler schema and check the rest in the backend.",
+					"The schema of the parameter %s of %s meets more than %d schemas on one value and the values below it, counted once per path and twice for a member of a oneOf or an anyOf, and the library follows every path: refer to each schema once on a value, or give the parameter a simpler schema and check the rest in the backend.",
 					quote(p.p.Name), p.used, maxExpansion)))
 				break
 			}
 		}
 	}
+	e = newExpander(doc, bodyRoots, false)
 	seen := map[*openapi3.MediaType]bool{}
 	for _, o := range ops {
 		if o.op.RequestBody == nil || o.op.RequestBody.Value == nil {
@@ -993,13 +1035,14 @@ func keywordLocation(s *openapi3.Schema, kw string) *openapi3.Location {
 
 // unchecked finds the request bodies whose media type the validator checks
 // only for being declared but whose schema asserts something (spec 010,
-// Media types, DOCUMENT_UNCHECKED), and the content parameters of a media
-// type other than JSON whose schema asserts something. It drops the schema
-// of a body key that names no type that the validator checks: without one,
-// the library checks only the media type. A key that also names JSON keeps
-// it.
+// Media types, DOCUMENT_UNCHECKED), the content parameters of a media type
+// other than JSON whose schema asserts something, and what the check of a
+// multipart body leaves out (uncheckedParts). It drops the schema of a body
+// key that names no type that the validator checks: without one, the
+// library checks only the media type. A key that also names a type that it
+// checks keeps it.
 func (r *reader) unchecked(doc *openapi3.T) []Finding {
-	var out []Finding
+	out := r.uncheckedParts(operations(doc))
 	for _, o := range operations(doc) {
 		if o.op.RequestBody == nil || o.op.RequestBody.Value == nil {
 			continue

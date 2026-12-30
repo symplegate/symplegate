@@ -47,6 +47,13 @@ paths:
                 customer: { type: string, maxLength: 10000000 }
                 amount: { type: number, minimum: 0 }
       responses: { "201": { description: created } }
+  /uploads:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { note: { type: string, maxLength: 3 }, file: { type: string, format: binary } } }
+      responses: { "201": { description: created } }
   /items/new:
     post:
       parameters: [ { name: q, in: query, schema: { type: string } } ]
@@ -123,6 +130,7 @@ func TestLog(t *testing.T) {
 		{Name: "a method override", Config: reject, Headers: with("x-http-method-override", m), Body: valid, Want: policylog.Reject(400, "request_invalid", "", nil)},
 		{Name: "a method override, allowed", Config: allowMethodOverride, Headers: with("x-http-method-override", m), Body: valid, Want: policylog.Pass("", nil)},
 		{Name: "a refused method override option", Config: `{"spec":"` + spec + `","methodOverride":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a refused undeclared fields option", Config: `{"spec":"` + spec + `","undeclaredFields":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "an unknown option", Config: `{"spec":"` + spec + `","mode":"reject","` + m + `":"` + m + `"}`, Headers: found, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 	})
 }
@@ -148,6 +156,9 @@ func TestConfigure(t *testing.T) {
 		{`{"spec":"s","methodOverride":"reject"}`, false, "s", "", oas.Options{}},
 		{`{"spec":"s","methodOverride":"allow"}`, false, "s", "", oas.Options{AllowMethodOverride: true}},
 		{`{"spec":"s","aliasNames":"allow","pathCase":"allow","methodOverride":"allow"}`, false, "s", "", oas.Options{AllowAliases: true, AllowPathCase: true, AllowMethodOverride: true}},
+		{`{"spec":"s","undeclaredFields":"allow"}`, false, "s", "", oas.Options{}},
+		{`{"spec":"s","undeclaredFields":"reject"}`, false, "s", "", oas.Options{RejectUndeclaredFields: true}},
+		{`{"spec":"s","aliasNames":"allow","methodOverride":"allow","undeclaredFields":"reject"}`, false, "s", "", oas.Options{AllowAliases: true, AllowMethodOverride: true, RejectUndeclaredFields: true}},
 	} {
 		i, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
 		if err != nil {
@@ -190,6 +201,10 @@ func TestConfigure(t *testing.T) {
 		`{"spec":"s","methodOverride":"Allow"}`,
 		`{"spec":"s","methodOverride":false}`,
 		`{"spec":"s","methodoverride":"allow"}`,
+		`{"spec":"s","undeclaredFields":"` + m + `"}`,
+		`{"spec":"s","undeclaredFields":"Reject"}`,
+		`{"spec":"s","undeclaredFields":true}`,
+		`{"spec":"s","undeclaredfields":"reject"}`,
 	} {
 		if _, err := configure(&policylog.Document{Config: json.RawMessage(config)}); err == nil {
 			t.Errorf("%s is accepted", config)
@@ -233,9 +248,10 @@ func loaded(t *testing.T) *oas.Document {
 	return d.(*oas.Document)
 }
 
-// Cost reserves bytesPerValue for each value of a JSON body plus
-// bytesPerByte for each of its bytes. It answers only
-// the violations of the scan; every other one Check reports, with the
+// Cost reserves what oas.Checker.Cost gives: 128 bytes for each value of a
+// JSON body plus 3 for each of its bytes, and for a multipart body 512 for
+// each part and 3 for each byte but those of its files. It answers only the
+// violations of the scan; every other one Check reports, with the
 // operation for the line.
 func TestCostAndCheck(t *testing.T) {
 	d := loaded(t)
@@ -251,6 +267,11 @@ func TestCostAndCheck(t *testing.T) {
 		return r
 	}
 	json := []string{"content-type", "application/json"}
+	multipart := []string{"content-type", "multipart/form-data; boundary=b"}
+	upload := func(note string) string {
+		return "--b\r\nContent-Disposition: form-data; name=note\r\n\r\n" + note +
+			"\r\n--b\r\nContent-Disposition: form-data; name=file; filename=f\r\n\r\n" + strings.Repeat("x", 1<<20) + "\r\n--b--\r\n"
+	}
 	for _, c := range []struct {
 		name      string
 		r         *extproc.Request
@@ -269,6 +290,8 @@ func TestCostAndCheck(t *testing.T) {
 		{"another path", request("POST", "/invoices", `{}`, json...), 0, "", "", "operation_not_found   "},
 		{"a parameter", request("POST", "/v1/invoices?q=%zz", `{}`, json...), 0, "", "POST /invoices", "request_invalid query  syntax"},
 		{"a media type", request("POST", "/v1/invoices", `{}`, "content-type", "text/plain"), 0, "", "POST /invoices", "media_type_unsupported   "},
+		{"a file", request("POST", "/v1/uploads", upload("abc"), multipart...), 2*512 + 3*int64(len(upload("abc"))-1<<20), "", "POST /uploads", ""},
+		{"a field against its schema", request("POST", "/v1/uploads", upload("abcd"), multipart...), 2*512 + 3*int64(len(upload("abcd"))-1<<20), "", "POST /uploads", "request_invalid body /note maxLength"},
 	} {
 		cost, v := i.Cost(c.r)
 		if cost != c.cost || (v == nil) != (c.costRule == "") || v != nil && v.Rule != c.costRule {

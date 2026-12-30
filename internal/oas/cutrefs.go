@@ -18,6 +18,8 @@ type refCut struct {
 	old      []*openapi3.Schema
 	mappings []mappingCut
 	roots    map[*openapi3.Schema]bool // the schemas that components hold
+	// dropped holds the encodings that lost a header with a reference.
+	dropped map[*openapi3.Encoding]bool
 }
 
 // mappingCut is an entry of a discriminator mapping. The mapping holds its
@@ -32,7 +34,7 @@ type mappingCut struct {
 // the target of each reference. Every schema is entered once, so the walk
 // takes linear time.
 func cutRefs(doc *openapi3.T) *refCut {
-	c := &refCut{seen: map[*openapi3.Schema]bool{}, cut: map[*openapi3.SchemaRef]bool{}, items: map[*openapi3.PathItem]bool{}, roots: map[*openapi3.Schema]bool{}}
+	c := &refCut{seen: map[*openapi3.Schema]bool{}, cut: map[*openapi3.SchemaRef]bool{}, items: map[*openapi3.PathItem]bool{}, roots: map[*openapi3.Schema]bool{}, dropped: map[*openapi3.Encoding]bool{}}
 	if comp := doc.Components; comp != nil {
 		for _, name := range slices.Sorted(maps.Keys(comp.Schemas)) {
 			sr := comp.Schemas[name]
@@ -191,6 +193,7 @@ func (c *refCut) content(content openapi3.Content) {
 				for _, h := range slices.Sorted(maps.Keys(e.Headers)) {
 					if unresolvedHeader(e.Headers[h]) {
 						delete(e.Headers, h)
+						c.dropped[e] = true
 						continue
 					}
 					c.header(e.Headers[h])
@@ -203,8 +206,9 @@ func (c *refCut) content(content openapi3.Content) {
 // unresolvedHeader reports whether a header of an encoding holds a
 // reference: the library resolves none there, and doc.Validate would refuse
 // a valid document. The check of a request never reads these headers, so
-// such a header is left out (spec 010, API_DOCUMENT_INVALID). A header in
-// its content goes through content again.
+// such a header is left out (spec 010, API_DOCUMENT_INVALID); it counts as
+// one that asserts something (uncheckedParts). A header in its content goes
+// through content again.
 func unresolvedHeader(h *openapi3.HeaderRef) bool {
 	if h == nil {
 		return false

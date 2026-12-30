@@ -85,9 +85,9 @@ func outcome(t testing.TB, c *Checker, r Request) (string, string) {
 // outcomeIn is outcome with the context that Check gets.
 func outcomeIn(t testing.TB, ctx context.Context, c *Checker, r Request) (string, string) {
 	t.Helper()
-	costOp, values, v := c.Cost(&r)
-	if v != nil && values != 0 {
-		t.Errorf("%s %s: Cost gave %d values and a violation", r.Method, r.Path, values)
+	costOp, reserve, v := c.Cost(&r)
+	if v != nil && reserve != (Reserve{}) {
+		t.Errorf("%s %s: Cost gave %+v and a violation", r.Method, r.Path, reserve)
 	}
 	if v != nil && v.In == InBody && v.At == "" && scanRule(v.Rule) {
 		return costOp, describe(t, v)
@@ -670,10 +670,14 @@ func TestCheckBodies(t *testing.T) {
 		{"gzip", post("/v1/invoices", validInvoice, "content-encoding", "gzip"), CodeMediaType, ""},
 		{"identity", post("/v1/invoices", validInvoice, "content-encoding", "identity"), "pass", ""},
 		{"gzip without a body", send("PATCH", "/v1/invoices/7", "", "", "content-encoding", "gzip"), "pass", ""},
-		// Form, multipart and text/plain: milestone 3a checks the media type only.
-		{"text/plain", send("POST", "/v1/notes", "text/plain", "far too long"), "pass", "POST /notes"},
-		{"a form", send("POST", "/v1/notes", "application/x-www-form-urlencoded", "a=1&a=2"), "pass", ""},
-		{"multipart", send("POST", "/v1/notes", "multipart/form-data; boundary=x", "--x--"), "pass", ""},
+		// A form, a multipart and a text body are read and checked.
+		{"text/plain", send("POST", "/v1/notes", "text/plain", "short"), "pass", "POST /notes"},
+		{"text/plain against its schema", send("POST", "/v1/notes", "text/plain", "far too long"), "request_invalid body: maxLength", "POST /notes"},
+		{"a form", send("POST", "/v1/notes", "application/x-www-form-urlencoded", "a=1"), "pass", ""},
+		{"a form with a name twice", send("POST", "/v1/notes", "application/x-www-form-urlencoded", "a=1&a=2"), "request_invalid body /a: repeated", ""},
+		{"multipart", send("POST", "/v1/notes", "multipart/form-data; boundary=x", "--x\r\nContent-Disposition: form-data; name=a\r\n\r\n1\r\n--x--"), "pass", ""},
+		{"multipart with a field for a file", send("POST", "/v1/notes", "multipart/form-data; boundary=x", "--x\r\nContent-Disposition: form-data; name=file\r\n\r\n1\r\n--x--"), "request_invalid body /file: filename", ""},
+		{"multipart without a boundary", send("POST", "/v1/notes", "multipart/form-data", "--x--"), CodeMediaType, ""},
 		{"another media type", send("POST", "/v1/notes", "application/pdf", "%PDF"), "pass", ""},
 		{"JSON that is not declared", post("/v1/notes", "{}"), CodeMediaType, ""},
 		// The body against its schema.
@@ -772,6 +776,13 @@ components:
 			{"application/json; charset=utf-8", `{"role":"user"}`, "pass"},
 			{"application/json; charset=UTF-8", `{"role":"user"}`, "pass"},
 			{`application/json; charset="utf8"`, `{"role":"user"}`, "pass"},
+			// Go reads charset* as the charset, body-parser the charset
+			// beside it.
+			{"application/json; charset=utf-7; charset*=utf-8''utf-8", utf7, CodeMediaType},
+			{"application/json; charset*=utf-8''utf-8", `{"role":"user"}`, CodeMediaType},
+			{"application/json; charset=utf-8; charset=utf-8", `{"role":"user"}`, CodeMediaType},
+			{`application/json; v="a\\b"`, `{"role":"user"}`, CodeMediaType},
+			{"application/json; v=1; charset=utf-8", `{"role":"user"}`, "pass"},
 			{"text/json", `{"role":"user","x":1}`, "request_invalid body: additionalProperties"},
 			{"text/json", `{"role":"admin"}`, "request_invalid body /role: enum"},
 			{"text/json; charset=utf-7", utf7, CodeMediaType},
@@ -825,23 +836,25 @@ func TestCheckConcurrent(t *testing.T) {
 	wg.Wait()
 }
 
-// Cost counts the values of a JSON body that its schema checks; a body
-// without a schema is scanned and not parsed.
+// Cost counts the values of a JSON body that its schema checks, and
+// reserves 128 bytes for each and 3 for each byte of the body; a body
+// without a schema is scanned and not parsed. A text/plain body reserves 3
+// bytes for each byte (spec 010, Memory).
 func TestCheckCost(t *testing.T) {
 	for version, c := range checkers(t, "") {
 		for _, x := range []struct {
 			r    Request
-			want int64
+			want Reserve
 		}{
-			{post("/v1/invoices", validInvoice), 11}, // 4 brackets, 4 names and 3 scalars
-			{post("/v1/raw", `{"any":[1,"x"]}`), 0},
-			{send("POST", "/v1/notes", "text/plain", "abc"), 0},
-			{get("/v1/invoices"), 0},
-			{send("POST", "/v1/anything", "", `{"a":1}`), 4}, // without a Content-Type, as JSON
-			{send("POST", "/v1/anything", "application/pdf", `{"a":1}`), 0},
+			{post("/v1/invoices", validInvoice), Reserve{11, 11*128 + 3*int64(len(validInvoice))}}, // 4 brackets, 4 names and 3 scalars
+			{post("/v1/raw", `{"any":[1,"x"]}`), Reserve{}},
+			{send("POST", "/v1/notes", "text/plain", "abc"), Reserve{1, 9}},
+			{get("/v1/invoices"), Reserve{}},
+			{send("POST", "/v1/anything", "", `{"a":1}`), Reserve{4, 4*128 + 3*7}}, // without a Content-Type, as JSON
+			{send("POST", "/v1/anything", "application/pdf", `{"a":1}`), Reserve{}},
 		} {
-			if _, values, v := c.Cost(&x.r); values != x.want || v != nil {
-				t.Errorf("%s, %s %s: %d, %v; want %d", version, x.r.Method, x.r.Path, values, v, x.want)
+			if _, got, v := c.Cost(&x.r); got != x.want || v != nil {
+				t.Errorf("%s, %s %s: %+v, %v; want %+v", version, x.r.Method, x.r.Path, got, v, x.want)
 			}
 		}
 	}

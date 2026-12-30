@@ -41,18 +41,6 @@ func setup() {
 	}
 }
 
-// bytesPerValue and bytesPerByte are what the check of a JSON body holds
-// live per value that the scan counts and per byte of the body (spec 010,
-// Memory): the decoded body and the check together. Both apply at once,
-// because a body can hold many values and a long string. A long string with
-// an escape costs two copies of its bytes while it is decoded, and the
-// third byte leaves room for the collector next to many values. The soft
-// memory limit covers the rest of the garbage.
-const (
-	bytesPerValue = 128
-	bytesPerByte  = 3
-)
-
 // loader reads OpenAPI documents for internal/extproc.
 type loader struct{}
 
@@ -71,31 +59,33 @@ func (loader) Load(dir fs.FS, name string) (extproc.Document, error) {
 // config is the configuration of an instance (catalog definition
 // gwr-oas-validation 1.0.0).
 type config struct {
-	Spec           string `json:"spec"`
-	Mode           string `json:"mode"`
-	BasePath       string `json:"basePath"`
-	AliasNames     string `json:"aliasNames"`
-	PathCase       string `json:"pathCase"`
-	MethodOverride string `json:"methodOverride"`
+	Spec             string `json:"spec"`
+	Mode             string `json:"mode"`
+	BasePath         string `json:"basePath"`
+	AliasNames       string `json:"aliasNames"`
+	PathCase         string `json:"pathCase"`
+	MethodOverride   string `json:"methodOverride"`
+	UndeclaredFields string `json:"undeclaredFields"`
 }
 
 // The texts of a refused configuration: they are logged, so they quote
 // nothing of it.
 var (
-	errConfig         = errors.New("the configuration must be an object with spec, mode, basePath, aliasNames, pathCase and methodOverride only")
-	errSpec           = errors.New("the configuration names no document in spec")
-	errMode           = errors.New("mode must be reject or report")
-	errBasePath       = errors.New("basePath must be a path that starts with exactly one /, without a query")
-	errAlias          = errors.New("aliasNames must be allow or reject")
-	errPathCase       = errors.New("pathCase must be allow or reject")
-	errMethodOverride = errors.New("methodOverride must be allow or reject")
-	errDocument       = errors.New("the instance has no OpenAPI document")
+	errConfig           = errors.New("the configuration must be an object with spec, mode, basePath, aliasNames, pathCase, methodOverride and undeclaredFields only")
+	errSpec             = errors.New("the configuration names no document in spec")
+	errMode             = errors.New("mode must be reject or report")
+	errBasePath         = errors.New("basePath must be a path that starts with exactly one /, without a query")
+	errAlias            = errors.New("aliasNames must be allow or reject")
+	errPathCase         = errors.New("pathCase must be allow or reject")
+	errMethodOverride   = errors.New("methodOverride must be allow or reject")
+	errUndeclaredFields = errors.New("undeclaredFields must be allow or reject")
+	errDocument         = errors.New("the instance has no OpenAPI document")
 )
 
 // configure reads the configuration of an instance strictly: an unknown key
 // is refused, so a misspelt option does not silently switch something off.
-// Without a mode, aliasNames, pathCase or methodOverride, reject applies
-// (spec 010, Policies).
+// Without a mode, aliasNames, pathCase or methodOverride, reject applies,
+// and without undeclaredFields allow (spec 010, Policies).
 func configure(d *policylog.Document) (extproc.Instance, error) {
 	var c config
 	if err := json.Unmarshal(d.Config, &c, json.RejectUnknownMembers(true)); err != nil {
@@ -131,14 +121,20 @@ func configure(d *policylog.Document) (extproc.Instance, error) {
 	default:
 		return nil, errMethodOverride
 	}
+	switch c.UndeclaredFields {
+	case "", "allow", "reject":
+	default:
+		return nil, errUndeclaredFields
+	}
 	return &instance{
 		spec:     c.Spec,
 		basePath: c.BasePath,
 		report:   c.Mode == "report",
 		options: oas.Options{
-			AllowAliases:        c.AliasNames == "allow",
-			AllowPathCase:       c.PathCase == "allow",
-			AllowMethodOverride: c.MethodOverride == "allow",
+			AllowAliases:           c.AliasNames == "allow",
+			AllowPathCase:          c.PathCase == "allow",
+			AllowMethodOverride:    c.MethodOverride == "allow",
+			RejectUndeclaredFields: c.UndeclaredFields == "reject",
 		},
 	}, nil
 }
@@ -166,16 +162,17 @@ func (i *instance) checker(r *extproc.Request) (*oas.Checker, error) {
 	return c.With(i.options), nil
 }
 
-// Cost scans a JSON body and reserves memory for its values and its bytes.
-// A violation of an earlier step is left to Check, which finds it again;
-// only the scan, which Check does not repeat, answers here. The line names
-// the operation in both cases.
+// Cost reads the body and reserves what its check will hold, by the
+// Memory table of spec 010 (oas.Checker.Cost). A violation of an earlier
+// step is left to Check, which finds it again. A fault with a rule of the
+// scan answers here, because Check does not scan a JSON body again. The
+// line names the operation in both cases.
 func (i *instance) Cost(r *extproc.Request) (int64, *extproc.Violation) {
 	c, err := i.checker(r)
 	if err != nil {
 		return 0, nil // Check reports it
 	}
-	operation, values, v := c.Cost(request(r))
+	operation, reserve, v := c.Cost(request(r))
 	r.SetOperation(operation)
 	if v != nil {
 		if !scanned(v) {
@@ -183,11 +180,8 @@ func (i *instance) Cost(r *extproc.Request) (int64, *extproc.Violation) {
 		}
 		return 0, violation(v)
 	}
-	r.Step("counted the values of the body", map[string]int64{"values": values})
-	if values == 0 {
-		return 0, nil // the body is not parsed
-	}
-	return values*bytesPerValue + bytesPerByte*int64(len(r.Body)), nil
+	r.Step("counted the values of the body", map[string]int64{"values": reserve.Values})
+	return reserve.Bytes, nil
 }
 
 // scanned reports whether a violation comes from the scan of a JSON body.

@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -49,8 +50,13 @@ var (
 
 // bodyWork gives the units of work that the check of a decoded body of n
 // bytes may do.
-func bodyWork(v any, n int) int64 {
-	return min(bodyWorkMax, bodyWorkFloor+bodyWorkPerValue*(scanValues(v)+int64(n/jsonschema.BytesPerUnit)))
+func bodyWork(v any, n int) int64 { return workBound(scanValues(v), n) }
+
+// workBound gives the units of work that the check of a body of n bytes
+// with this many values may do. In a form, a pair counts as one value
+// (spec 010, Work per request).
+func workBound(values int64, n int) int64 {
+	return min(bodyWorkMax, bodyWorkFloor+bodyWorkPerValue*(values+int64(n/jsonschema.BytesPerUnit)))
 }
 
 // scanValues counts the values of a decoded body as ScanJSON does: each
@@ -91,7 +97,63 @@ func tooManySchemas(in, at string) *Violation {
 type schemaBudget struct {
 	left  int64
 	steps int64 // the steps of pattern matches not yet counted as a unit
+	// The work at a schema that its keywords fix, counted once per request
+	// (schemaWork).
+	work map[*openapi3.Schema]schemaWork
 }
+
+// schemaWork is the work of the library at one schema that the schema
+// alone fixes: the bytes of folding the names it declares, as foldUnits
+// weighs them, and the members and values of its enum.
+type schemaWork struct {
+	folds, members, values int64
+	composite              bool // an enum member is an array or an object
+}
+
+// workOf gives the work that s fixes, counted once per request.
+func (b *schemaBudget) workOf(s *openapi3.Schema) schemaWork {
+	if w, ok := b.work[s]; ok {
+		return w
+	}
+	var w schemaWork
+	fold := func(name string) {
+		w.folds += int64(len(name))
+		for i := range len(name) {
+			if name[i] >= utf8.RuneSelf {
+				w.folds += foldWeight - 1
+			}
+		}
+	}
+	for name := range s.Properties {
+		fold(name)
+	}
+	if d := s.Discriminator; d != nil {
+		fold(d.PropertyName)
+	}
+	w.members = int64(len(s.Enum))
+	for _, m := range s.Enum {
+		switch m.(type) {
+		case map[string]any, []any:
+			w.composite = true
+		}
+		w.values += valuesOf(m)
+	}
+	if b.work == nil {
+		b.work = map[*openapi3.Schema]schemaWork{}
+	}
+	b.work[s] = w
+	return w
+}
+
+// enumComparesPerUnit is the number of compares of a value with the members
+// of an enum that count one unit, and enumValuesPerUnit the number of
+// values of an enum that the library's error writes as JSON in one unit: a
+// compare took about 7.5 ns, a value written about 67 ns, and a schema
+// that the library checks on a value about 120 ns (tested, 2026-12-30).
+const (
+	enumComparesPerUnit = 8
+	enumValuesPerUnit   = 2
+)
 
 // Charge counts the steps of a pattern match in the budget, as the check
 // of a body does: jsonschema.StepsPerUnit for a unit, the rest kept for the
@@ -229,6 +291,17 @@ func (b *schemaBudget) value(reach paths, v any) bool {
 // name of the object and value copied or written counts one. Before, 6,000
 // empty objects against 2,000 declared names took 9 s.
 //
+// The fold of the declared names counts their bytes as the fold of the
+// names of a body does (foldUnits), once for each schema on an object,
+// because the check of names folds each name once there. Before, 6,000
+// empty objects against one declared name of 15,000 Cyrillic letters took
+// 4.1 s. At an enum, the library compares the value with each member, one
+// compare for each value inside it where a member is an array or an
+// object, and on a failure it writes the whole enum as JSON into its
+// error, also inside a oneOf or an anyOf, whose failed members do not end
+// the check. Before, 20,000 items against an enum of 100,000 members took
+// 15 s.
+//
 // For each required name that an object lacks, the library looks for a
 // readOnly property of that name in the members of allOf, of this schema
 // and of every schema on the value above it, and keeps the schemas it has
@@ -260,6 +333,25 @@ func (b *schemaBudget) visits(on paths, v any) bool {
 			if s.UniqueItems {
 				w += size
 			}
+		}
+		sw := b.workOf(s)
+		if sw.members > 0 {
+			compares := sw.members
+			if sw.composite {
+				if size < 0 {
+					size = valuesOf(v)
+				}
+				compares *= size
+			}
+			w += (compares + sw.values*enumComparesPerUnit/enumValuesPerUnit) / enumComparesPerUnit
+		}
+		if _, ok := v.(map[string]any); ok {
+			n += sw.folds / foldBytesPerUnit
+		}
+		// paths times w can pass the range of int64.
+		if w > 0 && paths > (b.left-n)/w {
+			b.left = -1
+			return false
 		}
 		if n += paths * w; n > b.left {
 			b.left = -1
@@ -321,9 +413,11 @@ func valuesOf(v any) int64 {
 
 // on gives the schemas on a value, from those that reach it and through
 // the schemas that check the same value, each with its paths, and counts
-// them. It follows the members in an order in which each schema comes
-// after every schema that has it as a member. A cycle on the same value,
-// which the load refuses, is followed once.
+// them. A member that the library checks twice for each check of its
+// schema has twice its paths (sameValueSchemas). It follows the members in
+// an order in which each schema comes after every schema that has it as a
+// member. A cycle on the same value, which the load refuses, is followed
+// once.
 func (b *schemaBudget) on(reach paths) (paths, bool) {
 	var order []*openapi3.Schema
 	seen := map[*openapi3.Schema]bool{}
@@ -331,8 +425,8 @@ func (b *schemaBudget) on(reach paths) (paths, bool) {
 	visit = func(s *openapi3.Schema) {
 		seen[s] = true
 		for _, m := range sameValueSchemas(s) {
-			if !seen[m] {
-				visit(m)
+			if !seen[m.s] {
+				visit(m.s)
 			}
 		}
 		order = append(order, s)
@@ -349,7 +443,7 @@ func (b *schemaBudget) on(reach paths) (paths, bool) {
 			return nil, false
 		}
 		for _, m := range sameValueSchemas(s) {
-			on.add(m, on[s])
+			on.add(m.s, m.times*on[s])
 		}
 	}
 	return on, true
@@ -390,17 +484,40 @@ func position(name string) int {
 	return i
 }
 
+// member is a schema that checks the value of another, with the times that
+// the library checks it for each check of the other.
+type member struct {
+	s     *openapi3.Schema
+	times int64
+}
+
 // sameValueSchemas gives the schemas that check the value of s itself:
-// those of sameValue, and the schemas that a discriminator maps to.
-func sameValueSchemas(s *openapi3.Schema) []*openapi3.Schema {
-	var out []*openapi3.Schema
-	for _, m := range sameValue(s) {
-		out = append(out, m.Value)
+// those of sameValue, and the schemas that a discriminator maps to. Each
+// member of a oneOf or an anyOf is checked twice: the library checks the
+// member that matched once more, to set its defaults, a oneOf with
+// VisitAsRequest and an anyOf always (visitXOFOperations), and the count
+// holds whichever member matches. Each other schema is checked once.
+func sameValueSchemas(s *openapi3.Schema) []member {
+	var out []member
+	add := func(list openapi3.SchemaRefs, times int64) {
+		for _, m := range list {
+			if m != nil && m.Value != nil {
+				out = append(out, member{m.Value, times})
+			}
+		}
+	}
+	// In the order of sameValue.
+	add(s.AllOf, 1)
+	add(s.AnyOf, 2)
+	add(s.OneOf, 2)
+	add(openapi3.SchemaRefs{s.Not, s.If, s.Then, s.Else}, 1)
+	for _, name := range slices.Sorted(maps.Keys(s.DependentSchemas)) {
+		add(openapi3.SchemaRefs{s.DependentSchemas[name]}, 1)
 	}
 	if d := s.Discriminator; d != nil {
 		for _, key := range slices.Sorted(maps.Keys(d.Mapping)) {
 			if m := d.Mapping[key]; m.Value != nil {
-				out = append(out, m.Value)
+				out = append(out, member{m.Value, 1})
 			}
 		}
 	}

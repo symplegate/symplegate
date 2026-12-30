@@ -164,7 +164,20 @@ const (
       parameters: [ { name: f, in: query, content: { application/json: { schema: { $ref: "#/components/schemas/L0" } } } } ]
       responses: { "204": { description: done } }
 `
+	queryL0 = `  /q:
+    get:
+      parameters: [ { name: x, in: query, schema: { $ref: "#/components/schemas/L0" } } ]
+      responses: { "204": { description: done } }
+`
+	idsL0 = `  /q:
+    get:
+      parameters: [ { name: ids, in: query, style: form, explode: false, schema: { $ref: "#/components/schemas/L0" } } ]
+      responses: { "204": { description: done } }
+`
 	anyOfLevel    = `{ anyOf: [ { $ref: "#/components/schemas/L%[2]d" }, { $ref: "#/components/schemas/L%[2]d" } ] }`
+	oneOfLink     = `{ oneOf: [ { $ref: "#/components/schemas/L%[2]d" } ] }`
+	anyOfLink     = `{ anyOf: [ { $ref: "#/components/schemas/L%[2]d" } ] }`
+	arrayLink     = `{ type: array, items: { type: integer }, oneOf: [ { $ref: "#/components/schemas/L%[2]d" } ] }`
 	allOfLevel    = `{ allOf: [ { $ref: "#/components/schemas/L%[2]d" }, { $ref: "#/components/schemas/L%[2]d" } ] }`
 	propertyLevel = `{ type: object, properties: { a: { anyOf: [ { $ref: "#/components/schemas/L%[2]d" }, { $ref: "#/components/schemas/L%[2]d" } ] } } }`
 	withProperty  = `{ type: object, properties: { a: { type: integer } } }`
@@ -181,7 +194,12 @@ const (
 // line of L0. Below the bound, a document loads and the check of one value
 // stays fast: 12 levels on the value meet 8,191 schemas, a property below
 // them 4,096 more. Many values are bounded when they are checked
-// (TestCheckSchemasTime).
+// (TestCheckSchemasTime). The library checks the member of a oneOf or an
+// anyOf of a parameter that matched a second time, so each level of a
+// chain of one member doubles its work: 24 levels cost a query of 6 bytes
+// 5 s, 22 levels of anyOf 1.1 s, and 12 levels over an array 1.9 s on
+// 2,000 items. For a parameter, each member counts twice, so these no
+// longer load; for a body, which is checked once, it counts once.
 func TestLoadExpansion(t *testing.T) {
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		for _, c := range []struct {
@@ -197,6 +215,10 @@ func TestLoadExpansion(t *testing.T) {
 			{"a content parameter through a property, 12 levels", contentL0, propertyLevel, withProperty, 12},
 			{"a body through additionalProperties", bodyL0, `{ type: object, additionalProperties: { anyOf: [ { $ref: "#/components/schemas/L%[2]d" }, { $ref: "#/components/schemas/L%[2]d" } ] } }`, withProperty, 23},
 			{"a body through items", bodyL0, `{ type: array, items: { allOf: [ { $ref: "#/components/schemas/L%[2]d" }, { $ref: "#/components/schemas/L%[2]d" } ] } }`, withProperty, 23},
+			{"a query parameter through oneOf", queryL0, oneOfLink, "{ type: integer }", 24},
+			{"a query parameter through oneOf, 13 levels", queryL0, oneOfLink, "{ type: integer }", 13},
+			{"a query parameter through anyOf", queryL0, anyOfLink, "{ type: integer }", 22},
+			{"a query array through oneOf", idsL0, arrayLink, "{ type: array, items: { type: integer, minimum: 0 } }", 12},
 		} {
 			doc := diamondDoc(version, c.operation, c.level, c.last, c.n)
 			start := time.Now()
@@ -228,6 +250,9 @@ func TestLoadExpansion(t *testing.T) {
 				t.Errorf("%s, %s: %+v, want the expansion", version, c.name, findings)
 			}
 		}
+		// A body meets each member once.
+		mustLoad(t, files("openapi.yaml", diamondDoc(version, bodyL0, oneOfLink, "{ type: integer }", 24)), "openapi.yaml")
+		mustLoad(t, files("openapi.yaml", diamondDoc(version, queryL0, oneOfLink, "{ type: integer }", 12)), "openapi.yaml")
 		for _, root := range []string{
 			`{ type: object, properties: { a: { $ref: "#/components/schemas/L0" }, b: { $ref: "#/components/schemas/L0" } } }`,
 			`{ type: object, properties: { a: { $ref: "#/components/schemas/L0" } }, allOf: [ { properties: { b: { $ref: "#/components/schemas/L0" } }, additionalProperties: true } ] }`,
@@ -685,7 +710,7 @@ func TestLoadUnchecked(t *testing.T) {
             schema: { type: string, format: byte, description: raw }
           text/csv:
             schema: { type: string }
-          "application/vnd.api+json, application/xml; charset=utf-8, text/plain":
+          "application/vnd.api+json, application/xml; charset=utf-8, multipart/form-data":
             schema: { type: object }
           application/json:
 `, 1)
@@ -693,7 +718,7 @@ func TestLoadUnchecked(t *testing.T) {
 	content := d.doc.Paths.Value("/invoices").Post.RequestBody.Value.Content
 	for key, kept := range map[string]bool{
 		"application/xml": false, "image/*": false, "application/octet-stream": false, "image/png": false, "text/csv": false,
-		"application/vnd.api+json, application/xml; charset=utf-8, text/plain": true, "application/json": true,
+		"application/vnd.api+json, application/xml; charset=utf-8, multipart/form-data": true, "application/json": true,
 	} {
 		if got := content[key].Schema != nil; got != kept {
 			t.Errorf("the schema of %s kept = %v, want %v", key, got, kept)

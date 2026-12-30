@@ -18,6 +18,67 @@ paths:
           application/merge-patch+json:
             schema: { $ref: "#/components/schemas/Shared" }
       responses: { "204": { description: done } }
+  /fields:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded; v=1:
+            schema: { type: array, items: { type: string } } # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded; v=2:
+            schema: # want DOCUMENT_UNSUPPORTED
+              allOf: [ { $ref: "#/components/schemas/Word" } ]
+          application/x-www-form-urlencoded; v=3:
+            schema: # want DOCUMENT_UNSUPPORTED
+              oneOf: [ { type: string }, { type: integer } ]
+          application/x-www-form-urlencoded; v=4:
+            schema:
+              type: object
+              properties:
+                address: { type: object, properties: { city: { type: string } } } # want DOCUMENT_UNSUPPORTED
+                exploded: { type: object } # want DOCUMENT_UNSUPPORTED
+                deep: { type: object, properties: { city: { type: string } } }
+                flat: { $ref: "#/components/schemas/Range" }
+                lines: { type: array, items: { $ref: "#/components/schemas/Range" } } # want DOCUMENT_UNSUPPORTED
+                tags: { type: array, items: { type: string } }
+                plain: { type: string }
+              allOf:
+                - properties:
+                    inner: { allOf: [ { type: object } ] } # want DOCUMENT_UNSUPPORTED
+                    address: { type: object }
+            encoding:
+              exploded: { style: form }
+              deep: { style: deepObject, explode: true }
+              flat: { style: form, explode: false }
+          application/x-www-form-urlencoded; v=5:
+            schema: { oneOf: [ { type: string }, { type: object } ] }
+          application/x-www-form-urlencoded; v=6: {}
+          multipart/form-data; v=1:
+            schema: { type: string, format: binary } # want DOCUMENT_UNSUPPORTED
+          multipart/form-data; v=2:
+            schema:
+              type: object
+              oneOf:
+                - { $ref: "#/components/schemas/Range" } # want DOCUMENT_UNSUPPORTED
+                - { $ref: "#/components/schemas/Paging" }
+          multipart/form-data; v=3:
+            schema:
+              allOf: [ { $ref: "#/components/schemas/Choice" } ]
+          multipart/form-data; v=4:
+            schema:
+              type: object
+              properties:
+                pick: { oneOf: [ { $ref: "#/components/schemas/Range" }, { $ref: "#/components/schemas/Paging" } ] }
+                meta: { type: object, properties: { a: { type: string } } }
+                lines: { type: array, items: { $ref: "#/components/schemas/Range" } }
+          text/plain; v=1:
+            schema: { type: object } # want DOCUMENT_UNSUPPORTED
+          text/plain; v=2:
+            schema: { maxLength: 5 }
+          text/plain; v=3:
+            schema: { allOf: [ { type: integer } ] } # want DOCUMENT_UNSUPPORTED
+          "application/json, text/plain":
+            schema: { type: object } # want DOCUMENT_UNSUPPORTED
+      responses: { "204": { description: done } }
   /copies:
     post:
       requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Copy0" } } } }
@@ -139,11 +200,15 @@ paths:
               object: { type: object, properties: { a: { type: integer } }, not: { required: [a] } }
               word: { enum: [a, b], not: { enum: [a] } }
         - { name: diamond, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D0" } }
-        - { name: narrow, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D2" } }
+        - { name: narrow, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D7" } }
       responses: { "204": { description: done } }
 components:
   schemas:
     Range: { type: object, properties: { min: { type: integer } } }
+    Word: { type: string }
+    Choice:
+      anyOf:
+        - { $ref: "#/components/schemas/Range" } # want DOCUMENT_UNSUPPORTED
     Paging: { type: object, properties: { page_size: { type: integer, maximum: 100 } } }
     Sorting: { type: object, properties: { sort: { type: string, enum: [asc, desc] } } }
     D0: { anyOf: [ { $ref: "#/components/schemas/D1" }, { $ref: "#/components/schemas/D1" } ] } # want DOCUMENT_UNSUPPORTED

@@ -1,10 +1,12 @@
 package oas
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -225,17 +227,70 @@ func TestScanValues(t *testing.T) {
 // timeout: 5s). A check whose bound ends it must end before it.
 const timeLimit = 5 * time.Second
 
-// boundMargin is the time that a check which its bound ends leaves before
-// the time limit (spec 010, Memory): the bound ends the costliest check
-// after about 1.5 s on an Apple M4 and about 3 s on the CI runner.
-const boundMargin = 1500 * time.Millisecond
+// hangGuard ends a check that the bound does not end. It is far beyond
+// what any check of the time tests takes, so it never decides a verdict.
+const hangGuard = 60 * time.Second
+
+// timeRatio is how many times as long as the million items of the same
+// run, the reference (millionItems), a check of TestCheckSchemasTime may
+// take (spec 010, Memory). The speed of the runner cancels out of the
+// ratio, and a weight that is too low still breaks it. The costliest check
+// took 1.3 times the reference natively, 1.3 to 2.0 times as an amd64
+// binary under Rosetta on two CPUs next to the tests of the other
+// packages, and 3.05 times once under a heavier load (tested, 2026-12-30).
+// Four times is about the margin of 1.5 s before the time limit that the
+// test had on an Apple M4, where the reference took 0.82 s.
+const timeRatio = 4
+
+// checkTimed checks r within the hang guard, and gives the verdict and the
+// time it took.
+func checkTimed(t *testing.T, c *Checker, r Request) (string, time.Duration) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), hangGuard)
+	defer cancel()
+	start := time.Now()
+	_, got := outcomeIn(t, ctx, c, r)
+	return got, time.Since(start)
+}
+
+// fastestCheck checks r within the hang guard, up to twice more while it
+// takes longer than limit, and gives the verdict and the fastest time, as
+// the memory tests keep the lowest peak. Each try must give the same
+// verdict.
+func fastestCheck(t *testing.T, c *Checker, r Request, limit time.Duration) (string, time.Duration) {
+	t.Helper()
+	got, took := checkTimed(t, c, r)
+	for try := 1; try < 3 && took > limit; try++ {
+		again, d := checkTimed(t, c, r)
+		if again != got {
+			t.Errorf("%s %s: %s, then %s", r.Method, r.Path, got, again)
+		}
+		took = min(took, d)
+	}
+	return got, took
+}
+
+// millionItems gives the reference of the time tests: the time of a body
+// of a million items against 12 levels of allOf, which the maximum of the
+// bound ends (TestCheckBodyWorkMax pins the maximum).
+func millionItems(t *testing.T, version string) time.Duration {
+	t.Helper()
+	items := strings.Replace(bodyL0, `schema: { $ref: "#/components/schemas/L0" }`, `schema: { type: array, items: { $ref: "#/components/schemas/L0" } }`, 1)
+	c := checkerOf(t, diamondDoc(version, items, allOfLevel, "{ type: integer }", 12), "")
+	got, took := checkTimed(t, c, post("/b", "["+zeros(1_000_000, ",")+"]"))
+	if got != "request_too_complex body: schemas" {
+		t.Fatalf("%s, a body of a million items: %s, want request_too_complex body: schemas", version, got)
+	}
+	t.Logf("%s, a body of a million items, the reference: %v", version, took.Round(time.Millisecond))
+	return took
+}
 
 // The bounds end, well within the time limit, the requests that a document
 // which loads can make costly (spec 010, Memory), and a body whose values
-// each meet a schema once at most passes. Each check runs with a context
-// that ends at the time limit: one that the bound does not end gives an
-// error, and one that ends less than boundMargin before it fails. The
-// costly bodies:
+// each meet a schema once at most passes. Each check runs within the hang
+// guard, so that time never decides its verdict, and must give its verdict
+// exactly. It may take at most timeRatio times the million items of its
+// version. The costly bodies:
 //   - many values that each meet a diamond of 8,191 schemas, which took
 //     1.5 s for 1,000 items and would take about 25 minutes for a million;
 //   - a schema that meets itself twice below a property, which doubled the
@@ -269,7 +324,10 @@ const boundMargin = 1500 * time.Millisecond
 //     18 s and 2.5 s.
 //
 // The parameters are refused by Cost before the library checks them, which
-// took 1.2 to 2.4 s for 1,000 ids, or pass as fast near the bound.
+// took 1.2 to 2.4 s for 1,000 ids, or pass as fast near the bound. Only
+// two checks run against a deadline, the time limit: one whose bound is
+// out of reach, and a match that the bound does not stop. Each must end
+// within 0.1 s after it.
 func TestCheckSchemasTime(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time")
@@ -484,7 +542,6 @@ func TestCheckSchemasTime(t *testing.T) {
 			want string
 		}{
 			{"a body of one item", diamond, post("/b", "[0]"), "pass"},
-			{"a body of a million items", diamond, post("/b", "["+zeros(1_000_000, ",")+"]"), tooComplex},
 			{"a body nested 30 levels", twice, post("/b", strings.Repeat(`{"c":`, 30)+"{}"+strings.Repeat("}", 30)), tooComplex},
 			{"100,000 names against 11 levels above a property", withX, post("/b", names(100_000)), tooComplex},
 			{"400,000 names against 11 levels above a property", withX, post("/b", names(400_000)), tooComplex},
@@ -613,17 +670,17 @@ components:
 `, ""), post("/b", names(880_000)), tooComplex},
 			}...)
 		}
+		reference := millionItems(t, version)
+		limit := timeRatio * reference
 		for _, c := range cases {
-			ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-			start := time.Now()
-			_, got := outcomeIn(t, ctx, c.c, c.r)
-			took := time.Since(start)
-			cancel()
-			t.Logf("%s, %s: %s in %v", version, c.name, got, took.Round(time.Millisecond))
-			// A check that ignored the context would end late with any
-			// verdict, and one that the bound ends late is too costly.
-			if got != c.want || took > timeLimit-boundMargin {
-				t.Errorf("%s, %s: %s after %v, want %s within %v", version, c.name, got, took.Round(time.Millisecond), c.want, timeLimit-boundMargin)
+			got, took := fastestCheck(t, c.c, c.r, limit)
+			t.Logf("%s, %s: %s in %v, %.2f times the reference", version, c.name, got, took.Round(time.Millisecond), float64(took)/float64(reference))
+			// A check that the bound ends late is too costly.
+			if got != c.want {
+				t.Errorf("%s, %s: %s, want %s", version, c.name, got, c.want)
+			}
+			if took > limit {
+				t.Errorf("%s, %s: %v, %.2f times the reference; want at most %d times, %v", version, c.name, took.Round(time.Millisecond), float64(took)/float64(reference), timeRatio, limit.Round(time.Millisecond))
 			}
 		}
 		// A check that the bound does not end ends at the time limit, and
@@ -710,26 +767,110 @@ components:
 			}
 			fmt.Fprintf(&circle, "    S%d: { properties: { %s } }\n", i, strings.Join(props, ", "))
 		}
+		// The library checks the member of a oneOf or an anyOf that matched
+		// a second time: 12 levels over an array took 1.9 s on 2,000 items.
+		// It compares a value with each member of an enum, and writes the
+		// enum as JSON on a failure: 20,000 items against 100,000 members
+		// took 15 s. The check of names in another case folds the declared
+		// names at each object: 6,000 empty objects against a name of
+		// 15,000 Cyrillic letters took 4.1 s. A failed oneOf wrote the
+		// schema and the value of each member into its error: a string of
+		// 40 KB against 98 oneOfs of 100 members took 1.4 s and 3 GB.
+		oneOfChain := checkerOf(t, diamondDoc(version, queryL0, oneOfLink, "{ type: integer }", 12), "")
+		anyOfChain := checkerOf(t, diamondDoc(version, queryL0, anyOfLink, "{ type: integer }", 12), "")
+		arrayChain := checkerOf(t, diamondDoc(version, idsL0, arrayLink, "{ type: array, items: { type: integer, minimum: 0 } }", 11), "")
+		var enumMembers, inner, outer []string
+		for i := range 10_000 {
+			enumMembers = append(enumMembers, strconv.Itoa(i+1))
+		}
+		bigEnum := "[ " + strings.Join(append(enumMembers, "0"), ", ") + " ]"
+		for range 100 {
+			inner = append(inner, "{ type: integer }")
+		}
+		for range 24 {
+			outer = append(outer, "{ oneOf: [ "+strings.Join(inner, ", ")+" ] }")
+		}
+		// The library compares an array with each array of an enum item by
+		// item, as far as their lengths match: an array of 200 items
+		// against 900 arrays of 200 items counts 113,000 units, 22,600 of
+		// them for the compares.
+		var arrays700, arrays900 []string
+		for i := range 900 {
+			member := "[" + strings.Repeat("0, ", 199) + strconv.Itoa(i+1) + "]"
+			arrays900 = append(arrays900, member)
+			if i < 700 {
+				arrays700 = append(arrays700, member)
+			}
+		}
+		arrayEnums := checkerOf(t, head+`  /q:
+    get:
+      parameters:
+        - { name: c7, in: query, content: { application/json: { schema: { enum: [ `+strings.Join(arrays700, ", ")+` ] } } } }
+        - { name: c9, in: query, content: { application/json: { schema: { enum: [ `+strings.Join(arrays900, ", ")+` ] } } } }
+      responses: { "204": { description: done } }
+`, "")
+		library := checkerOf(t, head+`  /q:
+    get:
+      parameters:
+        - { name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: integer, enum: `+bigEnum+` } } }
+        - { name: e, in: query, content: { application/json: { schema: { type: array, items: { anyOf: [ { enum: `+bigEnum+` }, { type: integer } ] } } } } }
+        - { name: F, in: query, content: { application/json: { schema: { type: array, items: { type: object, properties: { "`+strings.Repeat("Ж", 15_000)+`0": { type: integer } } } } } } }
+        - { name: o, in: query, content: { application/json: { schema: { oneOf: [ `+strings.Join(outer, ", ")+` ] } } } }
+      responses: { "204": { description: done } }
+`, "")
+		empty := func(n int) string {
+			return url.QueryEscape("[" + strings.TrimSuffix(strings.Repeat("{},", n), ",") + "]")
+		}
+		negative := func(n int) string {
+			return url.QueryEscape("[" + strings.TrimSuffix(strings.Repeat("-1,", n), ",") + "]")
+		}
+		// Each case allocates at most most bytes, 96 MiB unless it says
+		// otherwise.
 		for _, c := range []struct {
 			name   string
 			c      *Checker
 			target string
 			want   string
+			most   uint64
 		}{
-			{"1,000 query items", diamond, "/q?ids=" + zeros(1000, "&ids="), "request_too_complex query ids: schemas"},
-			{"1,000 items of a content parameter", diamond, "/q?f=" + url.QueryEscape("["+zeros(1000, ",")+"]"), "request_too_complex query f: schemas"},
-			{"99 query items against a chain of 1,000 levels", params, "/q?ids=" + zeros(99, "&ids="), "pass"},
-			{"99 items of a content parameter against a chain of 1,000 levels", params, "/q?f=" + url.QueryEscape("["+zeros(99, ",")+"]"), "pass"},
-			{"6,000 empty objects against 2,000 declared names", objects, "/q?F=" + url.QueryEscape("["+strings.TrimSuffix(strings.Repeat("{},", 6000), ",")+"]"), "request_too_complex query F: schemas"},
-			{"5,000 names against an allOf of 1,000 objects", objects, "/q?G=" + url.QueryEscape("{"+strings.Join(sent, ",")+"}"), "request_too_complex query G: schemas"},
-			{"6,000 items against a oneOf of 1,000 members", objects, "/q?H=" + url.QueryEscape("["+zeros(6000, ",")+"]"), "request_too_complex query H: schemas"},
-			{"{} against 11 schemas that name each other", checkerOf(t, circle.String(), ""), "/q?f=" + url.QueryEscape("{}"), "pass"},
+			{"a query value against 12 levels of a oneOf of one member", oneOfChain, "/q?x=0", "pass", 0},
+			{"a query value against 12 levels of an anyOf of one member", anyOfChain, "/q?x=0", "pass", 0},
+			{"2,000 query items against 11 levels of a oneOf over an array", arrayChain, "/q?ids=" + zeros(2000, ","), "request_too_complex query ids: schemas", 0},
+			{"one query item against 11 levels of a oneOf over an array", arrayChain, "/q?ids=0", "pass", 0},
+			{"20,000 query items against an enum of 10,001 members", library, "/q?ids=" + zeros(20_000, ","), "request_too_complex query ids: schemas", 0},
+			{"15 query items against an enum of 10,001 members", library, "/q?ids=" + zeros(15, ","), "pass", 0},
+			{"20 items that fail an enum of 10,001 members in an anyOf", library, "/q?e=" + negative(20), "request_too_complex query e: schemas", 0},
+			{"5 items that fail an enum of 10,001 members in an anyOf", library, "/q?e=" + negative(5), "pass", 0},
+			{"6,000 empty objects against a name of 15,000 Cyrillic letters", library, "/q?F=" + empty(6000), "request_too_complex query F: schemas", 0},
+			{"12 empty objects against a name of 15,000 Cyrillic letters", library, "/q?F=" + empty(12), "pass", 0},
+			{"an array of 200 items against an enum of 900 such arrays", arrayEnums, "/q?c9=" + url.QueryEscape("["+zeros(199, ",")+",900]"), "request_too_complex query c9: schemas", 0},
+			{"an array of 200 items against an enum of 700 such arrays", arrayEnums, "/q?c7=" + url.QueryEscape("["+zeros(199, ",")+",700]"), "pass", 0},
+			{"a string of 40 KB against 24 oneOfs of 100 members", library, "/q?o=" + url.QueryEscape(`"`+strings.Repeat("a", 40_000)+`"`), "request_invalid query o: oneOf", 16 << 20},
+			{"1,000 query items", diamond, "/q?ids=" + zeros(1000, "&ids="), "request_too_complex query ids: schemas", 0},
+			{"1,000 items of a content parameter", diamond, "/q?f=" + url.QueryEscape("["+zeros(1000, ",")+"]"), "request_too_complex query f: schemas", 0},
+			{"99 query items against a chain of 1,000 levels", params, "/q?ids=" + zeros(99, "&ids="), "pass", 0},
+			{"99 items of a content parameter against a chain of 1,000 levels", params, "/q?f=" + url.QueryEscape("["+zeros(99, ",")+"]"), "pass", 0},
+			{"6,000 empty objects against 2,000 declared names", objects, "/q?F=" + url.QueryEscape("["+strings.TrimSuffix(strings.Repeat("{},", 6000), ",")+"]"), "request_too_complex query F: schemas", 0},
+			{"5,000 names against an allOf of 1,000 objects", objects, "/q?G=" + url.QueryEscape("{"+strings.Join(sent, ",")+"}"), "request_too_complex query G: schemas", 0},
+			{"6,000 items against a oneOf of 1,000 members", objects, "/q?H=" + url.QueryEscape("["+zeros(6000, ",")+"]"), "request_too_complex query H: schemas", 0},
+			{"{} against 11 schemas that name each other", checkerOf(t, circle.String(), ""), "/q?f=" + url.QueryEscape("{}"), "pass", 0},
 		} {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
 			start := time.Now()
 			_, got := outcome(t, c.c, get(c.target))
 			took := time.Since(start)
+			runtime.ReadMemStats(&after)
+			allocated := after.TotalAlloc - before.TotalAlloc
+			t.Logf("%s, %s: %s in %v, allocated %.2f MiB", version, c.name, got, took.Round(time.Microsecond), float64(allocated)/(1<<20))
 			if got != c.want || took > 500*time.Millisecond {
 				t.Errorf("%s, %s: %s in %v, want %s within 500 ms", version, c.name, got, took, c.want)
+			}
+			// The texts of the library's errors are short: the string of
+			// 40 KB allocated 5.1 MiB in all, and 3 GB before. The amount
+			// does not depend on the machine.
+			if most := cmp.Or(c.most, 96<<20); allocated > most {
+				t.Errorf("%s, %s allocated %.1f MiB, want %d MiB at most", version, c.name, float64(allocated)/(1<<20), most>>20)
 			}
 		}
 	}

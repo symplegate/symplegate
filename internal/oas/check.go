@@ -67,50 +67,114 @@ type Request struct {
 // Header is one line of a header.
 type Header struct{ Name, Value string }
 
+// Reserve is what the check of a body will hold (spec 010, Memory): the
+// values that the reading of the body counts, as its work bound counts
+// them, and the bytes to reserve for the check. Both are 0 for a body that
+// is not parsed.
+type Reserve struct{ Values, Bytes int64 }
+
+// reservePerValue and reservePerByte are what the check of a body holds live
+// per value that its reading counts and per byte that it reads (spec 010,
+// Memory): the decoded body and the check together. Both apply at once,
+// because a body can hold many values and a long string. A long string
+// with an escape costs two copies of its bytes while it is decoded, and
+// the third byte leaves room for the collector next to many values. The
+// soft memory limit covers the rest of the garbage.
+const (
+	reservePerValue = 128
+	reservePerByte  = 3
+)
+
 // Cost finds the operation, checks the parameters and the media type, and
-// scans a JSON body. It returns the operation as Check names it, and the
-// number of values to reserve memory for, 0 for a body that is not parsed,
-// or the first violation. A failure of the check itself gives 0 and no
-// violation; Check meets it again and reports it.
-func (c *Checker) Cost(r *Request) (operation string, values int64, v *Violation) {
+// reads the body: it scans a JSON body and reads a form, a multipart or a
+// text body. It returns the operation as Check names it, and what the
+// check of the body will hold, by the Memory table of the spec:
+//
+//   - JSON: reservePerValue for each value of the scan, and reservePerByte for
+//     each byte of the body;
+//   - a form: two values for each pair as readForm counts it, a name and a
+//     value as a member of a JSON object has, and reservePerByte for each
+//     byte of the body;
+//   - multipart: reservePerPart for each part, reservePerByte for each
+//     byte of the body but the bytes of its files, and reservePerValue for
+//     each value of a JSON part (partsReserve);
+//   - text/plain: reservePerByte for each byte.
+//
+// A body that is not parsed, also one of a key without a schema, reserves
+// nothing beyond its reading. Or Cost returns the first violation. A
+// failure of the check itself gives no reserve and no violation; Check
+// meets it again and reports it.
+func (c *Checker) Cost(r *Request) (operation string, reserve Reserve, v *Violation) {
 	f, v, err := c.prepare(r)
-	if v != nil || err != nil || !f.json {
-		return f.operation, 0, v
+	switch {
+	case v != nil || err != nil:
+		return f.operation, Reserve{}, v
+	case f.form != nil:
+		pairs, v := readForm(r.Body, f.ascii, f.form)
+		if v != nil || f.form.schema == nil {
+			return f.operation, Reserve{}, v // a key without a schema reserves nothing beyond the reading
+		}
+		return f.operation, Reserve{Values: pairs, Bytes: 2*reservePerValue*pairs + reservePerByte*int64(len(r.Body))}, nil
+	case f.parts != nil:
+		parts, v := readParts(r.Body, f.boundary, f.ascii, f.parts)
+		if v != nil || f.parts.schema == nil {
+			return f.operation, Reserve{}, v
+		}
+		return f.operation, partsReserve(parts, len(r.Body)), nil
+	case f.text:
+		if v := readText(r.Body, f.ascii); v != nil || c.bodies.texts[f.mt] == nil {
+			return f.operation, Reserve{}, v
+		}
+		return f.operation, Reserve{Values: 1, Bytes: reservePerByte * int64(len(r.Body))}, nil
+	case !f.json:
+		return f.operation, Reserve{}, nil
 	}
 	n, v := ScanJSON(r.Body)
-	if v != nil {
-		return f.operation, 0, v
+	if v != nil || !c.bodies.compiled(f.mt) {
+		return f.operation, Reserve{}, v // a media type without a schema: the body is not parsed
 	}
-	if !c.bodies.compiled(f.mt) {
-		return f.operation, 0, nil // a media type without a schema: the body is not parsed
-	}
-	return f.operation, n, nil
+	return f.operation, Reserve{Values: n, Bytes: reservePerValue*n + reservePerByte*int64(len(r.Body))}, nil
 }
 
-// Check does everything Cost does except the scan, then checks the body.
-// It expects a request that Cost has accepted: it does not scan the body
-// again. Both are stateless and deterministic, so Check finds the same
-// operation as Cost. The groups stop at the first violation in the order of
-// the spec: operation, parameters, media type, body. The check of the body
-// stops when ctx ends, with an error.
+// Check does everything Cost does except the scan of a JSON body, then
+// checks the body. It expects a request that Cost has accepted: it does
+// not scan a JSON body again. Both are stateless and deterministic, so
+// Check finds the same operation as Cost. The groups stop at the first
+// violation in the order of the spec: operation, parameters, media type,
+// body. The check of the body stops when ctx ends, with an error.
 //
 // operation is the method and the path as the document writes it, e.g.
 // "POST /invoices"; "" if no operation was found. err is a failure of the
 // check itself, never a violation; its text holds no value of the request.
 func (c *Checker) Check(ctx context.Context, r *Request) (operation string, v *Violation, err error) {
 	f, v, err := c.prepare(r)
-	if v != nil || err != nil || !f.json {
-		return f.operation, v, err
+	switch {
+	case v != nil || err != nil:
+	case f.form != nil:
+		v, err = c.checkForm(ctx, f, r.Body)
+	case f.parts != nil:
+		v, err = c.checkParts(ctx, f, r.Body)
+	case f.text:
+		v, err = c.checkText(ctx, f, r.Body)
+	case f.json:
+		v, err = c.bodies.check(ctx, f.mt, r.Body)
 	}
-	v, err = c.bodies.check(ctx, f.mt, r.Body)
 	return f.operation, v, err
 }
 
 // found is what the steps before the body found.
 type found struct {
 	operation string
+	method    string              // of the operation
 	mt        *openapi3.MediaType // of the body, nil for none
 	json      bool                // the body is JSON and is checked
+	form      *fieldsBody         // of a form body that meets a key of the form type, nil otherwise
+	parts     *fieldsBody         // of a multipart body that meets a key of the multipart type, nil otherwise
+	text      bool                // a text/plain body meets a key of the text type
+	boundary  string              // of a multipart body
+	// ascii reports that the charset of a form, a multipart or a text body
+	// lets its fields, or the text, hold ASCII alone.
+	ascii bool
 }
 
 // prepare finds the operation and checks the parameters and the media type.
@@ -125,6 +189,7 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 		return f, v, err
 	}
 	f.operation = route.Method + " " + c.documentPath(route.Path)
+	f.method = route.Method
 	header := http.Header{}
 	for _, h := range r.Headers {
 		if !strings.HasPrefix(h.Name, ":") {
@@ -139,8 +204,50 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 			return f, v, err
 		}
 	}
-	f.mt, f.json, v = mediaType(route.Operation, header, r.Body)
-	return f, v, nil
+	var base string
+	var params map[string]string
+	f.mt, f.json, base, params, v = mediaType(route.Operation, header, r.Body)
+	if v == nil && c.bodies != nil {
+		switch base {
+		case formType:
+			f.form = c.bodies.forms[f.mt]
+		case multipartType:
+			f.parts = c.bodies.parts[f.mt]
+		case textType:
+			_, f.text = c.bodies.texts[f.mt]
+		}
+	}
+	if f.form == nil && f.parts == nil && !f.text {
+		return f, v, nil
+	}
+	// The parameters and the charset of a form, a multipart or a text
+	// body (spec 010, Charsets by one list).
+	contentType := header.Get("Content-Type")
+	if !plainParams(contentType) {
+		return f, unsupportedMediaType, nil
+	}
+	if f.parts != nil {
+		var ok bool
+		if f.boundary, ok = boundaryOf(contentType); !ok {
+			return f, unsupportedMediaType, nil
+		}
+	}
+	// A form and a multipart body need no charset: browsers never send
+	// one. A text body beyond ASCII needs one that allows such a byte.
+	kind := charsetAny
+	if f.text {
+		kind = charsetASCII
+	}
+	if cs, ok := params["charset"]; ok {
+		kind = charsetOf(cs)
+	}
+	switch kind {
+	case charsetRefused:
+		return f, unsupportedMediaType, nil
+	case charsetASCII:
+		f.ascii = true
+	}
+	return f, nil, nil
 }
 
 // ---- the operation ----
@@ -278,65 +385,68 @@ var unsupportedMediaType = &Violation{Code: CodeMediaType, Status: 415}
 
 // mediaType checks the media type of the body and whether the operation
 // declares a body (spec 010, Media types). It gives the media type of the
-// document that the body meets, and whether the body is JSON, which the
-// check reads against its schema.
-func mediaType(op *openapi3.Operation, header http.Header, body []byte) (*openapi3.MediaType, bool, *Violation) {
+// document that the body meets, whether the body is JSON, which the check
+// reads against its schema, and the type and parameters of Content-Type.
+// The caller decides whether the key that the body meets reads a form, a
+// multipart or a text body.
+func mediaType(op *openapi3.Operation, header http.Header, body []byte) (mt *openapi3.MediaType, json bool, base string, params map[string]string, v *Violation) {
 	var rb *openapi3.RequestBody
 	if op.RequestBody != nil {
 		rb = op.RequestBody.Value
 	}
 	if len(body) == 0 {
 		if rb != nil && rb.Required {
-			return nil, false, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleRequired}
+			return nil, false, "", nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleRequired}
 		}
-		return nil, false, nil
+		return nil, false, "", nil, nil
 	}
 	// Unpacking could multiply the size of a body, and passing it unchecked
 	// would be a way around the policy.
 	if !identity(header.Values("Content-Encoding")) {
-		return nil, false, unsupportedMediaType
+		return nil, false, "", nil, unsupportedMediaType
 	}
 	if rb == nil {
-		return nil, false, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleUndeclared}
+		return nil, false, "", nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, Rule: RuleUndeclared}
 	}
 	// With two, the backend may read another one than the check.
 	types := header.Values("Content-Type")
 	if len(types) > 1 {
-		return nil, false, unsupportedMediaType
+		return nil, false, "", nil, unsupportedMediaType
 	}
-	var ct, base string
-	var params map[string]string
+	var ct string
 	if len(types) == 1 {
 		ct = types[0]
 		var err error
 		if base, params, err = mime.ParseMediaType(ct); err != nil {
-			return nil, false, unsupportedMediaType // it names no media type, so none that is declared
+			return nil, false, "", nil, unsupportedMediaType // it names no media type, so none that is declared
 		}
 	}
-	mt := lookupContent(rb.Content, ct, base)
+	mt = lookupContent(rb.Content, ct, base)
 	if mt == nil {
-		return nil, false, unsupportedMediaType
+		return nil, false, "", nil, unsupportedMediaType
 	}
 	switch {
 	case jsonType(base):
 		// Express, Django REST Framework and Spring decode the body with the
 		// charset that the client names, e.g. UTF-7, so the backend would
-		// read another JSON than the check (spec 010, Media types).
-		if cs, ok := params["charset"]; ok && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
-			return nil, false, unsupportedMediaType
+		// read another JSON than the check (spec 010, Media types). Go reads
+		// charset* as charset, body-parser the charset beside it.
+		if !plainParams(ct) {
+			return nil, false, "", nil, unsupportedMediaType
 		}
-		return mt, true, nil
+		if cs, ok := params["charset"]; ok && !strings.EqualFold(cs, "utf-8") && !strings.EqualFold(cs, "utf8") {
+			return nil, false, "", nil, unsupportedMediaType
+		}
+		return mt, true, base, params, nil
 	case ct == "":
 		// Only */* takes a body without a Content-Type; its schema, if it
 		// has one, is compiled for JSON (spec 010, Media types).
-		return mt, mt.Schema != nil, nil
-	case base == "application/x-www-form-urlencoded", base == "multipart/form-data", base == "text/plain":
-		// Milestone 3b checks these bodies against their schema; until
-		// then only their media type is checked.
-		return mt, false, nil
+		return mt, mt.Schema != nil, base, params, nil
 	}
-	// Every other media type is only declared (spec 010, Media types).
-	return mt, false, nil
+	// Every other media type is only declared (spec 010, Media types), but
+	// for a form, a multipart and a text body that meet a key of their type
+	// (spec 010, Forms, multipart and text).
+	return mt, false, base, params, nil
 }
 
 // lookupContent finds the media type of the document that a request's

@@ -10,10 +10,11 @@ import (
 )
 
 // queryName is a name of the query, folded as a backend may read it: the
-// whole name, and the part before its first [ for a deepObject.
+// whole name up to its first index and with that index (nameParts.keys),
+// and the part before its first [ for a deepObject.
 type queryName struct {
-	name, base           string
-	foldedName, foldBase string
+	name, base                        string
+	foldedName, foldIndexed, foldBase string
 }
 
 // queryNames folds the names of the query once per request.
@@ -22,7 +23,8 @@ func (s *sent) queryNames() []queryName {
 		s.folded = make([]queryName, 0, len(s.query))
 		for key := range s.query {
 			base, _, _ := strings.Cut(key, "[")
-			s.folded = append(s.folded, queryName{name: key, base: base, foldedName: foldQuery(key), foldBase: foldQuery(base)})
+			folded, indexed := partsOf(key).keys()
+			s.folded = append(s.folded, queryName{name: key, base: base, foldedName: folded, foldIndexed: indexed, foldBase: foldQuery(base)})
 		}
 	}
 	return s.folded
@@ -73,7 +75,7 @@ func (s *sent) alias(p *openapi3.Parameter, params []*openapi3.Parameter) *Viola
 // queryAlias reports whether the query holds a name of p, and whether it
 // holds an alias of one. The names of p are its own; for a query object
 // with style form and explode true, those of its properties; a deepObject
-// writes its name before a [.
+// writes its name before a [. A name meets a declared name by declaredKey.
 func (s *sent) queryAlias(p *openapi3.Parameter, params []*openapi3.Parameter) (own, other bool) {
 	sm, err := p.SerializationMethod()
 	if err != nil {
@@ -85,17 +87,17 @@ func (s *sent) queryAlias(p *openapi3.Parameter, params []*openapi3.Parameter) (
 		names = declaredNames(p.Schema, nil)
 	}
 	for _, name := range names {
-		want := foldQuery(name)
+		want := declaredKey(name)
 		mine, alias := false, false
 		for _, q := range s.queryNames() {
-			key, folded := q.name, q.foldedName
+			key, meets := q.name, q.foldedName == want || q.foldIndexed == want
 			if deep {
-				key, folded = q.base, q.foldBase
+				key, meets = q.base, q.foldBase == want || q.foldedName == want
 			}
 			switch {
 			case key == name:
 				mine = true
-			case folded == want && !declaredQuery(params, q.name):
+			case meets && !declaredQuery(params, q.name):
 				alias = true
 			}
 		}
@@ -149,10 +151,11 @@ func declaredNames(sr *openapi3.SchemaRef, out []string) []string {
 }
 
 // bodyAlias finds a query name that the operation does not declare and
-// that a backend may read as a property at the top of a JSON body of the
-// operation (spec 010, Undeclared parameters and headers): Laravel's
-// input() fills the names that the body lacks from the query, so the value
-// would reach the backend unchecked. It breaks alias at that property.
+// that a backend may read as a property at the top of a JSON, a form or a
+// multipart body of the operation (spec 010, Undeclared parameters and
+// headers): Laravel's input() fills the names that the body lacks from the
+// query, so the value would reach the backend unchecked. It breaks alias at
+// that property.
 func bodyAlias(op *openapi3.Operation, params []*openapi3.Parameter, query url.Values) *Violation {
 	if len(query) == 0 || op.RequestBody == nil || op.RequestBody.Value == nil {
 		return nil
@@ -162,6 +165,9 @@ func bodyAlias(op *openapi3.Operation, params []*openapi3.Parameter, query url.V
 		if !declaredQuery(params, key) {
 			base, _, _ := strings.Cut(key, "[")
 			sent[foldQuery(base)] = true
+			if _, indexed := partsOf(key).keys(); indexed != "" {
+				sent[indexed] = true
+			}
 		}
 	}
 	if len(sent) == 0 {
@@ -169,17 +175,23 @@ func bodyAlias(op *openapi3.Operation, params []*openapi3.Parameter, query url.V
 	}
 	var names []string
 	for key, mt := range op.RequestBody.Value.Content {
-		if mt != nil && mt.Schema != nil && jsonType(strings.ToLower(key)) {
+		if mt != nil && mt.Schema != nil && (jsonType(strings.ToLower(key)) || fieldsKey(key)) {
 			names = declaredNames(mt.Schema, names)
 		}
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		if sent[foldQuery(name)] {
+		if sent[declaredKey(name)] {
 			return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + escapeToken(name), Rule: RuleAlias}
 		}
 	}
 	return nil
+}
+
+// fieldsKey reports whether a key of a content map reads a form or a
+// multipart body (keyKinds).
+func fieldsKey(key string) bool {
+	return slices.ContainsFunc(keyKinds(key), func(k bodyKind) bool { return k == kindForm || k == kindMultipart })
 }
 
 // overrideHeaders are the headers with which a client can ask a backend to
