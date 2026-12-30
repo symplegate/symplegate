@@ -1,0 +1,108 @@
+# The document of acceptance criterion 4 in OpenAPI 3.0. versions-3.1.yaml
+# writes the same in the terms of 3.1, line by line.
+openapi: 3.0.3
+info: { title: versions, version: "1" }
+servers: [{ url: "https://pets.example.com/v1" }]
+paths:
+  /pets:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              kind: { type: string, enum: [cat, dog] }
+              age: { type: integer, minimum: 0, exclusiveMinimum: true }
+              name: { type: string, nullable: true }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 0, exclusiveMinimum: true, maximum: 100 }
+      responses: { "200": { description: pets } }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses: { "201": { description: created } }
+  /pets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, minimum: 0, exclusiveMinimum: true } }
+    patch:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Patch" }
+      responses: { "204": { description: done } }
+  /adoptions:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/Adoption" }
+            encoding:
+              filter: { style: deepObject }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Upload" }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Pet:
+      oneOf:
+        - { $ref: "#/components/schemas/Cat" }
+        - { $ref: "#/components/schemas/Dog" }
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: "#/components/schemas/Cat"
+          dog: "#/components/schemas/Dog"
+    Cat:
+      type: object
+      required: [petType, name]
+      properties:
+        petType: { type: string }
+        name: { type: string }
+        nickname: { type: string, nullable: true }
+        color: { type: string, nullable: true, enum: [black, white] }
+    Dog:
+      type: object
+      required: [petType, bark]
+      properties:
+        petType: { type: string }
+        bark: { type: boolean }
+        weight: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 100, exclusiveMaximum: true }
+    Owner:
+      type: object
+      required: [name]
+      properties: { name: { type: string } }
+    Patch:
+      type: object
+      properties:
+        owner: { nullable: true, allOf: [ { $ref: "#/components/schemas/Owner" } ] }
+        tags: { type: array, nullable: true, items: { type: string } }
+        chip: { type: string, nullable: true, enum: [a1, b2, null] }
+    Adoption:
+      type: object
+      required: [qty]
+      properties:
+        qty: { type: integer, minimum: 0, exclusiveMinimum: true, maximum: 3 }
+        note: { type: string, nullable: true, maxLength: 5 }
+        filter:
+          type: object
+          properties:
+            kind: { type: string, enum: [cat, dog] }
+    Upload:
+      type: object
+      required: [qty, photo]
+      properties:
+        qty: { type: integer, minimum: 0, exclusiveMinimum: true }
+        photo: { type: string, format: binary }
+        meta:
+          type: object
+          properties:
+            kind: { type: string, enum: [cat, dog] }
+            nickname: { type: string, nullable: true }

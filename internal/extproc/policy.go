@@ -54,8 +54,17 @@ type Request struct {
 	// (WithDocument), nil for none.
 	Document Document
 
-	steps *steps
+	steps     *steps
+	operation string
 }
+
+// SetOperation names the operation that the request was checked against,
+// for its line, e.g. from Cost before a violation of the scan: the line of
+// an Outcome that names no operation names this one.
+func (r *Request) SetOperation(name string) { r.operation = name }
+
+// Operation gives the name that SetOperation set.
+func (r *Request) Operation() string { return r.operation }
 
 // Step writes a step on the way to the verdict at the level debug, from Cost
 // or Check: what the policy found, e.g. the media type, never a value of the

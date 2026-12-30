@@ -710,7 +710,7 @@ func (c *check) run(ctx context.Context, instance Instance, r *Request, checks *
 	cost, v := instance.Cost(r)
 	r.Step("scanned the request", map[string]float64{"ms": ms(time.Since(start)), "bytes": float64(max(cost, 0))})
 	if v != nil {
-		c.done <- result{outcome: Outcome{Violations: []Violation{*v}, Total: 1}}
+		c.done <- result{outcome: Outcome{Violations: []Violation{*v}, Total: 1, Operation: r.operation}}
 		return
 	}
 	cost = max(cost, 0)
@@ -719,7 +719,7 @@ func (c *check) run(ctx context.Context, instance Instance, r *Request, checks *
 		start = time.Now()
 		switch err := checks.reserve(ctx, cost); {
 		case errors.Is(err, errNeverFits):
-			c.done <- result{outcome: Outcome{Violations: []Violation{{Code: TooComplexCode, Status: tooComplexStatus}}, Total: 1}}
+			c.done <- result{outcome: Outcome{Violations: []Violation{{Code: TooComplexCode, Status: tooComplexStatus}}, Total: 1, Operation: r.operation}}
 			return
 		case err != nil:
 			c.done <- result{overloaded: true}
@@ -738,6 +738,9 @@ func (c *check) run(ctx context.Context, instance Instance, r *Request, checks *
 	if err != nil {
 		c.done <- result{failure: err.Error()}
 		return
+	}
+	if o.Operation == "" {
+		o.Operation = r.operation
 	}
 	c.done <- result{outcome: o}
 }

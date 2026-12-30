@@ -1,0 +1,107 @@
+# The forms of requests.txt in OpenAPI 3.1. forms-3.0.yaml is the same
+# document in 3.0, line by line.
+openapi: 3.1.0
+info: { title: forms, version: "1" }
+paths:
+  /orders:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/Order" }
+            encoding:
+              filter: { style: deepObject }
+              range: { style: form, explode: false }
+              csv: { style: form, explode: false }
+              ssv: { style: spaceDelimited }
+              psv: { style: pipeDelimited }
+      responses: { "204": { description: done } }
+    put:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { qty: { type: integer, maximum: 10 } } }
+      responses: { "204": { description: done } }
+  /closed:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties: { qty: { type: integer, maximum: 10 } }
+              additionalProperties: false
+      responses: { "204": { description: done } }
+  /open:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties: { qty: { type: integer, maximum: 10 } }
+              additionalProperties: true
+      responses: { "204": { description: done } }
+  /typed:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties: { qty: { type: integer, maximum: 10 } }
+              additionalProperties: { type: integer, maximum: 5 }
+      responses: { "204": { description: done } }
+  /method:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties: { _method: { type: string, enum: [archive, restore] } }
+      responses: { "204": { description: done } }
+  /raw:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded: {}
+      responses: { "204": { description: done } }
+  /rails:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, properties: { "user[name]": { type: string, maxLength: 5 }, "user[email]": { type: string } } }
+      responses: { "204": { description: done } }
+  /any:
+    post:
+      requestBody:
+        content:
+          "*/*": { schema: { type: object, required: [qty] } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Order:
+      type: object
+      required: [qty]
+      properties:
+        qty: { type: integer, maximum: 10 }
+        price: { type: number, exclusiveMinimum: 0 }
+        gift: { type: boolean }
+        note: { type: string, maxLength: 5 }
+        word: { type: string, pattern: "^[a-z ]*$" }
+        ids: { type: array, items: { type: integer }, maxItems: 3 }
+        csv: { type: array, items: { type: integer } }
+        ssv: { type: array, items: { type: integer } }
+        psv: { type: array, items: { type: integer } }
+        filter:
+          type: object
+          additionalProperties: false
+          properties:
+            status: { type: string, enum: [open, paid] }
+            min: { type: integer }
+        range:
+          type: object
+          properties: { from: { type: integer }, to: { type: integer } }

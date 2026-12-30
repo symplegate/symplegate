@@ -1,0 +1,45 @@
+# The text bodies of requests.txt in OpenAPI 3.0. text-3.1.yaml is the same
+# document in 3.1, line by line.
+openapi: 3.0.3
+info: { title: text, version: "1" }
+paths:
+  /notes:
+    post:
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema: { type: string, maxLength: 20, pattern: "^[^<>]*$" }
+      responses: { "204": { description: done } }
+  /codes:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: string, enum: [A1, B2] }
+      responses: { "204": { description: done } }
+  /dates:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: string, format: date }
+      responses: { "204": { description: done } }
+  /raw:
+    post:
+      requestBody:
+        content:
+          text/plain: {}
+      responses: { "204": { description: done } }
+  /any:
+    post:
+      requestBody:
+        content:
+          "*/*": { schema: { type: object } }
+      responses: { "204": { description: done } }
+  /both:
+    post:
+      requestBody:
+        content:
+          "application/json, text/plain": { schema: { type: string, maxLength: 3 } }
+      responses: { "204": { description: done } }

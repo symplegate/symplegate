@@ -21,14 +21,22 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## OpenAPI
 
-- [ ] Load: versions, references inside the directory, base path, regular expressions, compile everything
-- [ ] Strict JSON scan with depth and number of values
-- [ ] Operation: paths, methods, `HEAD`, base path, codes `404` and `405`
-- [ ] Parameters, repeated parameters
-- [ ] Media types: JSON, form, multipart, text, others; `Content-Encoding`
-- [ ] Violations as place and rule, without values and undeclared names
-- [ ] Table of acceptance criterion 4; comparison with `jsonschema/v6`
-- [ ] Load time of acceptance criterion 16; JSON bodies through `jsonschema/v6` if it is missed
+- [x] Load: versions, references inside the directory, base path, regular expressions, compile everything
+- [x] Strict JSON scan with depth and number of values
+- [x] Operation: paths, methods, `HEAD`, base path, codes `404` and `405`
+- [x] Parameters, repeated parameters
+- [x] Media types: JSON, form, multipart, text, others; `Content-Encoding`
+- [x] Violations as place and rule, without values and undeclared names
+- [x] Forms (milestone 3b): the strict scan, 10,000 pairs (`pairs`), one object decoded by the types of the schema, empty values included, and checked as a JSON body, the reserve
+- [x] Multipart (milestone 3b): the strict scan on the splitter of MTOM, moved into `internal/mimeparts`; faults of the `boundary` as `415`; 100 parts and 16 KiB of headers (`parts`, `headerSize`); a nested `multipart/mixed` part refused as `syntax`; fields, files and JSON parts, one JSON part for each item of an array of objects; the rules `filename`, `contentType` and `charset`, a part's charset judged before its content; files as slices of the body and as distinct placeholders in the object; the reserve
+- [x] Forms and multipart (milestone 3b): `repeated`, `alias`, `methodOverride`, `utf8`, the charset list, also for the charset of a multipart body, and `_charset_`, in the order of the spec; `alias` for a query name that names a top property; undeclared names by the schema, and `undeclaredFields` in `configure` and in the log test cases
+- [x] `text/plain` (milestone 3b): one string against the schema, the charset list, `charset=utf-8` beyond ASCII, the reserve
+- [x] Load (milestone 3b): no `nameCase` on the top object of a form or multipart body, `true` for the schema of a file, also under `patternProperties` and `additionalProperties`, in 3.1 `unevaluatedProperties`; keys without a `schema`, whose bodies get no check that judges a name by its property; `DOCUMENT_UNSUPPORTED` for the form, multipart and text bodies that the validator cannot check, `DOCUMENT_UNCHECKED` for what their check skips
+- [x] Tables in `testdata/oas/` for each rule of forms, multipart and text, for each case that the library let pass or refused wrongly (plan, Testing), and for both values of `undeclaredFields`; fuzzing for both scans; the memory test with a file (milestone 3b)
+- [x] Table of acceptance criterion 4; comparison with the own 3.0 check of `kin-openapi`
+- [x] Bodies of both versions through `jsonschema/v6`, with the check that stops at the first violation; load time of acceptance criterion 16
+- [x] Patterns count the steps of their match on the work bound, in bodies and parameters (`third_party/regexp`)
+- [x] The work bound has a fixed maximum, and the costly kinds of work count more units; the body decodes a string with an escape in one allocation
 
 ## WSDL
 
@@ -42,10 +50,12 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints
+- [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints, also for form, multipart and text bodies
 - [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
 - [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
 - [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, example, error codes; the page of `gwr-wsdl-validation` recommends that a route to an Axis2 backend names the exact path of the endpoint
+- [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
+- [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 
 ## Acceptance
 

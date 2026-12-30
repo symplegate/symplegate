@@ -6,25 +6,22 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/andreaseri/gatewright/internal/mimeparts"
 )
 
 // MTOM (spec 010, MTOM): the body is a multipart/related package whose first
 // part is the envelope, and every xop:Include in it names another part by
-// its Content-ID. The splitter reads MIME by one strict grammar, so that no
-// backend can read another package from the same bytes (decided, Andreas,
-// 2026-12-28). mime/multipart accepts more (FuzzSplit compares the two).
+// its Content-ID. The splitter of internal/mimeparts reads MIME by one strict
+// grammar, so that no backend can read another package from the same bytes
+// (decided, Andreas, 2026-12-28). mime/multipart accepts more (FuzzSplit
+// compares the two).
 
 // The fixed limits of MTOM (spec 010, Memory): 100 parts with the envelope,
 // and 16 KiB of headers per part.
 const (
-	maxParts           = 100
-	maxPartHeaderBytes = 16 << 10
-	maxBoundary        = 70 // RFC 2046, 5.1.1
-)
-
-var (
-	crlf  = []byte("\r\n")
-	dash2 = []byte("--")
+	maxParts           = mimeparts.MaxParts
+	maxPartHeaderBytes = mimeparts.MaxHeaderBytes
 )
 
 // mimePart is one part of an MTOM body, as offsets into the body: its
@@ -45,142 +42,33 @@ func (p *mimePart) bytes(body []byte) []byte { return body[p.data:p.end:p.end] }
 
 // validBoundary reports whether a boundary has 1 to 70 characters of RFC
 // 2046 and does not end with a space.
-func validBoundary(b string) bool {
-	if len(b) == 0 || len(b) > maxBoundary || b[len(b)-1] == ' ' {
-		return false
-	}
-	for i := 0; i < len(b); i++ {
-		c := b[i]
-		switch {
-		case 'a' <= c && c <= 'z', 'A' <= c && c <= 'Z', '0' <= c && c <= '9':
-		case strings.IndexByte("'()+_,-./:=? ", c) >= 0:
-		default:
-			return false
-		}
-	}
-	return true
-}
+func validBoundary(b string) bool { return mimeparts.ValidBoundary(b) }
 
-// splitParts splits an MTOM body. The grammar is RFC 2046's with every
-// option closed:
-//
-//	body      = *CRLF "--" boundary *( CRLF part CRLF "--" boundary ) "--" *CRLF
-//	part      = *( name ":" value CRLF ) CRLF data
-//
-// Only CRLF ends a line, so a bare LF or CR is a syntax error. A header
-// line starts with neither a space nor a tab (no folding); its name has
-// token characters only and its value no control character but the tab.
-// The delimiter "--" boundary occurs nowhere else in the body: not in the
-// data, not in a header, not after padding. A part's header block holds at
-// most 16 KiB, and the body at most 100 parts, both checked before the part
-// is read further. each gets every part in order; splitParts reads no
-// header value and allocates nothing (TestMTOMCostAllocations).
+// splitParts splits an MTOM body with the grammar of mimeparts.Split, which
+// allows only CRLF before the first delimiter and after the closing one.
+// each gets every part in order. A fault of the grammar is
+// attachment_invalid, a limit request_too_complex; both name the part, the
+// limit of 100 parts none. splitParts allocates nothing but its violation
+// (TestMTOMCostAllocations).
 func splitParts(body []byte, boundary string, each func(mimePart)) *Violation {
-	var buf [2 + maxBoundary]byte
-	dash := append(append(buf[:0], dash2...), boundary...)
-	i := 0
-	for bytes.HasPrefix(body[i:], crlf) {
-		i += 2
+	f := mimeparts.Split(body, boundary, mimeparts.OnlyCRLF, func(p mimeparts.Part) {
+		each(mimePart{start: p.Start, data: p.Data, end: p.End})
+	})
+	switch {
+	case f == nil:
+		return nil
+	case f.Rule == mimeparts.Syntax:
+		return partSyntax(f.Part)
+	case f.Part > 0:
+		return &Violation{Code: CodeTooComplex, Status: 400, In: InPart, At: strconv.Itoa(f.Part), Rule: f.Rule.String()}
 	}
-	if !bytes.HasPrefix(body[i:], dash) {
-		return partSyntax(0) // content in the preamble
-	}
-	for n := 1; ; n++ {
-		i += len(dash)
-		if bytes.HasPrefix(body[i:], dash2) {
-			for i += 2; bytes.HasPrefix(body[i:], crlf); i += 2 {
-			}
-			if i != len(body) {
-				return partSyntax(0) // content in the epilogue
-			}
-			return nil
-		}
-		if !bytes.HasPrefix(body[i:], crlf) {
-			return partSyntax(n) // padding, or another character after the delimiter
-		}
-		if n > maxParts {
-			return &Violation{Code: CodeTooComplex, Status: 400, In: InPart, Rule: "parts"}
-		}
-		i += 2
-		p := mimePart{start: i}
-		data, v := headerBlock(body, i, n)
-		if v != nil {
-			return v
-		}
-		if bytes.Contains(body[i:data], dash) {
-			return partSyntax(n)
-		}
-		p.data = data
-		j := bytes.Index(body[data:], dash)
-		if j < 2 || body[data+j-2] != '\r' || body[data+j-1] != '\n' {
-			return partSyntax(n) // no closing delimiter, or the delimiter inside the data
-		}
-		p.end = data + j - 2
-		each(p)
-		i = data + j
-	}
-}
-
-// headerBlock checks the header block of part n that starts at body[start]
-// and returns the offset after the empty line that ends it.
-func headerBlock(body []byte, start, n int) (int, *Violation) {
-	limit := min(len(body), start+maxPartHeaderBytes)
-	for i := start; ; {
-		j := bytes.IndexByte(body[i:limit], '\n')
-		if j < 0 {
-			if limit < len(body) {
-				return 0, &Violation{Code: CodeTooComplex, Status: 400, In: InPart, At: strconv.Itoa(n), Rule: "headerSize"}
-			}
-			return 0, partSyntax(n)
-		}
-		if j == 0 || body[i+j-1] != '\r' {
-			return 0, partSyntax(n) // a bare LF
-		}
-		line := body[i : i+j-1]
-		i += j + 1
-		if len(line) == 0 {
-			return i, nil
-		}
-		if !headerLine(line) {
-			return 0, partSyntax(n)
-		}
-	}
-}
-
-// headerLine reports whether a line without its CRLF is a header field
-// that every parser reads alike: a name of token characters, a colon and
-// a value of visible characters, spaces, tabs and bytes above ASCII, the
-// first character no space or tab.
-func headerLine(line []byte) bool {
-	c := bytes.IndexByte(line, ':')
-	if c <= 0 {
-		return false
-	}
-	for _, b := range line[:c] {
-		if !tchar(b) {
-			return false
-		}
-	}
-	for _, b := range line[c+1:] {
-		if b < ' ' && b != '\t' || b == 0x7f {
-			return false
-		}
-	}
-	return true
+	return &Violation{Code: CodeTooComplex, Status: 400, In: InPart, Rule: f.Rule.String()}
 }
 
 // eachHeader calls f with the name and the value of every line of a header
 // block that splitParts accepted, the value without the spaces and tabs
 // around it, as net/textproto reads it.
-func eachHeader(block []byte, f func(name, value []byte)) {
-	for len(block) > len(crlf) {
-		j := bytes.Index(block, crlf)
-		line := block[:j]
-		block = block[j+2:]
-		c := bytes.IndexByte(line, ':')
-		f(line[:c], bytes.Trim(line[c+1:], " \t"))
-	}
-}
+func eachHeader(block []byte, f func(name, value []byte)) { mimeparts.EachHeader(block, f) }
 
 // readHeaders reads the headers of a part that the package rules use.
 func (p *mimePart) readHeaders(body []byte) {

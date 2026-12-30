@@ -1,0 +1,265 @@
+# The document of the check tests in OpenAPI 3.0. invoices-3.1.yaml holds the
+# same document in OpenAPI 3.1; both must give the same verdicts (spec 010,
+# acceptance criterion 4).
+openapi: 3.0.3
+info: { title: invoices, version: 1.4.2 }
+servers:
+  - url: https://invoices.example.com/v1
+paths:
+  /invoices:
+    get:
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: status, in: query, schema: { type: string, enum: [open, paid] } }
+        - { name: ids, in: query, schema: { type: array, maxItems: 3, items: { type: integer } } }
+        - { name: tags, in: query, explode: false, schema: { type: array, items: { type: string, maxLength: 5 } } }
+        - name: filter
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              status: { type: string, enum: [open, paid] }
+              amount:
+                type: object
+                additionalProperties: false
+                properties:
+                  min: { type: integer, minimum: 0 }
+              cards:
+                type: array
+                maxItems: 2
+                items:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    n: { type: integer, minimum: 0 }
+              "2024": { type: integer }
+              period:
+                type: object
+                required: [from]
+                properties:
+                  to: { type: string }
+        - name: range
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              from: { type: integer }
+              to: { type: integer }
+        - { name: since, in: query, schema: { type: string, format: date } }
+        - { name: count, in: query, schema: { type: integer, format: int32 } }
+        - { name: note, in: query, schema: { type: string, nullable: true, maxLength: 10 } }
+        - { name: tone, in: query, schema: { type: string, nullable: true, enum: [soft, loud] } }
+        - { name: marks, in: query, schema: { type: array, nullable: true, items: { type: integer } } }
+        - { name: shade, in: query, content: { application/json: { schema: { type: string, nullable: true, enum: [dark] } } } }
+        - { name: hue, in: query, content: { application/json: { schema: { nullable: true, enum: [red, null] } } } }
+        - { name: box, in: query, content: { application/json: { schema: { type: object, properties: { lid: { nullable: true, allOf: [ { type: object, required: [w] } ] } } } } } }
+        - { name: min, in: query, schema: { type: number, minimum: 0, exclusiveMinimum: true } }
+        - { name: empty, in: query, allowEmptyValue: true, schema: { type: string, minLength: 2 } }
+        - name: q
+          in: query
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  a: { type: integer, maximum: 5 }
+        - { name: X-Tenant, in: header, schema: { type: string, pattern: "^[a-z]+$" } }
+        - { name: X-Ids, in: header, schema: { type: array, items: { type: integer, maximum: 10 } } }
+        - { name: session, in: cookie, schema: { type: string, minLength: 3 } }
+        - { name: Authorization, in: header, schema: { type: string, maxLength: 3 } }
+        - { name: opts, in: query, style: deepObject, schema: { type: object, properties: { a: { type: integer } } } }
+        - name: r
+          in: query
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: integer, readOnly: true }
+        - name: m
+          in: query
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: { type: integer } }
+        - { name: n, in: query, schema: { anyOf: [ { type: integer, minimum: 0 }, { type: number, maximum: -10 } ] } }
+        - { name: o, in: query, schema: { oneOf: [ { type: integer, maximum: 0 }, { type: number, minimum: 10 } ] } }
+        - { name: ae, in: query, allowEmptyValue: true, schema: { anyOf: [ { type: integer }, { type: number } ] } }
+        - name: al
+          in: query
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { type: object, properties: { b: { type: integer, maximum: 1 } } }
+                  - { type: object, properties: { a: { type: integer, maximum: 1 } } }
+        - { name: nl, in: query, content: { application/json: { schema: { type: object, nullable: true } } } }
+        - { name: point, in: query, schema: { type: object, properties: { x: { type: integer }, y: { type: integer } } } }
+        - { name: extra, in: query, style: deepObject, schema: { type: object, additionalProperties: true, properties: { a: { type: integer } } } }
+      responses: { "200": { description: ok } }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Invoice" }
+      responses: { "201": { description: created } }
+  /invoices/latest:
+    get:
+      responses: { "200": { description: ok } }
+  /invoices/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      parameters:
+        - { name: X-Request, in: header, required: true, schema: { type: string } }
+        - { name: verbose, in: query, required: true, schema: { type: boolean } }
+      responses: { "200": { description: ok } }
+    delete:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 5 } }
+      responses: { "204": { description: deleted } }
+    patch:
+      requestBody:
+        content:
+          application/merge-patch+json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: string, nullable: true }
+      responses: { "200": { description: ok } }
+  /files/{name}:
+    get:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: "^[a-z.]+$" } }
+      responses: { "200": { description: ok } }
+  /räume/{id}:
+    get:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, maxLength: 5 } }
+      responses: { "200": { description: ok } }
+  /search:
+    get:
+      parameters:
+        - name: q
+          in: query
+          required: true
+          content:
+            application/json:
+              schema: { type: object }
+      responses: { "200": { description: ok } }
+  /raw:
+    post:
+      requestBody:
+        content:
+          application/json: {}
+      responses: { "204": { description: done } }
+  /trail/:
+    get:
+      responses: { "200": { description: ok } }
+  /notes:
+    post:
+      requestBody:
+        content:
+          text/plain: { schema: { type: string, maxLength: 5 } }
+          application/pdf: {}
+          application/x-www-form-urlencoded: { schema: { type: object, properties: { a: { type: string } } } }
+          multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } } } }
+      responses: { "204": { description: done } }
+  /pets:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/Cat"
+                - $ref: "#/components/schemas/Dog"
+              discriminator:
+                propertyName: petType
+                mapping:
+                  cat: "#/components/schemas/Cat"
+                  dog: "#/components/schemas/Dog"
+      responses: { "204": { description: done } }
+  /anything:
+    post:
+      requestBody:
+        content:
+          "*/*":
+            schema:
+              type: object
+              required: [a]
+              properties:
+                a: { type: integer }
+      responses: { "204": { description: done } }
+  /charset:
+    post:
+      requestBody:
+        content:
+          "application/json;charset=utf-8":
+            schema: { type: object, required: [a] }
+      responses: { "204": { description: done } }
+  /ping:
+    get:
+      responses: { "204": { description: done } }
+  /secure:
+    get:
+      security: [ { key: [] } ]
+      responses: { "204": { description: done } }
+components:
+  securitySchemes:
+    key: { type: apiKey, in: header, name: X-Key }
+  schemas:
+    Invoice:
+      type: object
+      additionalProperties: false
+      required: [id, customer, amount]
+      properties:
+        id: { type: integer, readOnly: true }
+        customer: { type: string, minLength: 1, maxLength: 20 }
+        amount: { $ref: "#/components/schemas/Money" }
+        note: { type: string, nullable: true }
+        color: { type: string, nullable: true, enum: [red, green] }
+        dueDate: { type: string, format: date }
+        issued: { type: string, format: date-time }
+        attachment: { type: string, format: byte }
+        email: { type: string, format: email }
+        pattern: { type: string, format: regex }
+        lines:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/Line" }
+    Line:
+      type: object
+      required: [qty]
+      properties:
+        qty: { type: integer, format: int32, minimum: 1 }
+        sku: { type: integer, format: int64 }
+    Money:
+      type: object
+      additionalProperties: false
+      required: [value, currency]
+      properties:
+        value: { type: number, minimum: 0, exclusiveMinimum: true, multipleOf: 0.01 }
+        currency: { type: string, enum: [EUR, USD] }
+    Cat:
+      type: object
+      required: [petType, name]
+      properties:
+        petType: { type: string }
+        name: { type: string }
+    Dog:
+      type: object
+      required: [petType, bark]
+      properties:
+        petType: { type: string }
+        bark: { type: boolean }

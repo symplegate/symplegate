@@ -1,0 +1,437 @@
+# Acceptance criterion 4 of spec 010: every request gives the same verdict
+# for versions-3.0.yaml and versions-3.1.yaml, which write the same schemas
+# in the terms of their versions: nullable, exclusiveMinimum, oneOf with a
+# discriminator, a deepObject parameter, form and multipart bodies. The
+# format is described in internal/oas/tables_test.go.
+load versions
+
+# The operation.
+
+=== an undeclared path
+GET /v1/owners
+--- operation_not_found 404 -
+
+=== an undeclared method
+DELETE /v1/pets
+--- method_not_allowed 405 -
+
+=== the path without the base path of the server
+GET /pets
+--- operation_not_found 404 -
+
+=== a media type that the operation does not declare
+POST /v1/pets
+Content-Type: text/plain
+
+{"petType":"cat","name":"Tom"}
+--- media_type_unsupported 415 - @ POST /pets
+
+# oneOf with a discriminator, nullable and exclusiveMinimum in a JSON body.
+
+=== a cat
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"cat","name":"Tom"}
+--- pass @ POST /pets
+
+=== a dog
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"dog","bark":true,"weight":12.5}
+--- pass @ POST /pets
+
+=== a cat that fits the dog too: a plain oneOf would fail
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"cat","name":"Tom","bark":true}
+--- pass @ POST /pets
+
+=== the discriminator chooses the schema, which lacks a property
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"dog","name":"Rex"}
+--- request_invalid 400 body /bark: required @ POST /pets
+
+=== a value that chooses no schema
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"bird","name":"Tweety"}
+--- request_invalid 400 body /petType: discriminator @ POST /pets
+
+=== no value for the discriminator
+POST /v1/pets
+Content-Type: application/json
+
+{"name":"Tom"}
+--- request_invalid 400 body /petType: required @ POST /pets
+
+=== the name of the schema chooses it besides the mapping
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"Cat","name":"Tom"}
+--- pass @ POST /pets
+
+=== null for a nullable string
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"cat","name":"Tom","nickname":null}
+--- pass @ POST /pets
+
+=== a number for a nullable string
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"cat","name":"Tom","nickname":5}
+--- request_invalid 400 body /nickname: type @ POST /pets
+
+=== null for a nullable string whose enum lacks null
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"cat","name":"Tom","color":null}
+--- request_invalid 400 body /color: enum @ POST /pets
+
+=== exclusiveMinimum in a body
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"dog","bark":true,"weight":0}
+--- request_invalid 400 body /weight: exclusiveMinimum @ POST /pets
+
+=== exclusiveMaximum in a body
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"dog","bark":true,"weight":100}
+--- request_invalid 400 body /weight: exclusiveMaximum @ POST /pets
+
+=== a value just inside both bounds
+POST /v1/pets
+Content-Type: application/json
+
+{"petType":"dog","bark":true,"weight":99.99}
+--- pass @ POST /pets
+
+=== null for a nullable allOf
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"owner":null}
+--- pass @ PATCH /pets/{id}
+
+=== an object for a nullable allOf
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"owner":{"name":"Ann"}}
+--- pass @ PATCH /pets/{id}
+
+=== a nullable allOf names its violation
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"owner":{}}
+--- request_invalid 400 body /owner/name: required @ PATCH /pets/{id}
+
+=== a number for a nullable allOf
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"owner":5}
+--- request_invalid 400 body /owner: type @ PATCH /pets/{id}
+
+=== null for a nullable array
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"tags":null}
+--- pass @ PATCH /pets/{id}
+
+=== an item of a nullable array
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"tags":[1]}
+--- request_invalid 400 body /tags/0: type @ PATCH /pets/{id}
+
+=== null for a nullable enum with null
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"chip":null}
+--- pass @ PATCH /pets/{id}
+
+=== a value outside a nullable enum
+PATCH /v1/pets/7
+Content-Type: application/json
+
+{"chip":"c3"}
+--- request_invalid 400 body /chip: enum @ PATCH /pets/{id}
+
+# exclusiveMinimum and a deepObject in parameters.
+
+=== exclusiveMinimum in the path
+PATCH /v1/pets/0
+Content-Type: application/json
+
+{}
+--- request_invalid 400 path id: exclusiveMinimum @ PATCH /pets/{id}
+
+=== exclusiveMinimum in the query
+GET /v1/pets?limit=0
+--- request_invalid 400 query limit: exclusiveMinimum @ GET /pets
+
+=== maximum in the query
+GET /v1/pets?limit=101
+--- request_invalid 400 query limit: maximum @ GET /pets
+
+=== a deepObject
+GET /v1/pets?filter[kind]=cat&filter[age]=2
+--- pass @ GET /pets
+
+=== a deepObject against its enum
+GET /v1/pets?filter[kind]=bird
+--- request_invalid 400 query filter/kind: enum @ GET /pets
+
+=== a deepObject against its exclusiveMinimum
+GET /v1/pets?filter[age]=0
+--- request_invalid 400 query filter/age: exclusiveMinimum @ GET /pets
+
+=== an undeclared key of a deepObject
+GET /v1/pets?filter[owner]=x
+--- request_invalid 400 query filter: additionalProperties @ GET /pets
+
+=== a key of a deepObject twice
+GET /v1/pets?filter[kind]=cat&filter[kind]=dog
+--- request_invalid 400 query filter: repeated @ GET /pets
+
+=== a key of a deepObject with an index
+GET /v1/pets?filter[kind][0]=cat
+--- request_invalid 400 query filter/kind: style @ GET /pets
+
+=== a nullable string in a deepObject
+GET /v1/pets?filter[name]=Tom
+--- pass @ GET /pets
+
+# A form body.
+
+=== a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=hello&filter[kind]=cat
+--- pass @ POST /adoptions
+
+=== exclusiveMinimum in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=0
+--- request_invalid 400 body /qty: exclusiveMinimum @ POST /adoptions
+
+=== an empty value for a nullable string in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&note=
+--- pass @ POST /adoptions
+
+=== maxLength of a nullable string in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&note=toolong
+--- request_invalid 400 body /note: maxLength @ POST /adoptions
+
+=== a deepObject in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&filter[kind]=bird
+--- request_invalid 400 body /filter/kind: enum @ POST /adoptions
+
+=== a name twice in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&qty=3
+--- request_invalid 400 body /qty: repeated @ POST /adoptions
+
+=== a name in another case in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+QTY=1
+--- request_invalid 400 body /qty: alias @ POST /adoptions
+
+=== a field _method in a form
+POST /v1/adoptions
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&_method=DELETE
+--- request_invalid 400 body /_method: methodOverride @ POST /adoptions
+
+# A multipart body.
+
+lines crlf
+=== a multipart body
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b
+Content-Disposition: form-data; name="photo"; filename="tom.png"
+Content-Type: image/png
+
+png
+--b
+Content-Disposition: form-data; name="meta"
+Content-Type: application/json
+
+{"kind":"cat","nickname":null}
+--b--
+--- pass @ POST /adoptions
+
+=== exclusiveMinimum in a multipart body
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+0
+--b
+Content-Disposition: form-data; name="photo"; filename="tom.png"
+
+png
+--b--
+--- request_invalid 400 body /qty: exclusiveMinimum @ POST /adoptions
+
+=== a required file is missing
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b--
+--- request_invalid 400 body /photo: required @ POST /adoptions
+
+=== a field for a file
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b
+Content-Disposition: form-data; name="photo"
+
+png
+--b--
+--- request_invalid 400 body /photo: filename @ POST /adoptions
+
+=== a file for an integer
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"; filename="qty.txt"
+
+1
+--b--
+--- request_invalid 400 body /qty: filename @ POST /adoptions
+
+=== a JSON part against its enum
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b
+Content-Disposition: form-data; name="photo"; filename="tom.png"
+
+png
+--b
+Content-Disposition: form-data; name="meta"
+Content-Type: application/json
+
+{"kind":"bird"}
+--b--
+--- request_invalid 400 body /meta/kind: enum @ POST /adoptions
+
+=== a number for a nullable string in a JSON part
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b
+Content-Disposition: form-data; name="photo"; filename="tom.png"
+
+png
+--b
+Content-Disposition: form-data; name="meta"
+Content-Type: application/json
+
+{"nickname":5}
+--b--
+--- request_invalid 400 body /meta/nickname: type @ POST /adoptions
+
+=== a JSON part without Content-Type
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b
+Content-Disposition: form-data; name="photo"; filename="tom.png"
+
+png
+--b
+Content-Disposition: form-data; name="meta"
+
+{"kind":"cat"}
+--b--
+--- request_invalid 400 body /meta: contentType @ POST /adoptions
+
+=== a part _method
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="_method"
+
+DELETE
+--b--
+--- request_invalid 400 body /_method: methodOverride @ POST /adoptions
+lines lf
+
+=== a multipart body with lines that end with LF alone
+POST /v1/adoptions
+Content-Type: multipart/form-data; boundary=b
+
+--b
+Content-Disposition: form-data; name="qty"
+
+1
+--b--
+--- request_invalid 400 body: syntax @ POST /adoptions

@@ -1,0 +1,660 @@
+# Forms against forms-3.0.yaml and forms-3.1.yaml (spec 010, Forms,
+# multipart and text). The format is described in
+# internal/oas/tables_test.go.
+load forms
+
+# A form is read strictly, then checked as one object.
+
+=== a valid form
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&price=9.5&gift=true&note=abc&word=a+b
+--- pass @ POST /orders
+
+=== a + is a space
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&word=a%2Bb
+--- request_invalid 400 body /word: pattern @ POST /orders
+
+=== maximum
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=11
+--- request_invalid 400 body /qty: maximum @ POST /orders
+
+=== no integer
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=two
+--- request_invalid 400 body /qty: type @ POST /orders
+
+=== no boolean
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&gift=yes
+--- request_invalid 400 body /gift: type @ POST /orders
+
+=== exclusiveMinimum
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&price=0
+--- request_invalid 400 body /price: exclusiveMinimum @ POST /orders
+
+=== a required name is missing
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+price=1
+--- request_invalid 400 body /qty: required @ POST /orders
+
+=== an empty value is absent for an integer
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=
+--- request_invalid 400 body /qty: required @ POST /orders
+
+=== an empty value is the empty string for a string
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=
+--- pass @ POST /orders
+
+=== no body for a required one
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+--- request_invalid 400 body: required @ POST /orders
+
+# Arrays and objects.
+
+=== an array of exploded pairs
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&ids=1&ids=2&ids=3
+--- pass @ POST /orders
+
+=== an item of an array
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&ids=1&ids=x
+--- request_invalid 400 body /ids/1: type @ POST /orders
+
+=== maxItems
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&ids=1&ids=2&ids=3&ids=4
+--- request_invalid 400 body /ids: maxItems @ POST /orders
+
+=== an array with explode false, split at commas, spaces and bars
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&csv=1,2,3&ssv=1+2&psv=1%7C2
+--- pass @ POST /orders
+
+=== an item of an array with explode false
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&csv=1,x
+--- request_invalid 400 body /csv/1: type @ POST /orders
+
+=== a deepObject
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter[status]=open&filter[min]=3
+--- pass @ POST /orders
+
+=== a key of a deepObject against its schema
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter%5Bstatus%5D=shipped
+--- request_invalid 400 body /filter/status: enum @ POST /orders
+
+=== an undeclared key of a deepObject
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter[other]=1
+--- request_invalid 400 body /filter: additionalProperties @ POST /orders
+
+=== a key of a deepObject twice
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter[status]=open&filter[status]=paid
+--- request_invalid 400 body /filter: repeated @ POST /orders
+
+=== a deepObject next to its own name
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter=open&filter[status]=open
+--- request_invalid 400 body /filter: style @ POST /orders
+
+=== a deepObject key with text after its brackets
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter[status]x=open
+--- request_invalid 400 body /filter: style @ POST /orders
+
+=== a deepObject key deeper than 100 levels
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter${101*[a]}=1
+--- request_too_complex 400 body: depth @ POST /orders
+
+=== an object with explode false
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&range=from,1,to,5
+--- pass @ POST /orders
+
+=== an object with explode false and an odd number of items
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&range=from,1,to
+--- request_invalid 400 body /range: style @ POST /orders
+
+=== a property of an object with explode false
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&range=from,x,to,5
+--- request_invalid 400 body /range/from: type @ POST /orders
+
+# The strict reading.
+
+=== a ; between pairs
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2;note=a
+--- request_invalid 400 body: syntax @ POST /orders
+
+=== an invalid escape
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=%zz
+--- request_invalid 400 body: syntax @ POST /orders
+
+=== an escape cut short
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=%2
+--- request_invalid 400 body: syntax @ POST /orders
+
+=== a control character in a name
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+q%01ty=2
+--- request_invalid 400 body: syntax @ POST /orders
+
+=== a control character in a value passes the reading
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=%01
+--- pass @ POST /orders
+
+=== kin: invalid UTF-8 once decoded; the library does not check it
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=%ff%fe
+--- request_invalid 400 body: utf8 @ POST /orders
+
+=== invalid UTF-8 as sent
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note=${hex:ff}
+--- request_invalid 400 body: utf8 @ POST /orders
+
+=== a syntax fault before the names
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&qty=3&note=%zz
+--- request_invalid 400 body: syntax @ POST /orders
+
+=== kin: 10,001 pairs; Go's url.ParseQuery refuses them, by a limit that nobody chose
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&${10000*n%d=1&}
+--- request_too_complex 400 body: pairs @ POST /orders
+
+=== 10,000 pairs
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&${9999*n%d=1&}
+--- pass @ POST /orders
+
+=== each item of an array with explode false counts as a pair
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&csv=${10000*1,}1
+--- request_too_complex 400 body: pairs @ POST /orders
+
+# Charsets by one list.
+
+=== kin: charset=utf-7; the library does not check the charset
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf-7
+
+qty=2&note=%2BACI-
+--- media_type_unsupported 415 - @ POST /orders
+
+=== charset=utf-8, in any case
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=UTF-8
+
+qty=2&note=%C3%A9
+--- pass @ POST /orders
+
+=== charset=utf8
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf8
+
+qty=2&note=%C3%A9
+--- pass @ POST /orders
+
+=== us-ascii with ASCII alone
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=us-ascii
+
+qty=2&note=abc
+--- pass @ POST /orders
+
+=== us-ascii with a byte beyond ASCII once decoded
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=us-ascii
+
+qty=2&note=%C3%A9
+--- media_type_unsupported 415 - @ POST /orders
+
+=== iso-8859-1 with ASCII alone
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=ISO-8859-1
+
+qty=2&note=abc
+--- pass @ POST /orders
+
+=== windows-1252 with a byte beyond ASCII
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=windows-1252
+
+qty=2&note=%E9
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a charset outside the list
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf-16
+
+qty=2
+--- media_type_unsupported 415 - @ POST /orders
+
+=== an encoded charset parameter
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf-16; charset*=utf-8''utf-8
+
+qty=2
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a charset parameter twice
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf-8; Charset=utf-8
+
+qty=2
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a 415 before a fault of the reading
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=utf-7
+
+qty=%zz
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a field _charset_ outside the list
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_charset_=utf-7
+--- request_invalid 400 body: charset @ POST /orders
+
+=== a field _charset_ of us-ascii and a field beyond ASCII
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+_charset_=us-ascii&qty=2&note=%C3%A9
+--- request_invalid 400 body /note: charset @ POST /orders
+
+=== a field _charset_ of utf-8
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+_charset_=UTF-8&qty=2&note=%C3%A9
+--- pass @ POST /orders
+
+=== _charset_ before every other name
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&qty=3&_charset_=utf-7
+--- request_invalid 400 body: charset @ POST /orders
+
+# A name twice.
+
+=== kin: a name twice against maximum 10; the library checks the first value
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&qty=99
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== a name that no schema covers, twice
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&other=1&other=2
+--- pass @ POST /orders
+
+# A name in another spelling.
+
+=== kin: a name in another case next to the declared one
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=99&qty=2
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== a name in another case alone
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=2
+--- request_invalid 400 body /qty: alias @ POST /orders
+
+=== kin: a name with [] at its end
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&note[]=abcdefgh
+--- request_invalid 400 body /note: alias @ POST /orders
+
+=== a name with a dot for an underscore
+POST /method
+Content-Type: application/x-www-form-urlencoded
+
+.method=archive
+--- request_invalid 400 body /_method: alias @ POST /method
+
+=== a name in another case next to the declared one [aliasNames: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=99&qty=2
+--- pass @ POST /orders
+
+=== a query name that names a property of the form
+POST /orders?qty=99
+Content-Type: application/x-www-form-urlencoded
+
+qty=2
+--- request_invalid 400 body /qty: alias @ POST /orders
+
+=== a query name that names a property of the form [aliasNames: allow]
+POST /orders?qty=99
+Content-Type: application/x-www-form-urlencoded
+
+qty=2
+--- pass @ POST /orders
+
+=== the names in the order of the body: an alias first
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=2&_method=DELETE
+--- request_invalid 400 body /qty: alias @ POST /orders
+
+=== qs reads a name that begins with [qty] as qty
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+[qty]=999
+--- request_invalid 400 body /qty: alias @ POST /orders
+
+=== qs reads qty and [qty] as an array of both
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&[qty]=999
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== qs reads [note][$ne] as an object of note
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&[note][$ne]=x
+--- request_invalid 400 body /note: alias @ POST /orders
+
+=== Rails: declared names with an index next to another member of their object
+POST /rails
+Content-Type: application/x-www-form-urlencoded
+
+user[name]=a&user[email]=b&user[remember_me]=1
+--- pass @ POST /rails
+
+=== Rails: another member of the object alone
+POST /rails
+Content-Type: application/x-www-form-urlencoded
+
+user[remember_me]=1
+--- pass @ POST /rails
+
+=== a declared name with an index, in another case
+POST /rails
+Content-Type: application/x-www-form-urlencoded
+
+user[email]=b&USER[name]=abcdefgh
+--- request_invalid 400 body /user[name]: alias @ POST /rails
+
+=== a declared name with an index, and a member of it
+POST /rails
+Content-Type: application/x-www-form-urlencoded
+
+user[name]=a&user[name][x]=abcdefgh
+--- request_invalid 400 body /user[name]: repeated @ POST /rails
+
+# A field _method.
+
+=== kin: a field _method; Rails, Laravel and Symfony would run a DELETE
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_method=DELETE
+--- request_invalid 400 body /_method: methodOverride @ POST /orders
+
+=== a field _method in another case
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_METHOD=delete
+--- request_invalid 400 body /_method: methodOverride @ POST /orders
+
+=== a field _method of POST
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_method=POST
+--- pass @ POST /orders
+
+=== a field _method [methodOverride: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_method=DELETE
+--- pass @ POST /orders
+
+=== a field _method of a PUT
+PUT /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&_method=DELETE
+--- pass @ PUT /orders
+
+=== a field _method that the operation declares
+POST /method
+Content-Type: application/x-www-form-urlencoded
+
+_method=DELETE
+--- request_invalid 400 body /_method: enum @ POST /method
+
+=== the names in the order of the body: _method first
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+_method=DELETE&QTY=2
+--- request_invalid 400 body /_method: methodOverride @ POST /orders
+
+# Undeclared names.
+
+=== kin: an undeclared name against additionalProperties false; the library never sees it
+POST /closed
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- request_invalid 400 body: additionalProperties @ POST /closed
+
+=== an undeclared name where the schema is silent
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- pass @ POST /orders
+
+=== an undeclared name where the schema is silent [undeclaredFields: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- request_invalid 400 body: undeclared @ POST /orders
+
+=== an undeclared name under additionalProperties true [undeclaredFields: reject]
+POST /open
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- pass @ POST /open
+
+=== an undeclared name against the schema of additionalProperties, named by its object as in JSON
+POST /typed
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=7
+--- request_invalid 400 body: additionalProperties @ POST /typed
+
+=== an undeclared name that the schema of additionalProperties takes
+POST /typed
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=5
+--- pass @ POST /typed
+
+=== a declared name [undeclaredFields: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&filter[status]=open
+--- pass @ POST /orders
+
+# A key without a schema: the reading, the charsets, _charset_ and
+# methodOverride, nothing that judges a name by its property.
+
+=== a key without a schema, a name twice
+POST /raw
+Content-Type: application/x-www-form-urlencoded
+
+a=1&a=2&A=3
+--- pass @ POST /raw
+
+=== a key without a schema, a name twice [undeclaredFields: reject]
+POST /raw
+Content-Type: application/x-www-form-urlencoded
+
+a=1&a=2
+--- pass @ POST /raw
+
+=== a key without a schema, an invalid escape
+POST /raw
+Content-Type: application/x-www-form-urlencoded
+
+a=%zz
+--- request_invalid 400 body: syntax @ POST /raw
+
+=== a key without a schema, a field _method
+POST /raw
+Content-Type: application/x-www-form-urlencoded
+
+_method=DELETE
+--- request_invalid 400 body /_method: methodOverride @ POST /raw
+
+=== a key without a schema, a field _charset_
+POST /raw
+Content-Type: application/x-www-form-urlencoded
+
+_charset_=utf-7
+--- request_invalid 400 body: charset @ POST /raw
+
+=== a key without a schema, a charset outside the list
+POST /raw
+Content-Type: application/x-www-form-urlencoded; charset=utf-7
+
+a=1
+--- media_type_unsupported 415 - @ POST /raw
+
+# A wildcard key checks only JSON.
+
+=== a form against a wildcard key
+POST /any
+Content-Type: application/x-www-form-urlencoded
+
+qty=%zz
+--- pass @ POST /any
+
+=== JSON against the same key
+POST /any
+Content-Type: application/json
+
+{}
+--- request_invalid 400 body /qty: required @ POST /any
+
+# The documents that the validator cannot check fail at load.
+
+# kin: an object property without encoding; the library refused every
+# request, and the document now fails at load.
+refuse unsupported
