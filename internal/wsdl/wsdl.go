@@ -111,9 +111,53 @@ func (r *Request) step(message string, data any) {
 	}
 }
 
-// Options are the options of a configuration.
+// Options are the switches of the strict rules of a configuration (spec
+// 010, rules). The zero value of each field is the default of its switch.
 type Options struct {
-	// AllowWSDLRequests lets a GET or HEAD for the WSDL or a schema pass
-	// unchecked (wsdlRequests: allow).
-	AllowWSDLRequests bool
+	// AllowCharsetMissing reads a body or an MTOM root part beyond ASCII
+	// that names no charset as UTF-8 (charsetMissing: allow).
+	AllowCharsetMissing bool
+	// AllowEncryptedHeader lets an encrypted header block pass. Pass 2
+	// checks it where the schemas declare its element (encryptedHeader:
+	// allow).
+	AllowEncryptedHeader bool
+	// AllowSchemaLocation lets xsi:schemaLocation and
+	// xsi:noNamespaceSchemaLocation pass. Pass 2 never uses them
+	// (schemaLocation: allow).
+	AllowSchemaLocation bool
+	// AllowTargetAction keeps the request target from refusing a request.
+	// Its pieces only choose among the operations that the element in Body
+	// and the other carriers leave (targetAction: allow).
+	AllowTargetAction bool
+	// RejectWSDLRequests refuses a GET or HEAD for the WSDL or a schema
+	// (wsdlRequests: reject).
+	RejectWSDLRequests bool
 }
+
+// The rules that a switch turns off, named like the switch (spec 010,
+// rules).
+const (
+	ruleCharsetMissing  = "charsetMissing"
+	ruleEncryptedHeader = "encryptedHeader"
+	ruleSchemaLocation  = "schemaLocation"
+	ruleTargetAction    = "targetAction"
+	ruleWSDLRequests    = "wsdlRequests"
+)
+
+// The rules beyond the document that have no switch yet (spec 010, rules,
+// Without a switch). Each has a name of its own, so that report mode names
+// it and a later switch can turn it off.
+const (
+	ruleActionInValue     = "actionInValue"
+	ruleAfterBody         = "afterBody"
+	ruleBoundaryCase      = "boundaryCase"
+	ruleBoundaryInValue   = "boundaryInValue"
+	ruleCharsetCase       = "charsetCase"
+	ruleCharsetInValue    = "charsetInValue"
+	ruleRepeatedAction    = "repeatedAction"
+	ruleRepeatedParameter = "repeatedParameter"
+	ruleRestType          = "restType"
+	ruleSingleWSDL        = "singleWsdl"
+	ruleUnknownParameter  = "unknownParameter"
+	ruleWSDLBody          = "wsdlBody"
+)

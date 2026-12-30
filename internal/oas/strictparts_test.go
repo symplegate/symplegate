@@ -21,54 +21,55 @@ import (
 func TestBoundaryOf(t *testing.T) {
 	long := strings.Repeat("b", mimeparts.MaxBoundary)
 	for _, c := range []struct {
-		contentType, want string // want "" for 415
+		contentType, want string
+		rule              string // of a 415, "" for none
 	}{
-		{"multipart/form-data; boundary=b", "b"},
-		{"multipart/form-data;boundary=b", "b"},
-		{"multipart/form-data; BOUNDARY=b", "b"},
-		{"multipart/form-data; boundary=\"b c\"", "b c"},
-		{"multipart/form-data; boundary=" + long, long},
-		{"multipart/form-data; charset=utf-8; boundary=b;", "b"},
-		{"multipart/form-data \t; boundary=b \t", "b"},
-		{"multipart/form-data", ""},
-		{"multipart/form-data;", ""},
-		{"multipart/form-data; charset=utf-8", ""},
-		{"multipart/form-data; boundary=", ""},
-		{"multipart/form-data; boundary=\"\"", ""},
-		{"multipart/form-data; boundary=" + long + "b", ""},
-		{"multipart/form-data; boundary=\"b \"", ""},
-		{"multipart/form-data; boundary=b{", ""},
-		{"multipart/form-data; boundary=\"b\\c\"", ""},
-		{"multipart/form-data; boundary=\"b\\(\"", ""},
-		{"multipart/form-data; boundary=\"b", ""},
-		{"multipart/form-data; boundary=b; boundary=b", ""},
-		{"multipart/form-data; boundary=b; Boundary=c", ""},
-		{"multipart/form-data; boundary=b; x=1; X=1", ""},
-		{"multipart/form-data; boundary*=utf-8''b", ""},
-		{"multipart/form-data; boundary*0=b", ""},
-		{"multipart/form-data; boundary=b; charset*=utf-8''utf-8", ""},
-		{"multipart/form-data; boundary = b", ""},
-		{"multipart/form-data; boundary=b c", ""},
-		{"multipart/form-data; ; boundary=b", ""},
-		{"multipart/form-data; =b; boundary=b", ""},
-		{"multipart/form-data; boundary:b", ""},
-		{"multipart/form-data; boundary", ""},
-		{"multipart/form-data; boundary=b;;", ""},
-		{"multipart/form-data; boundary=\"b\x01\"", ""},
-		{"multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW", "----WebKitFormBoundary7MA4YWxkTrZu0gW"},
-		{"multipart/form-data; boundary=b; x=\"boundary=c\"", "b"},
-		{"multipart/form-data; boundary=b; xboundary=c", "b"},
-		{"multipart/form-data; BOUNDARY=b; charset=utf-8", "b"},
-		{"multipart/form-data; xboundary=evil; boundary=b", ""},
-		{"multipart/form-data; x=\"boundary=evil\"; boundary=b", ""},
-		{"multipart/form-data; Boundary=b; x=boundary", ""},
-		{"multipart/form-data; Xboundary=evil; Boundary=b", ""},
-		{"multipart/form-data; boundary=b \t; x=1", ""},
-		{"multipart/form-data; boundary='b'", "'b'"},
+		{"multipart/form-data; boundary=b", "b", ""},
+		{"multipart/form-data;boundary=b", "b", ""},
+		{"multipart/form-data; BOUNDARY=b", "b", ""},
+		{"multipart/form-data; boundary=\"b c\"", "b c", ""},
+		{"multipart/form-data; boundary=" + long, long, ""},
+		{"multipart/form-data; charset=utf-8; boundary=b;", "b", ""},
+		{"multipart/form-data \t; boundary=b \t", "b", ""},
+		{"multipart/form-data", "", RuleSyntax},
+		{"multipart/form-data;", "", RuleSyntax},
+		{"multipart/form-data; charset=utf-8", "", RuleSyntax},
+		{"multipart/form-data; boundary=", "", RuleSyntax},
+		{"multipart/form-data; boundary=\"\"", "", RuleSyntax},
+		{"multipart/form-data; boundary=" + long + "b", "", RuleSyntax},
+		{"multipart/form-data; boundary=\"b \"", "", RuleSyntax},
+		{"multipart/form-data; boundary=b{", "", RuleSyntax},
+		{"multipart/form-data; boundary=\"b\\c\"", "", RuleQuotedPair},
+		{"multipart/form-data; boundary=\"b\\(\"", "", RuleQuotedPair},
+		{"multipart/form-data; boundary=\"b", "", RuleSyntax},
+		{"multipart/form-data; boundary=b; boundary=b", "", RuleRepeatedParameter},
+		{"multipart/form-data; boundary=b; Boundary=c", "", RuleRepeatedParameter},
+		{"multipart/form-data; boundary=b; x=1; X=1", "", RuleRepeatedParameter},
+		{"multipart/form-data; boundary*=utf-8''b", "", RuleEncodedParameter},
+		{"multipart/form-data; boundary*0=b", "", RuleEncodedParameter},
+		{"multipart/form-data; boundary=b; charset*=utf-8''utf-8", "", RuleEncodedParameter},
+		{"multipart/form-data; boundary = b", "", RuleSyntax},
+		{"multipart/form-data; boundary=b c", "", RuleSyntax},
+		{"multipart/form-data; ; boundary=b", "", RuleSyntax},
+		{"multipart/form-data; =b; boundary=b", "", RuleSyntax},
+		{"multipart/form-data; boundary:b", "", RuleSyntax},
+		{"multipart/form-data; boundary", "", RuleSyntax},
+		{"multipart/form-data; boundary=b;;", "", RuleSyntax},
+		{"multipart/form-data; boundary=\"b\x01\"", "", RuleSyntax},
+		{"multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW", "----WebKitFormBoundary7MA4YWxkTrZu0gW", ""},
+		{"multipart/form-data; boundary=b; x=\"boundary=c\"", "b", ""},
+		{"multipart/form-data; boundary=b; xboundary=c", "b", ""},
+		{"multipart/form-data; BOUNDARY=b; charset=utf-8", "b", ""},
+		{"multipart/form-data; xboundary=evil; boundary=b", "", RulePHPBoundary},
+		{"multipart/form-data; x=\"boundary=evil\"; boundary=b", "", RulePHPBoundary},
+		{"multipart/form-data; Boundary=b; x=boundary", "", RulePHPBoundary},
+		{"multipart/form-data; Xboundary=evil; Boundary=b", "", RulePHPBoundary},
+		{"multipart/form-data; boundary=b \t; x=1", "", RulePHPBoundary},
+		{"multipart/form-data; boundary='b'", "'b'", ""},
 	} {
-		got, ok := boundaryOf(c.contentType)
-		if got != c.want || ok != (c.want != "") {
-			t.Errorf("%q: %q, %v; want %q", c.contentType, got, ok, c.want)
+		got, rule := boundaryOf(c.contentType)
+		if got != c.want || rule != c.rule {
+			t.Errorf("%q: %q, %q; want %q, %q", c.contentType, got, rule, c.want, c.rule)
 		}
 	}
 }
@@ -82,64 +83,64 @@ func TestDisposition(t *testing.T) {
 		value string
 		name  string
 		file  bool
-		ok    bool
+		rule  string // "" for none
 	}{
-		{`form-data; name="qty"`, "qty", false, true},
-		{`form-data; name=qty`, "qty", false, true},
-		{`Form-Data; NAME="qty"`, "qty", false, true},
-		{`form-data; name="qty"; filename="a.png"`, "qty", true, true},
-		{`form-data; filename=""; name="qty"`, "qty", true, true},
-		{`form-data; name=""`, "", false, true},
-		{`form-data; name="caf` + "\u00e9" + `"`, "caf\u00e9", false, true},
-		{`form-data; name="a;b=c"`, "a;b=c", false, true},
-		{`form-data; name="qty"; size=3`, "qty", false, true},
-		{`form-data; name="qty"; size=3; size=4`, "", false, false},
-		{`form-data; name="qty"; size=3; SIZE=3`, "", false, false},
-		{`form-data; name="qty"; x*=a; x*=b`, "", false, false},
-		{`form-data; name="qty"; a=1; b=2; c=3; A=4`, "", false, false},
-		{`form-data; name="qty"; a=1; b=2; c=3; ab=4; a1=5; a-=6`, "qty", false, true},
-		{`form-data; name="qty"; namex=1`, "qty", false, true},
-		{`form-data; name="qty"; other*=x`, "qty", false, true},
-		{`form-data; name="qty"; other*=utf-8''x`, "", false, false},
-		{`attachment; name="qty"`, "", false, false},
-		{`form-data`, "", false, false},
-		{`form-data; filename="a"`, "", false, false},
-		{`form-data; name="a"; name="b"`, "", false, false},
-		{`form-data; name="a"; Name="a"`, "", false, false},
-		{`form-data; name="a"; filename="x"; filename="y"`, "", false, false},
-		{`form-data; name*=utf-8''qty`, "", false, false},
-		{`form-data; name="qty"; name*=utf-8''role`, "", false, false},
-		{`form-data; name="qty"; name*0="role"`, "", false, false},
-		{`form-data; name="qty"; filename*=utf-8''a.png`, "", false, false},
-		{`form-data; name="qty"; FILENAME*0*=x`, "", false, false},
-		{`form-data; name="a\"b"`, "", false, false},
-		{`form-data; name="a\\b"`, "", false, false},
-		{`form-data; name="qty"; filename="C:\dir\a.png"`, "", false, false},
-		{`form-data; name="qty`, "", false, false},
-		{`form-data; name=qty x`, "", false, false},
-		{`form-data; name =qty`, "", false, false},
-		{`form-data name=qty`, "", false, false},
-		{`form-data; name={qty}`, "", false, false},
-		{`form-data; name=`, "", false, false},
-		{"form-data; name=\"a\x01b\"", "", false, false},
-		{"form-data; name=\"a\x7fb\"", "", false, false},
-		{"form-data; name=\"a\tb\"", "a\tb", false, true},
+		{`form-data; name="qty"`, "qty", false, ""},
+		{`form-data; name=qty`, "qty", false, ""},
+		{`Form-Data; NAME="qty"`, "qty", false, ""},
+		{`form-data; name="qty"; filename="a.png"`, "qty", true, ""},
+		{`form-data; filename=""; name="qty"`, "qty", true, ""},
+		{`form-data; name=""`, "", false, ""},
+		{`form-data; name="caf` + "\u00e9" + `"`, "caf\u00e9", false, ""},
+		{`form-data; name="a;b=c"`, "a;b=c", false, ""},
+		{`form-data; name="qty"; size=3`, "qty", false, ""},
+		{`form-data; name="qty"; size=3; size=4`, "", false, RuleRepeatedParameter},
+		{`form-data; name="qty"; size=3; SIZE=3`, "", false, RuleRepeatedParameter},
+		{`form-data; name="qty"; x*=a; x*=b`, "", false, RuleRepeatedParameter},
+		{`form-data; name="qty"; a=1; b=2; c=3; A=4`, "", false, RuleRepeatedParameter},
+		{`form-data; name="qty"; a=1; b=2; c=3; ab=4; a1=5; a-=6`, "qty", false, ""},
+		{`form-data; name="qty"; namex=1`, "qty", false, ""},
+		{`form-data; name="qty"; other*=x`, "qty", false, ""},
+		{`form-data; name="qty"; other*=utf-8''x`, "", false, RuleApostrophe},
+		{`attachment; name="qty"`, "", false, RuleSyntax},
+		{`form-data`, "", false, RuleSyntax},
+		{`form-data; filename="a"`, "", false, RuleSyntax},
+		{`form-data; name="a"; name="b"`, "", false, RuleRepeatedParameter},
+		{`form-data; name="a"; Name="a"`, "", false, RuleRepeatedParameter},
+		{`form-data; name="a"; filename="x"; filename="y"`, "", false, RuleRepeatedParameter},
+		{`form-data; name*=utf-8''qty`, "", false, RuleEncodedParameter},
+		{`form-data; name="qty"; name*=utf-8''role`, "", false, RuleEncodedParameter},
+		{`form-data; name="qty"; name*0="role"`, "", false, RuleEncodedParameter},
+		{`form-data; name="qty"; filename*=utf-8''a.png`, "", false, RuleEncodedParameter},
+		{`form-data; name="qty"; FILENAME*0*=x`, "", false, RuleEncodedParameter},
+		{`form-data; name="a\"b"`, "", false, RuleQuotedPair},
+		{`form-data; name="a\\b"`, "", false, RuleQuotedPair},
+		{`form-data; name="qty"; filename="C:\dir\a.png"`, "", false, RuleQuotedPair},
+		{`form-data; name="qty`, "", false, RuleSyntax},
+		{`form-data; name=qty x`, "", false, RuleSyntax},
+		{`form-data; name =qty`, "", false, RuleSyntax},
+		{`form-data name=qty`, "", false, RuleSyntax},
+		{`form-data; name={qty}`, "", false, RuleSyntax},
+		{`form-data; name=`, "", false, RuleSyntax},
+		{"form-data; name=\"a\x01b\"", "", false, RuleSyntax},
+		{"form-data; name=\"a\x7fb\"", "", false, RuleSyntax},
+		{"form-data; name=\"a\tb\"", "a\tb", false, ""},
 		// Tomcat and ASP.NET Core decode an encoded word of RFC 2047.
-		{`form-data; name="=?utf-8?B?cXR5?="`, "", false, false},
-		{`form-data; name="=?utf-8?Q?qty?="`, "", false, false},
-		{`form-data; name=a=?b`, "", false, false},
-		{`form-data; name="qty"; filename="=?utf-8?B??="`, "", false, false},
-		{`form-data; name="qty"; title="=?utf-8?B?cXR5?="`, "qty", false, true},
-		{`form-data; name="a=b?"`, "a=b?", false, true},
+		{`form-data; name="=?utf-8?B?cXR5?="`, "", false, RuleEncodedWord},
+		{`form-data; name="=?utf-8?Q?qty?="`, "", false, RuleEncodedWord},
+		{`form-data; name=a=?b`, "", false, RuleSyntax},
+		{`form-data; name="qty"; filename="=?utf-8?B??="`, "", false, RuleEncodedWord},
+		{`form-data; name="qty"; title="=?utf-8?B?cXR5?="`, "qty", false, ""},
+		{`form-data; name="a=b?"`, "a=b?", false, ""},
 		// PHP reads ' as a quote.
-		{`form-data;a=x';name=note;b="';name=qty;c='"`, "", false, false},
-		{`form-data; name='qty'`, "", false, false},
-		{`form-data; name="qty"; x'=1`, "", false, false},
-		{`form-data; name="O'Brien"; filename="John's.pdf"`, "O'Brien", true, true},
+		{`form-data;a=x';name=note;b="';name=qty;c='"`, "", false, RuleApostrophe},
+		{`form-data; name='qty'`, "", false, RuleApostrophe},
+		{`form-data; name="qty"; x'=1`, "", false, RuleApostrophe},
+		{`form-data; name="O'Brien"; filename="John's.pdf"`, "O'Brien", true, ""},
 	} {
-		name, _, file, ok := disposition([]byte(c.value), new([][]byte))
-		if ok != c.ok || ok && (string(name) != c.name || file != c.file) {
-			t.Errorf("%s: %q, %v, %v; want %q, %v, %v", c.value, name, file, ok, c.name, c.file, c.ok)
+		name, _, file, rule := disposition([]byte(c.value), new([][]byte))
+		if rule != c.rule || rule == "" && (string(name) != c.name || file != c.file) {
+			t.Errorf("%s: %q, %v, %q; want %q, %v, %q", c.value, name, file, rule, c.name, c.file, c.rule)
 		}
 	}
 }
@@ -149,31 +150,31 @@ func TestDisposition(t *testing.T) {
 func TestPartType(t *testing.T) {
 	for _, c := range []struct {
 		value, typ, charset string
-		ok                  bool
+		rule                string // "" for none
 	}{
-		{"text/plain", "text/plain", "", true},
-		{"Text/Plain; Charset=UTF-8", "text/plain", "UTF-8", true},
-		{`application/json; charset="utf-8"; v=1`, "application/json", "utf-8", true},
-		{"application/vnd.api+json", "application/vnd.api+json", "", true},
-		{"text/plain;", "text/plain", "", true},
-		{"text", "", "", false},
-		{"text/", "", "", false},
-		{"/plain", "", "", false},
-		{"text/plain x", "", "", false},
-		{"text plain", "", "", false},
-		{"text/plain; v=\"a\tb\"", "text/plain", "", true},
-		{"text/plain; charset=utf-8; charset=utf-8", "", "", false},
-		{"text/plain; charset='utf-8'", "", "", false},
-		{"text/plain; charset=\"'utf-8'\"", "text/plain", "'utf-8'", true},
-		{"text/plain; charset*=utf-8''utf-8", "", "", false},
-		{"text/plain; x*=y", "", "", false},
-		{"text/plain; v=1; V=2", "", "", false},
-		{"text/plain; v=1; w=2", "text/plain", "", true},
-		{`text/plain; v="a\b"`, "", "", false},
+		{"text/plain", "text/plain", "", ""},
+		{"Text/Plain; Charset=UTF-8", "text/plain", "UTF-8", ""},
+		{`application/json; charset="utf-8"; v=1`, "application/json", "utf-8", ""},
+		{"application/vnd.api+json", "application/vnd.api+json", "", ""},
+		{"text/plain;", "text/plain", "", ""},
+		{"text", "", "", RuleSyntax},
+		{"text/", "", "", RuleSyntax},
+		{"/plain", "", "", RuleSyntax},
+		{"text/plain x", "", "", RuleSyntax},
+		{"text plain", "", "", RuleSyntax},
+		{"text/plain; v=\"a\tb\"", "text/plain", "", ""},
+		{"text/plain; charset=utf-8; charset=utf-8", "", "", RuleRepeatedParameter},
+		{"text/plain; charset='utf-8'", "", "", RuleApostrophe},
+		{"text/plain; charset=\"'utf-8'\"", "text/plain", "'utf-8'", ""},
+		{"text/plain; charset*=utf-8''utf-8", "", "", RuleEncodedParameter},
+		{"text/plain; x*=y", "", "", RuleEncodedParameter},
+		{"text/plain; v=1; V=2", "", "", RuleRepeatedParameter},
+		{"text/plain; v=1; w=2", "text/plain", "", ""},
+		{`text/plain; v="a\b"`, "", "", RuleQuotedPair},
 	} {
-		typ, charset, ok := partType([]byte(c.value), new([][]byte))
-		if ok != c.ok || ok && (typ != c.typ || string(charset) != c.charset) {
-			t.Errorf("%s: %q, %q, %v; want %q, %q, %v", c.value, typ, charset, ok, c.typ, c.charset, c.ok)
+		typ, charset, rule := partType([]byte(c.value), new([][]byte))
+		if rule != c.rule || rule == "" && (typ != c.typ || string(charset) != c.charset) {
+			t.Errorf("%s: %q, %q, %q; want %q, %q, %q", c.value, typ, charset, rule, c.typ, c.charset, c.rule)
 		}
 	}
 }
@@ -249,18 +250,18 @@ func TestReadParts(t *testing.T) {
 		{"two Content-Disposition", mpBody(mpField("a", "1", `Content-Disposition: form-data; name="a"`)), false, "request_invalid body: syntax"},
 		{"another Content-Disposition", mpBody(mpPart("1", `Content-Disposition: attachment; name="a"`)), false, "request_invalid body: syntax"},
 		{"no name", mpBody(mpPart("1", `Content-Disposition: form-data`)), false, "request_invalid body: syntax"},
-		{"two names", mpBody(mpPart("1", `Content-Disposition: form-data; name="a"; name="b"`)), false, "request_invalid body: syntax"},
-		{"name*", mpBody(mpPart("1", `Content-Disposition: form-data; name*=utf-8''a`)), false, "request_invalid body: syntax"},
-		{"filename*", mpBody(mpPart("1", `Content-Disposition: form-data; name="a"; filename*=utf-8''f`)), false, "request_invalid body: syntax"},
+		{"two names", mpBody(mpPart("1", `Content-Disposition: form-data; name="a"; name="b"`)), false, "request_invalid body: repeatedParameter"},
+		{"name*", mpBody(mpPart("1", `Content-Disposition: form-data; name*=utf-8''a`)), false, "request_invalid body: encodedParameter"},
+		{"filename*", mpBody(mpPart("1", `Content-Disposition: form-data; name="a"; filename*=utf-8''f`)), false, "request_invalid body: encodedParameter"},
 		{"a header name in another case", mpBody(mpPart("1", `content-disposition: form-data; name="a"`, "CONTENT-TYPE: text/plain")), false, "pass"},
 		{"two Content-Type", mpBody(mpField("a", "1", "Content-Type: text/plain", "Content-Type: text/plain")), false, "request_invalid body: syntax"},
 		{"a Content-Type without a subtype", mpBody(mpField("a", "1", "Content-Type: text")), false, "request_invalid body: syntax"},
-		{"an encoded charset", mpBody(mpField("a", "1", "Content-Type: text/plain; charset*=utf-8''utf-8")), false, "request_invalid body: syntax"},
+		{"an encoded charset", mpBody(mpField("a", "1", "Content-Type: text/plain; charset*=utf-8''utf-8")), false, "request_invalid body: encodedParameter"},
 		{"7bit", mpBody(mpField("a", "1", "Content-Transfer-Encoding: 7bit")), false, "pass"},
 		{"8bit", mpBody(mpField("a", "1", "Content-Transfer-Encoding: 8bit")), false, "pass"},
 		{"BINARY", mpBody(mpField("a", "1", "Content-Transfer-Encoding: BINARY")), false, "pass"},
-		{"quoted-printable", mpBody(mpField("a", "=32", "Content-Transfer-Encoding: quoted-printable")), false, "request_invalid body: syntax"},
-		{"base64", mpBody(mpFile("a", "MQ==", "Content-Transfer-Encoding: base64")), false, "request_invalid body: syntax"},
+		{"quoted-printable", mpBody(mpField("a", "=32", "Content-Transfer-Encoding: quoted-printable")), false, "request_invalid body: transferEncoding"},
+		{"base64", mpBody(mpFile("a", "MQ==", "Content-Transfer-Encoding: base64")), false, "request_invalid body: transferEncoding"},
 		{"two Content-Transfer-Encoding", mpBody(mpField("a", "1", "Content-Transfer-Encoding: 8bit", "Content-Transfer-Encoding: 8bit")), false, "request_invalid body: syntax"},
 		{"other header fields", mpBody(mpField("a", "1", "Content-ID: <x>", "X-Any: y")), false, "pass"},
 		// The name.
@@ -288,23 +289,23 @@ func TestReadParts(t *testing.T) {
 		{"the first fault of the parts", mpBody(mpField("note", "\xff"), mpPart("1", "Content-Type: text/plain")), false, "request_invalid body: utf8"},
 		{"the first fault of the parts, again", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("note", "\xff")), false, "request_invalid body: syntax"},
 		{"a fault of a part before one of the splitter", mpBody(mpField("note", "\xff")) + "x", false, "request_invalid body: utf8"},
-		{"the headers of a part before its content", mpBody(mpField("meta", "{", jsonPart, "Content-Transfer-Encoding: base64")), false, "request_invalid body: syntax"},
+		{"the headers of a part before its content", mpBody(mpField("meta", "{", jsonPart, "Content-Transfer-Encoding: base64")), false, "request_invalid body: transferEncoding"},
 		// The charset of the body lets the fields hold ASCII alone.
 		{"ASCII", mpBody(mpField("note", "abc"), mpFile("f", "\xff")), true, "pass"},
-		{"a field beyond ASCII", mpBody(mpField("note", "caf\u00e9")), true, CodeMediaType},
-		{"a JSON part beyond ASCII", mpBody(mpField("meta", "{\"a\":\"\u00e9\"}", jsonPart)), true, CodeMediaType},
-		{"a field with a charset of its own beyond ASCII", mpBody(mpField("note", "caf\u00e9", "Content-Type: text/plain; charset=utf-8")), true, CodeMediaType},
-		{"a part of another type beyond ASCII", mpBody(mpField("x", "\xff", "Content-Type: image/png")), true, CodeMediaType},
+		{"a field beyond ASCII", mpBody(mpField("note", "caf\u00e9")), true, charset415},
+		{"a JSON part beyond ASCII", mpBody(mpField("meta", "{\"a\":\"\u00e9\"}", jsonPart)), true, charset415},
+		{"a field with a charset of its own beyond ASCII", mpBody(mpField("note", "caf\u00e9", "Content-Type: text/plain; charset=utf-8")), true, charset415},
+		{"a part of another type beyond ASCII", mpBody(mpField("x", "\xff", "Content-Type: image/png")), true, charset415},
 		{"a file beyond ASCII", mpBody(mpFile("note", "caf\u00e9")), true, "pass"},
 		{"a name beyond ASCII", mpBody(mpField("caf\u00e9", "1")), true, "pass"},
-		{"415 before a fault of the parts", mpBody(mpField("note", "\xff"), mpField("note", "\u00e9")), true, CodeMediaType},
-		{"415 for a part whose headers do not read", mpBody(mpPart("\u00e9", "Content-Type: text/plain")), true, CodeMediaType},
-		{"415 before a fault of the splitter", mpBody(mpField("note", "\u00e9")) + "x", true, CodeMediaType},
-		{"415 after a fault of a part", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("note", "\u00e9")), true, CodeMediaType},
+		{"415 before a fault of the parts", mpBody(mpField("note", "\xff"), mpField("note", "\u00e9")), true, charset415},
+		{"415 for a part whose headers do not read", mpBody(mpPart("\u00e9", "Content-Type: text/plain")), true, charset415},
+		{"415 before a fault of the splitter", mpBody(mpField("note", "\u00e9")) + "x", true, charset415},
+		{"415 after a fault of a part", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("note", "\u00e9")), true, charset415},
 		{"the first fault under an ASCII charset", mpBody(mpPart("1", "Content-Type: text/plain"), mpField("meta", "{", jsonPart)), true, "request_invalid body: syntax"},
 		{"no 415 after a fault of the splitter", "--b\r\n" + mpField("a", "1") + "\r\n--b\n" + mpField("note", "\u00e9") + "\r\n--b--", true, "request_invalid body: syntax"},
 	} {
-		_, v := readParts([]byte(c.body), "b", c.ascii, fb)
+		_, v := readParts([]byte(c.body), "b", c.ascii, false, fb)
 		if got := describe(t, v); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
@@ -321,7 +322,7 @@ func TestReadPartsParts(t *testing.T) {
 		mpField("m", `{"a":[1,2]}`, "Content-Type: application/json; charset=us-ascii"),
 		mpField("x", "<a/>", "Content-Type: Application/XML; charset=UTF-8"),
 	))
-	parts, v := readParts(body, "b", false, &fieldsBody{})
+	parts, v := readParts(body, "b", false, false, &fieldsBody{})
 	if v != nil {
 		t.Fatal(describe(t, v))
 	}
@@ -377,7 +378,7 @@ func FuzzReadParts(f *testing.F) {
 		f.Add(r.Body)
 	}
 	f.Fuzz(func(t *testing.T, body []byte) {
-		parts, v := readParts(body, "b", false, &fieldsBody{})
+		parts, v := readParts(body, "b", false, false, &fieldsBody{})
 		if v != nil {
 			return
 		}
@@ -664,26 +665,26 @@ func TestCheckMultipart(t *testing.T) {
 		{"a required file", mpPost("/files", mpBody(mpFile("other", "x"))), "request_invalid body /doc: required", ""},
 		{"an empty file", mpPost("/files", mpBody(mpPart("", `Content-Disposition: form-data; name="doc"; filename=""`))), "pass", ""},
 		// Go and ASP.NET Core read a part with an empty filename as a field.
-		{"an empty filename of a file", mpPost("/files", mpBody(mpPart("x", `Content-Disposition: form-data; name="doc"; filename=""`))), "request_invalid body: syntax", ""},
-		{"an empty filename of _method", mpPost("/upload", mpBody(qty, mpPart("DELETE", `Content-Disposition: form-data; name="_method"; filename=""`))), "request_invalid body: syntax", ""},
-		{"an empty filename after the content of a field", mpPost("/upload", mpBody(mpPart("2", `Content-Disposition: form-data; name="qty"; filename=""`))), "request_invalid body: syntax", ""},
+		{"an empty filename of a file", mpPost("/files", mpBody(mpPart("x", `Content-Disposition: form-data; name="doc"; filename=""`))), "request_invalid body: emptyFilename", ""},
+		{"an empty filename of _method", mpPost("/upload", mpBody(qty, mpPart("DELETE", `Content-Disposition: form-data; name="_method"; filename=""`))), "request_invalid body: emptyFilename", ""},
+		{"an empty filename after the content of a field", mpPost("/upload", mpBody(mpPart("2", `Content-Disposition: form-data; name="qty"; filename=""`))), "request_invalid body: emptyFilename", ""},
 		// Tomcat and ASP.NET Core decode an encoded word of RFC 2047.
-		{"a name of an encoded word", mpPost("/upload", mpBody(mpField("=?utf-8?B?cXR5?=", "999"), qty)), "request_invalid body: syntax", ""},
-		{"a name of an encoded word of the Q form", mpPost("/upload", mpBody(qty, mpField("=?utf-8?Q?qty?=", "999"))), "request_invalid body: syntax", ""},
-		{"_method as an encoded word", mpPost("/upload", mpBody(qty, mpField("=?utf-8?B?X21ldGhvZA==?=", "DELETE"))), "request_invalid body: syntax", ""},
-		{"a filename of an encoded word", mpPost("/files", mpBody(mpPart("x", `Content-Disposition: form-data; name="doc"; filename="=?utf-8?B??="`))), "request_invalid body: syntax", ""},
+		{"a name of an encoded word", mpPost("/upload", mpBody(mpField("=?utf-8?B?cXR5?=", "999"), qty)), "request_invalid body: encodedWord", ""},
+		{"a name of an encoded word of the Q form", mpPost("/upload", mpBody(qty, mpField("=?utf-8?Q?qty?=", "999"))), "request_invalid body: encodedWord", ""},
+		{"_method as an encoded word", mpPost("/upload", mpBody(qty, mpField("=?utf-8?B?X21ldGhvZA==?=", "DELETE"))), "request_invalid body: encodedWord", ""},
+		{"a filename of an encoded word", mpPost("/files", mpBody(mpPart("x", `Content-Disposition: form-data; name="doc"; filename="=?utf-8?B??="`))), "request_invalid body: encodedWord", ""},
 		// Tomcat trims a name, Django strips white space of Unicode.
-		{"a name with a space at its end", mpPost("/upload", mpBody(qty, mpField("qty ", "999"))), "request_invalid body: syntax", ""},
-		{"a name with U+00A0 at its end", mpPost("/upload", mpBody(qty, mpField("qty\u00a0", "999"))), "request_invalid body: syntax", ""},
-		{"a name with U+00A0 in front", mpPost("/upload", mpBody(qty, mpField("\u00a0qty", "999"))), "request_invalid body: syntax", ""},
-		{"a name with a space in front", mpPost("/upload", mpBody(qty, mpField(" qty", "999"))), "request_invalid body: syntax", ""},
-		{"_method with a space at its end", mpPost("/upload", mpBody(qty, mpField("_method ", "DELETE"))), "request_invalid body: syntax", ""},
+		{"a name with a space at its end", mpPost("/upload", mpBody(qty, mpField("qty ", "999"))), "request_invalid body: nameWhiteSpace", ""},
+		{"a name with U+00A0 at its end", mpPost("/upload", mpBody(qty, mpField("qty\u00a0", "999"))), "request_invalid body: nameWhiteSpace", ""},
+		{"a name with U+00A0 in front", mpPost("/upload", mpBody(qty, mpField("\u00a0qty", "999"))), "request_invalid body: nameWhiteSpace", ""},
+		{"a name with a space in front", mpPost("/upload", mpBody(qty, mpField(" qty", "999"))), "request_invalid body: nameWhiteSpace", ""},
+		{"_method with a space at its end", mpPost("/upload", mpBody(qty, mpField("_method ", "DELETE"))), "request_invalid body: nameWhiteSpace", ""},
 		{"a name with a space inside", mpPost("/upload", mpBody(qty, mpField("a b", "1"))), "pass", ""},
 		// PHP reads ' as a quote.
-		{"a token with '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data;a=x';name=note;b="';name=qty;c='"`))), "request_invalid body: syntax", ""},
-		{"a name in '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data; name='qty'`))), "request_invalid body: syntax", ""},
+		{"a token with '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data;a=x';name=note;b="';name=qty;c='"`))), "request_invalid body: apostrophe", ""},
+		{"a name in '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data; name='qty'`))), "request_invalid body: apostrophe", ""},
 		// PHP takes the boundary after the first "boundary" of the header.
-		{"a parameter that holds boundary before the boundary", send("POST", "/upload", multipartType+"; xboundary=evil; boundary=b", mpBody(qty)), CodeMediaType, ""},
+		{"a parameter that holds boundary before the boundary", send("POST", "/upload", multipartType+"; xboundary=evil; boundary=b", mpBody(qty)), "media_type_unsupported header Content-Type: phpBoundary", ""},
 		{"a parameter that holds boundary after the boundary", mpPost("/upload", mpBody(qty), "xboundary=evil"), "pass", ""},
 		// The number of files.
 		{"maxItems of files", mpPost("/upload", mpBody(qty, mpFile("files", "a"), mpFile("files", "b"), mpFile("files", "c"))), "request_invalid body /files: maxItems", ""},
@@ -713,10 +714,10 @@ func TestCheckMultipart(t *testing.T) {
 		{"a field of text/plain that the encoding names", mpPost("/upload", mpBody(qty, mpField("note", "abc", "Content-Type: text/plain; charset=utf-8"))), "pass", ""},
 		{"a JSON part where the encoding names text/plain", mpPost("/upload", mpBody(qty, mpField("note", `"abc"`, jsonPart))), "request_invalid body /note: contentType", ""},
 		// Tomcat splits a part of multipart/mixed into files of its name.
-		{"a nested multipart/mixed part", mpPost("/upload", mpBody(qty, mpField("note", "--c\r\n\r\n--c--", "Content-Type: multipart/mixed; boundary=c"))), "request_invalid body: syntax", ""},
-		{"a nested multipart/mixed file", mpPost("/upload", mpBody(qty, mpFile("file", strings.ReplaceAll(mpBody(slicesRepeat(mpField("a", "1"), 150)...), "--b", "--c"), "Content-Type: multipart/mixed; boundary=c"))), "request_invalid body: syntax", ""},
-		{"a nested multipart/mixed file in another case", mpPost("/upload", mpBody(qty, mpFile("files", "x", "Content-Type: Multipart/MIXED; boundary=c"))), "request_invalid body: syntax", ""},
-		{"a type that begins with multipart/mixed", mpPost("/upload", mpBody(qty, mpFile("files", "x", "Content-Type: multipart/mixedx"))), "request_invalid body: syntax", ""},
+		{"a nested multipart/mixed part", mpPost("/upload", mpBody(qty, mpField("note", "--c\r\n\r\n--c--", "Content-Type: multipart/mixed; boundary=c"))), "request_invalid body: mixedPart", ""},
+		{"a nested multipart/mixed file", mpPost("/upload", mpBody(qty, mpFile("file", strings.ReplaceAll(mpBody(slicesRepeat(mpField("a", "1"), 150)...), "--b", "--c"), "Content-Type: multipart/mixed; boundary=c"))), "request_invalid body: mixedPart", ""},
+		{"a nested multipart/mixed file in another case", mpPost("/upload", mpBody(qty, mpFile("files", "x", "Content-Type: Multipart/MIXED; boundary=c"))), "request_invalid body: mixedPart", ""},
+		{"a type that begins with multipart/mixed", mpPost("/upload", mpBody(qty, mpFile("files", "x", "Content-Type: multipart/mixedx"))), "request_invalid body: mixedPart", ""},
 		{"a nested multipart/related file", mpPost("/upload", mpBody(qty, mpFile("files", "x", "Content-Type: multipart/related; boundary=c"))), "pass", ""},
 		// JSON parts.
 		{"a JSON part, a value", mpPost("/upload", mpBody(qty, mpField("meta", `{"lang":1}`, jsonPart))), "request_invalid body /meta/lang: type", ""},
@@ -747,12 +748,12 @@ func TestCheckMultipart(t *testing.T) {
 		{"a field that is no UTF-8", mpPost("/upload", mpBody(qty, mpField("note", "\xff\xfe"))), "request_invalid body: utf8", ""},
 		// The charset of the body.
 		{"utf-8", mpPost("/upload", mpBody(qty, mpField("note", "caf\u00e9")), "charset=UTF-8"), "pass", ""},
-		{"utf-7", mpPost("/upload", mpBody(qty), "charset=utf-7"), CodeMediaType, ""},
-		{"an encoded charset", mpPost("/upload", mpBody(qty, mpField("note", "caf\u00e9")), "charset=utf-16", "charset*=utf-8''utf-8"), CodeMediaType, ""},
+		{"utf-7", mpPost("/upload", mpBody(qty), "charset=utf-7"), charset415, ""},
+		{"an encoded charset", mpPost("/upload", mpBody(qty, mpField("note", "caf\u00e9")), "charset=utf-16", "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
 		{"us-ascii", mpPost("/upload", mpBody(qty, mpFile("file", "\u00e9")), "charset=us-ascii"), "pass", ""},
-		{"us-ascii beyond ASCII", mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), CodeMediaType, ""},
-		{"iso-8859-1 beyond ASCII in a JSON part", mpPost("/upload", mpBody(qty, mpField("meta", "{\"lang\":\"\u00e9\"}", jsonPart)), "charset=iso-8859-1"), CodeMediaType, ""},
-		{"415 before every fault of the body", mpPost("/upload", mpBody(mpField("qty", "2"), mpField("qty", "\xe9")), "charset=us-ascii"), CodeMediaType, ""},
+		{"us-ascii beyond ASCII", mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), charset415, ""},
+		{"iso-8859-1 beyond ASCII in a JSON part", mpPost("/upload", mpBody(qty, mpField("meta", "{\"lang\":\"\u00e9\"}", jsonPart)), "charset=iso-8859-1"), charset415, ""},
+		{"415 before every fault of the body", mpPost("/upload", mpBody(mpField("qty", "2"), mpField("qty", "\xe9")), "charset=us-ascii"), charset415, ""},
 		// A field _charset_.
 		{"_charset_", mpPost("/upload", mpBody(mpField("_charset_", "UTF-8"), qty, mpField("note", "caf\u00e9"))), "pass", ""},
 		{"_charset_ outside the list", mpPost("/upload", mpBody(qty, qty, mpField("_charset_", "utf-7"))), "request_invalid body: charset", ""},
@@ -765,24 +766,24 @@ func TestCheckMultipart(t *testing.T) {
 		{"a file _charset_", mpPost("/upload", mpBody(mpFile("_charset_", "utf-7"), qty)), "pass", ""},
 		// The boundary.
 		{"no boundary", send("POST", "/upload", multipartType, mpBody(qty)), CodeMediaType, ""},
-		{"two boundaries", mpPost("/upload", mpBody(qty), "boundary=c"), CodeMediaType, ""},
-		{"the boundary twice", mpPost("/upload", mpBody(qty), "boundary=b"), CodeMediaType, ""},
+		{"two boundaries", mpPost("/upload", mpBody(qty), "boundary=c"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
+		{"the boundary twice", mpPost("/upload", mpBody(qty), "boundary=b"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
 		{"a boundary in upper case", send("POST", "/upload", multipartType+"; BOUNDARY=b", mpBody(qty)), "pass", ""},
 		{"a quoted boundary", send("POST", "/upload", multipartType+`; boundary="b"`, mpBody(qty)), "pass", ""},
 		{"an empty boundary", send("POST", "/upload", multipartType+`; boundary=""`, "----"), CodeMediaType, ""},
 		{"a boundary of 71 characters", send("POST", "/upload", multipartType+"; boundary="+strings.Repeat("b", 71), mpBody(qty)), CodeMediaType, ""},
 		{"a boundary with a character outside RFC 2046", send("POST", "/upload", multipartType+`; boundary="b{"`, mpBody(qty)), CodeMediaType, ""},
-		{"boundary*", send("POST", "/upload", multipartType+"; boundary*=utf-8''b", mpBody(qty)), CodeMediaType, ""},
-		{"another encoded parameter", mpPost("/upload", mpBody(qty), "charset*=utf-8''utf-8"), CodeMediaType, ""},
-		{"a boundary with a backslash", send("POST", "/upload", multipartType+`; boundary="\b"`, mpBody(qty)), CodeMediaType, ""},
+		{"boundary*", send("POST", "/upload", multipartType+"; boundary*=utf-8''b", mpBody(qty)), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"another encoded parameter", mpPost("/upload", mpBody(qty), "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"a boundary with a backslash", send("POST", "/upload", multipartType+`; boundary="\b"`, mpBody(qty)), "media_type_unsupported header Content-Type: quotedPair", ""},
 		{"the boundary before other parameters", mpPost("/upload", mpBody(qty), "x=y"), "pass", ""},
 		// The reading and the limits.
 		{"a line that ends with LF", mpPost("/upload", strings.ReplaceAll(mpBody(qty), "\r\n", "\n")), "request_invalid body: syntax", ""},
 		{"text before the first delimiter", mpPost("/upload", "x\r\n"+mpBody(qty)), "request_invalid body: syntax", ""},
 		{"a second form after the closing delimiter", mpPost("/upload", mpBody(qty)+mpBody(mpField("qty", "99"))), "request_invalid body: syntax", ""},
 		{"a part without a name", mpPost("/upload", mpBody(qty, mpPart("x", "Content-Disposition: form-data"))), "request_invalid body: syntax", ""},
-		{"a part with two names", mpPost("/upload", mpBody(mpPart("2", `Content-Disposition: form-data; name="qty"; name="role"`))), "request_invalid body: syntax", ""},
-		{"quoted-printable", mpPost("/upload", mpBody(mpField("qty", "=32", "Content-Transfer-Encoding: quoted-printable"))), "request_invalid body: syntax", ""},
+		{"a part with two names", mpPost("/upload", mpBody(mpPart("2", `Content-Disposition: form-data; name="qty"; name="role"`))), "request_invalid body: repeatedParameter", ""},
+		{"quoted-printable", mpPost("/upload", mpBody(mpField("qty", "=32", "Content-Transfer-Encoding: quoted-printable"))), "request_invalid body: transferEncoding", ""},
 		{"101 parts", mpPost("/upload", mpBody(slicesRepeat(mpField("role", "x"), 101)...)), "request_too_complex body: parts", ""},
 		{"a JSON part that is no JSON", mpPost("/upload", mpBody(qty, mpField("meta", "{", jsonPart))), "request_invalid body /meta: syntax", ""},
 		// The order: the reading, the names in the order of the body, the
@@ -876,17 +877,25 @@ func TestCheckMultipartOptions(t *testing.T) {
 		r    Request
 		want string
 	}{
-		{"aliasNames: allow", Options{AllowAliases: true}, mpPost("/upload", mpBody(qty, mpField("Note", "abcdefgh"))), "pass"},
-		{"aliasNames: allow, a query name", Options{AllowAliases: true}, mpPost("/upload?note=x", mpBody(qty)), "pass"},
-		{"methodOverride: allow", Options{AllowMethodOverride: true}, mpPost("/upload", mpBody(qty, mpField("_method", "DELETE"))), "pass"},
-		{"undeclaredFields: reject, declared", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpFile("file", "x"), mpField("meta", "{}", jsonPart))), "pass"},
-		{"undeclaredFields: reject", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, a file", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpFile("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, before the schema", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(mpField("qty", "99"), mpField("role", "admin"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, _charset_", Options{RejectUndeclaredFields: true}, mpPost("/upload", mpBody(qty, mpField("_charset_", "utf-8"))), "request_invalid body: undeclared"},
-		{"undeclaredFields: reject, additionalProperties decides", Options{RejectUndeclaredFields: true}, mpPost("/open", mpBody(mpField("x", "true"))), "pass"},
-		{"undeclaredFields: reject, no schema", Options{RejectUndeclaredFields: true}, mpPost("/raw", mpBody(mpField("role", "admin"))), "pass"},
-		{"undeclaredFields: allow", Options{}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "pass"},
+		{"rules.alias: allow", Options{AllowAlias: true}, mpPost("/upload", mpBody(qty, mpField("Note", "abcdefgh"))), "pass"},
+		{"rules.alias: allow, a query name", Options{AllowAlias: true}, mpPost("/upload?note=x", mpBody(qty)), "pass"},
+		{"rules.methodOverride: allow", Options{AllowMethodOverride: true}, mpPost("/upload", mpBody(qty, mpField("_method", "DELETE"))), "pass"},
+		{"rules.charset: reject, the charset of a part", Options{}, mpPost("/upload", mpBody(qty, mpField("note", "abc", "Content-Type: text/plain; charset=utf-7"))), "request_invalid body /note: charset"},
+		{"rules.charset: allow, the charset of a part", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "abc", "Content-Type: text/plain; charset=utf-7"))), "pass"},
+		{"rules.charset: allow, a part beyond ASCII under us-ascii", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "\u00e9", "Content-Type: text/plain; charset=us-ascii"))), "pass"},
+		{"rules.charset: allow, the charset of the body", Options{AllowCharset: true}, mpPost("/upload", mpBody(qty, mpField("note", "\u00e9")), "charset=us-ascii"), "pass"},
+		{"rules.repeated: allow, a part twice", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("qty", "2"))), "pass"},
+		{"rules.repeated: allow, a later part", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("qty", "99"))), "request_invalid body /qty: maximum"},
+		{"rules.repeated: allow, a later part of additionalProperties", Options{AllowRepeated: true}, mpPost("/open", mpBody(mpField("x", "true"), mpField("x", "1"))), "request_invalid body: additionalProperties"},
+		{"rules.repeated: allow, a part sent once keeps its value", Options{AllowRepeated: true}, mpPost("/upload", mpBody(qty, mpField("note", "abc"), mpField("qty", "2"))), "pass"},
+		{"rules.undeclaredField: reject, declared", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpFile("file", "x"), mpField("meta", "{}", jsonPart))), "pass"},
+		{"rules.undeclaredField: reject", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, a file", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpFile("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, before the schema", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(mpField("qty", "99"), mpField("role", "admin"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, _charset_", Options{RejectUndeclaredField: true}, mpPost("/upload", mpBody(qty, mpField("_charset_", "utf-8"))), "request_invalid body: undeclaredField"},
+		{"rules.undeclaredField: reject, additionalProperties decides", Options{RejectUndeclaredField: true}, mpPost("/open", mpBody(mpField("x", "true"))), "pass"},
+		{"rules.undeclaredField: reject, no schema", Options{RejectUndeclaredField: true}, mpPost("/raw", mpBody(mpField("role", "admin"))), "pass"},
+		{"rules.undeclaredField: allow", Options{}, mpPost("/upload", mpBody(qty, mpField("role", "admin"))), "pass"},
 	} {
 		for _, version := range []string{"3.0", "3.1"} {
 			if _, got := outcome(t, cs[version].With(c.o), c.r); got != c.want {
@@ -918,7 +927,7 @@ func TestCheckMultipartCost(t *testing.T) {
 		{mpPost("/upload", "--b--"), true, 0, 0, 0, 0, "pass"},
 		{mpPost("/raw", mpBody(mpField("a", "1"))), false, 0, 0, 0, 0, "pass"},
 		{mpPost("/upload", mpBody(mpField("qty", "\xff"))), false, 0, 0, 0, 0, "request_invalid body: utf8"},
-		{mpPost("/upload", mpBody(mpField("qty", "\u00e9")), "charset=us-ascii"), false, 0, 0, 0, 0, CodeMediaType},
+		{mpPost("/upload", mpBody(mpField("qty", "\u00e9")), "charset=us-ascii"), false, 0, 0, 0, 0, charset415},
 		{send("POST", "/upload", multipartType, "--b--"), false, 0, 0, 0, 0, CodeMediaType},
 	} {
 		want := Reserve{}
@@ -1036,7 +1045,7 @@ func TestCheckMultipartMemory(t *testing.T) {
 			objects := make([]map[string]any, checks)
 			before := heap()
 			for i := range checks {
-				parts, v := readParts(r.Body, f.boundary, f.ascii, f.parts)
+				parts, v := readParts(r.Body, f.boundary, f.ascii, false, f.parts)
 				if v != nil {
 					t.Fatalf("%s %s: %s", version, shape.name, describe(t, v))
 				}
@@ -1062,7 +1071,8 @@ func TestCheckMultipartMemory(t *testing.T) {
 			runtime.KeepAlive(kept)
 			start := allocated()
 			for _, obj := range objects {
-				if v, err := c.bodies.validate(context.Background(), f.parts.schema, obj, 1<<30); v != nil || err != nil {
+				work := int64(1 << 30)
+				if v, err := c.bodies.validate(context.Background(), f.parts.schema, f.parts.on, obj, &work); v != nil || err != nil {
 					t.Fatalf("%s %s: %s, %v", version, shape.name, describe(t, v), err)
 				}
 			}

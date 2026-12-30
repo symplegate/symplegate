@@ -60,6 +60,9 @@ type mediaType struct {
 	// encoded is set if a parameter has an encoded name (RFC 2231), also
 	// one beyond maxParams.
 	encoded bool
+	// repeated is set if a parameter name comes twice, in any case, in a
+	// header whose grammar holds.
+	repeated bool
 }
 
 // is reports whether the media type is typ/sub, in any case.
@@ -83,7 +86,7 @@ func (m *mediaType) param(name string) (*mediaParam, bool) {
 //
 // with white space allowed before the type. A quoted string may hold only
 // the quoted pairs \" and \\. A name given twice, in any case, does not
-// parse.
+// parse either; parseRule then tells it from a fault of the grammar.
 func parseMediaType(s string) (m mediaType, ok bool) {
 	m.text = s
 	if !scanMediaType(s, &m) {
@@ -101,10 +104,31 @@ func parseMediaType(s string) (m mediaType, ok bool) {
 type headerText interface{ ~string | ~[]byte }
 
 // scanMediaType is parseMediaType without the substrings: it sets the
-// offsets, n, more and encoded of m. A header that is a view of the body
-// parses without a copy, which for the parts of an MTOM message would be up
-// to 16 KiB each (TestCostCovers, M16).
+// offsets, n, more, encoded and repeated of m. A header that is a view of
+// the body parses without a copy, which for the parts of an MTOM message
+// would be up to 16 KiB each (TestCostCovers, M16).
 func scanMediaType[T headerText](s T, m *mediaType) bool {
+	if !scanForm(s, m) {
+		// A fault of the grammar comes before a name twice.
+		m.repeated = false
+		return false
+	}
+	return !m.repeated
+}
+
+// parseRule is the rule of a media type that does not parse:
+// repeatedParameter for a name twice in a header of valid form, else
+// syntax. The grammar allows a name twice, but CXF and Axis2 search the raw
+// header (spec 010, rules, Without a switch).
+func (m *mediaType) parseRule() string {
+	if m.repeated {
+		return ruleRepeatedParameter
+	}
+	return ruleSyntax
+}
+
+// scanForm reads the grammar of a media type and marks a name twice.
+func scanForm[T headerText](s T, m *mediaType) bool {
 	i := skipOWS(s, 0)
 	j := skipToken(s, i)
 	if j == i || j == len(s) || s[j] != '/' {
@@ -166,7 +190,7 @@ func scanMediaType[T headerText](s T, m *mediaType) bool {
 		}
 		for n := range m.n {
 			if asciiEqualFold(s[m.params[n].at:m.params[n].nameEnd], s[p.at:p.nameEnd]) {
-				return false
+				m.repeated = true
 			}
 		}
 		for x := p.at; x < p.nameEnd; x++ {
@@ -221,12 +245,12 @@ var (
 	nestedParams    = soapParams
 )
 
-// The rules of a media type that parses.
+// The rules of a media type that parses, besides those without a switch in
+// wsdl.go.
 const (
-	ruleEncoded   = "encodedParameter"
-	ruleParameter = "parameter"
-	ruleCharset   = "charset"
-	ruleSyntax    = "syntax"
+	ruleEncoded = "encodedParameter"
+	ruleCharset = "charset"
+	ruleSyntax  = "syntax"
 )
 
 // paramRule checks the parameters of a media type: no encoded parameter
@@ -246,51 +270,62 @@ func (m *mediaType) paramRule(allowed, nested []string) string {
 		}
 		inner, ok := parseMediaType(p.text())
 		if !ok {
-			return ruleSyntax
+			return inner.parseRule()
 		}
 		if rule := inner.namesRule(nestedParams, nil); rule != "" {
 			return rule
 		}
-		if !inner.utf8() {
-			return ruleCharset
+		if rule := inner.charsetRule(); rule != "" {
+			return rule
 		}
 	}
-	if !m.utf8() || !charsetsUTF8(m.text) {
-		return ruleCharset
+	if rule := m.charsetRule(); rule != "" {
+		return rule
+	}
+	if !charsetsUTF8(m.text) {
+		// The charset parameters passed, so this charset= stands in the
+		// value of another parameter.
+		return ruleCharsetInValue
 	}
 	return ""
 }
 
-// namesRule checks the names of the parameters of one level.
+// namesRule checks the names of the parameters of one level. More than
+// maxParams parameters hold one that the level does not take.
 func (m *mediaType) namesRule(allowed, nested []string) string {
 	if m.more {
-		return ruleParameter
+		return ruleUnknownParameter
 	}
 	if m.encoded {
 		return ruleEncoded
 	}
 	for i := range m.n {
 		if !containsFold(allowed, m.params[i].name) {
-			return ruleParameter
+			return ruleUnknownParameter
 		}
 	}
 	if !m.actionsNamed(nested) {
-		return ruleParameter
+		return ruleActionInValue
 	}
 	return ""
 }
 
-// utf8 reports whether every charset of one level is utf-8, in any case,
-// and named in lower case (decided, Andreas, 2026-12-28): CXF finds the
-// charset of an MTOM root part only by a lower-case "charset=" (its source).
-func (m *mediaType) utf8() bool {
+// charsetRule checks the charset parameters of one level: each named in
+// lower case (decided, Andreas, 2026-12-28), and each utf-8 in any case.
+// CXF finds the charset of an MTOM root part only by a lower-case
+// "charset=" (its source). The name counts before the value.
+func (m *mediaType) charsetRule() string {
 	for i := range m.n {
 		p := &m.params[i]
-		if asciiEqualFold(p.name, "charset") && (p.name != "charset" || !asciiEqualFold(p.text(), "utf-8")) {
-			return false
+		switch {
+		case !asciiEqualFold(p.name, "charset"):
+		case p.name != "charset":
+			return ruleCharsetCase
+		case !asciiEqualFold(p.text(), "utf-8"):
+			return ruleCharset
 		}
 	}
-	return true
+	return ""
 }
 
 // charsetsUTF8 reports whether every "charset=" of a raw header, in any
@@ -463,20 +498,22 @@ func identityEncoding(v string) bool {
 // counts only as the whole query (decided, Andreas, 2026-12-29): Axis2
 // knows no such key, and for "?singleWsdl=/axis2/services/Admin/deleteAll"
 // it runs an operation of another service (tested, Axis2 1.6.4 and 2.0.2).
-// Nothing is decoded, so "%77sdl" is no such key. A ";" ends no key: Axis2
-// splits a query only at "&", and it runs the operation of the path for a
-// GET whose first key is "wsdl;x" (spec 010, Requests without a message).
-func wsdlQuery(p string) bool {
+// single reports such a first key singlewsdl with a value or a key after
+// it, which asks for nothing. Nothing is decoded, so "%77sdl" is no such
+// key. A ";" ends no key: Axis2 splits a query only at "&", and it runs the
+// operation of the path for a GET whose first key is "wsdl;x" (spec 010,
+// Requests without a message).
+func wsdlQuery(p string) (asks, single bool) {
 	_, q, ok := strings.Cut(p, "?")
 	if !ok {
-		return false
+		return false, false
 	}
 	if asciiEqualFold(q, "singlewsdl") {
-		return true
+		return true, false
 	}
 	if i := strings.IndexByte(q, '&'); i >= 0 {
 		q = q[:i]
 	}
 	key, _, _ := strings.Cut(q, "=")
-	return asciiEqualFold(key, "wsdl") || asciiEqualFold(key, "xsd")
+	return asciiEqualFold(key, "wsdl") || asciiEqualFold(key, "xsd"), asciiEqualFold(key, "singlewsdl")
 }

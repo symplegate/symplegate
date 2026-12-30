@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Svc: ping alone has no body parts, deleteAll has one. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:svc" targetNamespace="urn:svc">
+  <types>
+    <xs:schema targetNamespace="urn:svc" elementFormDefault="qualified">
+      <xs:element name="deleteAll"><xs:complexType/></xs:element>
+    </xs:schema>
+  </types>
+  <message name="Empty"/>
+  <message name="DeleteAll"><part name="body" element="tns:deleteAll"/></message>
+  <portType name="Svc">
+    <operation name="ping"><input message="tns:Empty"/></operation>
+    <operation name="deleteAll"><input message="tns:DeleteAll"/></operation>
+  </portType>
+  <binding name="SvcSoap" type="tns:Svc">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="ping"><soap:operation soapAction="urn:svc/ping"/><input><soap:body use="literal"/></input></operation>
+    <operation name="deleteAll"><soap:operation soapAction="urn:svc/deleteAll"/><input><soap:body use="literal"/></input></operation>
+  </binding>
+  <binding name="SvcSoap12" type="tns:Svc">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="ping"><soap12:operation soapAction="urn:svc/ping"/><input><soap12:body use="literal"/></input></operation>
+    <operation name="deleteAll"><soap12:operation soapAction="urn:svc/deleteAll"/><input><soap12:body use="literal"/></input></operation>
+  </binding>
+</definitions>

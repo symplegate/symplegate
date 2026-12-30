@@ -73,12 +73,24 @@ var ErrTooManySchemas = errors.New("jsonschema: the check meets too many schemas
 //
 // Changed for gatewright: new.
 func (sch *Schema) ValidateFirstWithin(ctx context.Context, v any, max int64) error {
+	_, err := sch.ValidateFirstLeft(ctx, v, max)
+	return err
+}
+
+// ValidateFirstLeft is ValidateFirstWithin that also returns the units of
+// max that the check left, for a caller that checks several values on one
+// bound: max less the units that the check did, below 0 once the bound is
+// spent. The steps of a pattern match that make no whole unit are not
+// carried over.
+//
+// Changed for gatewright: new.
+func (sch *Schema) ValidateFirstLeft(ctx context.Context, v any, max int64) (int64, error) {
 	l := &limit{ctx: ctx, left: max, look: lookEvery}
 	err := sch.validate(v, nil, nil, nil, false, nil, true, l)
 	if l.err != nil {
-		return l.err
+		return l.left, l.err
 	}
-	return err
+	return l.left, err
 }
 
 // BytesPerUnit is the part of a string that counts as one unit of work

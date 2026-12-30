@@ -188,7 +188,7 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded
 
 qty=2;note=a
---- request_invalid 400 body: syntax @ POST /orders
+--- request_invalid 400 body: semicolon @ POST /orders
 
 === an invalid escape
 POST /orders
@@ -267,7 +267,7 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-7
 
 qty=2&note=%2BACI-
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
 
 === charset=utf-8, in any case
 POST /orders
@@ -295,7 +295,7 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=us-ascii
 
 qty=2&note=%C3%A9
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
 
 === iso-8859-1 with ASCII alone
 POST /orders
@@ -309,35 +309,35 @@ POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=windows-1252
 
 qty=2&note=%E9
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
 
 === a charset outside the list
 POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-16
 
 qty=2
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
 
 === an encoded charset parameter
 POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-16; charset*=utf-8''utf-8
 
 qty=2
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
 
 === a charset parameter twice
 POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-8; Charset=utf-8
 
 qty=2
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /orders
 
 === a 415 before a fault of the reading
 POST /orders
 Content-Type: application/x-www-form-urlencoded; charset=utf-7
 
 qty=%zz
---- media_type_unsupported 415 - @ POST /orders
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
 
 === a field _charset_ outside the list
 POST /orders
@@ -413,12 +413,26 @@ Content-Type: application/x-www-form-urlencoded
 .method=archive
 --- request_invalid 400 body /_method: alias @ POST /method
 
-=== a name in another case next to the declared one [aliasNames: allow]
+=== a name in another case next to the declared one [rules.alias: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=99&qty=2
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== a name in another case next to the declared one [rules.alias: allow] [rules.repeated: allow]
 POST /orders
 Content-Type: application/x-www-form-urlencoded
 
 QTY=99&qty=2
 --- pass @ POST /orders
+
+=== a name in another case next to the declared one [rules.repeated: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=99&qty=2
+--- request_invalid 400 body /qty: alias @ POST /orders
 
 === a query name that names a property of the form
 POST /orders?qty=99
@@ -427,7 +441,7 @@ Content-Type: application/x-www-form-urlencoded
 qty=2
 --- request_invalid 400 body /qty: alias @ POST /orders
 
-=== a query name that names a property of the form [aliasNames: allow]
+=== a query name that names a property of the form [rules.alias: allow]
 POST /orders?qty=99
 Content-Type: application/x-www-form-urlencoded
 
@@ -513,7 +527,7 @@ Content-Type: application/x-www-form-urlencoded
 qty=2&_method=POST
 --- pass @ POST /orders
 
-=== a field _method [methodOverride: allow]
+=== a field _method [rules.methodOverride: allow]
 POST /orders
 Content-Type: application/x-www-form-urlencoded
 
@@ -557,14 +571,14 @@ Content-Type: application/x-www-form-urlencoded
 qty=2&role=admin
 --- pass @ POST /orders
 
-=== an undeclared name where the schema is silent [undeclaredFields: reject]
+=== an undeclared name where the schema is silent [rules.undeclaredField: reject]
 POST /orders
 Content-Type: application/x-www-form-urlencoded
 
 qty=2&role=admin
---- request_invalid 400 body: undeclared @ POST /orders
+--- request_invalid 400 body: undeclaredField @ POST /orders
 
-=== an undeclared name under additionalProperties true [undeclaredFields: reject]
+=== an undeclared name under additionalProperties true [rules.undeclaredField: reject]
 POST /open
 Content-Type: application/x-www-form-urlencoded
 
@@ -585,7 +599,7 @@ Content-Type: application/x-www-form-urlencoded
 qty=2&role=5
 --- pass @ POST /typed
 
-=== a declared name [undeclaredFields: reject]
+=== a declared name [rules.undeclaredField: reject]
 POST /orders
 Content-Type: application/x-www-form-urlencoded
 
@@ -602,7 +616,7 @@ Content-Type: application/x-www-form-urlencoded
 a=1&a=2&A=3
 --- pass @ POST /raw
 
-=== a key without a schema, a name twice [undeclaredFields: reject]
+=== a key without a schema, a name twice [rules.undeclaredField: reject]
 POST /raw
 Content-Type: application/x-www-form-urlencoded
 
@@ -635,7 +649,7 @@ POST /raw
 Content-Type: application/x-www-form-urlencoded; charset=utf-7
 
 a=1
---- media_type_unsupported 415 - @ POST /raw
+--- media_type_unsupported 415 header Content-Type: charset @ POST /raw
 
 # A wildcard key checks only JSON.
 

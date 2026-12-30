@@ -1,0 +1,559 @@
+# The switches of rules against rules-3.0.yaml and rules-3.1.yaml (spec
+# 010, rules; acceptance criterion 25). Each switch has a row for the same
+# request with each value; the rows after them show that allow turns off
+# only its own rule. The rules without a switch close the table (acceptance
+# criterion 27). The format is described in internal/oas/tables_test.go.
+load rules
+
+# alias
+
+=== a query name in another case [rules.alias: reject]
+GET /orders?PAGE_SIZE=100000
+--- request_invalid 400 query page_size: alias @ GET /orders
+
+=== a query name in another case [rules.alias: allow]
+GET /orders?PAGE_SIZE=100000
+--- pass @ GET /orders
+
+=== a spelling next to the name still breaks repeated [rules.alias: allow]
+GET /orders?PAGE_SIZE=1&page_size=2
+--- request_invalid 400 query page_size: repeated @ GET /orders
+
+=== a spelling next to the name, both switches [rules.alias: allow] [rules.repeated: allow]
+GET /orders?PAGE_SIZE=1&page_size=2
+--- pass @ GET /orders
+
+=== a form name in another case next to the name still breaks repeated [rules.alias: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=1&qty=2
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== a form name in another case next to the name, both switches [rules.alias: allow] [rules.repeated: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=1&qty=2
+--- pass @ POST /orders
+
+=== a spelling of _method still breaks methodOverride [rules.alias: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&_METHOD=DELETE
+--- request_invalid 400 body /_method: methodOverride @ POST /orders
+
+=== a spelled form name is undeclared [rules.alias: allow] [rules.undeclaredField: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+QTY=1
+--- request_invalid 400 body: undeclaredField @ POST /orders
+
+=== a query name that names a property of the body [rules.alias: reject]
+POST /orders?qty=-5
+Content-Type: application/json
+
+{}
+--- request_invalid 400 body /qty: alias @ POST /orders
+
+=== a query name that names a property of the body [rules.alias: allow]
+POST /orders?qty=-5
+Content-Type: application/json
+
+{}
+--- pass @ POST /orders
+
+# charset
+
+=== a JSON body in another charset [rules.charset: reject]
+POST /orders
+Content-Type: application/json; charset=iso-8859-1
+
+{"qty":2}
+--- media_type_unsupported 415 header Content-Type: charset @ POST /orders
+
+=== a JSON body in another charset [rules.charset: allow]
+POST /orders
+Content-Type: application/json; charset=iso-8859-1
+
+{"qty":2}
+--- pass @ POST /orders
+
+=== a form with _charset_ outside the list [rules.charset: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+_charset_=utf-7&qty=2
+--- request_invalid 400 body: charset @ POST /orders
+
+=== a form with _charset_ outside the list [rules.charset: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+_charset_=utf-7&qty=2
+--- pass @ POST /orders
+
+=== bytes that are no UTF-8 still break utf8 [rules.charset: allow]
+POST /orders
+Content-Type: application/json; charset=iso-8859-1
+
+{"note":"${hex:e9}"}
+--- request_invalid 400 body: utf8 @ POST /orders
+
+=== bytes of a form that are no UTF-8 still break utf8 [rules.charset: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset=iso-8859-1
+
+qty=1&note=%E9
+--- request_invalid 400 body: utf8 @ POST /orders
+
+=== an encoded charset stays 415 [rules.charset: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded; charset*=utf-8''utf-8
+
+qty=1
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
+
+# charsetMissing
+
+=== a text beyond ASCII without a charset [rules.charsetMissing: reject]
+POST /notes
+Content-Type: text/plain
+
+€
+--- media_type_unsupported 415 header Content-Type: charsetMissing @ POST /notes
+
+=== a text beyond ASCII without a charset [rules.charsetMissing: allow]
+POST /notes
+Content-Type: text/plain
+
+€
+--- pass @ POST /notes
+
+=== another charset of the list still breaks charset [rules.charsetMissing: allow]
+POST /notes
+Content-Type: text/plain; charset=iso-8859-1
+
+caf${hex:e9}
+--- media_type_unsupported 415 header Content-Type: charset @ POST /notes
+
+=== no UTF-8 without a charset still breaks utf8 [rules.charsetMissing: allow]
+POST /notes
+Content-Type: text/plain
+
+caf${hex:e9}
+--- request_invalid 400 body: utf8 @ POST /notes
+
+# methodOverride
+
+=== a POST that asks to run as DELETE [rules.methodOverride: reject]
+POST /orders
+X-HTTP-Method-Override: DELETE
+--- request_invalid 400 header X-HTTP-Method-Override: methodOverride @ POST /orders
+
+=== a POST that asks to run as DELETE [rules.methodOverride: allow]
+POST /orders
+X-HTTP-Method-Override: DELETE
+--- pass @ POST /orders
+
+=== a form with _method [rules.methodOverride: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&_method=DELETE
+--- request_invalid 400 body /_method: methodOverride @ POST /orders
+
+=== a form with _method [rules.methodOverride: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&_method=DELETE
+--- pass @ POST /orders
+
+# nameCase
+
+=== a property name in another case [rules.nameCase: reject]
+POST /orders
+Content-Type: application/json
+
+{"QTY":2}
+--- request_invalid 400 body: nameCase @ POST /orders
+
+=== a property name in another case [rules.nameCase: allow]
+POST /orders
+Content-Type: application/json
+
+{"QTY":2}
+--- pass @ POST /orders
+
+=== a property name in another case in a content parameter [rules.nameCase: reject]
+GET /orders?filter=%7B%22STATUS%22%3A%22x%22%7D
+--- request_invalid 400 query filter: nameCase @ GET /orders
+
+=== a property name in another case in a content parameter [rules.nameCase: allow]
+GET /orders?filter=%7B%22STATUS%22%3A%22x%22%7D
+--- pass @ GET /orders
+
+=== a name in another case inside a not still breaks nameCase [rules.nameCase: reject]
+POST /not
+Content-Type: application/json
+
+{"a":{"QTY":1}}
+--- request_invalid 400 body /a: nameCase @ POST /not
+
+=== a name in another case inside a not [rules.nameCase: allow]
+POST /not
+Content-Type: application/json
+
+{"a":{"QTY":1}}
+--- request_invalid 400 body: not @ POST /not
+
+=== a name in another case inside a member of oneOf still breaks nameCase [rules.nameCase: reject]
+POST /choose
+Content-Type: application/json
+
+{"item":{"QTY":999}}
+--- request_invalid 400 body /item: nameCase @ POST /choose
+
+=== a name in another case inside a member of oneOf [rules.nameCase: allow]
+POST /choose
+Content-Type: application/json
+
+{"item":{"QTY":999}}
+--- request_invalid 400 body: oneOf @ POST /choose
+
+=== a name that another member of anyOf declares [rules.nameCase: reject]
+POST /either
+Content-Type: application/json
+
+{"item":{"QTY":1}}
+--- pass @ POST /either
+
+=== a name that no member of anyOf declares [rules.nameCase: reject]
+POST /either
+Content-Type: application/json
+
+{"item":{"Qty":1}}
+--- request_invalid 400 body /item: nameCase @ POST /either
+
+=== a name that no member of anyOf declares [rules.nameCase: allow]
+POST /either
+Content-Type: application/json
+
+{"item":{"Qty":1}}
+--- pass @ POST /either
+
+=== two names that differ only in case still break duplicateName [rules.nameCase: allow]
+POST /orders
+Content-Type: application/json
+
+{"qty":1,"QTY":2}
+--- request_invalid 400 body: duplicateName @ POST /orders
+
+=== a name in another case under additionalProperties false [rules.nameCase: allow]
+POST /strict
+Content-Type: application/json
+
+{"QTY":2}
+--- request_invalid 400 body: additionalProperties @ POST /strict
+
+# pathCase
+
+=== a path that leads to another operation in another case [rules.pathCase: reject]
+GET /users/ME
+--- operation_not_found 404 path: pathCase
+
+=== a path that leads to another operation in another case [rules.pathCase: allow]
+GET /users/ME
+--- pass @ GET /users/{id}
+
+=== a dot segment stays 404 [rules.pathCase: allow]
+GET /api/%2e%2e/admin
+--- operation_not_found 404 path: dotSegment
+
+# repeated
+
+=== a query parameter twice [rules.repeated: reject]
+GET /orders?qty=1&qty=2
+--- request_invalid 400 query qty: repeated @ GET /orders
+
+=== a query parameter twice [rules.repeated: allow]
+GET /orders?qty=1&qty=2
+--- pass @ GET /orders
+
+=== a form name twice [rules.repeated: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&qty=2
+--- request_invalid 400 body /qty: repeated @ POST /orders
+
+=== a form name twice [rules.repeated: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&qty=2
+--- pass @ POST /orders
+
+=== the last value is checked [rules.repeated: allow]
+GET /orders?qty=1&qty=-5
+--- request_invalid 400 query qty: minimum @ GET /orders
+
+=== the first value is checked [rules.repeated: allow]
+GET /orders?qty=-5&qty=1
+--- request_invalid 400 query qty: minimum @ GET /orders
+
+=== a value between is checked [rules.repeated: allow]
+GET /orders?qty=1&qty=-5&qty=1
+--- request_invalid 400 query qty: minimum @ GET /orders
+
+=== a spelling next to the name still breaks alias [rules.repeated: allow]
+GET /orders?PAGE_SIZE=1&page_size=2
+--- request_invalid 400 query page_size: alias @ GET /orders
+
+=== a form value between is checked [rules.repeated: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=1&qty=-5&qty=1
+--- request_invalid 400 body /qty: minimum @ POST /orders
+
+=== a key of a deepObject twice [rules.repeated: reject]
+GET /orders?f[a]=1&f[a]=2
+--- request_invalid 400 query f: repeated @ GET /orders
+
+=== a key of a deepObject twice [rules.repeated: allow]
+GET /orders?f[a]=1&f[a]=2
+--- pass @ GET /orders
+
+=== a second key of a deepObject is checked [rules.repeated: allow]
+GET /orders?f[a]=1&f[a]=x
+--- request_invalid 400 query f/a: type @ GET /orders
+
+=== a key twice in one object value [rules.repeated: reject]
+GET /orders?range=from,1,from,2
+--- request_invalid 400 query range: repeated @ GET /orders
+
+=== a key twice in one object value [rules.repeated: allow]
+GET /orders?range=from,1,to,5,from,2
+--- pass @ GET /orders
+
+=== a second key in one object value is checked [rules.repeated: allow]
+GET /orders?range=from,1,from,x
+--- request_invalid 400 query range/from: type @ GET /orders
+
+=== the first key in one object value is checked [rules.repeated: allow]
+GET /orders?range=from,x,from,1
+--- request_invalid 400 query range/from: type @ GET /orders
+
+=== an object value twice, each with a key twice [rules.repeated: allow]
+GET /orders?range=from,1,from,2&range=to,3,to,x
+--- request_invalid 400 query range/to: type @ GET /orders
+
+=== a header on two lines [rules.repeated: reject]
+GET /orders
+X-Trace: a
+X-Trace: b
+--- request_invalid 400 header x-trace: repeated @ GET /orders
+
+=== a header on two lines [rules.repeated: allow]
+GET /orders
+X-Trace: a
+X-Trace: b
+--- pass @ GET /orders
+
+=== the second line of a header is checked [rules.repeated: allow]
+GET /orders
+X-Trace: a
+X-Trace: toolong
+--- request_invalid 400 header x-trace: maxLength @ GET /orders
+
+=== a cookie twice [rules.repeated: reject]
+GET /orders
+Cookie: sess=a; sess=b
+--- request_invalid 400 cookie sess: repeated @ GET /orders
+
+=== a cookie twice [rules.repeated: allow]
+GET /orders
+Cookie: sess=a; sess=b
+--- pass @ GET /orders
+
+=== the second cookie is checked [rules.repeated: allow]
+GET /orders
+Cookie: sess=a; other=1; sess=toolong
+--- request_invalid 400 cookie sess: maxLength @ GET /orders
+
+# undeclaredField
+
+=== a form name that the schema is silent on [rules.undeclaredField: reject]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- request_invalid 400 body: undeclaredField @ POST /orders
+
+=== a form name that the schema is silent on [rules.undeclaredField: allow]
+POST /orders
+Content-Type: application/x-www-form-urlencoded
+
+qty=2&role=admin
+--- pass @ POST /orders
+
+# Without a switch: each rule of this table in spec 010, rules, names its
+# detail, also on a 404 or 415, and a fault next to it keeps its own.
+
+=== a dot segment
+GET /api/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut, whose decoded path is not in the document
+GET /x/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut, deeper
+GET /x/y/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut and decoded
+GET /x/.%2e;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once decoded
+GET /x/%2e%2e/admin
+--- operation_not_found 404 path: dotSegment
+
+=== a dot segment once cut comes before a method that the path lacks
+DELETE /api/..;/admin
+--- operation_not_found 404 path: dotSegment
+
+=== an encoded slash that leads to another operation
+GET /users%2Fme
+--- operation_not_found 404 path: encodedSlash
+
+=== an encoded slash whose decoded path is not in the document has no detail
+GET /users/a%2Fb
+--- operation_not_found 404 -
+
+=== a ; that leads to another operation
+GET /users/me;x
+--- operation_not_found 404 path: pathSemicolon
+
+=== a ; that leads to the same operation
+GET /users/7;x
+--- pass @ GET /users/{id}
+
+=== a ; in a query pair
+GET /orders?qty=1;page_size=2
+--- request_invalid 400 query: semicolon @ GET /orders
+
+=== an invalid escape in a query pair is syntax
+GET /orders?qty=%zz
+--- request_invalid 400 query: syntax @ GET /orders
+
+=== the first pair with a fault counts, an escape
+GET /orders?qty=%zz&page_size=1;x
+--- request_invalid 400 query: syntax @ GET /orders
+
+=== the first pair with a fault counts, a ;
+GET /orders?qty=1;x&page_size=%zz
+--- request_invalid 400 query: semicolon @ GET /orders
+
+=== an encoded parameter of a JSON body
+POST /orders
+Content-Type: application/json; charset*=utf-8''utf-8
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /orders
+
+=== a backslash in a quoted parameter of a JSON body
+POST /orders
+Content-Type: application/json; v="a\b"
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: quotedPair @ POST /orders
+
+=== a parameter of a JSON body twice
+POST /orders
+Content-Type: application/json; charset=utf-8; Charset=utf-16
+
+{"qty":1}
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /orders
+
+=== a parameter that is neither a token nor a quoted string has no detail
+POST /orders
+Content-Type: application/json; v=a b
+
+{"qty":1}
+--- media_type_unsupported 415 - @ POST /orders
+
+=== a Content-Type that Go cannot read names no rule for a type that is only declared
+POST /types
+Content-Type: application/xml; a*=x; a*=y
+
+<a/>
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that the document does not declare
+POST /types
+Content-Type: text/csv; a="x\y"; b
+
+a
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a name twice of such a type
+POST /types
+Content-Type: text/csv; a=1; a=2
+
+a
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that cannot be read
+POST /types
+Content-Type: application/json/x; charset*=utf-8''x
+
+{}
+--- media_type_unsupported 415 - @ POST /types
+
+=== nor for a type that cannot be read, also where a wildcard key would take it
+POST /anything
+Content-Type: x y/z+json; a=1; a=2
+
+{}
+--- media_type_unsupported 415 - @ POST /anything
+
+=== nor for a form that meets a wildcard key
+POST /anything
+Content-Type: application/x-www-form-urlencoded; a=1; a=2
+
+a=1
+--- media_type_unsupported 415 - @ POST /anything
+
+=== a JSON body that meets a wildcard key names the rule
+POST /anything
+Content-Type: application/json; a=1; a=2
+
+{}
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /anything
+
+=== a form whose parameter Go cannot read names the rule
+POST /types
+Content-Type: application/x-www-form-urlencoded; a=1; a=2
+
+a=1
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types
+
+=== so does a multipart body
+POST /types
+Content-Type: multipart/form-data; boundary=b; boundary=c
+
+--b--
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types
+
+=== and a text body
+POST /types
+Content-Type: text/plain; a=1; A=2
+
+a
+--- media_type_unsupported 415 header Content-Type: repeatedParameter @ POST /types

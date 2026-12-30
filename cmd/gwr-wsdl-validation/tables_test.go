@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
@@ -25,18 +26,48 @@ const (
 	nsEnvelope12 = "http://www.w3.org/2003/05/soap-envelope"
 )
 
-// tableRequest is one request of a requests.txt for one version.
+// tableRequest is one request of a requests.txt for one version. rules
+// holds the switches that the marks of its title set, as a JSON object.
 type tableRequest struct {
 	title, want string
 	line        int
-	reject      bool
+	rules       string
 	method      string
 	path        string
 	headers     []extproc.Header
 	body        []byte
 }
 
-var macro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
+var (
+	macro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
+	// mark is a mark of a title: a version, or a switch with its value.
+	mark = regexp.MustCompile(`\[(?:(11|12)|rules\.([A-Za-z]+): (allow|reject)|[^\]]*)\]`)
+)
+
+// marks reads the marks of a title: the versions it runs for and the
+// switches it sets, as a JSON object. It fails on a mark it does not know;
+// configure refuses an unknown switch.
+func marks(t testing.TB, where, title string) (versions []int, rules string) {
+	t.Helper()
+	versions = []int{11, 12}
+	set := map[string]string{}
+	for _, m := range mark.FindAllStringSubmatch(title, -1) {
+		switch {
+		case m[1] != "":
+			n, _ := strconv.Atoi(m[1])
+			versions = []int{n}
+		case m[2] != "" && set[m[2]] == "":
+			set[m[2]] = m[3]
+		default:
+			t.Fatalf("%s: the mark %q", where, m[0])
+		}
+	}
+	b, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return versions, string(b)
+}
 
 // expand replaces the macros of a request text for a version.
 func expand(t testing.TB, s string, v int) string {
@@ -119,16 +150,10 @@ func readRequests(t testing.TB, path string) (loads []string, byLoad map[string]
 			body = append(body, lines[i])
 		}
 		want := strings.TrimPrefix(lines[i], "--- ")
-		versions := []int{11, 12}
-		switch {
-		case strings.Contains(title, "[11]"):
-			versions = []int{11}
-		case strings.Contains(title, "[12]"):
-			versions = []int{12}
-		}
+		versions, rules := marks(t, fmt.Sprintf("%s:%d", path, start), title)
 		for _, v := range versions {
 			r := tableRequest{
-				title: fmt.Sprintf("%s (SOAP %d)", title, v), want: want, line: start, reject: strings.Contains(title, "[reject]"),
+				title: fmt.Sprintf("%s (SOAP %d)", title, v), want: want, line: start, rules: rules,
 				method: method, path: expand(t, target, v),
 			}
 			for _, h := range headers {

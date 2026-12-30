@@ -1,5 +1,7 @@
 package jsonschema
 
+import "context"
+
 // CompilerContext provides helpers for
 // compiling a [Vocabulary].
 type CompilerContext struct {
@@ -89,6 +91,19 @@ func (ctx *ValidatorContext) EvaluatedItem(index int) {
 // Changed for gatewright: new, see ValidateFirstWithin.
 func (ctx *ValidatorContext) Take(n int) bool {
 	return ctx.vd.take(n)
+}
+
+// Context returns the context of ValidateFirstWithin and
+// ValidateFirstLeft, and context.Background for a check without one, so
+// that a keyword of a vocabulary can read the values that the caller of
+// the check puts into it.
+//
+// Changed for gatewright: new.
+func (ctx *ValidatorContext) Context() context.Context {
+	if l := ctx.vd.limit; l != nil && l.ctx != nil {
+		return l.ctx
+	}
+	return context.Background()
 }
 
 // AddError reports validation-error of given kind.

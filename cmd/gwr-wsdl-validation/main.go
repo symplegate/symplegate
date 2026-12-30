@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"io/fs"
@@ -21,41 +22,161 @@ var version = "dev"
 
 func main() { os.Exit(extproc.Main(version, configure, loader{})) }
 
-// config is the configuration of an instance (spec 010, Policies).
+// config is the configuration of an instance (catalog definition
+// gwr-wsdl-validation 1.0.0).
 type config struct {
-	Spec         string `json:"spec"`
-	Mode         string `json:"mode"`         // reject or report; reject if empty
-	WSDLRequests string `json:"wsdlRequests"` // allow or reject; allow if empty
+	Spec  text  `json:"spec"`
+	Mode  mode  `json:"mode"`
+	Rules rules `json:"rules"`
 }
 
-// configure reads the configuration strictly: an unknown or repeated
-// option, another type and trailing data are refused. The library logs the
-// error, so its text is fixed and names no value. The library checks the
-// form of the path.
+// rules holds the switches of the strict rules (spec 010, rules). A
+// switch that the configuration leaves out keeps its default.
+type rules struct {
+	CharsetMissing  choice `json:"charsetMissing"`
+	EncryptedHeader choice `json:"encryptedHeader"`
+	SchemaLocation  choice `json:"schemaLocation"`
+	TargetAction    choice `json:"targetAction"`
+	WSDLRequests    choice `json:"wsdlRequests"`
+}
+
+// choice is the value of a switch: allow or reject, "" where the
+// configuration leaves it out.
+type choice string
+
+const (
+	allow  choice = "allow"
+	reject choice = "reject"
+)
+
+// text is an option that holds a string.
+type text string
+
+// mode is the value of mode: reject or report, "" where the configuration
+// leaves it out.
+type mode string
+
+// The texts of a refused configuration: they are logged, so they quote
+// nothing of it.
+var (
+	errConfig = errors.New("the configuration must be an object with spec, mode and rules only")
+	errSpec   = errors.New("the configuration names no document in spec")
+	errMode   = errors.New("mode must be reject or report")
+	errRules  = errors.New("rules must be an object with charsetMissing, encryptedHeader, schemaLocation, targetAction and wsdlRequests only")
+
+	// errChoice and errText are what a value that is no switch, no string
+	// or no mode gives; refused turns them into one of the texts.
+	errChoice = errors.New("no allow or reject")
+	errText   = errors.New("no string")
+)
+
+// errSwitch gives the text of a wrong value for each switch.
+var errSwitch = map[string]error{}
+
+func init() {
+	for _, name := range []string{"charsetMissing", "encryptedHeader", "schemaLocation", "targetAction", "wsdlRequests"} {
+		errSwitch[name] = errors.New("rules." + name + " must be allow or reject")
+	}
+}
+
+// errMember gives the text of a wrong value of an option.
+var errMember = map[jsontext.Pointer]error{"/spec": errSpec, "/mode": errMode, "/rules": errRules}
+
+// UnmarshalJSON takes "allow" and "reject" only. encoding/json/v2 reads
+// null as the empty string, which is neither.
+func (c *choice) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil || s != string(allow) && s != string(reject) {
+		return errChoice
+	}
+	*c = choice(s)
+	return nil
+}
+
+// UnmarshalJSON takes a string only, and refuses null.
+func (t *text) UnmarshalJSON(b []byte) error {
+	var s string
+	if string(b) == "null" || json.Unmarshal(b, &s) != nil {
+		return errText
+	}
+	*t = text(s)
+	return nil
+}
+
+// UnmarshalJSON takes "reject" and "report" only, as the enum of the
+// definition does; "" is neither.
+func (m *mode) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) != nil || s != "reject" && s != "report" {
+		return errText
+	}
+	*m = mode(s)
+	return nil
+}
+
+// UnmarshalJSON takes an object of known switches only, and refuses null,
+// which encoding/json/v2 would read as an empty object. The options of the
+// outer call do not reach a method, so it refuses unknown switches itself.
+func (r *rules) UnmarshalJSON(b []byte) error {
+	if string(b) == "null" {
+		return errRules
+	}
+	type plain rules // without this method
+	err := json.Unmarshal(b, (*plain)(r), json.RejectUnknownMembers(true))
+	var se *json.SemanticError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errChoice) && errors.As(err, &se) && errSwitch[se.JSONPointer.LastToken()] != nil:
+		return errSwitch[se.JSONPointer.LastToken()]
+	}
+	return errRules
+}
+
+// refused gives the text of a configuration that does not read: the text
+// of the option or switch that holds a wrong value, else errConfig.
+func refused(err error) error {
+	for _, e := range errSwitch {
+		if errors.Is(err, e) {
+			return e
+		}
+	}
+	var se *json.SemanticError
+	if errors.As(err, &se) && !errors.Is(err, json.ErrUnknownName) {
+		if e := errMember[se.JSONPointer]; e != nil {
+			return e
+		}
+	}
+	return errConfig
+}
+
+// configure reads the configuration of an instance strictly: an unknown
+// option or switch, a value of another type, null and trailing data are
+// refused, so a misspelt option does not silently switch something off
+// (spec 010, rules, Strict). The library logs the error, so its text is
+// fixed and names no value. Without a mode, reject applies, and each switch
+// left out takes its default: reject, and allow for wsdlRequests. The
+// library checks the form of the path.
 func configure(doc *policylog.Document) (extproc.Instance, error) {
 	var c config
-	if json.Unmarshal(doc.Config, &c, json.RejectUnknownMembers(true)) != nil {
-		return nil, errors.New("the configuration is no object of the options spec, mode and wsdlRequests as strings")
+	if err := json.Unmarshal(doc.Config, &c, json.RejectUnknownMembers(true)); err != nil {
+		return nil, refused(err)
 	}
 	if c.Spec == "" {
-		return nil, errors.New("spec is missing")
+		return nil, errSpec
 	}
-	i := &instance{spec: c.Spec}
-	switch c.Mode {
-	case "", "reject":
-	case "report":
-		i.report = true
-	default:
-		return nil, errors.New("mode is neither reject nor report")
-	}
-	switch c.WSDLRequests {
-	case "", "allow":
-		i.opts.AllowWSDLRequests = true
-	case "reject":
-	default:
-		return nil, errors.New("wsdlRequests is neither allow nor reject")
-	}
-	return i, nil
+	r := c.Rules
+	return &instance{
+		spec:   string(c.Spec),
+		report: c.Mode == "report",
+		opts: wsdl.Options{
+			AllowCharsetMissing:  r.CharsetMissing == allow,
+			AllowEncryptedHeader: r.EncryptedHeader == allow,
+			AllowSchemaLocation:  r.SchemaLocation == allow,
+			AllowTargetAction:    r.TargetAction == allow,
+			RejectWSDLRequests:   r.WSDLRequests == reject,
+		},
+	}, nil
 }
 
 // instance checks the requests of one configuration. It keeps nothing of

@@ -327,14 +327,13 @@ paths:
 			{"f[m][0][0]=1&f[m][1][0]=2&f[m][2][0]=3&f[m][3][0]=4&f[m][4][0]=5&f[m][5][0]=6", "request_invalid query f/m: maxItems"},
 		} {
 			var got string
-			start := time.Now()
-			peak, _ := heapPeak(func() { _, got = outcome(t, c, get("/search?"+x.query)) })
-			took := time.Since(start)
+			var peak uint64
+			took := timed(func() { peak, _ = heapPeak(func() { _, got = outcome(t, c, get("/search?"+x.query)) }) })
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.query, got, x.want)
 			}
-			if took > time.Second || peak > 64<<20 {
-				t.Errorf("%s, %.40s…: %v and %d MB", version, x.query, took, peak>>20)
+			if b := bar(time.Second); took.over(b) || peak > 64<<20 {
+				t.Errorf("%s, %.40s…: %v, %v, and %d MB", version, x.query, took, b, peak>>20)
 			}
 		}
 	}
@@ -391,9 +390,9 @@ components:
 			sb.WriteString(s)
 		}
 	}
-	took := 250 * time.Millisecond
+	b := bar(250 * time.Millisecond)
 	if raceEnabled {
-		took *= 10
+		b *= 10
 	}
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		c := checkerOf(t, fmt.Sprintf(doc, version), "")
@@ -414,13 +413,13 @@ components:
 			{get("/deep?d[m][0][0]=1"), "pass"},
 		} {
 			var got string
-			start := time.Now()
-			peak, _ := heapPeak(func() { _, got = outcome(t, c, x.r) })
+			var peak uint64
+			d := timed(func() { peak, _ = heapPeak(func() { _, got = outcome(t, c, x.r) }) })
 			if got != x.want {
 				t.Errorf("%s, %.40s…: %s, want %s", version, x.r.Path, got, x.want)
 			}
-			if d := time.Since(start); d > took || peak > 8<<20 {
-				t.Errorf("%s, %.40s…: %v and %d MB", version, x.r.Path, d, peak>>20)
+			if d.over(b) || peak > 8<<20 {
+				t.Errorf("%s, %.40s…: %v, %v, and %d MB", version, x.r.Path, d, b, peak>>20)
 			}
 		}
 	}
@@ -863,12 +862,13 @@ func TestCheckDeepDiamondQuery(t *testing.T) {
 		keys = append(keys, fmt.Sprintf("f[k%d]=x", i))
 		n += len(keys[i]) + 1
 	}
-	start := time.Now()
-	if _, got := outcome(t, c, get("/q?"+strings.Join(keys, "&"))); got != "pass" {
+	var got string
+	took := timed(func() { _, got = outcome(t, c, get("/q?"+strings.Join(keys, "&"))) })
+	if got != "pass" {
 		t.Fatalf("%s, want pass", got)
 	}
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("a query of 60 KB took %v", took)
+	if b := bar(2 * time.Second); took.over(b) {
+		t.Errorf("a query of 60 KB took %v, %v", took, b)
 	}
 }
 
@@ -1027,7 +1027,7 @@ components:
 
 // A query, header or cookie name that a backend may read as a declared
 // parameter counts as it (spec 010, Parameters; decided, Andreas,
-// 2026-12-28). aliasNames: allow turns the check off.
+// 2026-12-28). rules.alias: allow turns the check off.
 func TestCheckAliases(t *testing.T) {
 	doc := `openapi: %s
 info: { title: t, version: "1" }
@@ -1159,8 +1159,34 @@ paths:
 			if _, got := outcome(t, c, x.r); got != x.want {
 				t.Errorf("%s, %s %v: %s, want %s", version, x.r.Path, x.r.Headers, got, x.want)
 			}
-			if _, got := outcome(t, c.With(Options{AllowAliases: true}), x.r); got != "pass" && got == x.want {
-				t.Errorf("%s, aliasNames allow, %s %v: %s, want no alias", version, x.r.Path, x.r.Headers, got)
+			// Each switch turns off only its own rule: under rules.alias:
+			// allow an alias next to the name is still repeated, under
+			// rules.repeated: allow it breaks alias, and with both it is an
+			// undeclared name.
+			alias, repeated, both := x.want, x.want, "pass"
+			if strings.HasSuffix(x.want, ": alias") {
+				alias = "pass"
+			}
+			// A name with a control character breaks style at an exploded
+			// object, which reads every name of the query.
+			if strings.Contains(x.r.Path, "%00") {
+				alias, both = "request_invalid query shape: style", "request_invalid query shape: style"
+			}
+			if r, ok := strings.CutSuffix(x.want, ": repeated"); ok {
+				repeated = r + ": alias"
+			}
+			for _, o := range []struct {
+				name string
+				o    Options
+				want string
+			}{
+				{"rules.alias: allow", Options{AllowAlias: true}, alias},
+				{"rules.repeated: allow", Options{AllowRepeated: true}, repeated},
+				{"both", Options{AllowAlias: true, AllowRepeated: true}, both},
+			} {
+				if _, got := outcome(t, c.With(o.o), x.r); got != o.want {
+					t.Errorf("%s, %s, %s %v: %s, want %s", version, o.name, x.r.Path, x.r.Headers, got, o.want)
+				}
 			}
 		}
 	}
@@ -1235,8 +1261,8 @@ paths:
 			if _, got := outcome(t, c, x.r); got != x.want {
 				t.Errorf("%s, %s %s: %s, want %s", version, x.r.Method, x.r.Path, got, x.want)
 			}
-			if _, got := outcome(t, c.With(Options{AllowAliases: true}), x.r); got != "pass" {
-				t.Errorf("%s, aliasNames allow, %s %s: %s, want pass", version, x.r.Method, x.r.Path, got)
+			if _, got := outcome(t, c.With(Options{AllowAlias: true}), x.r); got != "pass" {
+				t.Errorf("%s, rules.alias: allow, %s %s: %s, want pass", version, x.r.Method, x.r.Path, got)
 			}
 		}
 	}
@@ -1326,6 +1352,35 @@ func TestKinPattern(t *testing.T) {
 			case re.MatchString(s) != (want == nil):
 				t.Errorf("%#q on %q: the copy matches %v, the library gives %v", p, s, re.MatchString(s), want)
 			}
+		}
+	}
+}
+
+// The rule of a query that url.ParseQuery refuses (spec 010, Query and
+// cookie syntax): more pieces than Go reads are syntax, else the first pair
+// with a fault counts, a ; as semicolon and an invalid escape as syntax.
+func TestQueryRule(t *testing.T) {
+	many := strings.Repeat("a=1&", 10_000) + "b;=1"
+	for raw, want := range map[string]string{
+		"a=1;b=2":          RuleSemicolon,
+		"a;":               RuleSemicolon,
+		"a=%3B&b=1;c":      RuleSemicolon,
+		"a=1;b&c=%zz":      RuleSemicolon,
+		"c=%zz&a=1;b":      RuleSyntax,
+		"a=%2&b;":          RuleSyntax,
+		"a=%&b;":           RuleSyntax,
+		"a=%2z&b;":         RuleSyntax,
+		"a=%z2&b;":         RuleSyntax,
+		"%zz=1&b;":         RuleSyntax,
+		"a=%41%42&b;":      RuleSemicolon,
+		many:               RuleSyntax,
+		many[len("a=1&"):]: RuleSemicolon,
+	} {
+		if _, err := url.ParseQuery(raw); err == nil {
+			t.Fatalf("%.20q: url.ParseQuery accepts it", raw)
+		}
+		if got := queryRule(raw); got != want {
+			t.Errorf("%.20q: %s, want %s", raw, got, want)
 		}
 	}
 }

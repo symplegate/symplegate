@@ -1,0 +1,18 @@
+rest:orders in prod from 2027-01-15
+labels
+  gatewright.org/api      orders
+  gatewright.org/group    rest
+  gatewright.org/version  v1
+bindings
+  platform binding validation  Backends must not read a parameter in another spelling
+exemptions
+  none
+route default
+request
+  custom  gwr-oas-validation@1.0.0  ← platform binding validation, api; spec from api.openapi (groups/rest/group.yaml:11)
+response
+  none
+contracts
+  none
+changes
+  none

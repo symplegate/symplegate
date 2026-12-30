@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"regexp"
@@ -233,11 +234,20 @@ func headerLines(lines, last string, size int) string {
 	return lines + last + "\r\n\r\n"
 }
 
-// TestCostSpeed: Cost allocates nothing and scans at least 50 MB/s, for
-// every row of the memory table and for the shapes that are slowest for
-// the raw scan and the splitter (design 7.4). Processing instructions were
-// the slowest at about 450 MB/s, long texts and attachments ran at 23 to 95
-// GB/s (tested, 2026-12-28, Apple M4 at a load of 14).
+// costRatio is how many times as long as scanBytes Cost may take on a body
+// of more than 1 MiB. Processing instructions were the slowest, at 7.5
+// times the loop and 431 MB/s (tested, 2026-12-30, Apple M4 at a load of
+// 6). Sixty times is about the bar of 50 MB/s before, which a slow runner
+// under load could miss.
+const costRatio = 60
+
+// TestCostSpeed: Cost allocates nothing and takes at most costRatio times
+// as long as a loop that looks at each byte once (scanBytes), for every
+// row of the memory table and for the shapes that are slowest for the raw
+// scan and the splitter (design 7.4). Each try times the loop right before
+// Cost, so that a load that comes and goes meets both, and the best of
+// five tries counts. Long texts and attachments ran at 17 to 23 GB/s,
+// faster than the loop (tested, 2026-12-30).
 func TestCostSpeed(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures time on messages of up to 50 MiB")
@@ -275,18 +285,37 @@ func TestCostSpeed(t *testing.T) {
 		if n := testing.AllocsPerRun(2, func() { c.Cost(r) }); n != 0 {
 			t.Errorf("%s: Cost allocates %v times", sh.name, n)
 		}
-		took := time.Duration(1 << 62)
-		for range 3 {
+		took, ratio := time.Duration(1<<62), math.Inf(1)
+		for range 5 {
 			start := time.Now()
+			scanSink += scanBytes(r.Body)
+			ref := time.Since(start)
+			start = time.Now()
 			c.Cost(r)
-			took = min(took, time.Since(start))
+			d := time.Since(start)
+			took, ratio = min(took, d), min(ratio, float64(d)/float64(max(ref, 1)))
 		}
 		rate := float64(len(r.Body)) / took.Seconds() / 1e6
-		t.Logf("%s: %.1f MB in %v, %.0f MB/s", sh.name, mb(int64(len(r.Body))), took.Round(time.Microsecond), rate)
-		if len(r.Body) > 1<<20 && rate < 50 {
-			t.Errorf("%s: Cost scans %.0f MB/s", sh.name, rate)
+		t.Logf("%s: %.1f MB in %v, %.0f MB/s, %.2f times the loop", sh.name, mb(int64(len(r.Body))), took.Round(time.Microsecond), rate, ratio)
+		if len(r.Body) > 1<<20 && ratio > costRatio {
+			t.Errorf("%s: Cost takes %.1f times as long as a loop over the bytes", sh.name, ratio)
 		}
 	}
+}
+
+// scanSink keeps what scanBytes counts, so that the compiler keeps its loop.
+var scanSink int
+
+// scanBytes is the linear reference of TestCostSpeed: a loop that looks at
+// each byte once and counts the bytes '<'.
+func scanBytes(b []byte) int {
+	n := 0
+	for _, c := range b {
+		if c == '<' {
+			n++
+		}
+	}
+	return n
 }
 
 // TestMTOMHeadersStayViews: Check reads the headers of the parts where they

@@ -128,21 +128,22 @@ func TestLoadTime(t *testing.T) {
 		for _, shape := range []string{"circle", "dense", "tree"} {
 			data := bigDoc(version, shape, 250)
 			dir := files("openapi.yaml", string(data))
-			start := time.Now()
-			d := mustLoad(t, dir, "openapi.yaml")
-			took := time.Since(start)
-			start = time.Now()
-			if _, _, err := load(dir, "openapi.yaml", true); err != nil {
-				t.Fatal(err)
-			}
-			lined := time.Since(start)
+			var d *Document
+			took := timed(func() { d = mustLoad(t, dir, "openapi.yaml") })
+			lined := timed(func() {
+				if _, _, err := load(dir, "openapi.yaml", true); err != nil {
+					t.Fatal(err)
+				}
+			})
 			t.Logf("%s %s: %d KB, %d operations, loaded in %v, with lines in %v, Bytes() %d MB",
-				version, shape, len(data)>>10, 2*len(d.doc.Paths.Map()), took.Round(time.Millisecond), lined.Round(time.Millisecond), d.Bytes()>>20)
+				version, shape, len(data)>>10, 2*len(d.doc.Paths.Map()), took, lined, d.Bytes()>>20)
 			if len(data) < 1<<20 {
 				t.Errorf("the document has only %d KB", len(data)>>10)
 			}
-			if took > 2*time.Second {
-				t.Errorf("%s %s: the load took %v", version, shape, took)
+			// Criterion 16 states its 2 s for a CI runner, so the bar does not
+			// count the speed of the machine (bar).
+			if took.lower() > 2*time.Second {
+				t.Errorf("%s %s: the load took %v, bar 2s on any machine (criterion 16)", version, shape, took)
 			}
 		}
 	}

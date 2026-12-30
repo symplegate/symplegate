@@ -191,13 +191,19 @@ func (c *Checker) readPackage(st *stage, body []byte, ps []mimePart) (*attachmen
 		if n > 0 && p.contentTypes == 1 {
 			// The root's Content-Type has rules of its own, below. The
 			// type of an attachment is free, but it must parse, without
-			// an encoded parameter. The header is read where it stands:
-			// a copy of it as a string would be up to 16 KiB per part.
+			// an encoded parameter and without a name twice. The header
+			// is read where it stands: a copy of it as a string would be
+			// up to 16 KiB per part. scanForm compares a name only with
+			// the first maxParams, so a type with more would let a name
+			// twice pass (spec 010, MTOM).
 			var m mediaType
 			if !scanMediaType(p.contentType, &m) {
-				return nil, attachmentAt(InPart, at, ruleSyntax)
+				return nil, attachmentAt(InPart, at, m.parseRule())
 			}
-			if m.encoded {
+			switch {
+			case m.more:
+				return nil, attachmentAt(InPart, at, ruleUnknownParameter)
+			case m.encoded:
 				return nil, attachmentAt(InPart, at, ruleEncoded)
 			}
 		}
@@ -220,10 +226,10 @@ func (c *Checker) readPackage(st *stage, body []byte, ps []mimePart) (*attachmen
 	if v != nil {
 		return nil, v
 	}
-	if _, ok := t.root.param("charset"); !ok && !ascii(st.env) {
+	if _, ok := t.root.param("charset"); !ok && !c.o.AllowCharsetMissing && !ascii(st.env) {
 		// The rule of a body without MTOM holds for the envelope part
 		// (decided, Andreas, 2026-12-28).
-		return nil, rootMediaType(ruleCharset)
+		return nil, rootMediaType(ruleCharsetMissing)
 	}
 	for _, name := range multipartNested {
 		p, ok := st.outer.param(name)
@@ -285,14 +291,14 @@ func rootType(root *mimePart) (soapType, *Violation) {
 	}
 	m, ok := parseMediaType(string(root.contentType))
 	if !ok {
-		return t, rootMediaType(ruleSyntax)
+		return t, rootMediaType(m.parseRule())
 	}
 	if !m.is("application", "xop+xml") {
 		return t, rootMediaType("unsupported")
 	}
 	switch rule := m.paramRule(rootParams, rootNested); rule {
 	case "":
-	case ruleEncoded, ruleParameter:
+	case ruleEncoded, ruleUnknownParameter, ruleActionInValue:
 		return t, attachmentAt(InPart, "1", rule)
 	default: // a nested type that does not parse, a charset
 		return t, rootMediaType(rule)

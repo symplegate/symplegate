@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Orders: document/literal over SOAP 1.1 and 1.2, for the switches of
+     rules. ping and deleteAll have body parts, and echo of the portType
+     Mirror shares the input element ping. The schemas import XML
+     Encryption, so pass 2 checks an xenc:EncryptedData header block. -->
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:tns="urn:orders" targetNamespace="urn:orders">
+  <types>
+    <xs:schema targetNamespace="urn:orders" elementFormDefault="qualified">
+      <xs:import namespace="http://www.w3.org/2001/04/xmlenc#"/>
+      <xs:element name="ping">
+        <xs:complexType>
+          <xs:sequence><xs:element name="note" type="xs:string" minOccurs="0"/></xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="deleteAll"><xs:complexType/></xs:element>
+    </xs:schema>
+  </types>
+  <message name="Ping"><part name="body" element="tns:ping"/></message>
+  <message name="DeleteAll"><part name="body" element="tns:deleteAll"/></message>
+  <portType name="Orders">
+    <operation name="ping"><input message="tns:Ping"/></operation>
+    <operation name="deleteAll"><input message="tns:DeleteAll"/></operation>
+  </portType>
+  <portType name="Mirror">
+    <operation name="echo"><input message="tns:Ping"/></operation>
+  </portType>
+  <binding name="OrdersSoap" type="tns:Orders">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="ping"><soap:operation soapAction="urn:orders/ping"/><input><soap:body use="literal"/></input></operation>
+    <operation name="deleteAll"><soap:operation soapAction="urn:orders/deleteAll"/><input><soap:body use="literal"/></input></operation>
+  </binding>
+  <binding name="OrdersSoap12" type="tns:Orders">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="ping"><soap12:operation soapAction="urn:orders/ping"/><input><soap12:body use="literal"/></input></operation>
+    <operation name="deleteAll"><soap12:operation soapAction="urn:orders/deleteAll"/><input><soap12:body use="literal"/></input></operation>
+  </binding>
+  <binding name="MirrorSoap" type="tns:Mirror">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="echo"><soap:operation soapAction="urn:orders/echo"/><input><soap:body use="literal"/></input></operation>
+  </binding>
+  <binding name="MirrorSoap12" type="tns:Mirror">
+    <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>
+    <operation name="echo"><soap12:operation soapAction="urn:orders/echo"/><input><soap12:body use="literal"/></input></operation>
+  </binding>
+  <service name="OrderService">
+    <port name="OrdersSoap" binding="tns:OrdersSoap"><soap:address location="http://backend.internal/orders"/></port>
+  </service>
+</definitions>

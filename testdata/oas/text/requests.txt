@@ -60,14 +60,14 @@ POST /notes
 Content-Type: text/plain; charset=iso-8859-1
 
 caf${hex:e9}
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: charset @ POST /notes
 
 === beyond ASCII without a charset
 POST /notes
 Content-Type: text/plain
 
 caf${hex:c3a9}
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: charsetMissing @ POST /notes
 
 === beyond ASCII with charset=utf-8
 POST /notes
@@ -88,21 +88,21 @@ POST /notes
 Content-Type: text/plain; charset=us-ascii
 
 caf${hex:c3a9}
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: charset @ POST /notes
 
 === a charset outside the list
 POST /notes
 Content-Type: text/plain; charset=utf-7
 
 +ACI-
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: charset @ POST /notes
 
 === an encoded charset parameter
 POST /notes
 Content-Type: text/plain; charset=utf-8; charset*=utf-8''utf-7
 
 a short note
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: encodedParameter @ POST /notes
 
 === invalid UTF-8 with charset=utf-8
 POST /notes
@@ -116,7 +116,7 @@ POST /notes
 Content-Type: text/plain
 
 caf${hex:e9}
---- media_type_unsupported 415 - @ POST /notes
+--- media_type_unsupported 415 header Content-Type: charsetMissing @ POST /notes
 
 # A key without a schema gets the reading alone.
 
@@ -132,7 +132,7 @@ POST /raw
 Content-Type: text/plain
 
 caf${hex:c3a9}
---- media_type_unsupported 415 - @ POST /raw
+--- media_type_unsupported 415 header Content-Type: charsetMissing @ POST /raw
 
 === a key without a schema, invalid UTF-8
 POST /raw

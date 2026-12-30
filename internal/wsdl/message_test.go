@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -216,7 +217,7 @@ func TestPathNamesOperation(t *testing.T) {
   </binding>
 `)
 	d := mustLoad(t, map[string]string{"svc.wsdl": svc}, "svc.wsdl")
-	const mismatch, pass = "action_mismatch 400 path: action", "pass @ Svc/getShipment"
+	const mismatch, pass = "action_mismatch 400 path: targetAction", "pass @ Svc/getShipment"
 	cases := []struct{ path, want string }{
 		{"/services/Svc/deleteAll", mismatch},
 		{"/services/Svc/deleteAll?x=getShipment", mismatch},
@@ -276,7 +277,7 @@ func TestPathNamesOperation(t *testing.T) {
 	// A request for the WSDL whose target names an operation is 405
 	// (decided, Andreas, 2026-12-28 and 2026-12-29): Axis2 knows no key
 	// singleWsdl and runs the operation that the path or the query names.
-	const refused = "method_not_allowed 405 -"
+	const refused = "method_not_allowed 405 path: targetAction"
 	for path, want := range map[string]string{
 		"/Svc.svc?singleWsdl":                     "pass",
 		"/services/Svc?wsdl":                      "pass",
@@ -285,14 +286,14 @@ func TestPathNamesOperation(t *testing.T) {
 		"/services/Svc?xsd=xsd0.xsd":              "pass",
 		"/services/Svc/urn:t:Svc:ping?singleWsdl": refused,
 		"/services/Svc?wsdl&x=Svc/ping":           refused,
-		"/services/Svc?wsdl?deleteAll":            refused,
+		"/services/Svc?wsdl?deleteAll":            "method_not_allowed 405 -", // its first key is wsdl?deleteAll
 		"/services/Svc/ping?singleWsdl":           refused,
 		"/services/Svc/deleteAll/?wsdl":           refused,
 		"/getShipment/x?xsd=1":                    refused,
 	} {
 		for _, method := range []string{"GET", "HEAD"} {
 			r := &Request{Method: method, Path: path}
-			ch := d.Checker(Options{AllowWSDLRequests: true})
+			ch := d.Checker(Options{})
 			if _, cv := ch.Cost(r); verdictOf("", cv) != want {
 				t.Errorf("%s %s: Cost %+v, want %s", method, path, cv, want)
 			}
@@ -346,19 +347,19 @@ func TestPathNamesUnboundOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := []struct{ path, want string }{
-		{"/services/Svc/deleteAll", "action_mismatch 400 path: action"},
-		{"/services/Svc/notify", "action_mismatch 400 path: action"},
-		{"/services/Admin/purge", "action_mismatch 400 path: action"},
-		{"/services/Unbound/reset", "action_mismatch 400 path: action"},
-		{"/services/Svc/urn:t:Svc:deleteAll", "action_mismatch 400 path: action"},
-		{"/services/Admin/urn:t:Admin:purge", "action_mismatch 400 path: action"},
-		{"/services/Admin/urn:jms:purge", "action_mismatch 400 path: action"},
-		{"/services/Unbound/urn:reset", "action_mismatch 400 path: action"},
+		{"/services/Svc/deleteAll", "action_mismatch 400 path: targetAction"},
+		{"/services/Svc/notify", "action_mismatch 400 path: targetAction"},
+		{"/services/Admin/purge", "action_mismatch 400 path: targetAction"},
+		{"/services/Unbound/reset", "action_mismatch 400 path: targetAction"},
+		{"/services/Svc/urn:t:Svc:deleteAll", "action_mismatch 400 path: targetAction"},
+		{"/services/Admin/urn:t:Admin:purge", "action_mismatch 400 path: targetAction"},
+		{"/services/Admin/urn:jms:purge", "action_mismatch 400 path: targetAction"},
+		{"/services/Unbound/urn:reset", "action_mismatch 400 path: targetAction"},
 		{"/services/Unbound/urn:t:Unbound:reset", "pass @ Svc/getShipment"},
-		{"/services/Unbound/wipe", "action_mismatch 400 path: action"},
-		{"/services/Unbound/urn:wipe", "action_mismatch 400 path: action"},
+		{"/services/Unbound/wipe", "action_mismatch 400 path: targetAction"},
+		{"/services/Unbound/urn:wipe", "action_mismatch 400 path: targetAction"},
 		{"/services/Unbound/urn:t:Unbound:wipe", "pass @ Svc/getShipment"},
-		{"/services/Svc/Delete", "action_mismatch 400 path: action"},
+		{"/services/Svc/Delete", "action_mismatch 400 path: targetAction"},
 		{"/services/Svc/getShipment", "pass @ Svc/getShipment"},
 		{"/services/Svc/Get", "pass @ Svc/getShipment"},
 		{"/services/Admin/Svc", "pass @ Svc/getShipment"},
@@ -413,7 +414,7 @@ func TestPathNamesAxis2Alias(t *testing.T) {
   </binding>
 `)
 	d := mustLoad(t, map[string]string{"svc.wsdl": svc}, "svc.wsdl")
-	const mismatch, pass = "action_mismatch 400 path: action", "pass @ ShipmentsPortType/getShipment"
+	const mismatch, pass = "action_mismatch 400 path: targetAction", "pass @ ShipmentsPortType/getShipment"
 	const endpoint = "/axis2/services/Shipments.ShipmentsHttpSoap11Endpoint/"
 	cases := []struct{ path, action, wsaAction, want string }{
 		{"/axis2/services/Shipments/deleteShipmentRequest", `""`, "", mismatch},
@@ -458,14 +459,14 @@ func TestPathNamesAxis2Alias(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]string{
-		"/axis2/services/Shipments/deleteShipmentRequest?singleWsdl": "method_not_allowed 405 -",
-		"/axis2/services/Shipments?wsdl&x=Shipments.deleteShipment":  "method_not_allowed 405 -",
+		"/axis2/services/Shipments/deleteShipmentRequest?singleWsdl": "method_not_allowed 405 path: targetAction",
+		"/axis2/services/Shipments?wsdl&x=Shipments.deleteShipment":  "method_not_allowed 405 path: targetAction",
 		"/axis2/services/Shipments?wsdl":                             "pass",
 		"/axis2/services/Shipments.ShipmentsHttpSoap11Endpoint?wsdl": "pass",
 	} {
 		for _, method := range []string{"GET", "HEAD"} {
 			r := &Request{Method: method, Path: path}
-			c := d.Checker(Options{AllowWSDLRequests: true})
+			c := d.Checker(Options{})
 			if _, cv := c.Cost(r); verdictOf("", cv) != want {
 				t.Errorf("%s %s: Cost %+v, want %s", method, path, cv, want)
 			}
@@ -533,7 +534,7 @@ func TestPathNameGoesFirst(t *testing.T) {
 `+bindingOver("OrdersSoap12Binding", "tns:OrdersPortType", 12, "document")+bound[12]+`  </binding>
 `)
 	}
-	const mismatch, cancel, cancelRequest = "action_mismatch 400 path: action", "pass @ OrdersPortType/cancel", "pass @ OrdersPortType/cancelRequest"
+	const mismatch, cancel, cancelRequest = "action_mismatch 400 path: targetAction", "pass @ OrdersPortType/cancel", "pass @ OrdersPortType/cancelRequest"
 	const endpoint = "/axis2/services/Orders.OrdersHttpSoap11Endpoint/"
 	type row struct{ path, body, want string }
 	for _, c := range []struct {
@@ -581,13 +582,13 @@ func TestPathNameGoesFirst(t *testing.T) {
 		}
 		// The GET form: the piece names an operation in either document.
 		for path, want := range map[string]string{
-			"/axis2/services/Orders/cancelRequest?wsdl":     "method_not_allowed 405 -",
-			"/axis2/services/Orders/cancelOrder?singleWsdl": "method_not_allowed 405 -",
+			"/axis2/services/Orders/cancelRequest?wsdl":     "method_not_allowed 405 path: targetAction",
+			"/axis2/services/Orders/cancelOrder?singleWsdl": "method_not_allowed 405 path: targetAction",
 			"/axis2/services/Orders?wsdl":                   "pass",
 		} {
 			for _, method := range []string{"GET", "HEAD"} {
 				r := &Request{Method: method, Path: path}
-				ch := d.Checker(Options{AllowWSDLRequests: true})
+				ch := d.Checker(Options{})
 				if _, cv := ch.Cost(r); verdictOf("", cv) != want {
 					t.Errorf("others %v, %s %s: Cost %+v, want %s", c.others, method, path, cv, want)
 				}
@@ -612,7 +613,8 @@ func TestPathNameGoesFirst(t *testing.T) {
 // action of another names neither (decided, Andreas, 2026-12-29), so it is
 // action_mismatch for any body, an empty one included, and the GET form is
 // 405. In the second document cancel has the soapAction urn:shop:cancel,
-// and the piece cancelOrder names cancelOrder. The soapAction and the input
+// and the piece cancelOrder names cancelOrder; an empty Body there breaks
+// targetAction, because cancelOrder has body parts. The soapAction and the input
 // message of purge are its own name, so the piece purge names purge.
 func TestNameAndActionNameNone(t *testing.T) {
 	const abstract = `<?xml version="1.0" encoding="UTF-8"?>
@@ -656,7 +658,7 @@ func TestNameAndActionNameNone(t *testing.T) {
 		b.WriteString("</definitions>\n")
 		return b.String()
 	}
-	const mismatch, endpoint = "action_mismatch 400 path: action", "/axis2/services/Orders.OrdersHttpSoap11Endpoint/"
+	const mismatch, endpoint = "action_mismatch 400 path: targetAction", "/axis2/services/Orders.OrdersHttpSoap11Endpoint/"
 	type row struct{ path, body, want string }
 	for _, c := range []struct {
 		cancelAction string
@@ -675,7 +677,7 @@ func TestNameAndActionNameNone(t *testing.T) {
 			{"/axis2/services/Orders/cancelOrder", "cancelOrder", "pass @ OrdersPortType/cancelOrder"},
 			{endpoint + "Orders.cancelOrder", "cancelOrder", "pass @ OrdersPortType/cancelOrder"},
 			{"/axis2/services/Orders/cancelOrder", "cancel", mismatch},
-			{"/axis2/services/Orders/cancelOrder", "", "request_invalid 400 /Envelope/Body: required"},
+			{"/axis2/services/Orders/cancelOrder", "", mismatch},
 		}},
 	} {
 		d := mustLoad(t, map[string]string{"Orders.wsdl": orders(c.cancelAction), "abstract.wsdl": abstract}, "Orders.wsdl")
@@ -702,12 +704,12 @@ func TestNameAndActionNameNone(t *testing.T) {
 			}
 		}
 		for path, want := range map[string]string{
-			"/axis2/services/Orders/cancelOrder?wsdl": "method_not_allowed 405 -",
+			"/axis2/services/Orders/cancelOrder?wsdl": "method_not_allowed 405 path: targetAction",
 			"/axis2/services/Orders?wsdl":             "pass",
 		} {
 			for _, method := range []string{"GET", "HEAD"} {
 				r := &Request{Method: method, Path: path}
-				ch := d.Checker(Options{AllowWSDLRequests: true})
+				ch := d.Checker(Options{})
 				if _, cv := ch.Cost(r); verdictOf("", cv) != want {
 					t.Errorf("soapAction of cancel %s, %s %s: Cost %+v, want %s", c.cancelAction, method, path, cv, want)
 				}
@@ -860,15 +862,101 @@ func TestCheckSteps(t *testing.T) {
 	}
 	steps, data = nil, nil
 	g := &Request{Method: "GET", Path: "/s?wsdl", Step: step}
-	if op, v, err := d.Checker(Options{AllowWSDLRequests: true}).Check(context.Background(), g); op != "" || v != nil || err != nil || !slices.Equal(steps, []string{"wsdl request"}) {
+	if op, v, err := d.Checker(Options{}).Check(context.Background(), g); op != "" || v != nil || err != nil || !slices.Equal(steps, []string{"wsdl request"}) {
 		t.Errorf("GET ?wsdl: %q %+v %v %q", op, v, err, steps)
 	}
-	if cost, v := d.Checker(Options{AllowWSDLRequests: true}).Cost(g); cost != 0 || v != nil {
+	if cost, v := d.Checker(Options{}).Cost(g); cost != 0 || v != nil {
 		t.Errorf("GET ?wsdl: Cost %d %+v", cost, v)
 	}
 	// A request without Step writes nothing and does not fail.
 	if _, v, err := d.Checker(Options{}).Check(context.Background(), soapRequest(11, soapEnvelope(11, "", shipmentBody))); v != nil || err != nil {
 		t.Error(v, err)
+	}
+}
+
+// TestCostSteps checks the steps Cost writes for the log: the media type as
+// the validator spells it, also before a 415 of its parameters, and the
+// elements of the envelope. Check, which finds the same, writes neither.
+func TestCostSteps(t *testing.T) {
+	d := checkDocument(t, "shipments", "svc.wsdl")
+	post := func(contentType, env string) *Request {
+		return &Request{Method: "POST", Path: "/", Headers: []Header{{"content-type", contentType}}, Body: []byte(env)}
+	}
+	for _, c := range []struct {
+		name string
+		r    *Request
+		want []string
+	}{
+		{"SOAP 1.1", soapRequest(11, soapEnvelope(11, "", shipmentBody)), []string{"matched the media type map[mediaType:text/xml]", "counted the elements map[elements:4]"}},
+		{"SOAP 1.2 in another case", post("Application/SOAP+XML", soapEnvelope(12, `<x:h/>`, shipmentBody)),
+			[]string{"matched the media type map[mediaType:application/soap+xml]", "counted the elements map[elements:6]"}},
+		{"a 415 of a charset", post("text/xml; charset=latin1", soapEnvelope(11, "", shipmentBody)), []string{"matched the media type map[mediaType:text/xml]"}},
+		{"a 415 of the media type", post("text/plain", soapEnvelope(11, "", shipmentBody)), nil},
+		{"a GET for the WSDL", &Request{Method: "GET", Path: "/s?wsdl"}, nil},
+	} {
+		var steps []string
+		c.r.Step = func(message string, data any) { steps = append(steps, fmt.Sprintf("%s %v", message, data)) }
+		ch := d.Checker(Options{})
+		ch.Cost(c.r)
+		if !slices.Equal(steps, c.want) {
+			t.Errorf("%s: Cost wrote %q, want %q", c.name, steps, c.want)
+		}
+		steps = nil
+		if _, _, err := ch.Check(context.Background(), c.r); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range steps {
+			if strings.HasPrefix(s, "matched the media type") || strings.HasPrefix(s, "counted the elements") {
+				t.Errorf("%s: Check wrote %q", c.name, s)
+			}
+		}
+	}
+}
+
+// TestAfterBodySubstitution pins the known limits of afterBody (spec 010,
+// Pass 2): an element in the substitution group of Header passes pass 2 in
+// place of Header, but pass 1 follows Envelope by its own content model, so
+// an element after Body keeps the rule element. So does a message whose
+// Envelope carries xsi:type, which can name a type that extends Envelope
+// by elements after Body: pass 2 then refuses a later child, which may be
+// an element without a namespace or a second Body.
+func TestAfterBodySubstitution(t *testing.T) {
+	d := mustLoad(t, map[string]string{"p.wsdl": `<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+ xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:p" targetNamespace="urn:p">
+ <types>
+  <xs:schema targetNamespace="urn:p" elementFormDefault="qualified" xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">
+   <xs:import namespace="http://schemas.xmlsoap.org/soap/envelope/"/>
+   <xs:element name="H" substitutionGroup="env:Header" type="env:Header"/>
+   <xs:element name="op"><xs:complexType/></xs:element>
+   <xs:element name="x"><xs:complexType/></xs:element>
+   <xs:complexType name="Ext"><xs:complexContent><xs:extension base="env:Envelope"><xs:sequence><xs:element ref="tns:x"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>
+  </xs:schema>
+ </types>
+ <message name="M"><part name="b" element="tns:op"/></message>
+ <portType name="P"><operation name="op"><input message="tns:M"/></operation></portType>
+ <binding name="B" type="tns:P"><soap:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+  <operation name="op"><soap:operation soapAction=""/><input><soap:body use="literal"/></input></operation></binding>
+</definitions>`}, "p.wsdl")
+	const env = `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p">`
+	const typed = `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p" xmlns:i="http://www.w3.org/2001/XMLSchema-instance" i:type="t:Ext">`
+	for body, want := range map[string]string{
+		env + `<t:H/><s:Body><t:op/></s:Body></s:Envelope>`:            "pass @ P/op",
+		env + `<t:H/><s:Body><t:op/></s:Body><t:x/></s:Envelope>`:      "request_invalid 400 /Envelope: element @ P/op",
+		env + `<s:Header/><s:Body><t:op/></s:Body><t:x/></s:Envelope>`: "request_invalid 400 /Envelope: afterBody @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/></s:Envelope>`:          "pass @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/><y/></s:Envelope>`:      "request_invalid 400 /Envelope: element @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/><s:Body/></s:Envelope>`: "request_invalid 400 /Envelope: element @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:z/></s:Envelope>`:          "request_invalid 400 /Envelope: element @ P/op",
+		// An attribute type of another namespace is no xsi:type.
+		`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p" t:type="t:Ext"><s:Body><t:op/></s:Body><t:z/></s:Envelope>`: "request_invalid 400 /Envelope: afterBody @ P/op",
+	} {
+		op, v, err := d.Checker(Options{}).Check(context.Background(), soapRequest(11, body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := verdictOf(op, v); got != want {
+			t.Errorf("%s: %s, want %s", body, got, want)
+		}
 	}
 }
 
@@ -928,55 +1016,63 @@ func FuzzScan(f *testing.F) {
 		if v12 {
 			v = soap12
 		}
-		b := textBound(env)
-		sc, viol, err := d.scan(context.Background(), env, v, nil, b.longestToken)
-		if err != nil {
-			t.Fatalf("scan: %v", err)
-		}
-		at := 0
-		for _, e := range sc.edits {
-			if e.start < at || e.end <= e.start || e.end > len(env) {
-				t.Fatalf("edits %v", sc.edits)
-			}
-			at = e.end
-		}
-		if viol != nil {
-			if viol.Rule == "size" {
-				t.Fatalf("a token above textBound's %d", b.longestToken)
-			}
-			return
-		}
-		if sc.longestToken > b.longestToken {
-			t.Fatalf("longest token %d above the bound %d", sc.longestToken, b.longestToken)
-		}
-		stream, err := newStream(env, sc.edits)
-		if err != nil {
-			t.Fatal(err)
-		}
-		data, _ := io.ReadAll(stream)
-		if int64(len(data)) != sc.streamBytes {
-			t.Fatalf("the stream has %d bytes, pass 1 says %d", len(data), sc.streamBytes)
-		}
-		var r xmlstream.Reader
-		if err := r.Reset(bytes.NewReader(data), messageReader(int64(len(data)), b.longestToken)); err != nil {
-			t.Fatal(err)
-		}
-		for {
-			if _, err := r.Next(); err != nil {
-				if !xmlstream.IsEOF(err) {
-					t.Fatalf("the edited stream does not parse: %v", err)
-				}
-				break
-			}
-		}
-		se, err := d.schemas.Validate(context.Background(), bytes.NewReader(data), Limits{StreamBytes: sc.streamBytes, LongestToken: sc.longestToken, IdentityEntries: noIdentityEntries})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if se != nil && (se.Kind == Malformed || se.Kind == TooComplex && se.Rule != "limit") {
-			t.Fatalf("pass 2 after pass 1 accepted: %+v", se)
+		// The switches of pass 1 let more envelopes reach pass 2.
+		for _, o := range []Options{{}, otherSwitches} {
+			fuzzScan(t, d, o, env, v)
 		}
 	})
+}
+
+// fuzzScan checks one envelope of FuzzScan with the switches of o.
+func fuzzScan(t *testing.T, d *Document, o Options, env []byte, v version) {
+	b := textBound(env)
+	sc, viol, err := d.scanParts(context.Background(), o, env, v, nil, b.longestToken, nil)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	at := 0
+	for _, e := range sc.edits {
+		if e.start < at || e.end <= e.start || e.end > len(env) {
+			t.Fatalf("edits %v", sc.edits)
+		}
+		at = e.end
+	}
+	if viol != nil {
+		if viol.Rule == "size" {
+			t.Fatalf("a token above textBound's %d", b.longestToken)
+		}
+		return
+	}
+	if sc.longestToken > b.longestToken {
+		t.Fatalf("longest token %d above the bound %d", sc.longestToken, b.longestToken)
+	}
+	stream, err := newStream(env, sc.edits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(stream)
+	if int64(len(data)) != sc.streamBytes {
+		t.Fatalf("the stream has %d bytes, pass 1 says %d", len(data), sc.streamBytes)
+	}
+	var r xmlstream.Reader
+	if err := r.Reset(bytes.NewReader(data), messageReader(int64(len(data)), b.longestToken)); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := r.Next(); err != nil {
+			if !xmlstream.IsEOF(err) {
+				t.Fatalf("the edited stream does not parse: %v", err)
+			}
+			break
+		}
+	}
+	se, err := d.schemas.Validate(context.Background(), bytes.NewReader(data), Limits{StreamBytes: sc.streamBytes, LongestToken: sc.longestToken, IdentityEntries: noIdentityEntries})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if se != nil && (se.Kind == Malformed || se.Kind == TooComplex && se.Rule != "limit") {
+		t.Fatalf("pass 2 after pass 1 accepted: %+v", se)
+	}
 }
 
 // FuzzAttrSpans checks the attribute spans of every start tag (design 7.3):
