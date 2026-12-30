@@ -113,6 +113,7 @@ Copies in the tree:
 
 - `third_party/jsonschema/`: Apache 2.0, with its `LICENSE`; `third_party/README.md` and a comment at each changed place state the change, as section 4 requires.
 - `third_party/regexp/`: BSD 3-clause, the matching part of Go's `regexp`, with Go's `LICENSE`; `third_party/README.md` and a comment at each changed place state the changes.
+- `third_party/kin-openapi/`: MIT, with its `LICENSE`; `third_party/README.md` and a comment at each changed place state the changes.
 - `.claude/skills/`: MIT, with `LICENSE.mattpocock-skills`.
 - FlexSearch and Mermaid come into `site/assets/js/vendor/` with spec 012. Each needs its license file next to it.
 
@@ -287,7 +288,7 @@ Set by the owner; not code. Proposal:
 - **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
 - **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
 - **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
-- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library, of which `third_party/` holds a changed copy; the XSD library, which must pass the W3C suite first (spec 010); and the theme of the site, which goes with Hugo (spec 012).
+- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); and the theme of the site, which goes with Hugo (spec 012).
 - **GitHub Pages** as in spec 012.
 
 ## Order of the steps
