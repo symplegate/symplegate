@@ -10,6 +10,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [ ] (owner) Owner of the repository: organization or user account
 - [ ] (owner) History: keep it, or start a new repository
 - [x] (owner) Sign-off on every commit: required (2026-12-29)
+- [x] (owner) Contact for the code of conduct: `conduct@gatewright.org` (2026-12-30)
 - [ ] Record the decisions in `docs/concept.md`, open decision 8, and update this spec
 
 ## Name
@@ -17,6 +18,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 Only if the name changes.
 
 - [ ] (owner) Register the `.org` domain and create the organization
+- [ ] (owner) Set up `conduct@` at the new domain
 - [ ] Rename in one commit: API group, error type addresses, module path, prose, golden files
 - [ ] Test that the tree no longer holds the old name, owner or domain
 - [ ] Update specs 001, 007 and 012 where they name the owner, the module path or an address
@@ -26,7 +28,7 @@ Only if the name changes.
 - [x] `LICENSE` and `NOTICE` (with spec 015)
 - [x] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
 - [x] `CODE_OF_CONDUCT.md`
-- [ ] (owner) The contact in `CODE_OF_CONDUCT.md` (open question 5)
+- [ ] The contact in `CODE_OF_CONDUCT.md`
 - [x] `README.md`: status, license, trademark line, links
 - [x] Issue forms, `config.yml` and the pull request template
 - [x] License files next to copied code that lacks one: every copy has one (checked 2026-12-30)
