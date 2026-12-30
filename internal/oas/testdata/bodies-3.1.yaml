@@ -1,0 +1,357 @@
+# The schemas of bodies-3.0.yaml in OpenAPI 3.1; both must give the same
+# violations in TestBodiesVersions.
+openapi: 3.1.0
+info: { title: bodies, version: "1" }
+paths:
+  /nullable:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: [string, "null"] }
+                color: { type: [string, "null"], enum: [red, green] }
+                shade: { type: [string, "null"], enum: [red, green, null] }
+      responses: { "204": { description: done } }
+  /nullable-more:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # nullable: true without a type next to it, or next to allOf,
+                # allows null as 3.0 reads it (spec 010, nullable).
+                bird: { if: { type: "null" }, else: { allOf: [ { $ref: "#/components/schemas/Bird" } ] } }
+                nest: { if: { type: "null" }, else: { type: object, required: [a], allOf: [ { $ref: "#/components/schemas/Bird" } ] } }
+                pick: { enum: [x, y] }
+                pickNull: { enum: [x, null] }
+                list: { type: [array, "null"], items: { type: integer } }
+      responses: { "204": { description: done } }
+  /exclusive:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: number, exclusiveMinimum: 0, exclusiveMaximum: 100 }
+                count: { type: integer, minimum: 0 }
+      responses: { "204": { description: done } }
+  /pets:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses: { "204": { description: done } }
+  /pets-implicit:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PetImplicit" }
+      responses: { "204": { description: done } }
+  /accounts:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Account" }
+      responses: { "204": { description: done } }
+  /premium-accounts:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Account"
+                - type: object
+                  required: [id, level]
+                  properties:
+                    level: { type: integer }
+      responses: { "204": { description: done } }
+  /based:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # readOnly next to a $ref to a schema that requires it
+                one:
+                  allOf:
+                    - $ref: "#/components/schemas/Base"
+                    - properties: { id: { readOnly: true } }
+                # the same through two references, and in anyOf
+                two:
+                  allOf:
+                    - $ref: "#/components/schemas/Base"
+                    - $ref: "#/components/schemas/ReadOnlyId"
+                three:
+                  allOf: [ { properties: { id: { readOnly: true } } } ]
+                  anyOf: [ { $ref: "#/components/schemas/Base" } ]
+                # a $ref whose anyOf requires the readOnly name
+                four:
+                  allOf:
+                    - $ref: "#/components/schemas/Either"
+                    - properties: { id: { readOnly: true } }
+                # Base on its own still requires id
+                plain: { $ref: "#/components/schemas/Base" }
+                # a readOnly name that Base does not require
+                other:
+                  allOf:
+                    - $ref: "#/components/schemas/Base"
+                    - properties: { note: { readOnly: true } }
+      responses: { "204": { description: done } }
+  /integers:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                small: { type: integer, format: int32 }
+                big: { type: integer, format: int64 }
+                ratio: { type: number, format: int32 }
+      responses: { "204": { description: done } }
+  /formats:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                day: { type: string, format: date }
+                at: { type: string, format: date-time }
+                data: { type: string, format: byte }
+                mail: { type: string, format: email }
+                id: { type: string, format: uuid }
+      responses: { "204": { description: done } }
+  /unique:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: array, uniqueItems: true, items: { type: number } }
+      responses: { "204": { description: done } }
+  /closed:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                a: { type: string }
+                a/b~c: { type: integer }
+                labels:
+                  type: object
+                  additionalProperties: { type: integer }
+                groups:
+                  type: object
+                  additionalProperties:
+                    type: object
+                    properties:
+                      size: { type: integer }
+      responses: { "204": { description: done } }
+  /deep:
+    post:
+      requestBody:
+        content:
+          application/vnd.deep+json:
+            schema:
+              type: object
+              properties:
+                a:
+                  type: object
+                  properties:
+                    b:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          c:
+                            type: object
+                            properties:
+                              d: { type: string, maxLength: 3 }
+      responses: { "204": { description: done } }
+  /tree:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Node" }
+      responses: { "204": { description: done } }
+  /strings:
+    post:
+      requestBody:
+        content:
+          "*/*":
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^\u0041[0-9]+$', minLength: 2, maxLength: 5 }
+                tag: { type: string, pattern: '^\\u0041$' }
+      responses: { "204": { description: done } }
+  /pets-any:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: "#/components/schemas/Cat"
+                - $ref: "#/components/schemas/Dog"
+              discriminator: { propertyName: petType }
+      responses: { "204": { description: done } }
+  /pets-more:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/Cat"
+                - $ref: "#/components/schemas/Dog"
+              discriminator:
+                propertyName: petType
+                mapping: { bird: "#/components/schemas/Bird" }
+      responses: { "204": { description: done } }
+  /animals:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Animal" }
+      responses: { "204": { description: done } }
+  /dogs:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Animal"
+                - type: object
+                  required: [bark]
+                  properties:
+                    bark: { type: boolean }
+      responses: { "204": { description: done } }
+  /swallowed:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                # A name that only a member of a oneOf, anyOf or not declares
+                # counts as declared on the value (spec 010, Names in another
+                # case).
+                pay:
+                  oneOf:
+                    - { type: object, required: [card], properties: { card: { type: string, maxLength: 4 } } }
+                    - { type: object, required: [iban], properties: { iban: { type: string } } }
+                strict:
+                  oneOf:
+                    - { type: object, required: [card], properties: { card: { type: string, maxLength: 4 } } }
+                    - { type: object, required: [iban], properties: { iban: { type: string } }, not: { required: [card] } }
+                flag:
+                  type: object
+                  not: { required: [admin], properties: { admin: { enum: [true] } } }
+                any:
+                  anyOf:
+                    - { type: object, required: [a], properties: { a: { type: integer, maximum: 1 } } }
+                    - { type: object, required: [b], properties: { b: { type: integer } } }
+      responses: { "204": { description: done } }
+  /choices:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, name]
+              properties:
+                id: { type: string, readOnly: true }
+              anyOf:
+                - required: [id, name]
+                - required: [id, code]
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Animal:
+      type: object
+      required: [petType]
+      properties:
+        petType: { type: string }
+      discriminator: { propertyName: petType }
+    Bird:
+      type: object
+      required: [wings]
+      properties:
+        wings: { type: integer }
+    Pet:
+      type: object
+      oneOf:
+        - $ref: "#/components/schemas/Cat"
+        - $ref: "#/components/schemas/Dog"
+      discriminator:
+        propertyName: petType
+        mapping:
+          cat: Cat
+          dog: "#/components/schemas/Dog"
+    PetImplicit:
+      oneOf:
+        - $ref: "#/components/schemas/Cat"
+        - $ref: "#/components/schemas/Dog"
+      discriminator:
+        propertyName: petType
+    Cat:
+      type: object
+      required: [petType, name]
+      properties:
+        petType: { type: string }
+        name: { type: string }
+    Dog:
+      type: object
+      required: [petType, bark]
+      properties:
+        petType: { type: string }
+        bark: { type: boolean }
+    Base:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    Either:
+      anyOf:
+        - required: [id, name]
+        - required: [id, code]
+    ReadOnlyId:
+      properties: { id: { readOnly: true } }
+    Account:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, readOnly: true }
+        name: { type: string }
+    Node:
+      type: object
+      properties:
+        value: { type: integer }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Node" }

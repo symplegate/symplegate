@@ -1,0 +1,100 @@
+# The multipart bodies of requests.txt in OpenAPI 3.1. multipart-3.0.yaml is
+# the same document in 3.0, line by line.
+openapi: 3.1.0
+info: { title: multipart, version: "1" }
+paths:
+  /uploads:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Upload" }
+            encoding:
+              photo: { contentType: "image/png, image/jpeg" }
+              scan: { contentType: "image/*" }
+              raw: { contentType: application/json }
+              report: { contentType: application/xml } # want DOCUMENT_UNCHECKED
+      responses: { "204": { description: done } }
+    put:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { qty: { type: integer, maximum: 10 } } }
+      responses: { "204": { description: done } }
+  /files:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [contract]
+              properties: { contract: { type: string, contentMediaType: application/octet-stream } }
+              additionalProperties: { type: string, contentMediaType: application/octet-stream }
+      responses: { "204": { description: done } }
+  /closed:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { qty: { type: integer, maximum: 10 } }
+              additionalProperties: false
+      responses: { "204": { description: done } }
+  /open:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { qty: { type: integer, maximum: 10 } }
+              additionalProperties: true
+      responses: { "204": { description: done } }
+  /method:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { _method: { type: string, enum: [archive, restore] } }
+      responses: { "204": { description: done } }
+  /raw:
+    post:
+      requestBody:
+        content:
+          multipart/form-data: {}
+      responses: { "204": { description: done } }
+  /rails:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { "user[name]": { type: string, maxLength: 5 }, "user[avatar]": { type: string, format: binary } } }
+      responses: { "204": { description: done } }
+  /any:
+    post:
+      requestBody:
+        content:
+          "*/*": { schema: { type: object, required: [qty] } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Upload:
+      type: object
+      required: [qty]
+      properties:
+        qty: { type: integer, maximum: 10 }
+        note: { type: string, maxLength: 5 }
+        tags: { type: array, items: { type: string } }
+        file: { type: string, contentMediaType: application/octet-stream }
+        photo: { type: string, contentMediaType: application/octet-stream }
+        scan: { type: string, contentMediaType: application/octet-stream }
+        files: { type: array, items: { type: string, contentMediaType: application/octet-stream }, maxItems: 2 }
+        meta: { type: object, properties: { lang: { type: string, enum: [de, en] } } }
+        lines: { type: array, items: { type: object, properties: { qty: { type: integer } } } }
+        raw: { type: string, maxLength: 5 }
+        report: { type: object }

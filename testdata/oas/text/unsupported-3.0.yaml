@@ -1,0 +1,20 @@
+# The text bodies of requests.txt that the validator cannot check, in
+# OpenAPI 3.0. unsupported-3.1.yaml is the same document in 3.1, line by
+# line.
+openapi: 3.0.3
+info: { title: unsupported text, version: "1" }
+paths:
+  /object:
+    post:
+      requestBody:
+        content:
+          text/plain:
+            schema: { type: object } # want DOCUMENT_UNSUPPORTED
+      responses: { "204": { description: done } }
+  /both:
+    post:
+      requestBody:
+        content:
+          "application/json, text/plain":
+            schema: { type: object, properties: { a: { type: string } } } # want DOCUMENT_UNSUPPORTED
+      responses: { "204": { description: done } }

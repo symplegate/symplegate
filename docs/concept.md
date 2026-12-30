@@ -1673,6 +1673,7 @@ gatewright/
 ├── docs/                         # concept with all decisions, runtime
 ├── specs/                        # one directory per feature
 ├── third_party/jsonschema/       # JSON Schema library with one change (spec 001)
+├── third_party/regexp/           # the matching part of Go's regexp, which counts its steps (spec 010)
 ├── third_party/licenses.txt      # license texts of linked modules that a person has read (spec 013)
 ├── go.mod                        # one Go module for everything except wasm/
 ├── .github/                      # CI, the forms for issues, the template for pull requests

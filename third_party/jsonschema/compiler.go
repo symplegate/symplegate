@@ -1,3 +1,5 @@
+// This file was changed for gatewright; see third_party/README.md.
+
 package jsonschema
 
 import (
@@ -311,6 +313,23 @@ type Regexp interface {
 	// MatchString reports whether the string s contains
 	// any match of the regular expression.
 	MatchString(string) bool
+}
+
+// Meter takes the steps of a counted match: Charge counts them and reports
+// whether the match may go on. It is an alias, so that an engine can name
+// the same interface without importing this package (changed for
+// gatewright, see CountedRegexp).
+type Meter = interface{ Charge(steps int) bool }
+
+// CountedRegexp is a Regexp whose match counts its steps (changed for
+// gatewright, see ValidateFirstWithin). MatchStringCounted reports whether
+// s contains a match, and charges the steps of the match to m as it goes,
+// in batches. Once m refuses a charge, the match stops in the middle of s,
+// and ok is false. The check of ValidateFirstWithin charges the steps of
+// such a Regexp to its bound.
+type CountedRegexp interface {
+	Regexp
+	MatchStringCounted(s string, m Meter) (matched, ok bool)
 }
 
 // RegexpEngine parses a regular expression and returns,

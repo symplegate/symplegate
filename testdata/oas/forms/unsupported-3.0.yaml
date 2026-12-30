@@ -1,0 +1,28 @@
+# The forms of requests.txt that the validator cannot check, in OpenAPI
+# 3.0. unsupported-3.1.yaml is the same document in 3.1, line by line.
+openapi: 3.0.3
+info: { title: unsupported forms, version: "1" }
+paths:
+  /address:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                address: { type: object, properties: { city: { type: string } } } # want DOCUMENT_UNSUPPORTED
+                lines: { type: array, items: { type: object } } # want DOCUMENT_UNSUPPORTED
+                deep: { type: object, properties: { city: { type: string } } }
+                flat: { type: object, properties: { city: { type: string } } }
+            encoding:
+              deep: { style: deepObject }
+              flat: { style: form, explode: false }
+      responses: { "204": { description: done } }
+  /list:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: array, items: { type: string } } # want DOCUMENT_UNSUPPORTED
+      responses: { "204": { description: done } }
