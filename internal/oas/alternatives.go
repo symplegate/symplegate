@@ -3,6 +3,8 @@ package oas
 import (
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 )
@@ -44,7 +46,7 @@ var top = level{alt: true}
 // the members are checked as a schema of their own, at the same level. done
 // is false for every other parameter.
 func (s *sent) alternatives(in *openapi3filter.RequestValidationInput, p *openapi3.Parameter, lv level) (done bool, v *Violation, err error) {
-	if lv.depth > maxDecodeDepth || p.Content != nil || p.Schema == nil || p.Schema.Value == nil || shapeOf(p.Schema) != openapi3.TypeObject {
+	if lv.depth > oasload.MaxDecodeDepth || p.Content != nil || p.Schema == nil || p.Schema.Value == nil || oasload.ShapeOf(p.Schema) != openapi3.TypeObject {
 		return false, nil, nil
 	}
 	sch := p.Schema.Value
@@ -101,7 +103,7 @@ func (s *sent) alternatives(in *openapi3filter.RequestValidationInput, p *openap
 		if !ok {
 			return true, at(p, []string{d.PropertyName}, RuleRequired), nil
 		}
-		m := chosenMember(d, members, value)
+		m := oasload.ChosenMember(d, members, value)
 		if m == nil || m.Value == nil {
 			return true, at(p, []string{d.PropertyName}, "discriminator"), nil
 		}
@@ -202,21 +204,4 @@ func (s *sent) property(p *openapi3.Parameter, name string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// chosenMember gives the member that a value of the discriminator chooses
-// through the mapping, which the load fills with the component name of
-// each member (parameterSchemas), or nil.
-func chosenMember(d *openapi3.Discriminator, members openapi3.SchemaRefs, value string) *openapi3.SchemaRef {
-	m, ok := d.Mapping[value]
-	if !ok {
-		return nil
-	}
-	if i := branchIndex(members, (*openapi3.SchemaRef)(&m)); i >= 0 {
-		return members[i]
-	}
-	if m.Value != nil {
-		return (*openapi3.SchemaRef)(&m) // a schema outside the members
-	}
-	return nil
 }

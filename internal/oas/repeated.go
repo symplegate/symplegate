@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
@@ -24,7 +26,7 @@ func (s *sent) repeats(p *openapi3.Parameter, params []*openapi3.Parameter) []re
 	}
 	shape := ""
 	if p.Content == nil {
-		shape = shapeOf(p.Schema)
+		shape = oasload.ShapeOf(p.Schema)
 	}
 	var out []repeat
 	query := func(key string) {
@@ -91,7 +93,7 @@ func (s *sent) eachValue(p *openapi3.Parameter, params []*openapi3.Parameter, b 
 		most = max(most, len(r.values))
 	}
 	sm, err := p.SerializationMethod()
-	object := err == nil && p.Content == nil && shapeOf(p.Schema) == openapi3.TypeObject
+	object := err == nil && p.Content == nil && oasload.ShapeOf(p.Schema) == openapi3.TypeObject
 	cookies, lines := s.cookies, header["Cookie"]
 	var rewritten *objectValue // an object value that a check rewrote
 	defer func() {

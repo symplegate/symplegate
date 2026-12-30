@@ -59,7 +59,7 @@ func (c *Checker) checkText(ctx context.Context, f found, body []byte) (*Violati
 	if v := readText(body, f.beyond); v != nil {
 		return v, nil
 	}
-	sch := c.bodies.texts[f.mt]
+	sch := c.bodies.Texts[f.mt]
 	if sch == nil {
 		return nil, nil
 	}

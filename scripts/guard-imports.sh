@@ -5,8 +5,9 @@
 # is, and with a cmd/gwr/push.go that does nothing. What only this file reaches
 # belongs to push; every other command consists of the second build. It looks at
 # the packages of gwr and at the registry client, and with rules of its own at
-# the agent. gwr links internal/wsdl, the loader of the WSDL validator of spec
-# 010. The validators' own binaries are not checked.
+# the agent. gwr links the loaders of the validators of spec 010, internal/wsdl
+# and internal/oasload, on the copy of kin-openapi in third_party/kin-openapi,
+# which has no HTTP reader. The validators' own binaries are not checked.
 # - No package depends on one that starts a program, os/exec, plugin,
 #   golang.org/x/sys and golang.org/x/net, and gwr without push also not on one
 #   that opens a socket, net/http and crypto/tls;

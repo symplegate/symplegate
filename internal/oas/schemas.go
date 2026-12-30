@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -120,7 +122,7 @@ func (b *schemaBudget) workOf(s *openapi3.Schema) schemaWork {
 		w.folds += int64(len(name))
 		for i := range len(name) {
 			if name[i] >= utf8.RuneSelf {
-				w.folds += foldWeight - 1
+				w.folds += oasload.FoldWeight - 1
 			}
 		}
 	}
@@ -346,7 +348,7 @@ func (b *schemaBudget) visits(on paths, v any) bool {
 			w += (compares + sw.values*enumComparesPerUnit/enumValuesPerUnit) / enumComparesPerUnit
 		}
 		if _, ok := v.(map[string]any); ok {
-			n += sw.folds / foldBytesPerUnit
+			n += sw.folds / oasload.FoldBytesPerUnit
 		}
 		// paths times w can pass the range of int64.
 		if w > 0 && paths > (b.left-n)/w {
@@ -425,8 +427,8 @@ func (b *schemaBudget) on(reach paths) (paths, bool) {
 	visit = func(s *openapi3.Schema) {
 		seen[s] = true
 		for _, m := range sameValueSchemas(s) {
-			if !seen[m.s] {
-				visit(m.s)
+			if !seen[m.Schema] {
+				visit(m.Schema)
 			}
 		}
 		order = append(order, s)
@@ -443,7 +445,7 @@ func (b *schemaBudget) on(reach paths) (paths, bool) {
 			return nil, false
 		}
 		for _, m := range sameValueSchemas(s) {
-			on.add(m.s, m.times*on[s])
+			on.add(m.Schema, m.Times*on[s])
 		}
 	}
 	return on, true
@@ -484,25 +486,18 @@ func position(name string) int {
 	return i
 }
 
-// member is a schema that checks the value of another, with the times that
-// the library checks it for each check of the other.
-type member struct {
-	s     *openapi3.Schema
-	times int64
-}
-
 // sameValueSchemas gives the schemas that check the value of s itself:
 // those of sameValue, and the schemas that a discriminator maps to. Each
 // member of a oneOf or an anyOf is checked twice: the library checks the
 // member that matched once more, to set its defaults, a oneOf with
 // VisitAsRequest and an anyOf always (visitXOFOperations), and the count
 // holds whichever member matches. Each other schema is checked once.
-func sameValueSchemas(s *openapi3.Schema) []member {
-	var out []member
+func sameValueSchemas(s *openapi3.Schema) []oasload.Member {
+	var out []oasload.Member
 	add := func(list openapi3.SchemaRefs, times int64) {
 		for _, m := range list {
 			if m != nil && m.Value != nil {
-				out = append(out, member{m.Value, times})
+				out = append(out, oasload.Member{Schema: m.Value, Times: times})
 			}
 		}
 	}
@@ -517,7 +512,7 @@ func sameValueSchemas(s *openapi3.Schema) []member {
 	if d := s.Discriminator; d != nil {
 		for _, key := range slices.Sorted(maps.Keys(d.Mapping)) {
 			if m := d.Mapping[key]; m.Value != nil {
-				out = append(out, member{m.Value, 1})
+				out = append(out, oasload.Member{Schema: m.Value, Times: 1})
 			}
 		}
 	}
@@ -574,7 +569,7 @@ func (b *schemaBudget) parameter(s *sent, p *openapi3.Parameter, params []*opena
 		return true
 	}
 	var v any
-	switch shapeOf(p.Schema) {
+	switch oasload.ShapeOf(p.Schema) {
 	case openapi3.TypeObject:
 		keys := s.keys(p, sm, params)
 		if len(keys) == 0 && !s.present(p) {
@@ -633,7 +628,7 @@ func (s *sent) keys(p *openapi3.Parameter, sm *openapi3.SerializationMethod, par
 // and explode true, whose keys are names of the query.
 func formObject(p *openapi3.Parameter) bool {
 	sm, err := p.SerializationMethod()
-	return err == nil && p.In == openapi3.ParameterInQuery && sm.Style == openapi3.SerializationForm && sm.Explode && shapeOf(p.Schema) == openapi3.TypeObject
+	return err == nil && p.In == openapi3.ParameterInQuery && sm.Style == openapi3.SerializationForm && sm.Explode && oasload.ShapeOf(p.Schema) == openapi3.TypeObject
 }
 
 // items gives at least the number of items that the library reads for an

@@ -3,7 +3,6 @@ package oas
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 
 	counted "github.com/andreaseri/gatewright/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -109,7 +110,7 @@ func invalidBody(code, rule string) *Violation {
 type formReader struct{ name, value []byte }
 
 // readForm reads a form body strictly (spec 010, Forms), as formReader.scan
-// does, and counts its pairs as fb counts them (fieldsBody.count): more
+// does, and counts its pairs as fb counts them (pairCount): more
 // than MaxPairs are request_too_complex with the rule pairs, and a
 // deepObject key nested too deep with the rule depth.
 //
@@ -117,17 +118,17 @@ type formReader struct{ name, value []byte }
 // 0x80 or more, raw or percent-encoded, is 415 with the rule charset
 // before any fault of the reading, so the reader looks for one to the end
 // of the body first.
-func readForm(body []byte, ascii bool, fb *fieldsBody) (pairs int64, v *Violation) {
+func readForm(body []byte, ascii bool, fb *oasload.FieldsBody) (pairs int64, v *Violation) {
 	return new(formReader).read(body, ascii, fb)
 }
 
 // read is readForm with the buffers of fr.
-func (fr *formReader) read(body []byte, ascii bool, fb *fieldsBody) (pairs int64, v *Violation) {
+func (fr *formReader) read(body []byte, ascii bool, fb *oasload.FieldsBody) (pairs int64, v *Violation) {
 	if ascii && !formASCII(body) {
 		return 0, otherCharset
 	}
 	v = fr.scan(body, func(name, value []byte) *Violation {
-		n, deep := fb.count(name, value)
+		n, deep := pairCount(fb, name, value)
 		if !deep {
 			return invalidBody(CodeTooComplex, RuleDepth)
 		}
@@ -195,7 +196,7 @@ func formASCII(body []byte) bool {
 		switch c := body[i]; {
 		case c >= utf8.RuneSelf:
 			return false
-		case c == '%' && i+2 < len(body) && hexByte(body[i+1]) && hexByte(body[i+2]) && body[i+1] >= '8':
+		case c == '%' && i+2 < len(body) && oasload.HexByte(body[i+1]) && oasload.HexByte(body[i+2]) && body[i+1] >= '8':
 			return false
 		}
 	}
@@ -217,10 +218,10 @@ func unescapeForm(buf *[]byte, src []byte) ([]byte, bool) {
 		case '+':
 			dst = append(dst, ' ')
 		case '%':
-			if i+2 >= len(src) || !hexByte(src[i+1]) || !hexByte(src[i+2]) {
+			if i+2 >= len(src) || !oasload.HexByte(src[i+1]) || !oasload.HexByte(src[i+2]) {
 				return dst, false
 			}
-			dst = append(dst, unhex(src[i+1])<<4|unhex(src[i+2]))
+			dst = append(dst, oasload.Unhex(src[i+1])<<4|oasload.Unhex(src[i+2]))
 			i += 2
 		default:
 			dst = append(dst, c)
@@ -229,25 +230,25 @@ func unescapeForm(buf *[]byte, src []byte) ([]byte, bool) {
 	return dst, true
 }
 
-// count gives how many pairs one pair of a form counts (spec 010, Forms,
+// pairCount gives how many pairs one pair of a form counts (spec 010, Forms,
 // Limit): once for each item or name in its value of an array or an object
 // property, three times for each token of a deepObject key, and at least
 // once. Each becomes a value of the object, and a token can open an object
 // of its own, which holds about three values of memory. deep is false for
 // a deepObject key that nests deeper than MaxDepth, as JSON counts it: the
 // body, the property and an object for each token but the last.
-func (fb *fieldsBody) count(name, value []byte) (n int64, deep bool) {
-	if p := fb.props[string(name)]; p != nil {
+func pairCount(fb *oasload.FieldsBody, name, value []byte) (n int64, deep bool) {
+	if p := fb.Props[string(name)]; p != nil {
 		switch {
-		case p.shape == openapi3.TypeArray && !p.sm.Explode:
-			return int64(bytes.Count(value, []byte(p.delimiter())) + 1), true
-		case p.shape == openapi3.TypeObject && !p.deep():
+		case p.Shape == openapi3.TypeArray && !p.Serialization.Explode:
+			return int64(bytes.Count(value, []byte(delimiter(p))) + 1), true
+		case p.Shape == openapi3.TypeObject && !p.Deep():
 			return int64(bytes.Count(value, []byte(","))/2 + 1), true
 		}
 		return 1, true
 	}
 	if i := bytes.IndexByte(name, '['); i >= 0 {
-		if p := fb.props[string(name[:i])]; p != nil && p.deep() {
+		if p := fb.Props[string(name[:i])]; p != nil && p.Deep() {
 			tokens := bytes.Count(name[i:], []byte("["))
 			return 3 * int64(tokens), tokens+1 <= MaxDepth
 		}
@@ -263,7 +264,7 @@ type nameOf struct {
 	// name itself, or the property of a deepObject key; "" for none.
 	prop string
 	// alias is, for a name that the document does not declare, a declared
-	// property that a backend may read it as (declaredKey).
+	// property that a backend may read it as (DeclaredKey).
 	alias string
 	// covered reports whether a schema covers the name: properties,
 	// patternProperties, or additionalProperties or unevaluatedProperties
@@ -273,10 +274,10 @@ type nameOf struct {
 	// is an array whose items come in fields of their own.
 	many bool
 	// read is how a value of the name is read (reading).
-	read reading
+	read oasload.Reading
 	// takes is what a part of a multipart body for the name takes: a
 	// field, a file or either (takesOf).
-	takes takes
+	takes oasload.Takes
 }
 
 // at gives the place of a name: its property where the document declares
@@ -285,7 +286,7 @@ func (info nameOf) at() string {
 	if info.prop == "" {
 		return ""
 	}
-	return "/" + escapeToken(info.prop)
+	return "/" + oasload.EscapeToken(info.prop)
 }
 
 // fieldCheck checks the names of one form or multipart body before its
@@ -294,7 +295,7 @@ func (info nameOf) at() string {
 // and what each declared property was sent, so that the check holds about
 // the memory of the object (spec 010, Memory).
 type fieldCheck struct {
-	fb      *fieldsBody
+	fb      *oasload.FieldsBody
 	options Options
 	post    bool          // the request is a POST, which a field _method may override
 	work    *schemaBudget // the work bound of the body; the names spend it on patterns
@@ -303,7 +304,7 @@ type fieldCheck struct {
 	sent  map[string]bool
 	ascii bool // a field _charset_ lets the fields hold ASCII alone
 	// folds is the longest name, up to its first index or with it
-	// (partsOf), that may fold to a declared property or to _method:
+	// (PartsOf), that may fold to a declared property or to _method:
 	// folding makes a letter at most three times shorter, so a longer one
 	// is no alias.
 	folds int
@@ -337,7 +338,7 @@ type fieldCheck struct {
 // level reuses. It holds no schemas of a place once a key is read, so its
 // memory grows with the schemas of the document, not with the keys.
 type keyPlaces struct {
-	types  map[*openapi3.Schema]scalarTypes
+	types  map[*openapi3.Schema]oasload.ScalarTypes
 	walked map[*openapi3.Schema]uint32
 	listed [3]map[*openapi3.Schema]uint32
 	gen    uint32
@@ -350,7 +351,7 @@ type absentValue struct{}
 
 // propState is what a body sent for one declared property.
 type propState struct {
-	p     *fieldProp
+	p     *oasload.FieldProp
 	named int    // the fields under the name of the property
 	keys  int    // the fields of keys of a deepObject
 	items []any  // the items of an array whose items come in fields of their own
@@ -373,11 +374,11 @@ type propState struct {
 
 // newFieldCheck gives the check of the names of a body with the work bound
 // of the whole body.
-func (c *Checker) newFieldCheck(fb *fieldsBody, method string, work int64) *fieldCheck {
+func (c *Checker) newFieldCheck(fb *oasload.FieldsBody, method string, work int64) *fieldCheck {
 	return &fieldCheck{
 		fb: fb, options: c.options, post: method == http.MethodPost,
 		work:  &schemaBudget{left: work},
-		folds: maxFoldShrink * max(fb.folds, len(foldedMethod)),
+		folds: oasload.MaxFoldShrink * max(fb.Folds, len(foldedMethod)),
 		sent:  map[string]bool{}, obj: map[string]any{}, props: map[string]*propState{}, keys: map[string]bool{},
 		most: 1, inner: 1, counts: map[string]int{}, taken: map[string]int{},
 	}
@@ -388,7 +389,7 @@ func (c *Checker) newFieldCheck(fb *fieldsBody, method string, work int64) *fiel
 const charsetField = "_charset_"
 
 // foldedMethod is the field _method as a backend may read it.
-var foldedMethod = foldQuery("_method")
+var foldedMethod = oasload.FoldQuery("_method")
 
 // eachField gives the fields of a body in the order of the body, each name
 // and value only for the call of fn, with the part of a multipart body
@@ -401,14 +402,14 @@ type eachField func(fn func(name, value []byte, p *formPart) bool)
 // name; then every other field. Each field passes the rules of its name
 // and goes into the object. A key without a schema builds no object.
 func (fc *fieldCheck) fields(each eachField) *Violation {
-	if !(fc.options.AllowAlias && fc.options.AllowRepeated) && len(fc.fb.props) > 0 {
+	if !(fc.options.AllowAlias && fc.options.AllowRepeated) && len(fc.fb.Props) > 0 {
 		each(func(name, _ []byte, _ *formPart) bool {
 			// As declared does, without a copy of the name.
-			if p := fc.fb.props[string(name)]; p != nil {
-				fc.sent[p.name] = true
+			if p := fc.fb.Props[string(name)]; p != nil {
+				fc.sent[p.Name] = true
 			} else if i := bytes.IndexByte(name, '['); i >= 0 {
-				if p := fc.fb.props[string(name[:i])]; p != nil && p.deep() {
-					fc.sent[p.name] = true
+				if p := fc.fb.Props[string(name[:i])]; p != nil && p.Deep() {
+					fc.sent[p.Name] = true
 				}
 			}
 			return true
@@ -431,12 +432,12 @@ func (fc *fieldCheck) fields(each eachField) *Violation {
 
 // declared gives the property that the document declares for a name: a
 // property of its own, or a deepObject property whose key it is.
-func (fc *fieldCheck) declared(name string) *fieldProp {
-	if p := fc.fb.props[name]; p != nil {
+func (fc *fieldCheck) declared(name string) *oasload.FieldProp {
+	if p := fc.fb.Props[name]; p != nil {
 		return p
 	}
 	if base, _, ok := strings.Cut(name, "["); ok {
-		if p := fc.fb.props[base]; p != nil && p.deep() {
+		if p := fc.fb.Props[base]; p != nil && p.Deep() {
 			return p
 		}
 	}
@@ -449,58 +450,58 @@ func (fc *fieldCheck) declared(name string) *fieldProp {
 // the steps of its match, for each field of the name.
 func (fc *fieldCheck) name(n string) nameOf {
 	if p := fc.declared(n); p != nil {
-		if len(n) == len(p.name) {
-			return nameOf{prop: p.name, covered: true, read: p.read, many: p.shape == openapi3.TypeArray && p.sm.Explode, takes: fc.fb.fields[p.name]}
+		if len(n) == len(p.Name) {
+			return nameOf{prop: p.Name, covered: true, read: p.Read, many: p.Shape == openapi3.TypeArray && p.Serialization.Explode, takes: fc.fb.Fields[p.Name]}
 		}
-		return nameOf{prop: p.name, covered: true}
+		return nameOf{prop: p.Name, covered: true}
 	}
 	var info nameOf
 	fb := fc.fb
 	if !(fc.options.AllowAlias && fc.options.AllowRepeated) {
 		if folded, indexed, ok := fc.fold(n); ok {
 			if indexed != "" {
-				info.alias = fb.aliases[indexed]
+				info.alias = fb.Aliases[indexed]
 			}
 			if info.alias == "" {
-				info.alias = fb.aliases[folded]
+				info.alias = fb.Aliases[folded]
 			}
 		}
 		if base, _, ok := strings.Cut(n, "["); ok && info.alias == "" {
 			if folded, _, ok := fc.fold(base); ok {
-				info.alias = fb.deepAliases[folded]
+				info.alias = fb.DeepAliases[folded]
 			}
 		}
 	}
-	for _, np := range fb.patterns {
-		if fc.match(np.re, n) {
+	for _, np := range fb.Patterns {
+		if fc.match(np.Regexp, n) {
 			info.covered, info.pattern = true, true
-			info.read = info.read.or(np.read)
-			info.takes = info.takes.and(np.takes)
+			info.read = info.read.Or(np.Read)
+			info.takes = info.takes.And(np.Takes)
 		}
 	}
 	if !info.covered {
-		info.takes = fb.other
-		if fb.decides {
-			info.covered, info.read = true, fb.otherRead
+		info.takes = fb.Other
+		if fb.Decides {
+			info.covered, info.read = true, fb.OtherRead
 		}
 	}
-	info.many = info.read.array
+	info.many = info.read.Array
 	return info
 }
 
 // fold gives a name as a backend may read it, folded up to its first
-// index and with that index, "" for a name without one (nameParts.keys).
+// index and with that index, "" for a name without one (NameParts.Keys).
 // It reports false for a name too long to fold to a declared property or
 // to _method; a name whose index is too long gives no folded index.
 func (fc *fieldCheck) fold(n string) (folded, indexed string, ok bool) {
-	p := partsOf(n)
-	if len(p.base) > fc.folds {
+	p := oasload.PartsOf(n)
+	if len(p.Base) > fc.folds {
 		return "", "", false
 	}
-	if len(p.base)+len(p.index)+2 > fc.folds {
-		p.indexed = false
+	if len(p.Base)+len(p.Index)+2 > fc.folds {
+		p.Indexed = false
 	}
-	folded, indexed = p.keys()
+	folded, indexed = p.Keys()
 	return folded, indexed, true
 }
 
@@ -542,7 +543,7 @@ func (fc *fieldCheck) field(rawName, value []byte, p *formPart) *Violation {
 			rule = RuleAlias
 		}
 		if rule != "" {
-			return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + escapeToken(info.alias), Rule: rule}
+			return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + oasload.EscapeToken(info.alias), Rule: rule}
 		}
 	}
 	if p != nil {
@@ -567,7 +568,7 @@ func (fc *fieldCheck) field(rawName, value []byte, p *formPart) *Violation {
 	if read && fc.overrides(name, value) {
 		return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/_method", Rule: RuleMethodOverride}
 	}
-	if fc.options.RejectUndeclaredField && fc.fb.schema != nil && !fc.fb.decides && info.prop == "" && !info.pattern {
+	if fc.options.RejectUndeclaredField && fc.fb.Schema != nil && !fc.fb.Decides && info.prop == "" && !info.pattern {
 		return invalidBody(CodeInvalid, RuleUndeclaredField)
 	}
 	fc.put(name, value, p, info)
@@ -582,7 +583,7 @@ func (fc *fieldCheck) field(rawName, value []byte, p *formPart) *Violation {
 // rules.repeated: allow, a name that may come once goes in only with its
 // first value, and counts its fields for build.
 func (fc *fieldCheck) put(name string, value []byte, p *formPart, info nameOf) {
-	if fc.fb.schema == nil {
+	if fc.fb.Schema == nil {
 		return
 	}
 	if fc.options.AllowRepeated && info.covered && !info.many {
@@ -640,7 +641,7 @@ func (fc *fieldCheck) replace(name string, value []byte, p *formPart, info nameO
 		}
 		fc.obj[name] = v
 	case ps == nil:
-		v, ok := readScalar(string(value), info.read.types)
+		v, ok := readScalar(string(value), info.read.Types)
 		if !ok {
 			v = absentValue{}
 		}
@@ -687,7 +688,7 @@ func (c *Checker) checkFields(ctx context.Context, fc *fieldCheck, each eachFiel
 			if v != nil {
 				return v, nil
 			}
-			if v, err := c.bodies.validate(ctx, sch, fc.fb.on, obj, &fc.work.left); v != nil || err != nil {
+			if v, err := c.bodies.validate(ctx, sch, fc.fb.On, obj, &fc.work.left); v != nil || err != nil {
 				return v, err
 			}
 			if k+1 >= fc.inner {
@@ -723,7 +724,7 @@ func (fc *fieldCheck) twice(name string, info nameOf) bool {
 // that a backend may read as it, that names another method, unless the
 // document declares _method.
 func (fc *fieldCheck) overrides(name string, value []byte) bool {
-	if !fc.post || fc.options.AllowMethodOverride || fc.fb.props["_method"] != nil {
+	if !fc.post || fc.options.AllowMethodOverride || fc.fb.Props["_method"] != nil {
 		return false
 	}
 	if folded, _, ok := fc.fold(name); !ok || folded != foldedMethod {
@@ -749,21 +750,21 @@ func (fc *fieldCheck) add(name, value string, info nameOf) {
 			if ps.root == nil {
 				ps.root = &deepNode{children: map[string]*deepNode{}}
 			}
-			if tokens, ok := deepTokens(name[len(info.prop):]); ps.fault == "" && (!ok || !fc.insert(ps.root, ps.p.schemas, tokens, value)) {
+			if tokens, ok := deepTokens(name[len(info.prop):]); ps.fault == "" && (!ok || !fc.insert(ps.root, ps.p.Schemas, tokens, value)) {
 				ps.fault = RuleStyle
 			}
 		case info.many:
 			ps.named++
-			ps.items = append(ps.items, itemValue(value, ps.p.read.items))
+			ps.items = append(ps.items, itemValue(value, ps.p.Read.Items))
 		default:
 			ps.named++
 			ps.raw = value
 		}
 	case info.many:
 		items, _ := fc.obj[name].([]any)
-		fc.obj[name] = append(items, itemValue(value, info.read.items))
+		fc.obj[name] = append(items, itemValue(value, info.read.Items))
 	case info.covered:
-		v, ok := readScalar(value, info.read.types)
+		v, ok := readScalar(value, info.read.Types)
 		if !ok {
 			v = absentValue{}
 		}
@@ -785,7 +786,7 @@ func (fc *fieldCheck) add(name, value string, info nameOf) {
 func (fc *fieldCheck) state(prop string) *propState {
 	ps := fc.props[prop]
 	if ps == nil {
-		ps = &propState{p: fc.fb.props[prop]}
+		ps = &propState{p: fc.fb.Props[prop]}
 		fc.props[prop] = ps
 		fc.order = append(fc.order, ps)
 	}
@@ -809,13 +810,13 @@ func (fc *fieldCheck) object() (map[string]any, *Violation) {
 			return nil, tooManySchemas(InBody, "")
 		}
 		if rule != "" {
-			return nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + escapeToken(ps.p.name), Rule: rule}
+			return nil, &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + oasload.EscapeToken(ps.p.Name), Rule: rule}
 		}
 		// A check of the same fields again may find the value absent.
 		if present {
-			fc.obj[ps.p.name] = value
+			fc.obj[ps.p.Name] = value
 		} else {
-			delete(fc.obj, ps.p.name)
+			delete(fc.obj, ps.p.Name)
 		}
 	}
 	for name, v := range fc.obj {
@@ -849,21 +850,21 @@ func (fc *fieldCheck) propValue(ps *propState) (value any, present bool, rule st
 			return nil, false, RuleStyle
 		}
 		return value, present, ""
-	case p.shape == openapi3.TypeArray && p.sm.Explode:
+	case p.Shape == openapi3.TypeArray && p.Serialization.Explode:
 		return ps.items, true, ""
-	case p.shape == openapi3.TypeArray:
-		value, present = splitItems(ps.raw, p.delimiter(), p.read.items)
-	case p.shape == openapi3.TypeObject && !p.deep():
+	case p.Shape == openapi3.TypeArray:
+		value, present = splitItems(ps.raw, delimiter(p), p.Read.Items)
+	case p.Shape == openapi3.TypeObject && !p.Deep():
 		return fc.formValue(ps)
 	default:
-		value, present = readScalar(ps.raw, p.read.types)
+		value, present = readScalar(ps.raw, p.Read.Types)
 	}
 	return value, present, ""
 }
 
 // splitItems decodes the one value of an array with explode false into
 // its items, split at its delimiter (spec 010, Arrays and objects).
-func splitItems(raw, delimiter string, t scalarTypes) (any, bool) {
+func splitItems(raw, delimiter string, t oasload.ScalarTypes) (any, bool) {
 	out := make([]any, 0, strings.Count(raw, delimiter)+1)
 	for {
 		item, rest, more := strings.Cut(raw, delimiter)
@@ -877,7 +878,7 @@ func splitItems(raw, delimiter string, t scalarTypes) (any, bool) {
 
 // itemValue reads an item of an array by the types of its items. An empty
 // item among others is the empty string, which readScalar gives for it.
-func itemValue(raw string, t scalarTypes) any {
+func itemValue(raw string, t oasload.ScalarTypes) any {
 	v, _ := readScalar(raw, t)
 	return v
 }
@@ -897,7 +898,7 @@ func itemValue(raw string, t scalarTypes) any {
 func (fc *fieldCheck) formValue(ps *propState) (value any, present bool, rule string) {
 	p, raw := ps.p, ps.raw
 	if raw == "" {
-		v, ok := readScalar(raw, p.read.types)
+		v, ok := readScalar(raw, p.Read.Types)
 		return v, ok, ""
 	}
 	if ps.pairs == nil {
@@ -934,7 +935,7 @@ func (fc *fieldCheck) formValue(ps *propState) (value any, present bool, rule st
 		if counts != nil && n != min(fc.key, counts[name]-1) {
 			continue
 		}
-		_, set, _, ok := fc.level(p.schemas, name)
+		_, set, _, ok := fc.level(p.Schemas, name)
 		if !ok {
 			return nil, false, ""
 		}
@@ -961,7 +962,7 @@ func (fc *fieldCheck) formValue(ps *propState) (value any, present bool, rule st
 type deepNode struct {
 	array    bool // its tokens are indexes of an array
 	leaf     bool // a key ends here
-	types    scalarTypes
+	types    oasload.ScalarTypes
 	value    string
 	children map[string]*deepNode
 }
@@ -1049,7 +1050,7 @@ func (fc *fieldCheck) insert(n *deepNode, set []*openapi3.SchemaRef, tokens []st
 // items of those that may be arrays, whether one declares a property of
 // the token, and the schemas of the token as a name, those of its
 // properties with the items for an index, or else of additionalProperties
-// (allItems, allChildren, allAdditional). Each list holds a schema once.
+// (AllItems, allChildren, allAdditional). Each list holds a schema once.
 // The lists are buffers of fc that the next call reuses. ok is false once
 // the work bound is spent (walk).
 func (fc *fieldCheck) level(set []*openapi3.SchemaRef, tok string) (items, children []*openapi3.SchemaRef, named, ok bool) {
@@ -1100,7 +1101,7 @@ func (fc *fieldCheck) next() uint32 {
 }
 
 // walk calls fn for each schema of set and each schema that their allOf,
-// anyOf and oneOf reach, depth first, as eachMember walks one schema, but
+// anyOf and oneOf reach, depth first, as EachMember walks one schema, but
 // each schema once for the whole set. Each schema it meets counts one unit
 // of the work bound (spec 010, Arrays and objects), and it reports false
 // once the bound is spent. Before, a form of 30 KB with 3,333 keys of a
@@ -1113,7 +1114,7 @@ func (fc *fieldCheck) walk(set []*openapi3.SchemaRef, fn func(*openapi3.Schema))
 	gen := fc.next()
 	var visit func(sr *openapi3.SchemaRef, depth int) bool
 	visit = func(sr *openapi3.SchemaRef, depth int) bool {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth || fc.walked[sr.Value] == gen {
+		if sr == nil || sr.Value == nil || depth > oasload.MaxDecodeDepth || fc.walked[sr.Value] == gen {
 			return true
 		}
 		if fc.work.left--; fc.work.left < 0 {
@@ -1181,15 +1182,15 @@ func (fc *fieldCheck) nodeValue(n *deepNode) (value any, present, ok bool) {
 // typesOf gives the types that the schemas of a place inside a value list,
 // through their members (walk), each schema's own types read once per
 // request. ok is false once the work bound is spent.
-func (fc *fieldCheck) typesOf(set []*openapi3.SchemaRef) (scalarTypes, bool) {
+func (fc *fieldCheck) typesOf(set []*openapi3.SchemaRef) (oasload.ScalarTypes, bool) {
 	if fc.types == nil {
-		fc.types = map[*openapi3.Schema]scalarTypes{}
+		fc.types = map[*openapi3.Schema]oasload.ScalarTypes{}
 	}
-	var t scalarTypes
+	var t oasload.ScalarTypes
 	ok := fc.walk(set, func(s *openapi3.Schema) {
 		own, known := fc.types[s]
 		if !known {
-			own = ownTypes(s)
+			own = oasload.OwnTypes(s)
 			fc.types[s] = own
 		}
 		t |= own
@@ -1199,94 +1200,24 @@ func (fc *fieldCheck) typesOf(set []*openapi3.SchemaRef) (scalarTypes, bool) {
 
 // ---- reading a value by its types ----
 
-// scalarTypes is the set of types that the schemas of a value list.
-type scalarTypes uint8
-
-const (
-	typeBoolean scalarTypes = 1 << iota
-	typeInteger
-	typeNumber
-	typeString
-	typeOther // array, object or null, which a value of a form never is
-)
-
-// typesOf gives the types that schemas list, through $ref, allOf, anyOf and
-// oneOf (eachMember), and for a schema without type those of its enum and
-// its const, as the library reads such a parameter.
-func typesOf(schemas []*openapi3.SchemaRef) scalarTypes {
-	var t scalarTypes
-	for _, sr := range schemas {
-		eachMember(sr, func(s *openapi3.Schema) bool {
-			t |= ownTypes(s)
-			return false
-		})
-	}
-	return t
-}
-
-// ownTypes gives the types that one schema lists, and for a schema without
-// type those of its enum and its const.
-func ownTypes(s *openapi3.Schema) scalarTypes {
-	var t scalarTypes
-	list := s.Type.Slice()
-	for _, typ := range list {
-		t |= typeNamed(typ)
-	}
-	if len(list) == 0 {
-		for _, v := range s.Enum {
-			t |= typeOfValue(v)
-		}
-		if s.Const != nil {
-			t |= typeOfValue(s.Const)
-		}
-	}
-	return t
-}
-
-func typeNamed(typ string) scalarTypes {
-	switch typ {
-	case openapi3.TypeBoolean:
-		return typeBoolean
-	case openapi3.TypeInteger:
-		return typeInteger
-	case openapi3.TypeNumber:
-		return typeNumber
-	case openapi3.TypeString:
-		return typeString
-	}
-	return typeOther
-}
-
-func typeOfValue(v any) scalarTypes {
-	switch v.(type) {
-	case bool:
-		return typeBoolean
-	case string:
-		return typeString
-	case float64, float32, int, int64, int32, uint64, json.Number:
-		return typeNumber
-	}
-	return typeOther
-}
-
 // readScalar reads one value by its types (spec 010, An empty value). An
 // empty value is the empty string, present if the types allow a string or
 // name none, else absent. Any other value is the first of boolean, integer
 // and number that reads it, as the library reads a parameter, and
 // otherwise the string. A schema without a type takes the string.
-func readScalar(raw string, t scalarTypes) (any, bool) {
+func readScalar(raw string, t oasload.ScalarTypes) (any, bool) {
 	if raw == "" {
-		return "", t == 0 || t&typeString != 0
+		return "", t == 0 || t&oasload.TypeString != 0
 	}
-	if t&typeBoolean != 0 && (raw == "true" || raw == "false") {
+	if t&oasload.TypeBoolean != 0 && (raw == "true" || raw == "false") {
 		return raw == "true", true
 	}
-	if t&typeInteger != 0 {
+	if t&oasload.TypeInteger != 0 {
 		if n, err := strconv.ParseInt(raw, 10, 64); err == nil {
 			return float64(n), true
 		}
 	}
-	if t&typeNumber != 0 && !strings.ContainsFunc(raw, func(r rune) bool { return !strings.ContainsRune("+-.0123456789eE", r) }) {
+	if t&oasload.TypeNumber != 0 && !strings.ContainsFunc(raw, func(r rune) bool { return !strings.ContainsRune("+-.0123456789eE", r) }) {
 		if f, err := strconv.ParseFloat(raw, 64); err == nil {
 			return f, true
 		}
@@ -1294,66 +1225,10 @@ func readScalar(raw string, t scalarTypes) (any, bool) {
 	return raw, true
 }
 
-// reading is how the values of a name are read: the types of a value, and
-// whether the name is an array, as the library decodes a parameter
-// (shapeOf), with the types of its items. json reports whether a part of a
-// multipart body for the name must be JSON: one of its schemas is an
-// object or an array of objects (spec 010, JSON parts).
-type reading struct {
-	types, items scalarTypes
-	array, json  bool
-}
-
-func (r reading) or(o reading) reading {
-	return reading{types: r.types | o.types, items: r.items | o.items, array: r.array || o.array, json: r.json || o.json}
-}
-
-// readingOf gives the reading of the schemas that cover a name.
-func readingOf(schemas []*openapi3.SchemaRef) reading {
-	r := reading{types: typesOf(schemas)}
-	var items []*openapi3.SchemaRef
-	for _, sr := range schemas {
-		switch shapeOf(sr) {
-		case openapi3.TypeArray:
-			r.array = true
-			r.json = r.json || slices.ContainsFunc(allItems(sr, nil), func(items *openapi3.SchemaRef) bool { return shapeOf(items) == openapi3.TypeObject })
-		case openapi3.TypeObject:
-			r.json = true
-		}
-		items = allItems(sr, items)
-	}
-	r.items = typesOf(items)
-	return r
-}
-
-// fieldProp is a property that the schemas on the value of a form or a
-// multipart body declare.
-type fieldProp struct {
-	name string
-	// schemas are those of properties in the schemas on the value that
-	// declare the name, in their order.
-	schemas []*openapi3.SchemaRef
-	// read is how its values are read: by these schemas and by those of
-	// the keys of patternProperties that cover the name.
-	read reading
-	// shape is the type that the library decodes it as: array, object or
-	// "" (shapeOf of the first of schemas that has one).
-	shape string
-	sm    *openapi3.SerializationMethod // of its encoding, form with explode true without one
-	// ranges are the media ranges of the encoding.contentType of a part of
-	// a multipart body for the name, nil without one.
-	ranges []string
-}
-
-// deep reports whether the property is an object with style deepObject.
-func (p *fieldProp) deep() bool {
-	return p.shape == openapi3.TypeObject && p.sm.Style == openapi3.SerializationDeepObject
-}
-
 // delimiter gives the delimiter of the items of an array with explode
 // false: a space for spaceDelimited, | for pipeDelimited, else a comma.
-func (p *fieldProp) delimiter() string {
-	switch p.sm.Style {
+func delimiter(p *oasload.FieldProp) string {
+	switch p.Serialization.Style {
 	case openapi3.SerializationSpaceDelimited:
 		return " "
 	case openapi3.SerializationPipeDelimited:
@@ -1381,8 +1256,8 @@ func (c *Checker) checkForm(ctx context.Context, f found, body []byte) (*Violati
 	if v := fc.fields(each); v != nil {
 		return v, nil
 	}
-	if f.form.schema == nil {
+	if f.form.Schema == nil {
 		return nil, nil
 	}
-	return c.checkFields(ctx, fc, each, f.form.schema, pairs+int64(len(body)/jsonschema.BytesPerUnit))
+	return c.checkFields(ctx, fc, each, f.form.Schema, pairs+int64(len(body)/jsonschema.BytesPerUnit))
 }

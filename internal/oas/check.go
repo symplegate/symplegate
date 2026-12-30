@@ -1,7 +1,8 @@
 // Package oas checks requests against an OpenAPI 3.0 or 3.1 document (spec
 // 010, Checking OpenAPI requests). It knows nothing about ext_proc:
-// cmd/gwr-oas-validation wires it into internal/extproc, and gwr validate
-// uses its loader.
+// cmd/gwr-oas-validation wires it into internal/extproc. It loads a
+// document with internal/oasload, which gwr validate links alone, and adds
+// the router of its servers.
 package oas
 
 import (
@@ -13,6 +14,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/routers"
@@ -152,18 +155,18 @@ func (c *Checker) Cost(r *Request) (operation string, reserve Reserve, v *Violat
 		return f.operation, Reserve{}, v
 	case f.form != nil:
 		pairs, v := readForm(r.Body, f.ascii, f.form)
-		if v != nil || f.form.schema == nil {
+		if v != nil || f.form.Schema == nil {
 			return f.operation, Reserve{}, v // a key without a schema reserves nothing beyond the reading
 		}
 		return f.operation, Reserve{Values: pairs, Bytes: 2*reservePerValue*pairs + reservePerByte*int64(len(r.Body))}, nil
 	case f.parts != nil:
 		parts, v := readParts(r.Body, f.boundary, f.ascii, c.options.AllowCharset, f.parts)
-		if v != nil || f.parts.schema == nil {
+		if v != nil || f.parts.Schema == nil {
 			return f.operation, Reserve{}, v
 		}
 		return f.operation, partsReserve(parts, len(r.Body)), nil
 	case f.text:
-		if v := readText(r.Body, f.beyond); v != nil || c.bodies.texts[f.mt] == nil {
+		if v := readText(r.Body, f.beyond); v != nil || c.bodies.Texts[f.mt] == nil {
 			return f.operation, Reserve{}, v
 		}
 		return f.operation, Reserve{Values: 1, Bytes: reservePerByte * int64(len(r.Body))}, nil
@@ -212,8 +215,8 @@ type found struct {
 	method    string              // of the operation
 	mt        *openapi3.MediaType // of the body, nil for none
 	json      bool                // the body is JSON and is checked
-	form      *fieldsBody         // of a form body that meets a key of the form type, nil otherwise
-	parts     *fieldsBody         // of a multipart body that meets a key of the multipart type, nil otherwise
+	form      *oasload.FieldsBody // of a form body that meets a key of the form type, nil otherwise
+	parts     *oasload.FieldsBody // of a multipart body that meets a key of the multipart type, nil otherwise
 	text      bool                // a text/plain body meets a key of the text type
 	boundary  string              // of a multipart body
 	// ascii reports that the charset of a form, a multipart or a text body
@@ -259,11 +262,11 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	}
 	if v == nil && c.bodies.strict(m.base, f.mt) {
 		switch m.base {
-		case formType:
-			f.form = c.bodies.forms[f.mt]
-		case multipartType:
-			f.parts = c.bodies.parts[f.mt]
-		case textType:
+		case oasload.FormType:
+			f.form = c.bodies.Forms[f.mt]
+		case oasload.MultipartType:
+			f.parts = c.bodies.Parts[f.mt]
+		case oasload.TextType:
 			f.text = true
 		}
 	}
@@ -352,7 +355,7 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 	case err != nil:
 		return nil, nil, nil, nil, errors.New("oas: the router failed")
 	}
-	if sent := canonicalPath(u.EscapedPath()); sent != decoded {
+	if sent := oasload.CanonicalPath(u.EscapedPath()); sent != decoded {
 		other, _, err := lookup(c.router, method, u.Path, sent)
 		if err != nil || other.Path != route.Path || other.Operation != route.Operation {
 			return nil, nil, nil, slashPath, nil
@@ -361,9 +364,9 @@ func (c *Checker) find(method string, u *url.URL) (route *routers.Route, values,
 	// ASP.NET Core routes without regard to case. A path that leads to
 	// another operation in another case is not found.
 	if !c.options.AllowPathCase {
-		folded := foldCase(u.Path)
+		folded := oasload.FoldCase(u.Path)
 		other, _, err := lookup(c.folded, method, folded, routePath(folded))
-		if err == nil && variableRE.ReplaceAllString(other.Path, "{}") != c.foldOf[route.Path] {
+		if err == nil && oasload.VariableRE.ReplaceAllString(other.Path, "{}") != c.foldOf[route.Path] {
 			return nil, nil, nil, otherCase, nil
 		}
 	}
@@ -514,7 +517,7 @@ func mediaType(op *openapi3.Operation, header http.Header, body []byte, allowCha
 		return media{}, unsupportedMediaType
 	}
 	switch {
-	case jsonType(m.base):
+	case oasload.JSONType(m.base):
 		// Express, Django REST Framework and Spring decode the body with the
 		// charset that the client names, e.g. UTF-7, so the backend would
 		// read another JSON than the check (spec 010, Media types). Go reads
@@ -550,7 +553,7 @@ func unreadable(content openapi3.Content, ct string, b *bodies) (media, *Violati
 	typ, _, _ := strings.Cut(ct, ";")
 	base, _, _ := mime.ParseMediaType(typ)
 	key, mt := lookupContent(content, ct, base)
-	if mt == nil || !jsonType(base) && !b.strict(base, mt) {
+	if mt == nil || !oasload.JSONType(base) && !b.strict(base, mt) {
 		return media{}, unsupportedMediaType
 	}
 	return media{mt: mt, key: key}, contentTypeViolation(cmp.Or(paramsRule(ct), RuleSyntax))
@@ -565,12 +568,12 @@ func (b *bodies) strict(base string, mt *openapi3.MediaType) bool {
 		return false
 	}
 	switch base {
-	case formType:
-		return b.forms[mt] != nil
-	case multipartType:
-		return b.parts[mt] != nil
-	case textType:
-		_, ok := b.texts[mt]
+	case oasload.FormType:
+		return b.Forms[mt] != nil
+	case oasload.MultipartType:
+		return b.Parts[mt] != nil
+	case oasload.TextType:
+		_, ok := b.Texts[mt]
 		return ok
 	}
 	return false
@@ -626,14 +629,7 @@ func lookupRange(content openapi3.Content, want string, alone bool) (string, *op
 // compiled reports whether a JSON body of the media type is checked against
 // a schema.
 func (b *bodies) compiled(mt *openapi3.MediaType) bool {
-	return b != nil && b.schemas[mt] != nil
-}
-
-// jsonType reports whether a media type of a request is JSON:
-// application/json, text/json, which ASP.NET Core reads as JSON, or a +json
-// type.
-func jsonType(base string) bool {
-	return base == "application/json" || base == "text/json" || strings.HasSuffix(base, "+json") && strings.Contains(base, "/")
+	return b != nil && b.Schemas[mt] != nil
 }
 
 // identity reports whether the values of Content-Encoding name no coding but

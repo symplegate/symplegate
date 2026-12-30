@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 )
 
 // MaxDepth is the deepest nesting of arrays and objects in a body (spec 010,
@@ -177,7 +179,7 @@ func (ns *names) add(start, end int) {
 				h.Write(b)
 				b = b[:0]
 			}
-			b = append(b, byte(foldRune(rune(c))))
+			b = append(b, byte(oasload.FoldRune(rune(c))))
 		}
 	} else {
 		for r := (runeReader{raw: raw, i: 1}); ; {
@@ -189,7 +191,7 @@ func (ns *names) add(start, end int) {
 				h.Write(b)
 				b = b[:0]
 			}
-			b = utf8.AppendRune(b, foldRune(c))
+			b = utf8.AppendRune(b, oasload.FoldRune(c))
 		}
 	}
 	h.Write(b)
@@ -338,7 +340,7 @@ func (ns *names) same(a, b nameEntry) bool {
 	for {
 		x, okA := ra.next()
 		y, okB := rb.next()
-		if okA != okB || okA && foldRune(x) != foldRune(y) {
+		if okA != okB || okA && oasload.FoldRune(x) != oasload.FoldRune(y) {
 			return false
 		}
 		if !okA {

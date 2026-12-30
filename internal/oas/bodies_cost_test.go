@@ -63,8 +63,8 @@ func TestBodiesCompileTime(t *testing.T) {
 		var b *bodies
 		took := timed(func() { b = mustBodies(t, doc) })
 		t.Logf("%s: 500 bodies in a circle compiled in %v", version, took)
-		if len(b.schemas) != 500 {
-			t.Fatalf("%d bodies compiled, want 500", len(b.schemas))
+		if len(b.Schemas) != 500 {
+			t.Fatalf("%d bodies compiled, want 500", len(b.Schemas))
 		}
 		if v := checkBody(t, b, bodyOf(t, doc, "/s7"), `{"id":"x","next":{"id":"y","list":[{"id":"z","kind":"c"}]}}`); verdict(v) != "/next/list/0/kind: enum" {
 			t.Errorf("a body through the circle = %q", verdict(v))

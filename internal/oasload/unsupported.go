@@ -1,4 +1,4 @@
-package oas
+package oasload
 
 import (
 	"errors"
@@ -68,17 +68,17 @@ func parameters(ops []operation) []parameter {
 // JSON, a wildcard that a JSON request can meet, a form, multipart or
 // text/plain.
 func checkedKey(key string) bool {
-	return len(uncheckedRanges(key)) < len(mediaRanges(key))
+	return len(uncheckedRanges(key)) < len(MediaRanges(key))
 }
 
 // uncheckedRanges gives the media ranges of a key whose bodies the validator
 // checks only for their media type.
 func uncheckedRanges(key string) []string {
 	var out []string
-	for _, r := range mediaRanges(key) {
+	for _, r := range MediaRanges(key) {
 		switch {
-		case jsonRange(r):
-		case r == formType, r == multipartType, r == textType:
+		case JSONRange(r):
+		case r == FormType, r == MultipartType, r == TextType:
 		default:
 			out = append(out, r)
 		}
@@ -225,7 +225,7 @@ func (r *reader) parameterCycles(doc *openapi3.T, params []parameter) []Finding 
 					if !bodies[m.Value] {
 						out = append(out, r.finding(CodeDocumentUnsupported, refLocation(m), fmt.Sprintf(
 							"The schema of the parameter %s of %s contains itself on the same value, with no property or item between, and JSON Schema leaves its check undefined: remove the cycle.",
-							quote(p.p.Name), p.used)))
+							Quote(p.p.Name), p.used)))
 					}
 					state[m.Value] = done // reported once
 				case unseen:
@@ -283,7 +283,7 @@ func (r *reader) dialects(doc *openapi3.T) []Finding {
 	var out []Finding
 	if !dialects[doc.JSONSchemaDialect] {
 		out = append(out, r.finding(CodeDocumentUnsupported, locationOf(doc.Origin, "jsonSchemaDialect"), fmt.Sprintf(
-			"The jsonSchemaDialect %s is not supported: remove it, and the schemas are JSON Schema 2020-12 as OpenAPI 3.1 defines.", quote(doc.JSONSchemaDialect))))
+			"The jsonSchemaDialect %s is not supported: remove it, and the schemas are JSON Schema 2020-12 as OpenAPI 3.1 defines.", Quote(doc.JSONSchemaDialect))))
 	}
 	const hint = "which can make the check read files outside the document or ignore parts of a schema: refer to other schemas with $ref"
 	for _, s := range r.schemas {
@@ -297,7 +297,7 @@ func (r *reader) dialects(doc *openapi3.T) []Finding {
 		}
 		if s.SchemaDialect != "" && s.SchemaDialect != dialect2020 && s.SchemaDialect != dialect2020+"#" {
 			out = append(out, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "$schema"), fmt.Sprintf(
-				"The $schema %s is not supported, %s or remove it.", quote(s.SchemaDialect), hint)))
+				"The $schema %s is not supported, %s or remove it.", Quote(s.SchemaDialect), hint)))
 		}
 	}
 	return out
@@ -316,7 +316,7 @@ func (r *reader) patterns(roots []*openapi3.SchemaRef) []Finding {
 				p := goPattern(s.Pattern)
 				if what := regexProblem(p); what != "" {
 					out = append(out, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "pattern"), fmt.Sprintf(
-						"The pattern %s uses %s, which Go's regular expressions lack: %s.", quote(s.Pattern), what, regexHint)))
+						"The pattern %s uses %s, which Go's regular expressions lack: %s.", Quote(s.Pattern), what, regexHint)))
 					p = ""
 				}
 				s.Pattern = p
@@ -324,7 +324,7 @@ func (r *reader) patterns(roots []*openapi3.SchemaRef) []Finding {
 			for _, key := range slices.Sorted(maps.Keys(s.PatternProperties)) {
 				if what := regexProblem(goPattern(key)); what != "" {
 					out = append(out, r.finding(CodeDocumentUnsupported, refLocation(s.PatternProperties[key]), fmt.Sprintf(
-						"The key %s of patternProperties uses %s, which Go's regular expressions lack: %s.", quote(key), what, regexHint)))
+						"The key %s of patternProperties uses %s, which Go's regular expressions lack: %s.", Quote(key), what, regexHint)))
 					delete(s.PatternProperties, key)
 				}
 			}
@@ -366,34 +366,34 @@ func (r *reader) decodable(p parameter) []Finding {
 	hint := "give the parameter a simpler schema and check the rest in the backend"
 	if sm, err := p.p.SerializationMethod(); err == nil && sm.Style == openapi3.SerializationDeepObject && !isObject(p.p.Schema) {
 		out = append(out, r.finding(CodeDocumentUnsupported, locationOf(p.p.Origin, "style"), fmt.Sprintf(
-			"The parameter %s of %s has the style deepObject without an object schema, which the library cannot decode: give it a schema of type object.", quote(p.p.Name), p.used)))
+			"The parameter %s of %s has the style deepObject without an object schema, which the library cannot decode: give it a schema of type object.", Quote(p.p.Name), p.used)))
 	}
-	if sm, err := p.p.SerializationMethod(); err == nil && p.p.In == openapi3.ParameterInCookie && sm.Explode && shapeOf(p.p.Schema) != "" {
+	if sm, err := p.p.SerializationMethod(); err == nil && p.p.In == openapi3.ParameterInCookie && sm.Explode && ShapeOf(p.p.Schema) != "" {
 		field := "in" // explode is true by default
 		if p.p.Explode != nil {
 			field = "explode"
 		}
 		out = append(out, r.finding(CodeDocumentUnsupported, locationOf(p.p.Origin, field), fmt.Sprintf(
-			"The cookie %s of %s is an array or an object with explode true, which the library cannot decode: set explode to false.", quote(p.p.Name), p.used)))
+			"The cookie %s of %s is an array or an object with explode true, which the library cannot decode: set explode to false.", Quote(p.p.Name), p.used)))
 	}
 	if at := notAtTop(p.p.Schema); at != nil {
 		out = append(out, r.finding(CodeDocumentUnsupported, refLocation(at.Value.Not), fmt.Sprintf(
-			"The schema of the parameter %s of %s has not at its top, which the library cannot decode: %s.", quote(p.p.Name), p.used, hint)))
+			"The schema of the parameter %s of %s has not at its top, which the library cannot decode: %s.", Quote(p.p.Name), p.used, hint)))
 	}
 	if at, kw := mixedTypes(p.p.Schema); at != nil {
 		out = append(out, r.finding(CodeDocumentUnsupported, refLocation(at), fmt.Sprintf(
-			"The schema of the parameter %s of %s has %s of different simple types, which the library decodes as the wrong type: %s.", quote(p.p.Name), p.used, kw, hint)))
+			"The schema of the parameter %s of %s has %s of different simple types, which the library decodes as the wrong type: %s.", Quote(p.p.Name), p.used, kw, hint)))
 	}
 	if sm, err := p.p.SerializationMethod(); err == nil && sm.Style == openapi3.SerializationDeepObject {
 		if at, kw := membersBelow(p.p.Schema); at != nil {
 			out = append(out, r.finding(CodeDocumentUnsupported, refLocation(at), fmt.Sprintf(
 				"The schema of the parameter %s of %s has %s below its top, in a property or an item, and the library drops the values there that a member does not decode: flatten the schema of the parameter.",
-				quote(p.p.Name), p.used, kw)))
+				Quote(p.p.Name), p.used, kw)))
 		}
 		if at := notBelow(p.p.Schema); at != nil {
 			out = append(out, r.finding(CodeDocumentUnsupported, refLocation(at), fmt.Sprintf(
 				"The schema of the parameter %s of %s has not below its top in a schema without a type or an enum, and the library drops the values there unchecked: give that schema a type.",
-				quote(p.p.Name), p.used)))
+				Quote(p.p.Name), p.used)))
 		}
 	}
 	return out
@@ -441,7 +441,7 @@ func notBelow(sr *openapi3.SchemaRef) *openapi3.SchemaRef {
 // parameter, in a property or an item, in the order of the document.
 func eachBelow(sr *openapi3.SchemaRef, fn func(*openapi3.Schema)) {
 	var tops []*openapi3.Schema
-	eachMember(sr, func(s *openapi3.Schema) bool {
+	EachMember(sr, func(s *openapi3.Schema) bool {
 		tops = append(tops, s)
 		return false
 	})
@@ -457,9 +457,9 @@ func eachBelow(sr *openapi3.SchemaRef, fn func(*openapi3.Schema)) {
 	}
 }
 
-// maxDecodeDepth bounds the walks that follow the library's decoder through
+// MaxDecodeDepth bounds the walks that follow the library's decoder through
 // allOf, anyOf and oneOf; a document that nests deeper has a cycle there.
-const maxDecodeDepth = 32
+const MaxDecodeDepth = 32
 
 // maxExpansion bounds the schemas that the check of one value and of the
 // values below it meets, counted once per path (spec 010,
@@ -468,7 +468,8 @@ const maxDecodeDepth = 32
 // schema whose members meet the same schema twice on each of 20 levels cost
 // a query of a few bytes more than a second, and a body of 9 bytes 8.3 s at
 // 23 levels. The bound holds for one value: a request with many values
-// multiplies it, which bodyWork and maxParameterSchemas bound.
+// multiplies it, which bodyWork and maxParameterSchemas of internal/oas
+// bound.
 const maxExpansion = 10_000
 
 // expander counts, for each schema, the schemas that the check of one value
@@ -480,12 +481,12 @@ const maxExpansion = 10_000
 // counts, with contains and unevaluatedItems. A schema that refers back to
 // itself through a property or an item counts there with the schemas on
 // that value only: the schemas of one strongly connected component, which
-// such references make, count each other that way, whatever schema the
-// walk starts from, so the count does not depend on the order of the
-// document or of Go's maps. A cycle on the same value counts once;
-// parameterCycles and sameValueCycles report it. The counts stop above
-// maxExpansion. For parameters, each member of a oneOf or an anyOf counts
-// twice, as the check of the parameters counts it (sameValueSchemas): the
+// such references make, count each other that way, whatever schema the walk
+// starts from, so the count does not depend on the order of the document or
+// of Go's maps. A cycle on the same value counts once; parameterCycles and
+// sameValueCycles report it. The counts stop above maxExpansion. For
+// parameters, each member of a oneOf or an anyOf counts twice, as the check
+// of the parameters counts it (sameValueSchemas of internal/oas): the
 // library checks the member that matched a second time.
 type expander struct {
 	twice   bool        // the members of oneOf and anyOf count twice
@@ -603,7 +604,7 @@ func (e *expander) successors(s *openapi3.Schema) []*openapi3.Schema {
 func (e *expander) members(s *openapi3.Schema) []*openapi3.Schema {
 	var out []*openapi3.Schema
 	for _, m := range e.weighted(s) {
-		out = append(out, m.s)
+		out = append(out, m.Schema)
 	}
 	return out
 }
@@ -614,16 +615,16 @@ func (e *expander) members(s *openapi3.Schema) []*openapi3.Schema {
 // outside its branches, which the check of a body and of a parameter meets
 // on the same value (discriminator, parameterSchemas). With twice, the
 // members of a oneOf or an anyOf count twice.
-func (e *expander) weighted(s *openapi3.Schema) []member {
-	var out []member
+func (e *expander) weighted(s *openapi3.Schema) []Member {
+	var out []Member
 	for _, m := range sameValue(s) {
-		out = append(out, member{m.Value, 1})
+		out = append(out, Member{m.Value, 1})
 	}
 	if e.twice {
 		// sameValue gives the members of allOf, then of anyOf and oneOf.
 		from := present(s.AllOf)
 		for i := from; i < from+present(s.AnyOf)+present(s.OneOf); i++ {
-			out[i].times = 2
+			out[i].Times = 2
 		}
 	}
 	if _, branches := discriminated(s); branches != nil {
@@ -637,7 +638,7 @@ func (e *expander) weighted(s *openapi3.Schema) []member {
 				_, target = localComponent(e.doc, m.Ref)
 			}
 			if target != nil {
-				out = append(out, member{target, 1})
+				out = append(out, Member{target, 1})
 			}
 		}
 	}
@@ -671,7 +672,7 @@ func (e *expander) on(s *openapi3.Schema) int {
 	e.onValue[s] = counting
 	n := 1
 	for _, m := range e.weighted(s) {
-		n = plus(n, times(m.times, e.on(m.s)))
+		n = plus(n, times(m.Times, e.on(m.Schema)))
 	}
 	e.onValue[s] = n
 	return n
@@ -721,7 +722,7 @@ func (e *expander) belowOf(s *openapi3.Schema) *belowValue {
 		}
 	}
 	for _, m := range e.weighted(s) {
-		mb, w := e.belowOf(m.s), m.times
+		mb, w := e.belowOf(m.Schema), m.Times
 		// A name that s declares and m does not goes to the
 		// additionalProperties of m, and the reverse.
 		for name, n := range mb.names {
@@ -788,7 +789,7 @@ func (r *reader) expansions(doc *openapi3.T, ops []operation, params []parameter
 			if s := e.expansion(root); s != nil {
 				out = append(out, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, ""), fmt.Sprintf(
 					"The schema of the parameter %s of %s meets more than %d schemas on one value and the values below it, counted once per path and twice for a member of a oneOf or an anyOf, and the library follows every path: refer to each schema once on a value, or give the parameter a simpler schema and check the rest in the backend.",
-					quote(p.p.Name), p.used, maxExpansion)))
+					Quote(p.p.Name), p.used, maxExpansion)))
 				break
 			}
 		}
@@ -809,7 +810,7 @@ func (r *reader) expansions(doc *openapi3.T, ops []operation, params []parameter
 			if s := e.expansion(mt.Schema); s != nil {
 				out = append(out, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, ""), fmt.Sprintf(
 					"The schema of the request body of %s %s for %s meets more than %d schemas on one value and the values below it, counted once per path, and the check follows every path: refer to each schema once on a value.",
-					o.method, o.path, quote(key), maxExpansion)))
+					o.method, o.path, Quote(key), maxExpansion)))
 			}
 		}
 	}
@@ -823,7 +824,7 @@ func isObject(sr *openapi3.SchemaRef) bool {
 	seen := map[*openapi3.Schema]bool{}
 	var object func(sr *openapi3.SchemaRef, depth int) bool
 	object = func(sr *openapi3.SchemaRef, depth int) bool {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth {
+		if sr == nil || sr.Value == nil || depth > MaxDecodeDepth {
 			return false
 		}
 		s := sr.Value
@@ -854,7 +855,7 @@ func throughAllOf(sr *openapi3.SchemaRef, fn func(*openapi3.SchemaRef) bool) {
 	seen := map[*openapi3.Schema]bool{}
 	var walk func(sr *openapi3.SchemaRef, depth int) bool
 	walk = func(sr *openapi3.SchemaRef, depth int) bool {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth || seen[sr.Value] {
+		if sr == nil || sr.Value == nil || depth > MaxDecodeDepth || seen[sr.Value] {
 			return false
 		}
 		seen[sr.Value] = true
@@ -936,7 +937,7 @@ func (r *reader) keywords31(p parameter, seen map[*openapi3.Schema]bool) []Findi
 			for _, kw := range ignored31(s) {
 				out = append(out, r.finding(CodeDocumentUnsupported, keywordLocation(s, kw), fmt.Sprintf(
 					"The schema of the parameter %s of %s uses %s, which the library's check of parameters ignores: give the parameter a simpler schema and check the rest in the backend.",
-					quote(p.p.Name), p.used, kw)))
+					Quote(p.p.Name), p.used, kw)))
 			}
 		})
 	}
@@ -963,7 +964,7 @@ func (r *reader) typeLists(p parameter, seen map[*openapi3.Schema]bool) []Findin
 		if len(types) > 1 && (slices.Contains(types, openapi3.TypeArray) || slices.Contains(types, openapi3.TypeObject)) {
 			out = append(out, r.finding(CodeDocumentUnsupported, keywordLocation(s, "type"), fmt.Sprintf(
 				"The schema of the parameter %s of %s has the types %s, and the library decodes an array or an object only by a type of its own: give it one type besides null.",
-				quote(p.p.Name), p.used, strings.Join(types, ", "))))
+				Quote(p.p.Name), p.used, strings.Join(types, ", "))))
 		}
 	})
 	return out
@@ -1068,14 +1069,14 @@ func (r *reader) unchecked(doc *openapi3.T) []Finding {
 	}
 	// The value of a content parameter is checked only as JSON.
 	for _, p := range parameters(operations(doc)) {
-		key, mt := onlyEntry(p.p.Content)
-		if mt == nil || mt.Schema == nil || jsonContent(key) || r.warned[mt] {
+		key, mt := OnlyEntry(p.p.Content)
+		if mt == nil || mt.Schema == nil || JSONContent(key) || r.warned[mt] {
 			continue
 		}
 		r.warned[mt] = true
 		if !assertsNothing(mt.Schema) {
 			out = append(out, r.finding(CodeDocumentUnchecked, locationOf(mt.Origin, "schema"), fmt.Sprintf(
-				"The schema of the parameter %s of %s has no effect for %s: the validator checks the value of a parameter only as JSON.", quote(p.p.Name), p.used, quote(key))))
+				"The schema of the parameter %s of %s has no effect for %s: the validator checks the value of a parameter only as JSON.", Quote(p.p.Name), p.used, Quote(key))))
 		}
 	}
 	return out

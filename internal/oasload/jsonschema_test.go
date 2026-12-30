@@ -1,4 +1,4 @@
-package oas
+package oasload
 
 import (
 	"context"
@@ -727,7 +727,8 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 // anyRegexp is a pattern of another engine that matches every string.
 type anyRegexp string
 
-func (r anyRegexp) String() string          { return string(r) }
+func (r anyRegexp) String() string { return string(r) }
+
 func (r anyRegexp) MatchString(string) bool { return true }
 
 // Once the bound is spent, a schema that the check meets next fails before

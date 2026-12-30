@@ -130,13 +130,8 @@ func TestLoadTime(t *testing.T) {
 			dir := files("openapi.yaml", string(data))
 			var d *Document
 			took := timed(func() { d = mustLoad(t, dir, "openapi.yaml") })
-			lined := timed(func() {
-				if _, _, err := load(dir, "openapi.yaml", true); err != nil {
-					t.Fatal(err)
-				}
-			})
-			t.Logf("%s %s: %d KB, %d operations, loaded in %v, with lines in %v, Bytes() %d MB",
-				version, shape, len(data)>>10, 2*len(d.doc.Paths.Map()), took, lined, d.Bytes()>>20)
+			t.Logf("%s %s: %d KB, %d operations, loaded in %v, Bytes() %d MB",
+				version, shape, len(data)>>10, 2*len(d.OpenAPI().Paths.Map()), took, d.Bytes()>>20)
 			if len(data) < 1<<20 {
 				t.Errorf("the document has only %d KB", len(data)>>10)
 			}
@@ -259,10 +254,8 @@ func TestLoadMemory(t *testing.T) {
 		held, v := retained(func() any { return mustLoad(t, dir, name) })
 		d := v.(*Document)
 		router, _ := retained(func() any { c, _ := d.Checker("/"); return c })
-		cut := cutRefs(d.doc)
-		cut.restore()
-		t.Logf("%s: %d KB read, %d KB dense, %d schemas, %d bodies, %d KB held, one more router %d KB, Bytes() %d KB (%.2f)",
-			c.name, len(c.data)>>10, dense(c.data)>>10, len(cut.order), len(d.bodies.schemas), held>>10, router>>10,
+		t.Logf("%s: %d KB read, %d bodies, %d KB held, one more router %d KB, Bytes() %d KB (%.2f)",
+			c.name, len(c.data)>>10, len(d.Bodies().Schemas), held>>10, router>>10,
 			d.Bytes()>>10, float64(d.Bytes())/float64(held))
 		if r := float64(d.Bytes()) / float64(held); r < 0.75 || r > 1.33 {
 			t.Errorf("%s: Bytes() = %d, the document holds %d", c.name, d.Bytes(), held)
