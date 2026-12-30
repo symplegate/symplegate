@@ -1,0 +1,5 @@
+platform binding prod-external-reject: Refuse the requests to external APIs that break the OpenAPI document
+prod: 2 APIs
+  billing:payments
+  sales/orders:orders
+test: 0 APIs

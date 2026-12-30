@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-external-reject
+spec:
+  reason: Refuse the requests to external APIs that break the OpenAPI document
+  environments: [prod]
+  selector:
+    exposure: external
+  require:
+    - ref: gwr-oas-validation@1
+      config:
+        mode: reject
+        rules:
+          alias: reject
+          repeated: reject

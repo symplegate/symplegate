@@ -1,0 +1,2 @@
+platform/exemptions/shipments-without-validation.yaml:6:8: error EXEMPTION_NOT_EXEMPTIBLE ref: binding soap-validation allows no exemption (in prod, test)
+1 error, 0 warnings in 14 files

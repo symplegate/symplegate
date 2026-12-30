@@ -1,0 +1,36 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      openapi: files/api-specs/invoices/openapi.yaml
+      labels:
+        exposure: external
+      policies:
+        - ref: gwr-oas-validation@1
+          config:
+            rules:
+              repeated: allow
+      routes:
+        - path: /invoices
+          methods: [POST]
+          policies:
+            - ref: gwr-oas-validation@1
+              config:
+                mode: reject
+    payments:
+      description: Import and query payments
+      host: payments.example.com
+      upstream: https://payments.backend.example.com
+      openapi: files/api-specs/payments/openapi.yaml
+      labels:
+        exposure: external
+      routes:
+        - path: /payments/import
+          methods: [POST]

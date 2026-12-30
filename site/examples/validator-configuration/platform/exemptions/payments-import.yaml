@@ -1,0 +1,20 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: payments-import
+spec:
+  ref: gwr-oas-validation
+  scope:
+    api: billing:payments
+    routes:
+      - path: /payments/import
+        methods: [POST]
+  environments: [prod]
+  mode: replace
+  replacement:
+    ref: gwr-oas-validation@1
+    config:
+      mode: report
+  reason: The import client of the bank sends the amount as a string
+  ticket: PAY-812
+  expires: 2027-03-31
