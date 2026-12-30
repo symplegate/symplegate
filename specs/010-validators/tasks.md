@@ -50,16 +50,16 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Switches (`rules`), before the definitions of milestone 5
 
-- [ ] `configure` of both validators reads `rules` strictly: an unknown switch, another value and a `rules` that is no object, each also as `null`, are refused with fixed texts; `aliasNames`, `pathCase`, `methodOverride`, `undeclaredFields` and `wsdlRequests` at the top are gone
-- [ ] `oas.Options` and `wsdl.Options` with one field for each switch, whose zero value is its default; `RejectWSDLRequests` in place of `AllowWSDLRequests`
-- [ ] OpenAPI: `rules.alias`, `rules.pathCase`, `rules.methodOverride` and `rules.undeclaredField` in place of the old options; `path: pathCase` on the `404`; the rule `undeclaredField` for the switch, `undeclared` for a body that the operation does not declare
-- [ ] OpenAPI: `rules.nameCase` through the context of `ValidateFirstWithin`, the seventh change of `third_party/jsonschema` with its entry and test in `third_party/README.md`; `contentCase` of content parameters
-- [ ] OpenAPI: `rules.repeated` checks a repeated parameter once for each of its values, and a form or multipart body once for each value of the name sent most often, on one work bound that also counts the names of each further object; a spelling next to the declared name breaks `alias`, and under `rules.alias: allow` still `repeated`
-- [ ] OpenAPI: `rules.charset` and `rules.charsetMissing` on JSON, form, multipart and text bodies, fields, parts and `_charset_`; `header Content-Type: charset` and `header Content-Type: charsetMissing` on the `415`
-- [ ] WSDL: `rules.wsdlRequests` with `path: wsdlRequests` on its `405`; `rules.targetAction` for the target as a carrier and for a request for the WSDL, with `path: targetAction`, also for an empty `Body` whose target names an operation with body parts; under `allow` the target still chooses among the candidates and never refuses; `rules.charsetMissing`, `rules.encryptedHeader` and `rules.schemaLocation`, each with its own rule
-- [ ] Tables in `testdata/oas/` and `internal/wsdl/testdata/` with the marks `[rules.<switch>: allow]` and `[rules.<switch>: reject]` and the rows of plan, Testing, Switches, in both versions (acceptance criterion 25)
-- [ ] The golden case of the merge in `testdata/validate/` and the case in `testdata/explain/` (acceptance criterion 26)
-- [ ] `TestConfigure`, the log test and the marker test of both commands with `rules`; the work and memory tests of `rules.repeated`
+- [x] `configure` of both validators reads `rules` strictly: an unknown switch, another value and a `rules` that is no object, each also as `null`, are refused with fixed texts; `aliasNames`, `pathCase`, `methodOverride`, `undeclaredFields` and `wsdlRequests` at the top are gone
+- [x] `oas.Options` and `wsdl.Options` with one field for each switch, whose zero value is its default; `RejectWSDLRequests` in place of `AllowWSDLRequests`
+- [x] OpenAPI: `rules.alias`, `rules.pathCase`, `rules.methodOverride` and `rules.undeclaredField` in place of the old options; `path: pathCase` on the `404`; the rule `undeclaredField` for the switch, `undeclared` for a body that the operation does not declare
+- [x] OpenAPI: `rules.nameCase` through the context of `ValidateFirstWithin`, the seventh change of `third_party/jsonschema` with its entry and test in `third_party/README.md`; `contentCase` of content parameters
+- [x] OpenAPI: `rules.repeated` checks a repeated parameter once for each of its values, and a form or multipart body once for each value of the name sent most often, on one work bound, where each check after the first counts again the reading of the body or the names of the query, the cookies and the keys; a spelling next to the declared name breaks `alias`, and under `rules.alias: allow` still `repeated`
+- [x] OpenAPI: `rules.charset` and `rules.charsetMissing` on JSON, form, multipart and text bodies, fields, parts and `_charset_`; `header Content-Type: charset` and `header Content-Type: charsetMissing` on the `415`
+- [x] WSDL: `rules.wsdlRequests` with `path: wsdlRequests` on its `405`; `rules.targetAction` for the target as a carrier and for a request for the WSDL, with `path: targetAction`, also for an empty `Body` whose target names an operation with body parts; under `allow` the target still chooses among the candidates and never refuses; `rules.charsetMissing`, `rules.encryptedHeader` and `rules.schemaLocation`, each with its own rule
+- [x] Tables in `testdata/oas/` and `internal/wsdl/testdata/` with the marks `[rules.<switch>: allow]` and `[rules.<switch>: reject]` and the rows of plan, Testing, Switches, in both versions (acceptance criterion 25)
+- [x] The golden case of the merge in `testdata/validate/` and the case in `testdata/explain/` (acceptance criterion 26)
+- [x] `TestConfigure`, the log test and the marker test of both commands with `rules`; the work and memory tests of `rules.repeated`
 
 ## Pipeline and catalog
 
