@@ -1,0 +1,46 @@
+# What gitleaks may find in this repository: test data and examples (spec 013, What
+# becomes public). Each entry names a rule and the places for it, so another kind of
+# secret in the same file still fails. scripts/check-secrets.sh reads this file.
+#
+# In a merge with a conflict, gitleaks sees a path as b/<path>, so every path may begin
+# with it.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys made for the tests, and the golden files that hold one"
+targetRules = ["private-key"]
+paths = [
+  '''^(b/)?cmd/gwr/testdata/examples-signing-key\.pem$''',
+  '''^(b/)?internal/render/test-key\.pem$''',
+  '''^(b/)?internal/trust/certificates_test\.go$''',
+  '''^(b/)?testdata/bundles/''',
+  '''^(b/)?testdata/render/[^/]+/[^/]+\.check(\.yaml|/[^/]+\.yaml)$''',
+]
+
+[[allowlists]]
+description = "Credentials in the test cases that look for literal credentials"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^(b/)?testdata/validate/''']
+regexes = ['''^zx81q-[a-z-]+$''']
+
+[[allowlists]]
+description = "Paths into a document, in which policies.0.ref looks like a key"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^(b/)?internal/merge/merge_test\.go$''']
+regexes = ['''^apis\.inv\.''']
+
+[[allowlists]]
+description = "Minified code"
+targetRules = ["generic-api-key"]
+paths = ['''^(b/)?site/assets/js/vendor/''']
+
+[[allowlists]]
+description = "The password of the example client in the documentation"
+condition = "AND"
+targetRules = ["curl-auth-user"]
+paths = ['''^(b/)?site/content/docs/''']
+regexes = ['''^'?orders-app:(orders-secret-1|wrong)'?$''']

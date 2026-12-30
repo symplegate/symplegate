@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports envoy-validate e2e cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports licenses envoy-validate e2e cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -50,6 +50,11 @@ wasm: go-version
 # no program either (spec 004, plan).
 guard-imports: go-version
 	@sh scripts/guard-imports.sh
+
+# Every module that a released binary links has a license of the allowed list, and
+# a person has read its text (spec 013, Third-party code).
+licenses: go-version
+	@sh scripts/check-licenses.sh
 
 # Lets Envoy check what the renderer writes. It is no part of check, because
 # it needs the binary in $ENVOY, or Docker and the pinned image.
@@ -102,7 +107,7 @@ golden-update: go-version
 xsd-suite: go-version
 	GWR_XSD_SUITE=1 go test -count=1 -run '^TestW3CSuite$$' ./internal/wsdl
 
-check: lint test wasm guard-imports
+check: lint test wasm guard-imports licenses
 
 hugo-version:
 	@v="$$($(HUGO_BIN) version 2>/dev/null)"; case "$$v" in "hugo v$(HUGO_VERSION)-"*) ;; *) echo "need hugo $(HUGO_VERSION) from .tool-versions, have: $${v:-none}"; exit 1;; esac

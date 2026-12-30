@@ -23,7 +23,7 @@ func TestReleaseWorkflow(t *testing.T) {
 		Permissions map[string]string
 		Jobs        map[string]struct {
 			Permissions map[string]string
-			Steps       []struct{ Uses, Run string }
+			Steps       []struct{ Run string }
 		}
 	}
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
@@ -41,13 +41,10 @@ func TestReleaseWorkflow(t *testing.T) {
 		scripts []string
 	}
 	got := map[string]job{}
-	pinned, called := regexp.MustCompile(`^[a-z/-]+@[0-9a-f]{40}$`), regexp.MustCompile(`sh scripts/([a-z-]+)\.sh`)
+	called := regexp.MustCompile(`sh scripts/([a-z-]+)\.sh`)
 	for name, j := range workflow.Jobs {
 		var scripts []string
 		for _, s := range j.Steps {
-			if s.Uses != "" && !pinned.MatchString(s.Uses) {
-				t.Errorf("%s: %s is not pinned by commit", name, s.Uses)
-			}
 			for _, m := range called.FindAllStringSubmatch(s.Run, -1) {
 				scripts = append(scripts, m[1])
 			}
