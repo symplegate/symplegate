@@ -36,7 +36,7 @@ func TestNoticesOf(t *testing.T) {
 		pkg, arch string
 		want      []string
 	}{
-		{"./cmd/gwr", "amd64", []string{"Go 1.", ", PATENTS\n---", "\ngithub.com/spf13/pflag v", lucent, sun, google, simonov, metaschemas, w3c, "\ninternal/wsdl/envelope11.xsd\n", "\ngithub.com/jacoelho/xsd v"}},
+		{"./cmd/gwr", "amd64", []string{"Go 1.", ", PATENTS\n---", "\ngithub.com/spf13/pflag v", lucent, sun, google, simonov, metaschemas, w3c, "\ninternal/wsdl/envelope11.xsd\n", "\ngithub.com/jacoelho/xsd v", "\ngithub.com/getkin/kin-openapi v"}},
 		{"./cmd/gwr-agent", "amd64", []string{"Go 1.", "\ngithub.com/prometheus/client_golang v", lucent, sun, google, simonov, mozilla}},
 		{"./cmd/gwr-agent", "arm64", []string{sun, google, simonov, mozilla}},
 		{"./cmd/gwr-oas-validation", "amd64", []string{"Go 1.", "\ngithub.com/getkin/kin-openapi v", lucent, sun, google, simonov, metaschemas}},
