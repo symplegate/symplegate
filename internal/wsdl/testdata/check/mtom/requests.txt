@@ -1049,7 +1049,7 @@ Content-Type: application/xop+xml; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetMissing
 
 === O30 a root part beyond ASCII with a charset only in its type
 POST /up
@@ -1060,7 +1060,7 @@ Content-Type: application/xop+xml; type="$CT; charset=utf-8"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetMissing
 
 === P a root part beyond ASCII with the value of the charset in another case
 POST /up
@@ -1404,7 +1404,7 @@ Content-ID: <root@x>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece of the path that is the default action of another operation
 POST /axis2/services/Uploads/urn:up:Uploads:scan
@@ -1417,7 +1417,7 @@ Content-ID: <root@x>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === P a piece of the path that is the default action of the body's operation
 POST /axis2/services/Uploads/urn:up:Uploads:upload?x=Uploads/upload
@@ -1812,3 +1812,29 @@ Content-ID: <p1>
 x
 --b--
 --- request_invalid 400 /Envelope/Body: required
+
+# rules.schemaLocation: allow skips only the hints (spec 010, rules).
+
+=== [rules.schemaLocation: allow] a schema hint next to an Include: the part still takes its place
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><t:upload xsi:schemaLocation="urn:up up.xsd"><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1>
+
+0123456789
+--b--
+--- pass @ Uploads/upload
+
+lines lf
+
+=== [rules.schemaLocation: allow] an Include in a message without MTOM stays refused
+POST /up
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
+--- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload

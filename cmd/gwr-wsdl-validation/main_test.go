@@ -33,10 +33,14 @@ const (
 // names it.
 func pathOf(name string) string { return extproc.FilesDir + "billing/" + digest + "/" + name }
 
-// configOf is the configuration of an instance for a document.
-func configOf(name, mode, wsdlRequests string) string {
-	return fmt.Sprintf(`{"spec":%s,"mode":%s,"wsdlRequests":%s}`, strconv.Quote(pathOf(name)), strconv.Quote(mode), strconv.Quote(wsdlRequests))
+// configOf is the configuration of an instance for a document, with the
+// switches of rules, a JSON object.
+func configOf(name, mode, rules string) string {
+	return fmt.Sprintf(`{"spec":%s,"mode":%s,"rules":%s}`, strconv.Quote(pathOf(name)), strconv.Quote(mode), rules)
 }
+
+// otherSwitches sets every switch to the value other than its default.
+const otherSwitches = `{"charsetMissing":"allow","encryptedHeader":"allow","schemaLocation":"allow","targetAction":"allow","wsdlRequests":"reject"}`
 
 // filesWith returns a directory of files, the one behind extproc.FilesDir,
 // that holds the files of src in the @<digest> directory.
@@ -133,7 +137,7 @@ func verdictOf(t *testing.T, r proctest.Result) string {
 // 19).
 func TestTables(t *testing.T) {
 	dirs, err := filepath.Glob(tables + "/*")
-	if err != nil || len(dirs) < 5 {
+	if err != nil || len(dirs) < 6 {
 		t.Fatalf("tables: %v %v", dirs, err)
 	}
 	for _, dir := range dirs {
@@ -146,12 +150,8 @@ func TestTables(t *testing.T) {
 			}
 			for _, name := range loads {
 				for _, r := range byLoad[name] {
-					wsdlRequests := "allow"
-					if r.reject {
-						wsdlRequests = "reject"
-					}
 					got, err := proctest.Do(service(files), proctest.Call{
-						Config: configOf(name, "reject", wsdlRequests), MaxRequestBytes: 64 << 20, TimeoutMs: 60_000,
+						Config: configOf(name, "reject", r.rules), MaxRequestBytes: 64 << 20, TimeoutMs: 60_000,
 						Method: r.method, Path: r.path, Headers: r.headers, Body: r.body,
 					})
 					if err != nil {
@@ -170,51 +170,33 @@ func TestTables(t *testing.T) {
 	}
 }
 
-// TestConfigure checks that the configuration is read strictly and that a
-// refusal names no value of it.
+// TestConfigure checks that the configuration is read strictly (spec 010,
+// rules, Strict) and that a refusal has a fixed text, which quotes nothing
+// of it.
 func TestConfigure(t *testing.T) {
-	const noObject = "the configuration is no object of the options spec, mode and wsdlRequests as strings"
+	m := logtest.Marker
+	every := wsdl.Options{AllowCharsetMissing: true, AllowEncryptedHeader: true, AllowSchemaLocation: true, AllowTargetAction: true, RejectWSDLRequests: true}
 	for _, c := range []struct {
 		config string
-		want   *instance
-		err    string
+		want   instance
 	}{
-		{`{"spec":"s"}`, &instance{spec: "s", opts: allowWSDL}, ""},
-		{`{"spec":"s","mode":"reject","wsdlRequests":"allow"}`, &instance{spec: "s", opts: allowWSDL}, ""},
-		{`{"spec":"s","mode":"report","wsdlRequests":"reject"}`, &instance{spec: "s", report: true}, ""},
-		{`{"spec":"s","mode":null,"wsdlRequests":""}`, &instance{spec: "s", opts: allowWSDL}, ""},
-		{` { "wsdlRequests" : "reject" , "spec" : "s" } `, &instance{spec: "s"}, ""},
-		{`{"spec":"s","MARKER":"1"}`, nil, noObject},
-		{`{"spec":"s","Mode":"report"}`, nil, noObject},
-		{`{"spec":"s","mode":"report","mode":"reject"}`, nil, noObject},
-		{`{"spec":"s","spec":"s"}`, nil, noObject},
-		{`{"spec":"s"} {}`, nil, noObject},
-		{`{"spec":"s"},`, nil, noObject},
-		{`{"spec":1}`, nil, noObject},
-		{`{"spec":"s","mode":true}`, nil, noObject},
-		{`{"spec":"s","wsdlRequests":["allow"]}`, nil, noObject},
-		{`{"spec":"\ud800MARKER"}`, nil, noObject},
-		{"{\"spec\":\"\xffMARKER\"}", nil, noObject},
-		{`[]`, nil, noObject},
-		{`"s"`, nil, noObject},
-		{`{}`, nil, "spec is missing"},
-		{`null`, nil, "spec is missing"},
-		{`{"spec":""}`, nil, "spec is missing"},
-		{`{"spec":"s","mode":"MARKER"}`, nil, "mode is neither reject nor report"},
-		{`{"spec":"s","mode":"Report"}`, nil, "mode is neither reject nor report"},
-		{`{"spec":"s","mode":" reject"}`, nil, "mode is neither reject nor report"},
-		{`{"spec":"s","wsdlRequests":"MARKER"}`, nil, "wsdlRequests is neither allow nor reject"},
-		{`{"spec":"s","wsdlRequests":"ALLOW"}`, nil, "wsdlRequests is neither allow nor reject"},
+		{`{"spec":"s"}`, instance{spec: "s"}},
+		{`{"spec":"s","mode":"reject"}`, instance{spec: "s"}},
+		{`{"spec":"s","mode":"report"}`, instance{spec: "s", report: true}},
+		{`{"spec":"s","rules":{}}`, instance{spec: "s"}},
+		{`{"spec":"s","rules":{"charsetMissing":"reject","encryptedHeader":"reject","schemaLocation":"reject","targetAction":"reject","wsdlRequests":"allow"}}`, instance{spec: "s"}},
+		{`{"spec":"s","rules":{"charsetMissing":"allow"}}`, instance{spec: "s", opts: wsdl.Options{AllowCharsetMissing: true}}},
+		{`{"spec":"s","rules":{"encryptedHeader":"allow"}}`, instance{spec: "s", opts: wsdl.Options{AllowEncryptedHeader: true}}},
+		{`{"spec":"s","rules":{"schemaLocation":"allow"}}`, instance{spec: "s", opts: wsdl.Options{AllowSchemaLocation: true}}},
+		{`{"spec":"s","rules":{"targetAction":"allow"}}`, instance{spec: "s", opts: wsdl.Options{AllowTargetAction: true}}},
+		{`{"spec":"s","rules":{"wsdlRequests":"reject"}}`, instance{spec: "s", opts: wsdl.Options{RejectWSDLRequests: true}}},
+		{`{"spec":"s","mode":"report","rules":` + otherSwitches + `}`, instance{spec: "s", report: true, opts: every}},
+		{` { "rules" : { "wsdlRequests" : "reject" } , "spec" : "s" } `, instance{spec: "s", opts: wsdl.Options{RejectWSDLRequests: true}}},
+		{`{"spec":"s","rules":{"targetAction":"\u0061llow"}}`, instance{spec: "s", opts: wsdl.Options{AllowTargetAction: true}}},
 	} {
 		got, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
-		if c.err != "" {
-			if err == nil || err.Error() != c.err || got != nil {
-				t.Errorf("%s: %v, %v", c.config, got, err)
-			}
-			continue
-		}
 		i, ok := got.(*instance)
-		if err != nil || !ok || *i != *c.want {
+		if err != nil || !ok || *i != c.want {
 			t.Errorf("%s: %+v, %v", c.config, got, err)
 			continue
 		}
@@ -222,9 +204,68 @@ func TestConfigure(t *testing.T) {
 			t.Errorf("%s: the path %q and report %v", c.config, i.DocumentPath(), i.Report())
 		}
 	}
+	const (
+		object = "the configuration must be an object with spec, mode and rules only"
+		noSpec = "the configuration names no document in spec"
+		mode   = "mode must be reject or report"
+		rules  = "rules must be an object with charsetMissing, encryptedHeader, schemaLocation, targetAction and wsdlRequests only"
+	)
+	for _, c := range []struct{ config, want string }{
+		{`{"spec":"s","` + m + `":"1"}`, object},
+		{`{"spec":"s","Mode":"report"}`, object},
+		{`{"spec":"s","mode":"report","mode":"reject"}`, object},
+		{`{"spec":"s","spec":"` + m + `"}`, object},
+		{`{"spec":"s"} {}`, object},
+		{`{"spec":"s"},`, object},
+		{`{"spec":"` + m, object},
+		{`{"spec":"\ud800` + m + `"}`, object},
+		{"{\"spec\":\"\xff" + m + "\"}", object},
+		{`[]`, object},
+		{`"` + m + `"`, object},
+		{`null`, noSpec},
+		{`{}`, noSpec},
+		{`{"spec":""}`, noSpec},
+		{`{"spec":1}`, noSpec},
+		{`{"spec":null}`, noSpec},
+		{`{"spec":["s"]}`, noSpec},
+		{`{"spec":"s","mode":"` + m + `"}`, mode},
+		{`{"spec":"s","mode":"Report"}`, mode},
+		{`{"spec":"s","mode":" reject"}`, mode},
+		{`{"spec":"s","mode":null}`, mode},
+		{`{"spec":"s","mode":true}`, mode},
+		{`{"spec":"s","mode":""}`, mode},
+		{`{"spec":"s","rules":null}`, rules},
+		{`{"spec":"s","rules":[]}`, rules},
+		{`{"spec":"s","rules":"allow"}`, rules},
+		{`{"spec":"s","rules":1}`, rules},
+		{`{"spec":"s","rules":{"` + m + `":"allow"}}`, rules},
+		{`{"spec":"s","rules":{"WSDLRequests":"reject"}}`, rules},
+		{`{"spec":"s","rules":{"alias":"allow"}}`, rules},
+		{`{"spec":"s","rules":{"wsdlRequests":"reject","wsdlRequests":"allow"}}`, object},
+		{`{"spec":"s","rules":{"targetAction":"yes"}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"targetAction":"` + m + `"}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"targetAction":true}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"targetAction":null}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"targetAction":"Allow"}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"targetAction":""}}`, "rules.targetAction must be allow or reject"},
+		{`{"spec":"s","rules":{"charsetMissing":null}}`, "rules.charsetMissing must be allow or reject"},
+		{`{"spec":"s","rules":{"encryptedHeader":1}}`, "rules.encryptedHeader must be allow or reject"},
+		{`{"spec":"s","rules":{"schemaLocation":["allow"]}}`, "rules.schemaLocation must be allow or reject"},
+		{`{"spec":"s","rules":{"wsdlRequests":"ALLOW"}}`, "rules.wsdlRequests must be allow or reject"},
+		{`{"spec":"s","rules":{"wsdlRequests":{}}}`, "rules.wsdlRequests must be allow or reject"},
+		// The option that rules replaced is unknown now, and so are the
+		// options of the other validator.
+		{`{"spec":"s","wsdlRequests":"allow"}`, object},
+		{`{"spec":"s","wsdlRequests":"reject"}`, object},
+		{`{"spec":"s","basePath":"/"}`, object},
+		{`{"spec":"s","targetAction":"allow"}`, object},
+	} {
+		got, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
+		if err == nil || err.Error() != c.want || got != nil {
+			t.Errorf("%s: %v, %v, want %s", c.config, got, err, c.want)
+		}
+	}
 }
-
-var allowWSDL = wsdl.Options{AllowWSDLRequests: true}
 
 // xmlMarker is the marker of the log test as the text of an element.
 const xmlMarker = "MARKER&lt;7f3a&gt;"
@@ -237,7 +278,10 @@ func TestLogTest(t *testing.T) {
 	if err := writeIn(files, other, "svc.wsdl", []byte("<!DOCTYPE definitions>\n<definitions xmlns=\"http://schemas.xmlsoap.org/wsdl/\"/>\n")); err != nil {
 		t.Fatal(err)
 	}
-	reject, report := configOf("svc.wsdl", "reject", "allow"), configOf("svc.wsdl", "report", "allow")
+	reject, report := configOf("svc.wsdl", "reject", `{}`), configOf("svc.wsdl", "report", `{}`)
+	rejectWSDL, allowTarget := configOf("svc.wsdl", "reject", `{"wsdlRequests":"reject"}`), configOf("svc.wsdl", "reject", `{"targetAction":"allow"}`)
+	allowAll := configOf("svc.wsdl", "reject", otherSwitches)
+	m := logtest.Marker
 	broken := `{"spec":"` + extproc.FilesDir + `billing/` + other + `/svc.wsdl"}`
 	env := func(body string) string { return envelope(11, shopNS, "", body) }
 	valid := env(`<t:listShipments><t:from>2026-12-28</t:from><t:note>` + xmlMarker + `</t:note></t:listShipments>`)
@@ -271,7 +315,79 @@ func TestLogTest(t *testing.T) {
 		{Name: "a refused mode", Config: `{"spec":"` + pathOf("svc.wsdl") + `","mode":"MARKERx7f3a"}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "an unknown option", Config: `{"spec":"` + pathOf("svc.wsdl") + `","MARKERx7f3a":"1"}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "a path of another form", Config: `{"spec":"` + extproc.FilesDir + `MARKERx7f3a/svc.wsdl"}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		// The switches of rules.
+		{Name: "a GET for the WSDL, refused", Config: rejectWSDL, Headers: map[string]string{":method": "GET", ":path": "/shop?wsdl&" + m}, Want: policylog.Reject(405, "method_not_allowed", "", nil)},
+		{Name: "a GET for the WSDL whose path names an operation", Config: reject, Headers: map[string]string{":method": "GET", ":path": "/shop/ping?wsdl&" + m}, Want: policylog.Reject(405, "method_not_allowed", "", nil)},
+		{Name: "a GET for the WSDL whose path names an operation, allowed", Config: allowTarget, Headers: map[string]string{":method": "GET", ":path": "/shop/ping?wsdl&" + m}, Want: policylog.Pass("", nil)},
+		{Name: "a GET for the WSDL whose path names an operation, with every switch away from its default", Config: allowAll, Headers: map[string]string{":method": "GET", ":path": "/shop/ping?wsdl&" + m}, Want: policylog.Reject(405, "method_not_allowed", "", nil)},
+		{Name: "a path that names another operation", Config: reject, Headers: with(map[string]string{":path": "/shop/ping?" + m}), Body: valid, Want: policylog.Reject(400, "action_mismatch", "", nil)},
+		{Name: "a path that names another operation, allowed", Config: allowAll, Headers: with(map[string]string{":path": "/shop/ping?" + m}), Body: valid, Want: policylog.Pass("", nil)},
+		{Name: "no charset", Config: reject, Headers: with(map[string]string{"content-type": "text/xml"}), Body: env(`<t:listShipments><t:from>2026-12-28</t:from><t:note>` + xmlMarker + "\u00e4</t:note></t:listShipments>"), Want: policylog.Reject(415, "media_type_unsupported", "", nil)},
+		{Name: "no charset, allowed", Config: allowAll, Headers: with(map[string]string{"content-type": "text/xml"}), Body: env(`<t:listShipments><t:from>2026-12-28</t:from><t:note>` + xmlMarker + "\u00e4</t:note></t:listShipments>"), Want: policylog.Pass("", nil)},
+		{Name: "an encrypted header block", Config: reject, Headers: soap, Body: envelope(11, shopNS, `<h:EncryptedHeader xmlns:h="http://docs.oasis-open.org/wss/oasis-wss-wssecurity-secext-1.1.xsd">`+xmlMarker+`</h:EncryptedHeader>`, `<t:listShipments><t:from>2026-12-28</t:from></t:listShipments>`), Want: policylog.Reject(400, "request_invalid", "", nil)},
+		{Name: "an encrypted header block, allowed", Config: allowAll, Headers: soap, Body: envelope(11, shopNS, `<h:EncryptedHeader xmlns:h="http://docs.oasis-open.org/wss/oasis-wss-wssecurity-secext-1.1.xsd">`+xmlMarker+`</h:EncryptedHeader>`, `<t:listShipments><t:from>2026-12-28</t:from></t:listShipments>`), Want: policylog.Pass("", nil)},
+		{Name: "a schema hint", Config: reject, Headers: soap, Body: env(`<t:listShipments xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:shop MARKERx7f3a.xsd"><t:from>2026-12-28</t:from></t:listShipments>`), Want: policylog.Reject(400, "request_invalid", "", nil)},
+		{Name: "a schema hint, allowed", Config: allowAll, Headers: soap, Body: env(`<t:listShipments xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="urn:shop MARKERx7f3a.xsd"><t:from>2026-12-28</t:from></t:listShipments>`), Want: policylog.Pass("", nil)},
+		{Name: "a refused switch", Config: `{"spec":"` + pathOf("svc.wsdl") + `","rules":{"targetAction":"MARKERx7f3a"}}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "a switch that is null", Config: `{"spec":"` + pathOf("svc.wsdl") + `","rules":{"wsdlRequests":null}}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "an unknown switch", Config: `{"spec":"` + pathOf("svc.wsdl") + `","rules":{"MARKERx7f3a":"allow"}}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "rules that are null", Config: `{"spec":"` + pathOf("svc.wsdl") + `","rules":null}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+		{Name: "the old option", Config: `{"spec":"` + pathOf("svc.wsdl") + `","wsdlRequests":"allow"}`, Headers: soap, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 	})
+}
+
+// TestLogRules checks that the line of report mode names the rule of each
+// switch, also for a 405 and a 415 (spec 010, rules, The rule in report
+// mode), so that a team sees which rules its clients break.
+func TestLogRules(t *testing.T) {
+	files := filesWith(t, filepath.Join(tables, "shipments"))
+	config, rejectWSDL := configOf("svc.wsdl", "report", `{}`), configOf("svc.wsdl", "report", `{"wsdlRequests":"reject"}`)
+	list := `<t:listShipments><t:from>2026-12-28</t:from></t:listShipments>`
+	beyond := envelope(11, shopNS, "", `<t:listShipments><t:from>2026-12-28</t:from><t:note>`+"\u00e4"+`</t:note></t:listShipments>`)
+	root := "--b\r\nContent-Type: application/xop+xml; type=\"text/xml\"\r\n\r\n" + beyond + "\r\n--b--\r\n"
+	xenc := envelope(11, shopNS+` xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"`, `<xenc:EncryptedData/>`, list)
+	hint := envelope(11, shopNS+` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"`, "", `<t:listShipments xsi:noNamespaceSchemaLocation="x.xsd"><t:from>2026-12-28</t:from></t:listShipments>`)
+	soap := func(path, contentType, body string) proctest.Call {
+		return proctest.Call{Path: path, Headers: []extproc.Header{{Name: "content-type", Value: contentType}}, Body: []byte(body)}
+	}
+	for _, c := range []struct {
+		name, config string
+		call         proctest.Call
+		want         string
+	}{
+		{"a GET for the WSDL", rejectWSDL, proctest.Call{Method: "GET", Path: "/shop?wsdl"}, `{"in":"path","rule":"wsdlRequests"}`},
+		{"a GET for the WSDL whose path names an operation", config, proctest.Call{Method: "GET", Path: "/shop/ping?wsdl"}, `{"in":"path","rule":"targetAction"}`},
+		{"a path that names another operation", config, soap("/shop/ping", "text/xml; charset=utf-8", envelope(11, shopNS, "", list)), `{"in":"path","rule":"targetAction"}`},
+		{"no charset", config, soap("/shop", "text/xml", beyond), `{"in":"header","at":"Content-Type","rule":"charsetMissing"}`},
+		{"no charset in the root part", config, soap("/shop", `multipart/related; type="application/xop+xml"; boundary=b`, root), `{"in":"part","at":"1","rule":"charsetMissing"}`},
+		{"an encrypted header block", config, soap("/shop", "text/xml; charset=utf-8", xenc), `{"in":"message","at":"/Envelope/Header","rule":"encryptedHeader"}`},
+		{"a schema hint", config, soap("/shop", "text/xml; charset=utf-8", hint), `{"in":"message","at":"/Envelope/Body/listShipments","rule":"schemaLocation"}`},
+	} {
+		c.call.Config = c.config
+		got, err := proctest.Do(service(files), c.call)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got.Status != 0 {
+			t.Errorf("%s: status %d in report mode", c.name, got.Status)
+		}
+		found := false
+		for _, l := range bytes.Split(got.Lines, []byte("\n")) {
+			var line struct {
+				Result string `json:"result"`
+				Data   struct {
+					Violations []json.RawMessage `json:"violations"`
+				} `json:"data"`
+			}
+			if json.Unmarshal(l, &line) != nil || line.Result != string(policylog.Reported) {
+				continue
+			}
+			found = len(line.Data.Violations) == 1 && string(line.Data.Violations[0]) == c.want
+		}
+		if !found {
+			t.Errorf("%s: no reported line with the violation %s:\n%s", c.name, c.want, got.Lines)
+		}
+	}
 }
 
 // envelope is a SOAP envelope of a version with the namespace declarations
@@ -388,7 +504,7 @@ func TestCriteria(t *testing.T) {
 			{"8: a reference to no part", "up.wsdl", upload(nil), "attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload"},
 		} {
 			t.Run(fmt.Sprintf("%s (SOAP %d)", c.name, v), func(t *testing.T) {
-				c.call.Config = configOf(c.doc, "reject", "allow")
+				c.call.Config = configOf(c.doc, "reject", `{}`)
 				got, err := proctest.Do(service(files), c.call)
 				if err != nil {
 					t.Fatal(err)
@@ -426,7 +542,7 @@ func TestSteps(t *testing.T) {
 		{"a GET for the WSDL", get, map[string][]string{"wsdl request": {`{}`}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			c.call.Config, c.call.LogLevel = configOf("svc.wsdl", "reject", "allow"), policylog.Debug
+			c.call.Config, c.call.LogLevel = configOf("svc.wsdl", "reject", `{}`), policylog.Debug
 			got, err := proctest.Do(service(files), c.call)
 			if err != nil || got.Status != 0 {
 				t.Fatalf("%+v, %v", got, err)
@@ -460,7 +576,7 @@ func TestCostReserved(t *testing.T) {
 	files := filesWith(t, filepath.Join(tables, "mtom"))
 	data := bytes.Repeat([]byte("0123456789abcdef"), 27<<20/16)
 	c := mtomCall(11, envelope(11, upNS, "", `<t:upload><t:name>a</t:name><t:blob><xop:Include href="cid:p1@x"/></t:blob></t:upload>`), data)
-	c.Config, c.MaxRequestBytes, c.TimeoutMs = configOf("svc.wsdl", "reject", "allow"), 64<<20, 60_000
+	c.Config, c.MaxRequestBytes, c.TimeoutMs = configOf("svc.wsdl", "reject", `{}`), 64<<20, 60_000
 	got, err := proctest.Do(service(files), c)
 	if err != nil {
 		t.Fatal(err)
@@ -505,7 +621,7 @@ var ping = envelope(11, ` xmlns:t="urn:t"`, "", `<t:ping>a</t:ping>`)
 func failedLoad(t *testing.T, files, want string) {
 	t.Helper()
 	c := soapCall(11, "/ping", ping)
-	c.Config = configOf("svc.wsdl", "reject", "allow")
+	c.Config = configOf("svc.wsdl", "reject", `{}`)
 	got, err := proctest.Do(service(files), c)
 	if err != nil {
 		t.Fatal(err)
@@ -549,7 +665,7 @@ func TestOutOfTheDirectory(t *testing.T) {
 		}
 	}
 	c := soapCall(11, "/ping", ping)
-	c.Config = configOf("svc.wsdl", "reject", "allow")
+	c.Config = configOf("svc.wsdl", "reject", `{}`)
 	if got, err := proctest.Do(service(files), c); err != nil || verdictOf(t, got) != "pass @ Pings/ping" {
 		t.Errorf("the schema in the directory: %+v, %v", got, err)
 	}
@@ -585,7 +701,7 @@ func TestCheckEnded(t *testing.T) {
 	}
 	c := soapCall(11, "/shop", envelope(11, shopNS, "", `<t:getShipment><t:id>A1</t:id></t:getShipment>`))
 	r := &extproc.Request{Method: "POST", Path: c.Path, Headers: c.Headers, Body: c.Body, Document: d}
-	i := &instance{opts: allowWSDL}
+	i := &instance{}
 	if o, err := i.Check(t.Context(), r); err != nil || len(o.Violations) != 0 || o.Operation != "Shipments/getShipment" {
 		t.Fatalf("the valid request: %+v, %v", o, err)
 	}
@@ -818,7 +934,7 @@ func TestMarker(t *testing.T) {
 	}
 	verdicts := map[string]bool{}
 	for _, c := range calls {
-		for _, config := range []string{configOf("svc.wsdl", "reject", "allow"), configOf("svc.wsdl", "report", "reject")} {
+		for _, config := range []string{configOf("svc.wsdl", "reject", `{}`), configOf("svc.wsdl", "report", `{"wsdlRequests":"reject"}`), configOf("svc.wsdl", "report", otherSwitches)} {
 			c.Config, c.LogLevel, c.TimeoutMs = config, policylog.Debug, 60_000
 			got, err := proctest.Do(service(files), c)
 			if err != nil {
@@ -862,9 +978,10 @@ var codes = map[string]int{
 const biproLike = "../../internal/wsdl/testdata/families/bipro-like"
 
 // FuzzCheck runs Cost and then Check of the instance on any request against
-// a fixed document shaped like BiPRO (design 7.3). They must not panic, give
-// the same answer twice, leave the body as it was, and answer only with a
-// code of section 5 and its status. A violation of Cost is the one of Check.
+// a fixed document shaped like BiPRO (design 7.3), with the default switches
+// and with every switch at its other value. They must not panic, give the
+// same answer twice, leave the body as it was, and answer only with a code
+// of section 5 and its status. A violation of Cost is the one of Check.
 func FuzzCheck(f *testing.F) {
 	root, err := os.OpenRoot(biproLike)
 	if err != nil {
@@ -894,55 +1011,63 @@ func FuzzCheck(f *testing.F) {
 	} {
 		f.Add(s.method, s.path, s.contentType, s.action, []byte(s.body))
 	}
-	i := &instance{spec: pathOf("wsdl/TransferService.wsdl"), opts: allowWSDL}
+	spec := pathOf("wsdl/TransferService.wsdl")
+	instances := []*instance{{spec: spec}, {spec: spec, opts: wsdl.Options{AllowCharsetMissing: true, AllowEncryptedHeader: true, AllowSchemaLocation: true, AllowTargetAction: true, RejectWSDLRequests: true}}}
 	f.Fuzz(func(t *testing.T, method, path, contentType, action string, body []byte) {
-		r := &extproc.Request{Method: method, Path: path, Body: body, Document: d}
-		if contentType != "" {
-			r.Headers = append(r.Headers, extproc.Header{Name: "content-type", Value: contentType})
-		}
-		if action != "" {
-			r.Headers = append(r.Headers, extproc.Header{Name: "soapaction", Value: action})
-		}
-		before := bytes.Clone(body)
-		type answer struct {
-			cost      int64
-			violation *extproc.Violation
-			outcome   extproc.Outcome
-		}
-		run := func() answer {
-			var a answer
-			a.cost, a.violation = i.Cost(r)
-			o, err := i.Check(t.Context(), r)
-			if err != nil {
-				t.Fatalf("Check failed: %v", err)
-			}
-			a.outcome = o
-			return a
-		}
-		first, second := run(), run()
-		if !bytes.Equal(body, before) {
-			t.Fatal("the body changed")
-		}
-		if first.cost != second.cost || !equalViolations(first.violation, second.violation) || !equalOutcomes(first.outcome, second.outcome) {
-			t.Fatalf("two answers: %+v and %+v", first, second)
-		}
-		o := first.outcome
-		if len(o.Violations) > 1 || o.Total != len(o.Violations) {
-			t.Fatalf("the outcome %+v", o)
-		}
-		if v := first.violation; v != nil {
-			if first.cost != 0 || len(o.Violations) != 1 || o.Violations[0] != *v || o.Operation != "" {
-				t.Fatalf("Cost found %+v and %d, Check %+v", v, first.cost, o)
-			}
-		} else if first.cost < 0 {
-			t.Fatalf("Cost %d", first.cost)
-		}
-		for _, v := range o.Violations {
-			if status, ok := codes[v.Code]; !ok || v.Status != status {
-				t.Fatalf("the violation %+v", v)
-			}
+		for _, i := range instances {
+			fuzzCheck(t, i, d, method, path, contentType, action, body)
 		}
 	})
+}
+
+// fuzzCheck checks one input of FuzzCheck with one instance.
+func fuzzCheck(t *testing.T, i *instance, d *wsdl.Document, method, path, contentType, action string, body []byte) {
+	r := &extproc.Request{Method: method, Path: path, Body: body, Document: d}
+	if contentType != "" {
+		r.Headers = append(r.Headers, extproc.Header{Name: "content-type", Value: contentType})
+	}
+	if action != "" {
+		r.Headers = append(r.Headers, extproc.Header{Name: "soapaction", Value: action})
+	}
+	before := bytes.Clone(body)
+	type answer struct {
+		cost      int64
+		violation *extproc.Violation
+		outcome   extproc.Outcome
+	}
+	run := func() answer {
+		var a answer
+		a.cost, a.violation = i.Cost(r)
+		o, err := i.Check(t.Context(), r)
+		if err != nil {
+			t.Fatalf("Check failed: %v", err)
+		}
+		a.outcome = o
+		return a
+	}
+	first, second := run(), run()
+	if !bytes.Equal(body, before) {
+		t.Fatal("the body changed")
+	}
+	if first.cost != second.cost || !equalViolations(first.violation, second.violation) || !equalOutcomes(first.outcome, second.outcome) {
+		t.Fatalf("two answers: %+v and %+v", first, second)
+	}
+	o := first.outcome
+	if len(o.Violations) > 1 || o.Total != len(o.Violations) {
+		t.Fatalf("the outcome %+v", o)
+	}
+	if v := first.violation; v != nil {
+		if first.cost != 0 || len(o.Violations) != 1 || o.Violations[0] != *v || o.Operation != "" {
+			t.Fatalf("Cost found %+v and %d, Check %+v", v, first.cost, o)
+		}
+	} else if first.cost < 0 {
+		t.Fatalf("Cost %d", first.cost)
+	}
+	for _, v := range o.Violations {
+		if status, ok := codes[v.Code]; !ok || v.Status != status {
+			t.Fatalf("the violation %+v", v)
+		}
+	}
 }
 
 func equalViolations(a, b *extproc.Violation) bool {

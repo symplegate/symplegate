@@ -232,7 +232,7 @@ func TestCostAllocations(t *testing.T) {
 		t.Errorf("Cost allocates %v times", n)
 	}
 	// A request for the WSDL: Cost reads every piece of its target.
-	w := d.Checker(Options{AllowWSDLRequests: true})
+	w := d.Checker(Options{})
 	g := &Request{Method: "GET", Path: "/services/Shipments?wsdl&x=" + strings.Repeat("Shipments/x?", 100)}
 	if n := testing.AllocsPerRun(100, func() { w.Cost(g) }); n != 0 {
 		t.Errorf("Cost of a request for the WSDL allocates %v times", n)
@@ -295,7 +295,7 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 		runtime.ReadMemStats(&after)
 		return (after.TotalAlloc - before.TotalAlloc) / runs
 	}
-	const mismatch, pass = "action_mismatch 400 path: action", "pass @ Svc/getShipment"
+	const mismatch, pass = "action_mismatch 400 path: targetAction", "pass @ Svc/getShipment"
 	if many, one := allocated(target(func(i int) string { return names[i] }), mismatch), allocated("/"+names[0], mismatch); many > one+1024 {
 		t.Errorf("a target that names an operation in each piece: %d bytes, one that names one: %d", many, one)
 	}
@@ -371,7 +371,7 @@ func TestTargetOfDotsInLinearTime(t *testing.T) {
 	start := time.Now()
 	op, v, err := d.Checker(Options{}).Check(context.Background(), r)
 	took := time.Since(start)
-	if got := verdictOf(op, v); err != nil || got != "action_mismatch 400 path: action" {
+	if got := verdictOf(op, v); err != nil || got != "action_mismatch 400 path: targetAction" {
 		t.Fatalf("%s %v", got, err)
 	}
 	if took > time.Second {

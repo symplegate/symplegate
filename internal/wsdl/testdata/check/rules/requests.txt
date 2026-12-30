@@ -1,0 +1,363 @@
+# The switches of rules (spec 010, rules; criterion 25), for SOAP 1.1 and
+# 1.2. Each switch has a row for the same request with each value, and
+# further rows show that allow turns off only its own rule. The format is
+# described in check_test.go.
+load orders.wsdl
+
+# charsetMissing: a body or an MTOM root part beyond ASCII must name its
+# charset.
+
+=== [rules.charsetMissing: reject] a body beyond ASCII without a charset
+POST /services/Orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charsetMissing
+
+=== [rules.charsetMissing: allow] a body beyond ASCII without a charset
+POST /services/Orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.charsetMissing: allow] the name of the charset in another case stays refused
+POST /services/Orders
+Content-Type: $CT; Charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== [rules.charsetMissing: allow] a charset other than UTF-8 stays refused
+POST /services/Orders
+Content-Type: $CT; charset=iso-8859-1
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E2}</o:note></o:ping></s:Body></s:Envelope>
+--- media_type_unsupported 415 header Content-Type: charset
+
+=== [rules.charsetMissing: allow] a body that is no UTF-8 stays refused
+POST /services/Orders
+Content-Type: $CT
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E2}</o:note></o:ping></s:Body></s:Envelope>
+--- request_invalid 400 syntax @ Orders/ping
+
+lines crlf
+
+=== [rules.charsetMissing: reject] an MTOM root part beyond ASCII without a charset
+POST /services/Orders
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charsetMissing
+
+=== [rules.charsetMissing: allow] an MTOM root part beyond ASCII without a charset
+POST /services/Orders
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--b--
+--- pass @ Orders/ping
+
+=== [rules.charsetMissing: allow] the name of the root charset in another case stays refused
+POST /services/Orders
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; CHARSET=utf-8; type="$CT"
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
+--b--
+--- media_type_unsupported 415 part 1: charset
+
+lines lf
+
+# encryptedHeader: an encrypted header block, which the backend decrypts
+# after the check.
+
+=== [rules.encryptedHeader: reject] xenc:EncryptedData as a header block
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header: encryptedHeader
+
+=== [rules.encryptedHeader: allow] xenc:EncryptedData as a header block
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.encryptedHeader: allow] a wsse11:EncryptedHeader, which the schemas do not declare
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:wsse11="http://docs.oasis-open.org/wss/oasis-wss-wssecurity-secext-1.1.xsd" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><wsse11:EncryptedHeader wsu:Id="EH-1"><xenc:EncryptedData Id="ED-1"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></wsse11:EncryptedHeader></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.encryptedHeader: allow] pass 2 checks a header block of XML Encryption where the schemas import it
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"/></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Header/EncryptedData: content @ Orders/ping
+
+=== [rules.encryptedHeader: allow] the attributes of SOAP and wsu on an encrypted header block are left out
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><xenc:EncryptedData s:mustUnderstand="1" wsu:Id="x"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.encryptedHeader: allow] an encrypted Body stays refused
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Body><xenc:EncryptedData><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body: encrypted
+
+# schemaLocation: hints that a backend could fetch.
+
+=== [rules.schemaLocation: reject] xsi:schemaLocation on the element in Body
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><o:ping xsi:schemaLocation="urn:orders orders.wsdl"/></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/ping: schemaLocation @ Orders/ping
+
+=== [rules.schemaLocation: allow] xsi:schemaLocation on the element in Body
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><o:ping xsi:schemaLocation="urn:orders orders.wsdl"/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.schemaLocation: allow] xsi:noNamespaceSchemaLocation on the envelope and in a header block
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:x="urn:x" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://attacker.example/x.xsd"><s:Header><x:h xsi:schemaLocation="urn:x x.xsd"/></s:Header><s:Body><o:ping><o:note xsi:noNamespaceSchemaLocation="orders.wsdl">a</o:note></o:ping></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.schemaLocation: allow] a hint names no schema: the value is still checked
+POST /services/Orders
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><s:Body><o:ping xsi:schemaLocation="urn:orders orders.wsdl"><o:other/></o:ping></s:Body></s:Envelope>
+--- request_invalid 400 /Envelope/Body/ping: element @ Orders/ping
+
+# targetAction: a piece of the target that names an operation other than
+# the one in Body. Under allow the target only chooses among the
+# operations that the element in Body and the other carriers leave.
+
+=== [rules.targetAction: reject] a path that names another operation
+POST /services/Orders/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- action_mismatch 400 path: targetAction
+
+=== [rules.targetAction: allow] a path that names another operation
+POST /services/Orders/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+=== [rules.targetAction: reject] a request for the WSDL whose path names an operation
+GET /services/Orders/deleteAll?wsdl
+
+--- method_not_allowed 405 path: targetAction
+
+=== [rules.targetAction: allow] a request for the WSDL whose path names an operation
+GET /services/Orders/deleteAll?wsdl
+
+--- pass
+
+=== [rules.targetAction: allow] a request for the WSDL whose query names an operation
+GET /services/Orders?wsdl&x=Orders/deleteAll
+
+--- pass
+
+=== [rules.targetAction: reject] a request for the WSDL with a body whose path names an operation
+GET /services/Orders/deleteAll?wsdl
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- method_not_allowed 405 -
+
+=== [rules.targetAction: allow] a request for the WSDL with a body stays refused
+GET /services/Orders?wsdl
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- method_not_allowed 405 -
+
+=== [rules.targetAction: allow] a SOAPAction of another operation stays refused
+POST /services/Orders/ping
+Content-Type: $CT; charset=utf-8
+SOAPAction: "urn:orders/deleteAll"
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- action_mismatch 400 header SOAPAction: action
+
+=== [rules.targetAction: allow] the target chooses among the operations of the element
+POST /services/Mirror/echo
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Mirror/echo
+
+=== [rules.targetAction: allow] a piece that names none of them is ignored, the next one chooses
+POST /services/Orders/deleteAll/echo
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Mirror/echo
+
+# The target comes before wsa:Action in the action rule. Under allow it
+# comes after every other carrier, so it cannot refuse by narrowing what
+# they name.
+=== [rules.targetAction: reject] a path and a wsa:Action that name two operations of the element
+POST /services/Mirror/echo
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Header><a:Action>urn:orders/ping</a:Action></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- action_mismatch 400 /Envelope/Header/Action: action
+
+=== [rules.targetAction: allow] a path and a wsa:Action that name two operations of the element
+POST /services/Mirror/echo
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders" xmlns:a="http://www.w3.org/2005/08/addressing"><s:Header><a:Action>urn:orders/ping</a:Action></s:Header><s:Body><o:ping/></s:Body></s:Envelope>
+--- pass @ Orders/ping
+
+# wsdlRequests: a GET or HEAD for the WSDL or a schema. reject refuses
+# every such request, whatever its body and target.
+
+=== [rules.wsdlRequests: allow] a GET for the WSDL
+GET /Svc?wsdl
+
+--- pass
+
+=== [rules.wsdlRequests: reject] a GET for the WSDL
+GET /Svc?wsdl
+
+--- method_not_allowed 405 path: wsdlRequests
+
+=== [rules.wsdlRequests: reject] HEAD for a schema
+HEAD /Svc?xsd=xsd0.xsd
+
+--- method_not_allowed 405 path: wsdlRequests
+
+=== [rules.wsdlRequests: reject] a GET for the WSDL with a body
+GET /Svc?wsdl
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
+--- method_not_allowed 405 path: wsdlRequests
+
+=== [rules.wsdlRequests: reject] a GET for the WSDL whose path names an operation
+GET /services/Orders/deleteAll?wsdl
+
+--- method_not_allowed 405 path: wsdlRequests
+
+=== [rules.wsdlRequests: reject] [rules.targetAction: allow] a GET for the WSDL whose path names an operation
+GET /services/Orders/deleteAll?wsdl
+
+--- method_not_allowed 405 path: wsdlRequests
+
+=== [rules.wsdlRequests: reject] a GET that asks for no WSDL
+GET /Svc?x=1
+
+--- method_not_allowed 405 -
+
+load svc.wsdl
+
+# An empty Body: the target chooses among the operations without body
+# parts. A piece that names one with body parts breaks targetAction, and
+# another carrier that names one breaks required.
+
+=== [rules.targetAction: reject] an empty Body at a path that names an operation without parts
+POST /services/Svc/ping
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- pass @ Svc/ping
+
+=== [rules.targetAction: allow] an empty Body at a path that names an operation without parts
+POST /services/Svc/ping
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- pass @ Svc/ping
+
+=== [rules.targetAction: reject] an empty Body at a path that names an operation with parts
+POST /services/Svc/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- action_mismatch 400 path: targetAction
+
+=== [rules.targetAction: allow] an empty Body at a path that names an operation with parts, and two without
+POST /services/Svc/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- operation_not_found 400 -
+
+=== [rules.targetAction: reject] an empty Body with the SOAPAction of an operation with parts
+POST /services/Svc
+Content-Type: $CT; charset=utf-8
+SOAPAction: "urn:svc/deleteAll"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== [rules.targetAction: allow] an empty Body with the SOAPAction of an operation with parts
+POST /services/Svc
+Content-Type: $CT; charset=utf-8
+SOAPAction: "urn:svc/deleteAll"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- request_invalid 400 /Envelope/Body: required
+
+=== [rules.targetAction: reject] an empty Body with a SOAPAction and a path of two operations without parts
+POST /services/Svc/ping
+Content-Type: $CT; charset=utf-8
+SOAPAction: "urn:svc/status"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- action_mismatch 400 path: targetAction
+
+=== [rules.targetAction: allow] an empty Body with a SOAPAction and a path of two operations without parts
+POST /services/Svc/ping
+Content-Type: $CT; charset=utf-8
+SOAPAction: "urn:svc/status"
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- pass @ Svc/status
+
+load single.wsdl
+
+=== [rules.targetAction: reject] an empty Body at a path that names an operation with parts, and one without
+POST /services/Svc/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- action_mismatch 400 path: targetAction
+
+=== [rules.targetAction: allow] an empty Body at a path that names an operation with parts, and one without
+POST /services/Svc/deleteAll
+Content-Type: $CT; charset=utf-8
+
+<s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
+--- pass @ Svc/ping

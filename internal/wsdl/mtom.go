@@ -220,10 +220,10 @@ func (c *Checker) readPackage(st *stage, body []byte, ps []mimePart) (*attachmen
 	if v != nil {
 		return nil, v
 	}
-	if _, ok := t.root.param("charset"); !ok && !ascii(st.env) {
+	if _, ok := t.root.param("charset"); !ok && !c.o.AllowCharsetMissing && !ascii(st.env) {
 		// The rule of a body without MTOM holds for the envelope part
 		// (decided, Andreas, 2026-12-28).
-		return nil, rootMediaType(ruleCharset)
+		return nil, rootMediaType(ruleCharsetMissing)
 	}
 	for _, name := range multipartNested {
 		p, ok := st.outer.param(name)

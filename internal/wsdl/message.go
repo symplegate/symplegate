@@ -241,6 +241,7 @@ func addressing(ns string) bool { return ns == nsWSA10 || ns == nsWSA04 || ns ==
 type pass1 struct {
 	ctx      context.Context
 	d        *Document
+	o        Options
 	env      []byte
 	envNS    string
 	table    *table
@@ -290,18 +291,19 @@ const (
 	holdsInclude                   // an xop:Include
 )
 
-// scan runs pass 1 over env. bound is textBound's longest token, which
-// limits every token of the reader. It returns a violation or what pass 2
-// needs; an error says that the check could not end, because ctx is done
-// or the package has a defect.
+// scan runs pass 1 over env with the default switches. bound is
+// textBound's longest token, which limits every token of the reader. It
+// returns a violation or what pass 2 needs; an error says that the check
+// could not end, because ctx is done or the package has a defect.
 func (d *Document) scan(ctx context.Context, env []byte, v version, carriers []carrier, bound int64) (scanned, *Violation, error) {
-	return d.scanParts(ctx, env, v, carriers, bound, nil)
+	return d.scanParts(ctx, Options{}, env, v, carriers, bound, nil)
 }
 
-// scanParts is scan for an envelope with the parts of an MTOM message, or
-// nil without MTOM: then every xop:Include is refused.
-func (d *Document) scanParts(ctx context.Context, env []byte, v version, carriers []carrier, bound int64, att *attachments) (scanned, *Violation, error) {
-	p := &pass1{ctx: ctx, d: d, env: env, envNS: envelopeNamespace(v), table: &d.tables[v], carriers: carriers, att: att}
+// scanParts is scan with the switches of o, for an envelope with the parts
+// of an MTOM message, or nil without MTOM: then every xop:Include is
+// refused.
+func (d *Document) scanParts(ctx context.Context, o Options, env []byte, v version, carriers []carrier, bound int64, att *attachments) (scanned, *Violation, error) {
+	p := &pass1{ctx: ctx, d: d, o: o, env: env, envNS: envelopeNamespace(v), table: &d.tables[v], carriers: carriers, att: att}
 	p.s.streamBytes = int64(len(env))
 	err := p.r.Reset(ctxReader{ctx, bytes.NewReader(env)}, messageReader(int64(len(env)), bound))
 	for err == nil {
@@ -458,10 +460,15 @@ func (p *pass1) start(tok *xmlstream.Token) *Violation {
 	if v := p.xopStart(tok); v != nil {
 		return v
 	}
+	if p.o.AllowSchemaLocation {
+		// Pass 2 reads a hint as a URI and never uses it to choose a
+		// schema (the source of the XSD library).
+		return nil
+	}
 	for i := range tok.Start.Attr {
 		n := tok.Start.Attr[i].Name
 		if n.Space == nsXSI && (n.Local == "schemaLocation" || n.Local == "noNamespaceSchemaLocation") {
-			return invalidAt(p.d.place(p.names), "schemaLocation")
+			return invalidAt(p.d.place(p.names), ruleSchemaLocation)
 		}
 	}
 	return nil
@@ -511,12 +518,13 @@ func (p *pass1) attrSpans(tok *xmlstream.Token) ([][2]int, bool) {
 // gets no edit: its own edit replaces it whole, and edits must not overlap.
 func (p *pass1) headerBlock(tok *xmlstream.Token) *Violation {
 	name := tok.Start.Name
-	if name == (xml.Name{Space: nsWSSE11, Local: "EncryptedHeader"}) || name == (xml.Name{Space: nsXMLEnc, Local: "EncryptedData"}) {
+	if !p.o.AllowEncryptedHeader && (name == xml.Name{Space: nsWSSE11, Local: "EncryptedHeader"} || name == xml.Name{Space: nsXMLEnc, Local: "EncryptedData"}) {
 		// Encrypted header blocks are refused (decided, Andreas,
 		// 2026-12-28): WSS4J puts the decrypted block in its place before
 		// the service reads it, and pass 2 never sees that block.
-		// Encrypted parts inside wsse:Security stay allowed.
-		return invalidAt("/Envelope/Header", "encrypted")
+		// Encrypted parts inside wsse:Security stay allowed. Under allow,
+		// pass 2 checks such a block where the schemas declare its element.
+		return invalidAt("/Envelope/Header", ruleEncryptedHeader)
 	}
 	for i := range tok.Start.Attr {
 		if tok.Start.Name == xopInclude || !removedAttribute(tok.Start.Attr[i].Name, p.envNS) {
@@ -562,15 +570,12 @@ func (p *pass1) bodyStart(tok *xmlstream.Token) *Violation {
 	if len(candidates) == 0 {
 		return notFound()
 	}
-	for i := range p.carriers {
-		next, failed := p.narrow(candidates, &p.carriers[i])
-		switch {
-		case p.err != nil:
-			return errDone
-		case len(next) == 0:
-			return mismatch(failed)
-		}
-		candidates = next
+	candidates, failed := p.choose(candidates)
+	switch {
+	case p.err != nil:
+		return errDone
+	case len(candidates) == 0:
+		return mismatch(failed)
 	}
 	p.s.op = candidates[0]
 	for i := range tok.Start.Attr {
@@ -582,30 +587,51 @@ func (p *pass1) bodyStart(tok *xmlstream.Token) *Violation {
 }
 
 // emptyBody chooses among the operations without body parts by the actions
-// of the request (design 4.5 step 7).
+// of the request (design 4.5 step 7). A carrier other than the target that
+// names an operation with body parts breaks required at Body; a piece of
+// the target breaks targetAction, as it does next to an element in Body.
 func (p *pass1) emptyBody() *Violation {
 	candidates := p.table.noParts
 	if len(candidates) == 0 {
 		return invalidAt("/Envelope/Body", "required")
 	}
-	for i := range p.carriers {
-		next, failed := p.narrow(candidates, &p.carriers[i])
-		if p.err != nil {
-			return errDone
-		}
-		if len(next) == 0 {
-			if p.namesBodyOperation(&failed) {
-				return invalidAt("/Envelope/Body", "required")
-			}
-			return mismatch(failed)
-		}
-		candidates = next
-	}
-	if len(candidates) > 1 {
+	candidates, failed := p.choose(candidates)
+	switch {
+	case p.err != nil:
+		return errDone
+	case len(candidates) == 0 && !failed.byName && p.namesBodyOperation(&failed):
+		return invalidAt("/Envelope/Body", "required")
+	case len(candidates) == 0:
+		return mismatch(failed)
+	case len(candidates) > 1:
 		return notFound()
 	}
 	p.s.op = candidates[0]
 	return nil
+}
+
+// choose narrows the candidates by each carrier, in the order of the action
+// rule, and returns those left, or none and the carrier that left none.
+// Under AllowTargetAction the target comes after the other carriers and
+// leaves at least one: its pieces only choose among what the others leave.
+func (p *pass1) choose(candidates []*operation) (next []*operation, failed carrier) {
+	var target *carrier
+	for i := range p.carriers {
+		c := &p.carriers[i]
+		if c.target && p.o.AllowTargetAction {
+			target = c
+			continue
+		}
+		next, failed = p.narrow(candidates, c)
+		if len(next) == 0 || p.err != nil {
+			return next, failed
+		}
+		candidates = next
+	}
+	if target != nil {
+		candidates, failed = p.narrow(candidates, target)
+	}
+	return candidates, failed
 }
 
 // namesBodyOperation reports whether a carrier names an operation with
@@ -625,10 +651,11 @@ func (p *pass1) namesBodyOperation(c *carrier) bool {
 // carrier without a value. For the target, these are the candidates that
 // each piece of it names that names an operation; the pieces are compared
 // as they are cut from the target, because a list of them would grow with
-// it. If none is left, failed is the carrier or the piece that named none
-// of them. Each piece is compared with each candidate left, so narrow reads
-// ctx after every comparesPerRead comparisons and stops once it is done,
-// with p.err set.
+// it. Under AllowTargetAction a piece that names none of the candidates
+// left is ignored. If none is left, failed is the carrier or the piece that
+// named none of them. Each piece is compared with each candidate left, so
+// narrow reads ctx after every comparesPerRead comparisons and stops once
+// it is done, with p.err set.
 func (p *pass1) narrow(candidates []*operation, c *carrier) (next []*operation, failed carrier) {
 	switch {
 	case c.value == "":
@@ -644,8 +671,12 @@ func (p *pass1) narrow(candidates []*operation, c *carrier) (next []*operation, 
 				return false
 			}
 		}
-		failed = carrier{value: piece, in: c.in, at: c.at, byName: true, mark: mark}
-		next = withAction(next, &failed)
+		named := carrier{value: piece, in: c.in, at: c.at, byName: true, mark: mark}
+		left := withAction(next, &named)
+		if len(left) == 0 && p.o.AllowTargetAction {
+			return true
+		}
+		next, failed = left, named
 		return len(next) > 0
 	})
 	return next, failed
@@ -827,6 +858,12 @@ func tooComplexAt(at, rule string) *Violation {
 
 func notFound() *Violation { return &Violation{Code: CodeNotFound, Status: 400} }
 
+// mismatch is the violation of a carrier that names another operation: a
+// piece of the target breaks targetAction, any other carrier action.
 func mismatch(c carrier) *Violation {
-	return &Violation{Code: CodeAction, Status: 400, In: c.in, At: c.at, Rule: "action"}
+	rule := "action"
+	if c.byName {
+		rule = ruleTargetAction
+	}
+	return &Violation{Code: CodeAction, Status: 400, In: c.in, At: c.at, Rule: rule}
 }

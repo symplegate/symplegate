@@ -66,10 +66,10 @@ GET /shop
 
 --- method_not_allowed 405 -
 
-=== O3 [reject] a GET for the WSDL with wsdlRequests: reject
+=== O3 [rules.wsdlRequests: reject] a GET for the WSDL
 GET /shop?wsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: wsdlRequests
 
 === O3 the first key counts
 GET /shop?x=1&wsdl
@@ -94,17 +94,17 @@ HEAD /shop?xsd;=1
 === O3 a request for the WSDL whose path names an operation: Axis2 knows no singleWsdl and runs it
 GET /services/Shipments/ping?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD, wsdl and a segment before the last
 HEAD /services/getShipment/x?wsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for xsd and an operation of another portType
 GET /services/Archive/fetchShipment/?xsd=1
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # A piece names an operation also by an action, and the query counts as
 # well (decided, Andreas, 2026-12-29): Axis2 finds an operation by its
@@ -112,39 +112,39 @@ GET /services/Archive/fetchShipment/?xsd=1
 === O3 a request for the WSDL whose path names an operation by its wsam:Action
 GET /axis2/services/Shipments/urn:shop:list?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD and a default action
 HEAD /axis2/services/Shipments/urn:shop:Shipments:ping?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a request for the WSDL whose query names an operation
 GET /axis2/services/Shipments?wsdl&x=Shipments/ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 the same for HEAD
 HEAD /axis2/services/Shipments?wsdl&x=Shipments/ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a piece after a second "?"
 GET /shop?wsdl&x=1?ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # A piece names an operation also by the name of its message, and by the
 # text after each "." in it (decided, Andreas, 2026-12-29).
 === O3 a request for the WSDL whose path names an operation by its message
 GET /axis2/services/Shipments/ListShipments?singleWsdl
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 === O3 a request for the WSDL whose query names an operation after a "."
 GET /axis2/services/Shipments?wsdl&x=Shipments.ping
 
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: targetAction
 
 # singleWsdl passes only as the whole query (decided, Andreas, 2026-12-29):
 # Axis2 knows no such key, reads the GET as REST and takes the service and
@@ -661,14 +661,14 @@ POST /shop
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><!-- ${hex:E282AC} --><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetMissing
 
 === O13 a UTF-8 byte order mark without a charset
 POST /shop
 Content-Type: $CT
 
 ${hex:EFBBBF}<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetMissing
 
 === P a byte beyond ASCII with the value of the charset in another case
 POST /shop
@@ -954,7 +954,7 @@ SOAPAction: "urn:shop/getShipment"
   </s:Header>
   <s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body>
 </s:Envelope>
---- request_invalid 400 /Envelope/Header: encrypted
+--- request_invalid 400 /Envelope/Header: encryptedHeader
 
 === O46 xenc:EncryptedData as a header block, after a plain one
 POST /shop
@@ -962,7 +962,7 @@ Content-Type: $CT
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop" xmlns:xenc="http://www.w3.org/2001/04/xmlenc#"><s:Header><t:ctx><t:user>u</t:user></t:ctx><xenc:EncryptedData Type="http://www.w3.org/2001/04/xmlenc#Element"><xenc:CipherData><xenc:CipherValue>QUJD</xenc:CipherValue></xenc:CipherData></xenc:EncryptedData></s:Header><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- request_invalid 400 /Envelope/Header: encrypted
+--- request_invalid 400 /Envelope/Header: encryptedHeader
 
 === P encrypted parts inside wsse:Security
 POST /shop
@@ -1098,7 +1098,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path that names an operation of another portType
 POST /services/Shipments/fetchShipment
@@ -1106,14 +1106,14 @@ Content-Type: $CT
 SOAPAction: "urn:shop/getShipment"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path that names an operation, with a query
 POST /services/Shipments/ping?x=1
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a path whose operation Axis2 reads before a trailing slash
 POST /services/Shipments/ping/
@@ -1121,21 +1121,21 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a segment before the one of the body's operation
 POST /ping/getShipment
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a segment after the name of an endpoint of Axis2
 POST /services/Shipments.ShipmentsHttpSoap11Endpoint/ping/x
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece of the path that is the wsam:Action of another operation
 POST /axis2/services/Shipments/urn:shop:list
@@ -1143,7 +1143,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece of the path that is the default action of another operation
 POST /axis2/services/Shipments/urn:shop:Shipments:ping
@@ -1151,7 +1151,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a third piece after the name and the default action of the body's operation
 POST /getShipment/urn:shop:Shipments:getShipment/x/Shipments/listShipments
@@ -1159,21 +1159,21 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a query that names another operation: Axis2 reads it for REST
 POST /axis2/services/Shipments?x=Shipments/ping
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 a piece after a second "?"
 POST /shop?x=1?ping
 Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 # A piece names an operation also by the name of its input or output
 # message, and by the text after each "." in it (decided, Andreas,
@@ -1186,7 +1186,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 another operation after the name of the service and a "."
 POST /axis2/services/Shipments.ShipmentsHttpSoap11Endpoint/Shipments.listShipments
@@ -1194,7 +1194,7 @@ Content-Type: $CT
 SOAPAction: ""
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === P a message that two operations of the element share names both
 POST /axis2/services/Shipments/GetShipment
@@ -1262,7 +1262,7 @@ Content-Type: $CT
 SOAPAction: "urn:shop/status"
 
 <s:Envelope xmlns:s="$NS"><s:Body/></s:Envelope>
---- action_mismatch 400 path: action
+--- action_mismatch 400 path: targetAction
 
 === O50 an empty Body with an action of no operation
 POST /shop

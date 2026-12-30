@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -31,8 +32,10 @@ import (
 //	--- <expected>
 //
 // The title names the row of design section 5. A request runs for SOAP 1.1
-// and 1.2 unless its title holds "[11]" or "[12]"; "[reject]" sets
-// wsdlRequests: reject. In the headers and the body, $NS stands for the
+// and 1.2 unless its title holds "[11]" or "[12]". A mark in the title sets
+// a switch of rules, such as "[rules.targetAction: allow]" or
+// "[rules.wsdlRequests: reject]"; a request without one runs with the
+// defaults. In the headers and the body, $NS stands for the
 // envelope namespace of the version, $OTHERNS for the other one, $CT for
 // the media type of the version, $OTHERCT for the other one. ${n*text}
 // repeats text n times, with %d replaced by the number of the repetition
@@ -48,11 +51,58 @@ import (
 type tableRequest struct {
 	title, want string
 	line        int
-	reject      bool
+	opts        Options
 	req         Request
 }
 
-var macro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
+var (
+	macro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
+	// mark is a mark of a title: a version, or a switch with its value.
+	mark = regexp.MustCompile(`\[(?:(11|12)|rules\.([A-Za-z]+): ([a-z]+)|[^\]]*)\]`)
+)
+
+// tableSwitches gives, for each switch of rules (spec 010, rules), the
+// value other than its default and the field of Options that this value
+// sets.
+var tableSwitches = map[string]struct {
+	other string
+	set   func(*Options)
+}{
+	"charsetMissing":  {"allow", func(o *Options) { o.AllowCharsetMissing = true }},
+	"encryptedHeader": {"allow", func(o *Options) { o.AllowEncryptedHeader = true }},
+	"schemaLocation":  {"allow", func(o *Options) { o.AllowSchemaLocation = true }},
+	"targetAction":    {"allow", func(o *Options) { o.AllowTargetAction = true }},
+	"wsdlRequests":    {"reject", func(o *Options) { o.RejectWSDLRequests = true }},
+}
+
+// otherSwitches sets every switch to the value other than its default.
+var otherSwitches = Options{AllowCharsetMissing: true, AllowEncryptedHeader: true, AllowSchemaLocation: true, AllowTargetAction: true, RejectWSDLRequests: true}
+
+// titleMarks reads the marks of a title: the versions it runs for and the
+// switches it sets, by name. It fails on a mark it does not know.
+func titleMarks(t testing.TB, where, title string) (versions []int, opts Options, rules map[string]string) {
+	t.Helper()
+	versions, rules = []int{11, 12}, map[string]string{}
+	for _, m := range mark.FindAllStringSubmatch(title, -1) {
+		switch {
+		case m[1] != "":
+			n, _ := strconv.Atoi(m[1])
+			versions = []int{n}
+		case m[2] != "":
+			sw, known := tableSwitches[m[2]]
+			if !known || m[3] != "allow" && m[3] != "reject" || rules[m[2]] != "" {
+				t.Fatalf("%s: the mark %q", where, m[0])
+			}
+			rules[m[2]] = m[3]
+			if m[3] == sw.other {
+				sw.set(&opts)
+			}
+		default:
+			t.Fatalf("%s: the mark %q", where, m[0])
+		}
+	}
+	return versions, opts, rules
+}
 
 // expand replaces the macros of a request text for a version.
 func expand(t testing.TB, s string, v int) string {
@@ -133,15 +183,9 @@ func readRequests(t testing.TB, path string) (loads []string, byLoad map[string]
 			body = append(body, lines[i])
 		}
 		want := strings.TrimPrefix(lines[i], "--- ")
-		versions := []int{11, 12}
-		switch {
-		case strings.Contains(title, "[11]"):
-			versions = []int{11}
-		case strings.Contains(title, "[12]"):
-			versions = []int{12}
-		}
+		versions, opts, _ := titleMarks(t, fmt.Sprintf("%s:%d", path, start), title)
 		for _, v := range versions {
-			r := tableRequest{title: fmt.Sprintf("%s (SOAP %d)", title, v), want: want, line: start, reject: strings.Contains(title, "[reject]")}
+			r := tableRequest{title: fmt.Sprintf("%s (SOAP %d)", title, v), want: want, line: start, opts: opts}
 			r.req = Request{Method: method, Path: expand(t, target, v)}
 			for _, h := range headers {
 				r.req.Headers = append(r.req.Headers, Header{Name: h.Name, Value: expand(t, h.Value, v)})
@@ -224,7 +268,7 @@ func (w *watchFS) Open(name string) (fs.File, error) {
 // Check never writes the body, and Cost covers what Check passes to pass 2.
 func runRequest(t *testing.T, d *Document, r tableRequest) string {
 	t.Helper()
-	c := d.Checker(Options{AllowWSDLRequests: !r.reject})
+	c := d.Checker(r.opts)
 	before := bytes.Clone(r.req.Body)
 	cost, cv := c.Cost(&r.req)
 	op, v, err := c.Check(context.Background(), &r.req)
@@ -270,6 +314,37 @@ func TestTablesCoverTheRows(t *testing.T) {
 	for _, n := range rows {
 		if !regexp.MustCompile(`(?m)^=== .*\bO` + strconv.Itoa(n) + `\b`).MatchString(all.String()) {
 			t.Errorf("no request for row O%d", n)
+		}
+	}
+}
+
+// TestTablesCoverTheSwitches checks criterion 25 for the tables: each
+// switch of rules has a row with allow and a row with reject for the same
+// request, each with this one mark, whose verdicts differ, in SOAP 1.1 and
+// 1.2.
+func TestTablesCoverTheSwitches(t *testing.T) {
+	var all []tableRequest
+	paths, _ := filepath.Glob("testdata/check/*/requests.txt")
+	for _, p := range paths {
+		_, byLoad := readRequests(t, p)
+		for _, rs := range byLoad {
+			all = append(all, rs...)
+		}
+	}
+	for name := range tableSwitches {
+		for _, v := range []string{"(SOAP 11)", "(SOAP 12)"} {
+			found := false
+			for _, a := range all {
+				for _, b := range all {
+					found = found || strings.HasSuffix(a.title, v) && strings.HasSuffix(b.title, v) &&
+						strings.Contains(a.title, "[rules."+name+": allow]") && strings.Contains(b.title, "[rules."+name+": reject]") &&
+						len(mark.FindAllString(a.title, -1)) == 1 && len(mark.FindAllString(b.title, -1)) == 1 &&
+						reflect.DeepEqual(a.req, b.req) && a.want != b.want
+				}
+			}
+			if !found {
+				t.Errorf("no request with both values of rules.%s %s", name, v)
+			}
 		}
 	}
 }

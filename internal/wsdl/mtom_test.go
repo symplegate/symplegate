@@ -519,7 +519,7 @@ func FuzzScanParts(f *testing.F) {
 			t.Fatal(v)
 		}
 		b := textBound(env)
-		sc, viol, err := d.scanParts(context.Background(), env, v, nil, b.longestToken, att)
+		sc, viol, err := d.scanParts(context.Background(), Options{}, env, v, nil, b.longestToken, att)
 		if err != nil {
 			t.Fatalf("scan: %v", err)
 		}
@@ -734,7 +734,7 @@ func TestMarker(t *testing.T) {
 	for _, r := range requests {
 		var steps strings.Builder
 		r.Step = func(message string, data any) { fmt.Fprintf(&steps, "%s %v\n", message, data) }
-		for _, o := range []Options{{}, {AllowWSDLRequests: true}} {
+		for _, o := range []Options{{}, {RejectWSDLRequests: true}, otherSwitches} {
 			c := d.Checker(o)
 			cost, cv := c.Cost(r)
 			op, v, err := c.Check(context.Background(), r)

@@ -106,7 +106,7 @@ func (c *Checker) Check(ctx context.Context, r *Request) (operation string, v *V
 	// and the validator does not know that name.
 	st.target = r.Path
 	b := textBound(st.env)
-	sc, v, err := c.doc.scanParts(ctx, st.env, st.version, st.carriers(), b.longestToken, att)
+	sc, v, err := c.doc.scanParts(ctx, c.o, st.env, st.version, st.carriers(), b.longestToken, att)
 	if sc.op != nil {
 		operation = sc.op.name
 	}
@@ -218,11 +218,20 @@ func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violati
 		// backend that reads the body whatever the method would run an
 		// unchecked message, and Axis2 would run the operation that the path
 		// or the query names for a key it does not know, such as singleWsdl.
-		if c.o.AllowWSDLRequests && len(r.Body) == 0 && wsdlQuery(r.Path) && !c.doc.namesOperation(r.Path) {
-			st.wsdl = true
-			return st, nil
+		// wsdlRequests: reject refuses every such request, whatever its
+		// body and target.
+		switch {
+		case !wsdlQuery(r.Path):
+			return st, &Violation{Code: CodeMethod, Status: 405}
+		case c.o.RejectWSDLRequests:
+			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleWSDLRequests}
+		case len(r.Body) != 0:
+			return st, &Violation{Code: CodeMethod, Status: 405}
+		case !c.o.AllowTargetAction && c.doc.namesOperation(r.Path):
+			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleTargetAction}
 		}
-		return st, &Violation{Code: CodeMethod, Status: 405}
+		st.wsdl = true
+		return st, nil
 	default:
 		return st, &Violation{Code: CodeMethod, Status: 405}
 	}
@@ -280,11 +289,11 @@ func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violati
 		}
 		return st, mediaTypeViolation("Content-Type", rule)
 	}
-	if _, ok := m.param("charset"); !ok && !st.mtom && !ascii(r.Body) {
+	if _, ok := m.param("charset"); !ok && !st.mtom && !c.o.AllowCharsetMissing && !ascii(r.Body) {
 		// A body beyond ASCII must name its charset (decided, Andreas,
 		// 2026-12-28): CXF reads a body without one as ISO-8859-1 (its
 		// source).
-		return st, mediaTypeViolation("Content-Type", ruleCharset)
+		return st, mediaTypeViolation("Content-Type", ruleCharsetMissing)
 	}
 	if p, ok := m.param("action"); ok {
 		st.ctAction, st.hasCTAction = *p, true
