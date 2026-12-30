@@ -28,7 +28,7 @@ Only if the name changes.
 - [x] `LICENSE` and `NOTICE` (with spec 015)
 - [x] `CONTRIBUTING.md` and `SECURITY.md` from `drafts/`; remove `drafts/`
 - [x] `CODE_OF_CONDUCT.md`
-- [ ] The contact in `CODE_OF_CONDUCT.md`
+- [x] The contact in `CODE_OF_CONDUCT.md`
 - [x] `README.md`: status, license, trademark line, links
 - [x] Issue forms, `config.yml` and the pull request template
 - [x] License files next to copied code that lacks one: every copy has one (checked 2026-12-30)
