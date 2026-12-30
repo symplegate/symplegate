@@ -221,6 +221,11 @@ type scanned struct {
 	// longest decoded text run, with CDATA sections and comments in it,
 	// or its longest raw start tag.
 	streamBytes, longestToken int64
+	// afterBody is set if the first child of Envelope that its content
+	// model refuses is an element of another namespace after Body in SOAP
+	// 1.1, which SOAP 1.1 allows and WS-I forbids (R1011). The edits change
+	// no child of Envelope, so pass 2 refuses the same child.
+	afterBody bool
 }
 
 // removedAttribute reports whether an attribute of a header block is left
@@ -257,8 +262,9 @@ type pass1 struct {
 
 	header, body bool // the open element at depth 2 is Header, or the first Body
 	bodySeen     bool
-	bodyElement  bool // the first Body has its element
-	actions      int  // wsa:Action blocks seen
+	envelope     uint8 // where the children of Envelope stand in its content model
+	bodyElement  bool  // the first Body has its element
+	actions      int   // wsa:Action blocks seen
 	inAction     bool
 	actionText   []byte
 
@@ -284,6 +290,15 @@ type pass1 struct {
 
 // xopInclude is the element of XOP that names a part.
 var xopInclude = xml.Name{Space: nsXOP, Local: "Include"}
+
+// Where the children of Envelope stand in its content model, Header? Body,
+// which both envelope schemas share (pass1.envelope).
+const (
+	envelopeStart   uint8 = iota
+	envelopeHeader        // after Header
+	envelopeBody          // after Body
+	envelopeRefused       // a child that the content model refuses
+)
 
 // What the content of an open element holds so far (pass1.kids).
 const (
@@ -433,6 +448,9 @@ func (p *pass1) start(tok *xmlstream.Token) *Violation {
 	if v := p.addScope(tok); v != nil {
 		return v
 	}
+	if depth == 2 {
+		p.envelopeChild(name)
+	}
 	switch {
 	case depth == 1:
 		if name.Local != "Envelope" || name.Space != nsEnvelope11 && name.Space != nsEnvelope12 {
@@ -440,6 +458,12 @@ func (p *pass1) start(tok *xmlstream.Token) *Violation {
 		}
 		if name.Space != p.envNS {
 			return &Violation{Code: CodeMediaType, Status: 415, In: InMessage, At: "/Envelope", Rule: "version"}
+		}
+		if typed(tok) {
+			// A type of the document that extends Envelope could let pass
+			// 2 take a child after Body and refuse a later one, so the
+			// rule stays element (spec 010, Pass 2, Body).
+			p.envelope = envelopeRefused
 		}
 	case depth == 2 && name.Space == p.envNS && name.Local == "Header":
 		p.header = true
@@ -472,6 +496,35 @@ func (p *pass1) start(tok *xmlstream.Token) *Violation {
 		}
 	}
 	return nil
+}
+
+// envelopeChild follows the content model of Envelope over its children
+// and sets afterBody at the first child that it refuses. A document whose
+// schemas put an element into the substitution group of Header could make
+// pass 2 take what this refuses; afterBody is then not set, and the rule
+// stays element. An Envelope with xsi:type sets nothing.
+func (p *pass1) envelopeChild(name xml.Name) {
+	own := name.Space == p.envNS
+	switch {
+	case p.envelope == envelopeRefused:
+	case p.envelope == envelopeStart && own && name.Local == "Header":
+		p.envelope = envelopeHeader
+	case p.envelope != envelopeBody && own && name.Local == "Body":
+		p.envelope = envelopeBody
+	default:
+		p.s.afterBody = p.envelope == envelopeBody && p.envNS == nsEnvelope11 && name.Space != "" && !own
+		p.envelope = envelopeRefused
+	}
+}
+
+// typed reports whether a start tag carries xsi:type.
+func typed(tok *xmlstream.Token) bool {
+	for i := range tok.Start.Attr {
+		if n := tok.Start.Attr[i].Name; n.Space == nsXSI && n.Local == "type" {
+			return true
+		}
+	}
+	return false
 }
 
 // addScope adds the raw qualified name and namespace declarations of an
@@ -541,7 +594,7 @@ func (p *pass1) headerBlock(tok *xmlstream.Token) *Violation {
 	if name.Local == "Action" && addressing(name.Space) {
 		p.actions++
 		if p.actions > 1 {
-			return invalidAt("/Envelope/Header", "repeated")
+			return invalidAt("/Envelope/Header", ruleRepeatedAction)
 		}
 		p.inAction = true
 	}

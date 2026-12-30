@@ -247,7 +247,7 @@ Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name><t:data>${300*QUJD}</t:data><t:count>not-a-number</t:count></t:upload></s:Body></s:Envelope>
 --zz>--
 --b--
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: boundaryInValue
 
 # CXF's search misses Boundary=, and it then takes the first line of the
 # body that starts with "--" and has no space as the delimiter.
@@ -261,7 +261,7 @@ Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --a b--
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: boundaryCase
 
 === O18 the boundary parameter in another case, and boundary= once in start
 POST /up
@@ -273,7 +273,7 @@ Content-ID: <boundary=zz>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: boundaryCase
 
 === O18 boundary= in the outer action parameter
 POST /up
@@ -284,7 +284,7 @@ Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: parameter
+--- media_type_unsupported 415 header Content-Type: boundaryInValue
 
 # The MIME grammar, checked by Cost as well.
 
@@ -953,6 +953,17 @@ Content-Type: application/xop+xml; type="$CT; x"
 --b--
 --- media_type_unsupported 415 part 1: syntax
 
+=== O28 a parameter twice in the root part
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"; Type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 part 1: repeatedParameter
+
 === O29 a parameter outside charset, type and action on the root
 POST /up
 Content-Type: multipart/related; type="application/xop+xml"; boundary=b
@@ -962,7 +973,7 @@ Content-Type: application/xop+xml; type="$CT"; name=x
 
 <s:Envelope xmlns:s="$NS"/>
 --b--
---- attachment_invalid 400 part 1: parameter
+--- attachment_invalid 400 part 1: unknownParameter
 
 === O29 a parameter outside charset and action in the root type
 POST /up
@@ -973,7 +984,7 @@ Content-Type: application/xop+xml; type="$CT; boundary=x"
 
 <s:Envelope xmlns:s="$NS"/>
 --b--
---- attachment_invalid 400 part 1: parameter
+--- attachment_invalid 400 part 1: unknownParameter
 
 === O29 action= outside an action parameter of the root
 POST /up
@@ -984,7 +995,7 @@ Content-Type: application/xop+xml; type="$CT"; charset="utf-8;action=urn:up/scan
 
 <s:Envelope xmlns:s="$NS"/>
 --b--
---- attachment_invalid 400 part 1: parameter
+--- attachment_invalid 400 part 1: actionInValue
 
 === O29 an encoded parameter on the root
 POST /up
@@ -1028,6 +1039,90 @@ Content-Type: application/pdf; name="a.pdf
 x
 --b--
 --- attachment_invalid 400 part 2: syntax
+
+=== O29 a parameter twice in an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf; name="a.pdf"; NAME="b.pdf"
+
+x
+--b--
+--- attachment_invalid 400 part 2: repeatedParameter
+
+# An attachment carries at most 16 parameters: past them, the parser
+# compares a name only with the first 16.
+=== O29 a parameter twice in an attachment after 16 others
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf${16*; a%d=1}; name="a.pdf"; NAME="b.pdf"
+
+x
+--b--
+--- attachment_invalid 400 part 2: unknownParameter
+
+=== O29 a 17th parameter in an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf${17*; a%d=1}
+
+x
+--b--
+--- attachment_invalid 400 part 2: unknownParameter
+
+=== O29 a name twice that repeats one of the first 16 counts first
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b
+Content-ID: <p1>
+Content-Type: application/pdf; name="a.pdf"${15*; a%d=1}; NAME="b.pdf"
+
+x
+--b--
+--- attachment_invalid 400 part 2: repeatedParameter
+
+=== P 16 parameters in an attachment
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream${16*; a%d=1}
+
+0123456789
+--b--
+--- pass @ Uploads/upload
 
 === O30 a root charset other than UTF-8
 POST /up
@@ -1087,7 +1182,7 @@ Content-Type: application/xop+xml; CHARSET=Utf-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>${hex:C3A4}</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetCase
 
 === O30 the name of the root charset in upper case, in a root of ASCII
 POST /up
@@ -1098,7 +1193,7 @@ Content-Type: application/xop+xml; CHARSET=utf-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetCase
 
 === O30 charset= in the root action, before the charset
 POST /up
@@ -1109,7 +1204,7 @@ Content-Type: application/xop+xml; action="urn:up/upload;charset=JIS"; charset=u
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetInValue
 
 === O13 charset= in start, without angle brackets
 POST /up
@@ -1121,7 +1216,7 @@ Content-ID: <charset=JIS_X0201>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetInValue
 
 === O13 charset= in the boundary
 POST /up
@@ -1132,7 +1227,7 @@ Content-Type: application/xop+xml; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --charset=JIS_X0201--
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetInValue
 
 === O13 charset= in the action of the request
 POST /up
@@ -1143,7 +1238,7 @@ Content-Type: application/xop+xml; charset=utf-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetInValue
 
 === O13 the name of the charset in start-info in upper case
 POST /up
@@ -1154,7 +1249,7 @@ Content-Type: application/xop+xml; charset=utf-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetCase
 
 === P start-info with charset=utf-8
 POST /up
@@ -1227,6 +1322,17 @@ Content-Type: application/xop+xml; type="$CT"
 --b--
 --- media_type_unsupported 415 header Content-Type: syntax
 
+=== O31 a parameter twice in start-info
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start-info="$CT; action=\"urn:a\"; Action=\"urn:b\""
+
+--b
+Content-Type: application/xop+xml; type="$CT"
+
+<s:Envelope xmlns:s="$NS"/>
+--b--
+--- media_type_unsupported 415 header Content-Type: repeatedParameter
+
 === O44 an envelope of the other version than the root type
 POST /up
 Content-Type: multipart/related; type="application/xop+xml"; boundary=b
@@ -1255,7 +1361,7 @@ Content-ID: <root@x>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --application/xml--
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O11 application/xml in start, with a root part of that Content-ID
 POST /axis2/services/Uploads?x=Uploads/scan
@@ -1268,7 +1374,7 @@ Content-ID: <application/xml@x>
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O11 application/xml as startinfo
 POST /up
@@ -1279,7 +1385,7 @@ Content-Type: application/xop+xml; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up"><s:Body><t:upload><t:name>a</t:name></t:upload></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 header Content-Type: unsupported
+--- media_type_unsupported 415 header Content-Type: restType
 
 === O50 multipart/form-data in another case as the action of the root part names no operation
 POST /up
@@ -1838,3 +1944,95 @@ Content-Type: $CT
 
 <s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1"/></t:data></t:upload></s:Body></s:Envelope>
 --- attachment_invalid 400 /Envelope/Body/upload/data: href @ Uploads/upload
+
+# The envelope and the headers of an MTOM message break the rules of a
+# plain one.
+
+lines crlf
+
+=== O15 SOAPAction on two lines with MTOM
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+SOAPAction: "urn:up/upload"
+SOAPAction: "urn:up/upload"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream
+
+0123456789
+--b--
+--- request_invalid 400 header SOAPAction: repeatedAction
+
+=== O51 wsa:Action twice with MTOM
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include" xmlns:a="http://www.w3.org/2005/08/addressing" xmlns:c="http://schemas.xmlsoap.org/ws/2004/08/addressing"><s:Header><a:Action>urn:up/upload</a:Action><c:Action>urn:up/upload</c:Action></s:Header><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream
+
+0123456789
+--b--
+--- request_invalid 400 /Envelope/Header: repeatedAction
+
+=== O42 a processing instruction in Body with MTOM
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><?php x?><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream
+
+0123456789
+--b--
+--- request_invalid 400 /Envelope/Body: processingInstruction
+
+=== O59 [11] an element after Body with MTOM
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body><t:ctx/></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream
+
+0123456789
+--b--
+--- request_invalid 400 /Envelope: afterBody @ Uploads/upload
+
+=== O59 [12] an element after Body with MTOM, which SOAP 1.2 forbids
+POST /up
+Content-Type: multipart/related; type="application/xop+xml"; boundary=b; start="<root@x>"; start-info="$CT"
+
+--b
+Content-Type: application/xop+xml; charset=UTF-8; type="$CT"
+Content-ID: <root@x>
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"><s:Body><t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload></s:Body><t:ctx/></s:Envelope>
+--b
+Content-ID: <p1@x>
+Content-Type: application/octet-stream
+
+0123456789
+--b--
+--- request_invalid 400 /Envelope: element @ Uploads/upload

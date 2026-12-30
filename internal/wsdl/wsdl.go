@@ -143,3 +143,21 @@ const (
 	ruleTargetAction    = "targetAction"
 	ruleWSDLRequests    = "wsdlRequests"
 )
+
+// The rules beyond the document that have no switch yet (spec 010, rules,
+// Without a switch). Each has a name of its own, so that report mode names
+// it and a later switch can turn it off.
+const (
+	ruleActionInValue     = "actionInValue"
+	ruleAfterBody         = "afterBody"
+	ruleBoundaryCase      = "boundaryCase"
+	ruleBoundaryInValue   = "boundaryInValue"
+	ruleCharsetCase       = "charsetCase"
+	ruleCharsetInValue    = "charsetInValue"
+	ruleRepeatedAction    = "repeatedAction"
+	ruleRepeatedParameter = "repeatedParameter"
+	ruleRestType          = "restType"
+	ruleSingleWSDL        = "singleWsdl"
+	ruleUnknownParameter  = "unknownParameter"
+	ruleWSDLBody          = "wsdlBody"
+)

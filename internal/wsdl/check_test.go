@@ -348,3 +348,56 @@ func TestTablesCoverTheSwitches(t *testing.T) {
 		}
 	}
 }
+
+// TestTablesCoverTheFixedRules checks criterion 27 for the tables: each
+// WSDL rule of the table Without a switch in spec 010, rules, has a row
+// whose detail names it, in SOAP 1.1 and 1.2, and each rule that an MTOM
+// message can break has one in the table of MTOM. afterBody stands only
+// in SOAP 1.1, whose grammar alone allows an element after Body.
+func TestTablesCoverTheFixedRules(t *testing.T) {
+	var all, mtom []tableRequest
+	paths, _ := filepath.Glob("testdata/check/*/requests.txt")
+	for _, p := range paths {
+		_, byLoad := readRequests(t, p)
+		for _, rs := range byLoad {
+			all = append(all, rs...)
+			if filepath.Base(filepath.Dir(p)) == "mtom" {
+				mtom = append(mtom, rs...)
+			}
+		}
+	}
+	// ruleOf is the rule of an expected verdict, "" for a pass or a
+	// verdict without a detail.
+	ruleOf := func(want string) string {
+		want, _, _ = strings.Cut(want, " @ ")
+		if i := strings.LastIndex(want, ": "); i >= 0 {
+			return want[i+2:]
+		}
+		return ""
+	}
+	rules := []string{
+		ruleActionInValue, ruleAfterBody, ruleBoundaryCase, ruleBoundaryInValue, ruleCharsetCase, ruleCharsetInValue,
+		ruleEncoded, "processingInstruction", ruleRepeatedAction, ruleRepeatedParameter, ruleRestType, ruleSingleWSDL,
+		ruleUnknownParameter, "unreferenced", ruleWSDLBody,
+	}
+	for _, table := range []struct {
+		name string
+		rows []tableRequest
+	}{{"", all}, {"mtom", mtom}} {
+		for _, rule := range rules {
+			// A request for the WSDL carries no message.
+			if table.name == "mtom" && (rule == ruleWSDLBody || rule == ruleSingleWSDL) {
+				continue
+			}
+			for _, v := range []string{"(SOAP 11)", "(SOAP 12)"} {
+				found := false
+				for _, r := range table.rows {
+					found = found || strings.HasSuffix(r.title, v) && ruleOf(r.want) == rule
+				}
+				if found != (rule != ruleAfterBody || v == "(SOAP 11)") {
+					t.Errorf("rows %s with the rule %s %s: %v", table.name, rule, v, found)
+				}
+			}
+		}
+	}
+}

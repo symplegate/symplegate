@@ -318,7 +318,11 @@ func TestTargetPiecesKeepNothing(t *testing.T) {
 // each piece is compared with each operation. That took 1.1 s, and a check
 // with a time limit of 50 ms ended only after it (tested, 2026-12-29). Both
 // checks would end in a violation if they ran on: the body element carries
-// xsi:schemaLocation, and an empty Body fits many operations.
+// xsi:schemaLocation, and an empty Body fits many operations. A check may
+// run on for 0.1 s after the deadline on the wall clock or in the CPU time
+// of the test process, which does not grow while the tests of other
+// packages hold the CPUs: under make check, the wall clock alone once
+// measured 130 ms (tested, 2026-12-30).
 func TestTargetPiecesEndAtDeadline(t *testing.T) {
 	if testing.Short() {
 		t.Skip("measures time")
@@ -346,17 +350,23 @@ func TestTargetPiecesEndAtDeadline(t *testing.T) {
 		r.Path = "/s" + strings.Repeat("/"+message, 30_720)
 		const timeLimit = 50 * time.Millisecond
 		ctx, cancel := context.WithTimeout(context.Background(), timeLimit)
-		start := time.Now()
+		deadline, _ := ctx.Deadline()
+		cpuAtDeadline := make(chan time.Duration, 1)
+		go func() {
+			<-ctx.Done()
+			cpuAtDeadline <- cpuTime()
+		}()
 		_, v, err := d.Checker(Options{}).Check(ctx, r)
-		took := time.Since(start)
+		late, cpu := time.Since(deadline), cpuTime()
 		cancel()
+		lateCPU := max(cpu-<-cpuAtDeadline, 0)
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("%s: %+v %v", message, v, err)
 		}
-		if took > timeLimit+100*time.Millisecond {
-			t.Errorf("%s: took %v", message, took)
+		if late > 100*time.Millisecond && lateCPU > 100*time.Millisecond {
+			t.Errorf("%s: ran on for %v after the deadline, %v in CPU time", message, late, lateCPU)
 		}
-		t.Logf("%s: %v", message, took)
+		t.Logf("%s: %v after the deadline, %v in CPU time", message, late, lateCPU)
 	}
 }
 

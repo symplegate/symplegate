@@ -362,6 +362,9 @@ func TestLogRules(t *testing.T) {
 		{"no charset in the root part", config, soap("/shop", `multipart/related; type="application/xop+xml"; boundary=b`, root), `{"in":"part","at":"1","rule":"charsetMissing"}`},
 		{"an encrypted header block", config, soap("/shop", "text/xml; charset=utf-8", xenc), `{"in":"message","at":"/Envelope/Header","rule":"encryptedHeader"}`},
 		{"a schema hint", config, soap("/shop", "text/xml; charset=utf-8", hint), `{"in":"message","at":"/Envelope/Body/listShipments","rule":"schemaLocation"}`},
+		// The rules without a switch.
+		{"a GET for the WSDL with a body", config, proctest.Call{Method: "GET", Path: "/shop?wsdl", Headers: []extproc.Header{{Name: "content-type", Value: "text/xml; charset=utf-8"}}, Body: []byte(envelope(11, shopNS, "", list))}, `{"in":"path","rule":"wsdlBody"}`},
+		{"a REST type of Axis2", config, soap("/shop", `text/xml; charset=utf-8; action="application/xml"`, envelope(11, shopNS, "", list)), `{"in":"header","at":"Content-Type","rule":"restType"}`},
 	} {
 		c.call.Config = c.config
 		got, err := proctest.Do(service(files), c.call)
@@ -521,31 +524,46 @@ func TestCriteria(t *testing.T) {
 }
 
 // TestSteps checks that the steps of the check reach the lines at the level
-// debug: the SOAP version, MTOM and the parts, and the time of each pass.
+// debug: the media type as the validator spells it, the elements of the
+// envelope, the SOAP version, MTOM and the parts, and the time of each
+// pass (spec 010, Logs and metrics). No step holds the marker of the
+// request.
 func TestSteps(t *testing.T) {
 	files := filesWith(t, filepath.Join(tables, "mtom"))
+	m := logtest.Marker
 	valid := func(v int) string {
 		return envelope(v, upNS, "", `<t:upload><t:name>a</t:name><t:data><xop:Include href="cid:p1@x"/></t:data></t:upload>`)
 	}
 	get := proctest.Call{Method: "GET", Path: "/up?wsdl"}
+	charset := soapCall(11, "/up?"+m, valid(11))
+	charset.Headers[0].Value = `Text/XML; charset="` + m + `"`
 	for _, c := range []struct {
 		name string
 		call proctest.Call
 		want map[string][]string // what the data of a step holds, by its message, as JSON
+		none []string            // the messages of steps that the request does not write
 	}{
 		{"SOAP 1.1", mtomCall(11, valid(11), []byte("0123456789")), map[string][]string{
+			"matched the media type": {`{"mediaType":"multipart/related"}`}, "counted the elements": {`{"elements":6}`},
 			"read the message": {`"version":"1.1"`, `"mtom":true`, `"parts":2`, `"edits":1`, `"longestToken":`}, "checked the schemas": {`"ms":`},
-		}},
+		}, nil},
 		{"SOAP 1.2", soapCall(12, "/up", strings.Replace(valid(12), `<t:data><xop:Include href="cid:p1@x"/></t:data>`, "", 1)), map[string][]string{
+			"matched the media type": {`{"mediaType":"application/soap+xml"}`}, "counted the elements": {`{"elements":4}`},
 			"read the message": {`"version":"1.2"`, `"mtom":false`, `"parts":0`, `"edits":0`}, "checked the schemas": {`"ms":`},
-		}},
-		{"a GET for the WSDL", get, map[string][]string{"wsdl request": {`{}`}}},
+		}, nil},
+		{"a 415 of a charset still names the media type", charset, map[string][]string{
+			"matched the media type": {`{"mediaType":"text/xml"}`},
+		}, []string{"counted the elements", "read the message"}},
+		{"a GET for the WSDL", get, map[string][]string{"wsdl request": {`{}`}}, []string{"matched the media type", "counted the elements"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			c.call.Config, c.call.LogLevel = configOf("svc.wsdl", "reject", `{}`), policylog.Debug
+			c.call.Config, c.call.LogLevel = configOf("svc.wsdl", "report", `{}`), policylog.Debug
 			got, err := proctest.Do(service(files), c.call)
 			if err != nil || got.Status != 0 {
 				t.Fatalf("%+v, %v", got, err)
+			}
+			if bytes.Contains(got.Lines, []byte(m)) {
+				t.Errorf("a line holds the marker:\n%s", got.Lines)
 			}
 			seen := map[string]string{}
 			for raw := range bytes.Lines(got.Lines) {
@@ -562,6 +580,11 @@ func TestSteps(t *testing.T) {
 					if !strings.Contains(seen[message], part) {
 						t.Errorf("the step %q has %s, want %s in it", message, seen[message], part)
 					}
+				}
+			}
+			for _, message := range c.none {
+				if _, ok := seen[message]; ok {
+					t.Errorf("a step %q", message)
 				}
 			}
 		})

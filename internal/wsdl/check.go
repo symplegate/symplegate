@@ -68,13 +68,19 @@ func (d *Document) Checker(o Options) *Checker { return &Checker{doc: d, o: o} }
 
 // Cost runs the HTTP stage and the raw scan of the envelope and returns the
 // bytes to reserve, or the first violation of the HTTP stage. It parses no
-// XML and allocates nothing that grows with the body.
+// XML and allocates nothing that grows with the body, and nothing at all
+// without Step. It writes the steps of the media type and of the elements;
+// Check finds the same and writes neither.
 func (c *Checker) Cost(r *Request) (int64, *Violation) {
 	st, v := c.httpStage(r, nil)
 	if v != nil || st.wsdl {
 		return 0, v
 	}
-	return c.reservation(textBound(st.env), len(st.env), st.attached), nil
+	b := textBound(st.env)
+	if r.Step != nil {
+		r.Step("counted the elements", map[string]int64{"elements": b.startTags})
+	}
+	return c.reservation(b, len(st.env), st.attached), nil
 }
 
 // Check repeats the HTTP stage and the raw scan of Cost, then runs pass 1
@@ -132,7 +138,7 @@ func (c *Checker) Check(ctx context.Context, r *Request) (operation string, v *V
 		return operation, nil, err
 	}
 	if se != nil {
-		return operation, c.schemaViolation(se), nil
+		return operation, c.schemaViolation(se, sc.afterBody), nil
 	}
 	return operation, nil, nil
 }
@@ -155,14 +161,20 @@ func (c *Checker) identityEntries(b rawBound) int {
 }
 
 // schemaViolation turns a violation of pass 2 into one of the request. A
-// violation without a path, of the reader, has no place.
-func (c *Checker) schemaViolation(e *SchemaError) *Violation {
+// violation without a path, of the reader, has no place. afterBody is what
+// pass 1 found: pass 2 refuses an element at /Envelope only for the first
+// child that the envelope schema refuses, and if that is an element of
+// another namespace after Body in SOAP 1.1, its rule is afterBody.
+func (c *Checker) schemaViolation(e *SchemaError, afterBody bool) *Violation {
 	at := ""
 	if len(e.Path) > 0 {
 		at = c.doc.place(e.Path)
 	}
 	if e.Kind == TooComplex {
 		return tooComplexAt(at, e.Rule)
+	}
+	if afterBody && e.Rule == "element" && len(e.Path) == 1 && e.Path[0] == "Envelope" {
+		return invalidAt(at, ruleAfterBody)
 	}
 	return invalidAt(at, e.Rule)
 }
@@ -207,7 +219,8 @@ func (st *stage) carriers() []carrier {
 // httpStage checks the method and the headers (design 4.1), and splits an
 // MTOM body into its parts, which it appends to parts unless that is nil.
 // Cost and Check both run it; it is deterministic and, for Cost, allocates
-// nothing for a request that passes it.
+// nothing for a request that passes it. Cost, which passes no parts,
+// writes the step of the media type.
 func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violation) {
 	switch r.Method {
 	case "POST":
@@ -220,13 +233,16 @@ func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violati
 		// or the query names for a key it does not know, such as singleWsdl.
 		// wsdlRequests: reject refuses every such request, whatever its
 		// body and target.
+		asks, single := wsdlQuery(r.Path)
 		switch {
-		case !wsdlQuery(r.Path):
+		case single:
+			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleSingleWSDL}
+		case !asks:
 			return st, &Violation{Code: CodeMethod, Status: 405}
 		case c.o.RejectWSDLRequests:
 			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleWSDLRequests}
 		case len(r.Body) != 0:
-			return st, &Violation{Code: CodeMethod, Status: 405}
+			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleWSDLBody}
 		case !c.o.AllowTargetAction && c.doc.namesOperation(r.Path):
 			return st, &Violation{Code: CodeMethod, Status: 405, In: InPath, Rule: ruleTargetAction}
 		}
@@ -263,21 +279,27 @@ func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violati
 	if restType(contentType) {
 		// Axis2 reads such a POST as REST and takes the operation from the
 		// target (decided, Andreas, 2026-12-29; its source).
-		return st, mediaTypeViolation("Content-Type", "unsupported")
+		return st, mediaTypeViolation("Content-Type", ruleRestType)
 	}
 	m, ok := parseMediaType(contentType)
 	if !ok {
-		return st, mediaTypeViolation("Content-Type", ruleSyntax)
+		return st, mediaTypeViolation("Content-Type", m.parseRule())
 	}
+	name := ""
 	switch {
 	case m.is("text", "xml"):
-		st.version = soap11
+		st.version, name = soap11, "text/xml"
 	case m.is("application", "soap+xml"):
-		st.version = soap12
+		st.version, name = soap12, "application/soap+xml"
 	case m.is("multipart", "related"):
-		st.mtom = true
+		st.mtom, name = true, "multipart/related"
 	default:
 		return st, mediaTypeViolation("Content-Type", "unsupported")
+	}
+	if parts == nil && r.Step != nil {
+		// The name as the validator spells it, never the text of the
+		// request (spec 010, Logs and metrics).
+		r.Step("matched the media type", map[string]string{"mediaType": name})
 	}
 	allowed, nested := soapParams, []string(nil)
 	if st.mtom {
@@ -299,7 +321,7 @@ func (c *Checker) httpStage(r *Request, parts *[]mimePart) (st stage, v *Violati
 		st.ctAction, st.hasCTAction = *p, true
 	}
 	if actions > 1 {
-		return st, &Violation{Code: CodeInvalid, Status: 400, In: InHeader, At: "SOAPAction", Rule: "repeated"}
+		return st, &Violation{Code: CodeInvalid, Status: 400, In: InHeader, At: "SOAPAction", Rule: ruleRepeatedAction}
 	}
 	st.env = r.Body
 	if len(st.env) == 0 {
@@ -327,10 +349,14 @@ func mtomStage(st *stage, body []byte, parts *[]mimePart) *Violation {
 	if !ok {
 		return mediaTypeViolation("Content-Type", ruleSyntax)
 	}
-	if p.name != "boundary" || strings.Count(st.outer.text, "boundary=") != 1 {
-		// CXF takes the first "boundary=" of the raw header, in this case
-		// only, and without one a line of the body (spec 010, Pass 1).
-		return mediaTypeViolation("Content-Type", ruleParameter)
+	// CXF takes the first "boundary=" of the raw header, in this case
+	// only, and without one a line of the body (spec 010, Pass 1). The name
+	// counts first.
+	if p.name != "boundary" {
+		return mediaTypeViolation("Content-Type", ruleBoundaryCase)
+	}
+	if strings.Count(st.outer.text, "boundary=") != 1 {
+		return mediaTypeViolation("Content-Type", ruleBoundaryInValue)
 	}
 	if !validBoundary(p.text()) {
 		return mediaTypeViolation("Content-Type", ruleSyntax)

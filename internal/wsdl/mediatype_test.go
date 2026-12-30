@@ -3,6 +3,7 @@ package wsdl
 import (
 	"fmt"
 	"mime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -79,8 +80,40 @@ func TestParseMediaType(t *testing.T) {
 		}
 	}
 	m, ok := parseMediaType("multipart/related" + manyParams(17))
-	if !ok || !m.more || m.n != maxParams || m.paramRule(multipartParams, multipartNested) != ruleParameter {
+	if !ok || !m.more || m.n != maxParams || m.paramRule(multipartParams, multipartNested) != ruleUnknownParameter {
 		t.Errorf("17 parameters: ok %v, more %v, n %d", ok, m.more, m.n)
+	}
+}
+
+// TestParseRule: a name twice in a header of valid form is
+// repeatedParameter, and every other header that does not parse is
+// syntax, also one with a name twice and a fault of the grammar after it.
+func TestParseRule(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"text/xml; action=a; ACTION=b", ruleRepeatedParameter},
+		{"text/xml; charset=utf-8; charset=utf-8", ruleRepeatedParameter},
+		{"text/xml; a=1; b=2; A=3; b=4", ruleRepeatedParameter},
+		{"text/xml; a=1; a=1;", ruleRepeatedParameter},
+		{"text/xml; a=1; a=1; b", ruleSyntax},
+		// A later name is compared with the first maxParams only.
+		{"text/xml; z=1" + manyParams(15) + "; Z=2", ruleRepeatedParameter},
+		{"text/xml; a=1; a=1; b=\"x", ruleSyntax},
+		{"text/xml; a=1; A=1, text/xml", ruleSyntax},
+		{"text/xml; a", ruleSyntax},
+		{"text", ruleSyntax},
+	}
+	for _, c := range cases {
+		m, ok := parseMediaType(c.in)
+		if ok || m.parseRule() != c.want {
+			t.Errorf("parseMediaType(%q): ok %v, rule %q, want %q", c.in, ok, m.parseRule(), c.want)
+		}
+		var view mediaType
+		if scanMediaType([]byte(c.in), &view) || view.parseRule() != c.want {
+			t.Errorf("scanMediaType(%q): rule %q, want %q", c.in, view.parseRule(), c.want)
+		}
+	}
+	if m, ok := parseMediaType("text/xml; a=1; b=1"); !ok || m.repeated {
+		t.Errorf("two names: ok %v, repeated %v", ok, m.repeated)
 	}
 }
 
@@ -92,38 +125,44 @@ func TestParamRule(t *testing.T) {
 		{"text/xml; charset=\"Utf-8\"; Action=\"urn:a\"", ""},
 		// The name charset in lower case, and every charset= of the raw
 		// text utf-8, also in a value (decided, Andreas, 2026-12-28).
-		{"text/xml; Charset=\"utf-8\"; Action=\"urn:a\"", ruleCharset},
-		{"text/xml; CHARSET=utf-8", ruleCharset},
-		{"text/xml; action=\"urn:a;charset=JIS\"; charset=utf-8", ruleCharset},
-		{"text/xml; action=\"urn:a;CharSet=JIS\"", ruleCharset},
-		{"text/xml; action=\"urn:xcharset=JIS\"", ruleCharset},
-		{"text/xml; action=\"urn:a;charset=\"", ruleCharset},
-		{"text/xml; action=\"urn:a;charset= utf-8\"", ruleCharset},
-		{"text/xml; action=\"urn:a;charset=utf-8x\"", ruleCharset},
-		{"text/xml; action=\"urn:a;charset=utf-8:x\"", ruleCharset},
-		{"text/xml; action=\"urn:a;charset=utf-16\"", ruleCharset},
+		{"text/xml; Charset=\"utf-8\"; Action=\"urn:a\"", ruleCharsetCase},
+		{"text/xml; CHARSET=utf-8", ruleCharsetCase},
+		{"text/xml; CHARSET=latin1", ruleCharsetCase},
+		{"text/xml; action=\"urn:a;charset=JIS\"; Charset=utf-8", ruleCharsetCase},
+		{"text/xml; action=\"urn:a;charset=JIS\"; charset=latin1", ruleCharset},
+		{"text/xml; action=\"urn:a;charset=JIS\"; charset=utf-8", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;CharSet=JIS\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:xcharset=JIS\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;charset=\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;charset= utf-8\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;charset=utf-8x\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;charset=utf-8:x\"", ruleCharsetInValue},
+		{"text/xml; action=\"urn:a;charset=utf-16\"", ruleCharsetInValue},
 		{"text/xml; action=\"urn:a;CHARSET=UTF-8\"; charset=utf-8", ""},
 		{"text/xml; action=\"urn:a;charset=utf-8 x\"", ""},
 		{"text/xml; action=\"urn:charset=utf-8\"", ""},
 		{"text/xml; charset=utf-8; action=\"urn:charset=utf-8;x\"", ""},
-		{"text/xml; action=\"urn:a;action=b\"", ruleParameter},
-		{"text/xml; action=\"action=b\"", ruleParameter},
-		{"text/xml; charset=\"utf-8 action =b\"", ruleParameter},
-		{"text/xml; charset=\"utf-8 ACTION\t=b\"", ruleParameter},
-		{"text/xml; xaction=b", ruleParameter},
-		{"text/xml; actionx=b", ruleParameter},
+		{"text/xml; action=\"urn:a;action=b\"", ruleActionInValue},
+		{"text/xml; action=\"action=b\"", ruleActionInValue},
+		{"text/xml; charset=\"utf-8 action =b\"", ruleActionInValue},
+		{"text/xml; charset=\"utf-8 ACTION\t=b\"", ruleActionInValue},
+		{"text/xml; xaction=b", ruleUnknownParameter},
+		{"text/xml; actionx=b", ruleUnknownParameter},
+		{"text/xml; xaction=b; action=\"action=b\"", ruleUnknownParameter},
 		{"text/xml; action=\"actionx\"", ""},
 		{"text/xml; action=\"action\"", ""},
 		{"text/xml; action=\"urn:action-x\"", ""},
-		{"text/xml; boundary=b", ruleParameter},
-		{"text/xml; type=b", ruleParameter},
+		{"text/xml; boundary=b", ruleUnknownParameter},
+		{"text/xml; type=b", ruleUnknownParameter},
 		{"text/xml; action*=utf-8''x", ruleEncoded},
 		{"text/xml; action*0=x", ruleEncoded},
 		{"text/xml; other=1; action*=utf-8''x", ruleEncoded},
 		{"text/xml; charset=iso-8859-1", ruleCharset},
 		{"text/xml; charset=utf8", ruleCharset},
 		{"text/xml; charset=\"utf\\\\-8\"", ruleCharset},
-		{"text/xml; charset=utf-8" + manyParams(16), ruleParameter},
+		{"text/xml; charset=utf-8" + manyParams(16), ruleUnknownParameter},
+		{"text/xml; charset*=x" + manyParams(16), ruleUnknownParameter},
+		{"text/xml" + manyParams(16) + "; z=1; z=2", ruleUnknownParameter},
 	}
 	for _, c := range soap {
 		m, ok := parseMediaType(c.in)
@@ -142,22 +181,25 @@ func TestParamRule(t *testing.T) {
 		{mp + "; startinfo=\"text/xml\"", ""},
 		{mp + "; start-info=\"application/soap+xml; charset=utf-8\"", ""},
 		{mp + "; start-info=\"application/soap+xml; charset=utf-16\"", ruleCharset},
-		{mp + "; start-info=\"application/soap+xml; CHARSET=utf-8\"", ruleCharset},
+		{mp + "; start-info=\"application/soap+xml; CHARSET=utf-8\"", ruleCharsetCase},
 		{mp + "; start-info=\"application/soap+xml; charset=\\\"UTF-8\\\"\"", ""},
 		{mp + "; start-info=\"application/soap+xml; charset=\\\"utf-16\\\"\"", ruleCharset},
-		{mp + "; start=\"charset=JIS_X0201\"", ruleCharset},
-		{mp + "; start=\"<charset=utf-8>\"", ruleCharset},
-		{mp + "; start=\"<root>\"; action=\"urn:a;Charset=JIS\"", ruleCharset},
-		{"multipart/related; type=\"application/xop+xml\"; boundary=\"charset=JIS_X0201\"", ruleCharset},
+		{mp + "; start-info=\"application/soap+xml; action=\\\"a;charset=x\\\"\"", ruleCharsetInValue},
+		{mp + "; start=\"charset=JIS_X0201\"", ruleCharsetInValue},
+		{mp + "; start=\"<charset=utf-8>\"", ruleCharsetInValue},
+		{mp + "; start=\"<root>\"; action=\"urn:a;Charset=JIS\"", ruleCharsetInValue},
+		{"multipart/related; type=\"application/xop+xml\"; boundary=\"charset=JIS_X0201\"", ruleCharsetInValue},
 		{"multipart/related; type=\"application/xop+xml\"; boundary=\"charset=utf-8\"", ""},
-		{mp + "; start-info=\"application/soap+xml; xaction=\\\"urn:a\\\"\"", ruleParameter},
-		{mp + "; start-info=\"application/soap+xml; charset=\\\"action=x\\\"\"", ruleParameter},
-		{mp + "; start-info=\"application/soap+xml; boundary=x\"", ruleParameter},
+		{mp + "; start-info=\"application/soap+xml; xaction=\\\"urn:a\\\"\"", ruleUnknownParameter},
+		{mp + "; start-info=\"application/soap+xml; charset=\\\"action=x\\\"\"", ruleActionInValue},
+		{mp + "; start-info=\"application/soap+xml; boundary=x\"", ruleUnknownParameter},
 		{mp + "; start-info=\"application/soap+xml; action*=x\"", ruleEncoded},
 		{mp + "; start-info=\"application\"", ruleSyntax},
 		{mp + "; start-info=\"application/soap+xml; action=urn:a\"", ruleSyntax},
-		{mp + "; start=\"action=x\"", ruleParameter},
-		{mp + "; charset=utf-8", ruleParameter},
+		{mp + "; start-info=\"application/soap+xml; action=a; Action=b\"", ruleRepeatedParameter},
+		{mp + "; start-info=\"application/soap+xml; action=a; Action=b; c\"", ruleSyntax},
+		{mp + "; start=\"action=x\"", ruleActionInValue},
+		{mp + "; charset=utf-8", ruleUnknownParameter},
 		{mp + "; start*=x", ruleEncoded},
 	}
 	for _, c := range multipart {
@@ -168,6 +210,24 @@ func TestParamRule(t *testing.T) {
 		}
 		if got := m.paramRule(multipartParams, multipartNested); got != c.want {
 			t.Errorf("multipart %q: rule %q, want %q", c.in, got, c.want)
+		}
+	}
+	// The root part of MTOM: a nested media type counts before the
+	// charset of its own level.
+	root := []struct{ in, want string }{
+		{"application/xop+xml; charset=utf-8; type=\"text/xml\"", ""},
+		{"application/xop+xml; CHARSET=utf-8; type=\"text/xml\"", ruleCharsetCase},
+		{"application/xop+xml; CHARSET=utf-8; type=\"text/xml; charset=latin1\"", ruleCharset},
+		{"application/xop+xml; charset=latin1; type=\"text/xml; Charset=utf-8\"", ruleCharsetCase},
+	}
+	for _, c := range root {
+		m, ok := parseMediaType(c.in)
+		if !ok {
+			t.Errorf("%q does not parse", c.in)
+			continue
+		}
+		if got := m.paramRule(rootParams, rootNested); got != c.want {
+			t.Errorf("root %q: rule %q, want %q", c.in, got, c.want)
 		}
 	}
 }
@@ -193,6 +253,9 @@ func TestSOAPActionValue(t *testing.T) {
 }
 
 func TestWSDLQuery(t *testing.T) {
+	// A first key singleWsdl with a value or a key after it asks for
+	// nothing and is singleWsdl.
+	single := []string{"/a/b.svc?singlewsdl=x=y", "/s?singleWsdl=", "/s?singleWsdl&x", "/s?singleWsdl&", "/s?singleWsdl=/axis2/services/Admin/deleteAll", "/s?SINGLEWSDL=1&wsdl"}
 	yes := []string{"/s?wsdl", "/s?WSDL", "/s?Wsdl=", "/s?wsdl=wsdl0", "/s?singleWsdl", "/a/b.svc?singlewsdl", "/s?SINGLEWSDL", "/s?xsd=1", "/s?XSD=schema1.xsd", "/s?wsdl&x", "/s?wsdl=a;b",
 		"/s?wsdl&singleWsdl=x"}
 	// Axis2 splits a query only at "&", so for it the first key of
@@ -201,15 +264,20 @@ func TestWSDLQuery(t *testing.T) {
 	// 2026-12-29).
 	no := []string{"/s", "/s?", "/s?x&wsdl", "/s?%77sdl", "/s?wsdlx", "/s?w%73dl", "/s?wsd", "/s?wſdl", "/s?xſd", "/s?wsdl0", "/wsdl", "/s?=wsdl", "/s? wsdl",
 		"/s?wsdl;x", "/s?wsdl;", "/s?xsd;=1", "/s?wsdl;x&confirm=true", "/s?;wsdl",
-		"/a/b.svc?singlewsdl=x=y", "/s?singleWsdl=", "/s?singleWsdl&x", "/s?singleWsdl&", "/s?singleWsdl=/axis2/services/Admin/deleteAll", "/s?singleWsdl?x", "/s?singleWsdl;x", "/s?singleWsdl#x", "/s?x&singleWsdl", "/s?ſinglewsdl"}
+		"/a/b.svc?singlewsdl=x=y", "/s?singleWsdl=", "/s?singleWsdl&x", "/s?singleWsdl&", "/s?singleWsdl=/axis2/services/Admin/deleteAll", "/s?SINGLEWSDL=1&wsdl", "/s?singleWsdl?x", "/s?singleWsdl;x", "/s?singleWsdl#x", "/s?x&singleWsdl", "/s?ſinglewsdl"}
 	for _, p := range yes {
-		if !wsdlQuery(p) {
+		if asks, s := wsdlQuery(p); !asks || s {
 			t.Errorf("%q is no WSDL request", p)
 		}
 	}
 	for _, p := range no {
-		if wsdlQuery(p) {
-			t.Errorf("%q is a WSDL request", p)
+		if asks, s := wsdlQuery(p); asks || s != slices.Contains(single, p) {
+			t.Errorf("%q: asks %v, singleWsdl %v", p, asks, s)
+		}
+	}
+	for _, p := range single {
+		if !slices.Contains(no, p) {
+			t.Errorf("%q is not among the paths that ask for no WSDL", p)
 		}
 	}
 }
@@ -239,7 +307,7 @@ func FuzzMediaType(f *testing.F) {
 		m, ok := parseMediaType(s)
 		// The scan of a view of the body reads as the parser does.
 		var view mediaType
-		if scanMediaType([]byte(s), &view) != ok || ok && (view.n != m.n || view.more != m.more || view.encoded != m.encoded) {
+		if scanMediaType([]byte(s), &view) != ok || view.repeated != m.repeated || ok && (view.n != m.n || view.more != m.more || view.encoded != m.encoded) {
 			t.Fatalf("%q: the scan of the bytes differs from the parser", s)
 		}
 		if !ok || m.more {

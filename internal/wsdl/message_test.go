@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -870,6 +871,92 @@ func TestCheckSteps(t *testing.T) {
 	// A request without Step writes nothing and does not fail.
 	if _, v, err := d.Checker(Options{}).Check(context.Background(), soapRequest(11, soapEnvelope(11, "", shipmentBody))); v != nil || err != nil {
 		t.Error(v, err)
+	}
+}
+
+// TestCostSteps checks the steps Cost writes for the log: the media type as
+// the validator spells it, also before a 415 of its parameters, and the
+// elements of the envelope. Check, which finds the same, writes neither.
+func TestCostSteps(t *testing.T) {
+	d := checkDocument(t, "shipments", "svc.wsdl")
+	post := func(contentType, env string) *Request {
+		return &Request{Method: "POST", Path: "/", Headers: []Header{{"content-type", contentType}}, Body: []byte(env)}
+	}
+	for _, c := range []struct {
+		name string
+		r    *Request
+		want []string
+	}{
+		{"SOAP 1.1", soapRequest(11, soapEnvelope(11, "", shipmentBody)), []string{"matched the media type map[mediaType:text/xml]", "counted the elements map[elements:4]"}},
+		{"SOAP 1.2 in another case", post("Application/SOAP+XML", soapEnvelope(12, `<x:h/>`, shipmentBody)),
+			[]string{"matched the media type map[mediaType:application/soap+xml]", "counted the elements map[elements:6]"}},
+		{"a 415 of a charset", post("text/xml; charset=latin1", soapEnvelope(11, "", shipmentBody)), []string{"matched the media type map[mediaType:text/xml]"}},
+		{"a 415 of the media type", post("text/plain", soapEnvelope(11, "", shipmentBody)), nil},
+		{"a GET for the WSDL", &Request{Method: "GET", Path: "/s?wsdl"}, nil},
+	} {
+		var steps []string
+		c.r.Step = func(message string, data any) { steps = append(steps, fmt.Sprintf("%s %v", message, data)) }
+		ch := d.Checker(Options{})
+		ch.Cost(c.r)
+		if !slices.Equal(steps, c.want) {
+			t.Errorf("%s: Cost wrote %q, want %q", c.name, steps, c.want)
+		}
+		steps = nil
+		if _, _, err := ch.Check(context.Background(), c.r); err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range steps {
+			if strings.HasPrefix(s, "matched the media type") || strings.HasPrefix(s, "counted the elements") {
+				t.Errorf("%s: Check wrote %q", c.name, s)
+			}
+		}
+	}
+}
+
+// TestAfterBodySubstitution pins the known limits of afterBody (spec 010,
+// Pass 2): an element in the substitution group of Header passes pass 2 in
+// place of Header, but pass 1 follows Envelope by its own content model, so
+// an element after Body keeps the rule element. So does a message whose
+// Envelope carries xsi:type, which can name a type that extends Envelope
+// by elements after Body: pass 2 then refuses a later child, which may be
+// an element without a namespace or a second Body.
+func TestAfterBodySubstitution(t *testing.T) {
+	d := mustLoad(t, map[string]string{"p.wsdl": `<definitions xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+ xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:p" targetNamespace="urn:p">
+ <types>
+  <xs:schema targetNamespace="urn:p" elementFormDefault="qualified" xmlns:env="http://schemas.xmlsoap.org/soap/envelope/">
+   <xs:import namespace="http://schemas.xmlsoap.org/soap/envelope/"/>
+   <xs:element name="H" substitutionGroup="env:Header" type="env:Header"/>
+   <xs:element name="op"><xs:complexType/></xs:element>
+   <xs:element name="x"><xs:complexType/></xs:element>
+   <xs:complexType name="Ext"><xs:complexContent><xs:extension base="env:Envelope"><xs:sequence><xs:element ref="tns:x"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>
+  </xs:schema>
+ </types>
+ <message name="M"><part name="b" element="tns:op"/></message>
+ <portType name="P"><operation name="op"><input message="tns:M"/></operation></portType>
+ <binding name="B" type="tns:P"><soap:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+  <operation name="op"><soap:operation soapAction=""/><input><soap:body use="literal"/></input></operation></binding>
+</definitions>`}, "p.wsdl")
+	const env = `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p">`
+	const typed = `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p" xmlns:i="http://www.w3.org/2001/XMLSchema-instance" i:type="t:Ext">`
+	for body, want := range map[string]string{
+		env + `<t:H/><s:Body><t:op/></s:Body></s:Envelope>`:            "pass @ P/op",
+		env + `<t:H/><s:Body><t:op/></s:Body><t:x/></s:Envelope>`:      "request_invalid 400 /Envelope: element @ P/op",
+		env + `<s:Header/><s:Body><t:op/></s:Body><t:x/></s:Envelope>`: "request_invalid 400 /Envelope: afterBody @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/></s:Envelope>`:          "pass @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/><y/></s:Envelope>`:      "request_invalid 400 /Envelope: element @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:x/><s:Body/></s:Envelope>`: "request_invalid 400 /Envelope: element @ P/op",
+		typed + `<s:Body><t:op/></s:Body><t:z/></s:Envelope>`:          "request_invalid 400 /Envelope: element @ P/op",
+		// An attribute type of another namespace is no xsi:type.
+		`<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" xmlns:t="urn:p" t:type="t:Ext"><s:Body><t:op/></s:Body><t:z/></s:Envelope>`: "request_invalid 400 /Envelope: afterBody @ P/op",
+	} {
+		op, v, err := d.Checker(Options{}).Check(context.Background(), soapRequest(11, body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := verdictOf(op, v); got != want {
+			t.Errorf("%s: %s, want %s", body, got, want)
+		}
 	}
 }
 

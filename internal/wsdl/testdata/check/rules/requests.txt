@@ -26,7 +26,7 @@ POST /services/Orders
 Content-Type: $CT; Charset=utf-8
 
 <s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
---- media_type_unsupported 415 header Content-Type: charset
+--- media_type_unsupported 415 header Content-Type: charsetCase
 
 === [rules.charsetMissing: allow] a charset other than UTF-8 stays refused
 POST /services/Orders
@@ -75,7 +75,7 @@ Content-Type: application/xop+xml; CHARSET=utf-8; type="$CT"
 
 <s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping><o:note>${hex:E282AC}</o:note></o:ping></s:Body></s:Envelope>
 --b--
---- media_type_unsupported 415 part 1: charset
+--- media_type_unsupported 415 part 1: charsetCase
 
 lines lf
 
@@ -192,14 +192,14 @@ GET /services/Orders/deleteAll?wsdl
 Content-Type: $CT; charset=utf-8
 
 <s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: wsdlBody
 
 === [rules.targetAction: allow] a request for the WSDL with a body stays refused
 GET /services/Orders?wsdl
 Content-Type: $CT; charset=utf-8
 
 <s:Envelope xmlns:s="$NS" xmlns:o="urn:orders"><s:Body><o:ping/></s:Body></s:Envelope>
---- method_not_allowed 405 -
+--- method_not_allowed 405 path: wsdlBody
 
 === [rules.targetAction: allow] a SOAPAction of another operation stays refused
 POST /services/Orders/ping
@@ -279,6 +279,11 @@ GET /services/Orders/deleteAll?wsdl
 GET /Svc?x=1
 
 --- method_not_allowed 405 -
+
+=== [rules.wsdlRequests: reject] singleWsdl with a value keeps its own rule
+GET /Svc?singleWsdl=x
+
+--- method_not_allowed 405 path: singleWsdl
 
 load svc.wsdl
 
