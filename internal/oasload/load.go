@@ -67,6 +67,8 @@ func (e *LoadError) Position() (file string, line int) {
 
 // Document is a loaded OpenAPI document with its compiled bodies, without
 // a router. It never changes after Load and is safe for concurrent use.
+// Its methods give out its own maps and pointers, so a caller must not
+// change what they return.
 type Document struct {
 	doc      *openapi3.T
 	bodies   *Bodies
