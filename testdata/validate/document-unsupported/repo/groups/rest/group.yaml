@@ -1,0 +1,58 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: rest }
+spec:
+  owner: team-rest@example.com
+  apis:
+    swagger:
+      host: swagger.rest.example.com
+      upstream: https://swagger.internal
+      openapi: specs/swagger.yaml  # Swagger 2.0
+    later:
+      host: later.rest.example.com
+      upstream: https://later.internal
+      openapi: specs/later.yaml  # OpenAPI 3.2
+    patterns:
+      host: patterns.rest.example.com
+      upstream: https://patterns.internal
+      openapi: specs/patterns.yaml  # regular expressions that Go's expressions lack
+    dialect:
+      host: dialect.rest.example.com
+      upstream: https://dialect.internal
+      openapi: specs/dialect.yaml  # $id, $dynamicRef, $dynamicAnchor, another $schema and jsonSchemaDialect
+    cycle:
+      host: cycle.rest.example.com
+      upstream: https://cycle.internal
+      openapi: specs/cycle.yaml  # a schema that contains itself on the same value
+    parameters:
+      host: parameters.rest.example.com
+      upstream: https://parameters.internal
+      openapi: specs/parameters.yaml  # parameters that the library cannot decode
+    expansion:
+      host: expansion.rest.example.com
+      upstream: https://expansion.internal
+      openapi: specs/expansion.yaml  # a check that meets more than 10,000 schemas for one value
+    operation-servers:
+      host: operation-servers.rest.example.com
+      upstream: https://operation-servers.internal
+      openapi: specs/operation-servers.yaml  # servers of an operation
+    base-paths:
+      host: base-paths.rest.example.com
+      upstream: https://base-paths.internal
+      openapi: specs/base-paths.yaml  # servers that give 257 base paths
+    brace-run:
+      host: brace-run.rest.example.com
+      upstream: https://brace-run.internal
+      openapi: specs/brace-run.yaml  # a server whose path holds 50 hyphens in a row
+    host-path:
+      host: host-path.rest.example.com
+      upstream: https://host-path.internal
+      openapi: specs/host-path.yaml  # servers whose paths the router reads as a host or a scheme
+    read-only:
+      host: read-only.rest.example.com
+      upstream: https://read-only.internal
+      openapi: specs/read-only.yaml  # readOnly properties that need more than 10,000 copies of schemas
+    bodies:
+      host: bodies.rest.example.com
+      upstream: https://bodies.internal
+      openapi: specs/bodies.yaml  # form, multipart and text bodies that the validator cannot read

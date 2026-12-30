@@ -1,0 +1,29 @@
+openapi: 3.1.0
+info: { title: Dialect, version: 1.0.0 }
+jsonSchemaDialect: https://example.com/dialect
+paths:
+  /nodes:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                identified: { $ref: "#/components/schemas/Identified" }
+                tree: { $ref: "#/components/schemas/Tree" }
+                old: { $ref: "#/components/schemas/Old" }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Identified:
+      $id: https://schemas.example.com/identified
+      type: object
+    Tree:
+      $dynamicAnchor: node
+      type: object
+      properties:
+        child: { $dynamicRef: "#node" }
+    Old:
+      $schema: http://json-schema.org/draft-07/schema
+      type: object

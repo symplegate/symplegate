@@ -1,0 +1,2 @@
+groups/billing/wsdl/orders.wsdl:2:1: error DOCUMENT_UNSUPPORTED the document has no SOAP 1.1 or 1.2 binding over HTTP: the validator checks SOAP 1.1 and 1.2 over HTTP only
+1 error, 0 warnings in 4 files (gateway: main; environment: prod; partial)

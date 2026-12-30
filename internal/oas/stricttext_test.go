@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 )
 
 // textDoc is the document of the text tests, for both versions.
@@ -57,7 +59,7 @@ func textCheckers(t *testing.T) map[string]*Checker {
 // text is a POST of a text/plain body, with the parameters of its
 // Content-Type.
 func text(target, body string, params ...string) Request {
-	return send("POST", target, strings.Join(append([]string{textType}, params...), "; "), body)
+	return send("POST", target, strings.Join(append([]string{oasload.TextType}, params...), "; "), body)
 }
 
 // A text/plain body is one string against its schema (spec 010, Text). Its

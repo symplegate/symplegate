@@ -372,7 +372,7 @@ func TestManyMissingFiles(t *testing.T) {
 	if f := got[0]; f.Line != 7 || f.Message != `the xs:include location "f0.xsd" differs in case from the file "F0.xsd"` {
 		t.Errorf("first: %v", f)
 	}
-	if f := got[len(got)-1]; f != (Finding{invalid, "svc.wsdl", 0, "99001 more findings are left out: correct the ones above and load the document again"}) {
+	if f := got[len(got)-1]; f != (Finding{invalid, "svc.wsdl", 0, "99001 more findings are left out: correct the other findings and load the document again"}) {
 		t.Errorf("last: %v", f)
 	}
 	t.Logf("%v", took)
@@ -399,17 +399,17 @@ func TestFindingsCap(t *testing.T) {
 	}{
 		{"below the cap", func(l *loader) { warn(l, maxFindings-1) }, 0, maxFindings - 1, Finding{CodeDocumentUnchecked, "svc.wsdl", maxFindings - 1, "w"}},
 		{"warnings above the cap", func(l *loader) { warn(l, maxFindings+5) }, 0, maxFindings - 1,
-			Finding{CodeDocumentUnchecked, "svc.wsdl", 0, "6 more findings are left out: correct the ones above and load the document again"}},
+			Finding{CodeDocumentUnchecked, "svc.wsdl", 0, "6 more findings are left out: correct the other findings and load the document again"}},
 		{"an error after the cap", func(l *loader) {
 			warn(l, maxFindings-1)
 			l.add(invalid, "svc.wsdl", 5000, "e")
-		}, 1, maxFindings - 2, Finding{CodeDocumentUnchecked, "svc.wsdl", 0, "1 more finding is left out: correct the ones above and load the document again"}},
+		}, 1, maxFindings - 2, Finding{CodeDocumentUnchecked, "svc.wsdl", 0, "1 more finding is left out: correct the other findings and load the document again"}},
 		{"errors past every warning", func(l *loader) {
 			warn(l, 2)
 			for i := range maxFindings {
 				l.add(invalid, "svc.wsdl", 5000+i, "e")
 			}
-		}, maxFindings - 1, 0, Finding{invalid, "svc.wsdl", 0, "3 more findings are left out: correct the ones above and load the document again"}},
+		}, maxFindings - 1, 0, Finding{invalid, "svc.wsdl", 0, "3 more findings are left out: correct the other findings and load the document again"}},
 		{"repeats", func(l *loader) {
 			for range 3 * maxFindings {
 				l.add(invalid, "svc.wsdl", 1, "e")

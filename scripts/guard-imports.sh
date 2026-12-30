@@ -5,8 +5,9 @@
 # is, and with a cmd/gwr/push.go that does nothing. What only this file reaches
 # belongs to push; every other command consists of the second build. It looks at
 # the packages of gwr and at the registry client, and with rules of its own at
-# the agent. Services with a binary of their own, such as the validators of spec
-# 010, are not checked.
+# the agent. gwr links the loaders of the validators of spec 010, internal/wsdl
+# and internal/oasload, on the copy of kin-openapi in third_party/kin-openapi,
+# which has no HTTP reader. The validators' own binaries are not checked.
 # - No package depends on one that starts a program, os/exec, plugin,
 #   golang.org/x/sys and golang.org/x/net, and gwr without push also not on one
 #   that opens a socket, net/http and crypto/tls;
@@ -19,7 +20,8 @@
 #   cobra, import syscall or unsafe; the registry client names the errors of
 #   a connection from syscall; the generated types of Envoy and the Protobuf
 #   library may import unsafe, which they need for their descriptors, but not
-#   syscall;
+#   syscall; internal/value of the XSD library may import unsafe for
+#   unsafe.Sizeof alone, under that name and without go:linkname;
 # - the one raw system call in the non-test Go files below cmd and internal is
 #   getattrlist on macOS;
 # - no non-test Go file below cmd and internal names a function that starts a
@@ -48,6 +50,7 @@ opens='syscall\.([Ss]ocket|[Cc]onnect|[Cc]onnectEx)|net\.\(\*Dialer\)\.DialConte
 generated='google\.golang\.org/protobuf|google\.golang\.org/genproto/googleapis/api|github\.com/envoyproxy/go-control-plane/envoy|github\.com/cncf/xds/go|cel\.dev/expr'
 direct="$own/internal/load (syscall|unsafe)|$own/cmd/gwr syscall|github\.com/inconshreveable/mousetrap (syscall|unsafe)|($generated)(/.*)? unsafe"
 direct="$direct|($own/internal/registry(/registrytest)?|oras\.land/oras-go/v2/registry/remote/retry) syscall"
+direct="$direct|github\.com/jacoelho/xsd/internal/value unsafe"
 
 fail=0
 report() {
@@ -55,6 +58,20 @@ report() {
 }
 # links <binary> <functions>
 links() { go tool nm "$1" | awk '{print $NF}' | grep -x -E "($2)(\.abi0)?" || true; }
+# sizeofonly <files> prints each line of the files, as gofmt prints them,
+# that names unsafe other than in unsafe.Sizeof( or in an import under that
+# name, and each go:linkname, which reaches any function through the import
+# of unsafe. gofmt writes each import on one line and its path without
+# escapes, so neither a line break nor an escape hides one. A file that
+# gofmt cannot read is reported too.
+sizeofonly() {
+	for f in "$@"; do
+		src=$(gofmt "$f") || { echo "$f: gofmt cannot read it"; continue; }
+		printf '%s\n' "$src" | awk -v f="$f" '{ s = $0; gsub(/unsafe\.Sizeof\(/, "", s) }
+			s ~ /^[ \t]*(import[ \t]+)?"unsafe"[ \t]*$/ { next }
+			s ~ /(^|[^A-Za-z0-9_])unsafe([^A-Za-z0-9_]|$)/ || /go:linkname/ { print f ":" FNR ":" $0 }'
+	done
+}
 
 mkdir -p bin/guard
 cat >bin/guard/push.go.txt <<'EOF'
@@ -96,6 +113,10 @@ done
 binaries "this machine, as go install builds it,"
 report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
 report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
+# The non-test files of the package, also those that the build constraints of
+# this machine leave out.
+xsdvalue=$(go list -f '{{range .GoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}{{range .IgnoredGoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}' github.com/jacoelho/xsd/internal/value | grep -v '_test\.go$')
+report "the XSD library uses unsafe for more than unsafe.Sizeof:" "$(sizeofonly $xsdvalue)"
 report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"
 report "internal/bundle/sign depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle/sign | grep -v -x "$own/internal/bundle/sign" || true)"
 agent="$own/(cmd/gwr-agent|internal/(agent|secrets|registry|bundle|canonical|imageref|trust|version)(/.*)?)"

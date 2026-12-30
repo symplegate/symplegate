@@ -79,6 +79,9 @@ type resolution struct {
 	noEffect map[useKey]bool
 	// limits are the findings about the effective rate limits of contracts.
 	limits []seen
+	// documents are the values whose documents the instances of the route
+	// chains load (spec 010, The same check in the pipeline).
+	documents documentUses
 	// resolvers hold the resolver of each environment, by its name.
 	resolvers map[string]*resolve.Resolver
 }
@@ -121,6 +124,7 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, base inde
 		ctx := base
 		ctx.Environment = ix.Env
 		found, uses, visits := problems(ix, r, now)
+		out.documents.add(files, ix.Env, visits)
 		rendering := append(renderProblems(visits), gatewayProblems(ix, &ctx, visits, files.packed)...)
 		for _, u := range uses {
 			k := useKey{pos(u.Ref.Node), ix.Env}

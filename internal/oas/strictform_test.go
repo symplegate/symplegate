@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 )
 
 // The list of charsets is closed, and case does not matter, but only for
@@ -86,7 +88,7 @@ func TestReadForm(t *testing.T) {
 		{"a=%8", true, "request_invalid body: syntax", 0},
 		{"a=%zz", true, "request_invalid body: syntax", 0},
 	} {
-		values, v := readForm([]byte(c.body), c.ascii, &fieldsBody{})
+		values, v := readForm([]byte(c.body), c.ascii, &oasload.FieldsBody{})
 		got := describe(t, v)
 		if v == nil {
 			got = formFields([]byte(c.body))
@@ -101,17 +103,17 @@ func TestReadForm(t *testing.T) {
 // 010, Forms, Limit), as Go's url.ParseQuery refuses them.
 func TestReadFormPairs(t *testing.T) {
 	pairs := func(n int) []byte { return []byte(strings.Repeat("a=1&", n-1) + "a=1") }
-	if n, v := readForm(pairs(MaxPairs), false, &fieldsBody{}); v != nil || n != MaxPairs {
+	if n, v := readForm(pairs(MaxPairs), false, &oasload.FieldsBody{}); v != nil || n != MaxPairs {
 		t.Errorf("%d pairs: %d, %s", MaxPairs, n, describe(t, v))
 	}
-	if _, v := readForm(pairs(MaxPairs+1), false, &fieldsBody{}); describe(t, v) != "request_too_complex body: pairs" {
+	if _, v := readForm(pairs(MaxPairs+1), false, &oasload.FieldsBody{}); describe(t, v) != "request_too_complex body: pairs" {
 		t.Errorf("%d pairs: %s", MaxPairs+1, describe(t, v))
 	}
 	if _, err := url.ParseQuery(string(pairs(MaxPairs + 1))); err == nil {
 		t.Errorf("url.ParseQuery takes %d pairs", MaxPairs+1)
 	}
 	// Empty pieces hold no pair.
-	if n, v := readForm([]byte(strings.Repeat("&", 3*MaxPairs)+"a=1"), false, &fieldsBody{}); v != nil || n != 1 {
+	if n, v := readForm([]byte(strings.Repeat("&", 3*MaxPairs)+"a=1"), false, &oasload.FieldsBody{}); v != nil || n != 1 {
 		t.Errorf("empty pieces: %d, %s", n, describe(t, v))
 	}
 }
@@ -122,7 +124,7 @@ func TestReadFormPairs(t *testing.T) {
 func TestReadFormCount(t *testing.T) {
 	for _, version := range []string{"3.0", "3.1"} {
 		doc := loadDoc(t, []byte(formDocument(version)))
-		fb := mustBodies(t, doc).forms[bodyOf(t, doc, "/form")]
+		fb := mustBodies(t, doc).Forms[bodyOf(t, doc, "/form")]
 		if fb == nil {
 			t.Fatal("no form")
 		}
@@ -176,12 +178,12 @@ func FuzzReadForm(f *testing.F) {
 	} {
 		f.Add([]byte(seed))
 	}
-	_, table := tableRequests(f, "forms", formType)
+	_, table := tableRequests(f, "forms", oasload.FormType)
 	for _, r := range table {
 		f.Add(r.Body)
 	}
 	f.Fuzz(func(t *testing.T, body []byte) {
-		if _, v := readForm(body, false, &fieldsBody{}); v != nil {
+		if _, v := readForm(body, false, &oasload.FieldsBody{}); v != nil {
 			return
 		}
 		var fields [][2]string
@@ -206,7 +208,7 @@ func FuzzReadForm(f *testing.F) {
 			}
 		}
 		// With a charset of ASCII, a form of ASCII alone reads the same.
-		if _, av := readForm(body, true, &fieldsBody{}); av != nil && !strings.ContainsFunc(formFields(body), func(r rune) bool { return r >= 0x80 }) {
+		if _, av := readForm(body, true, &oasload.FieldsBody{}); av != nil && !strings.ContainsFunc(formFields(body), func(r rune) bool { return r >= 0x80 }) {
 			t.Fatalf("%q: ASCII alone gives %s", body, describe(t, av))
 		}
 	})
@@ -403,7 +405,7 @@ func formCheckers(t *testing.T) map[string]*Checker {
 
 // form is a POST of a form body, with the parameters of its Content-Type.
 func form(target, body string, params ...string) Request {
-	return send("POST", target, strings.Join(append([]string{formType}, params...), "; "), body)
+	return send("POST", target, strings.Join(append([]string{oasload.FormType}, params...), "; "), body)
 }
 
 // A form is read strictly, then as one object against its schema (spec
@@ -433,7 +435,7 @@ func TestCheckForm(t *testing.T) {
 		{"an empty integer", form("/form", "qty="), "request_invalid body /qty: required", ""},
 		{"an empty string", form("/form", "qty=1&note="), "pass", ""},
 		{"an empty boolean", form("/form", "qty=1&flag="), "pass", ""},
-		{"no body", send("POST", "/form", formType, ""), "pass", ""},
+		{"no body", send("POST", "/form", oasload.FormType, ""), "pass", ""},
 		{"no pair", form("/form", "&"), "request_invalid body /qty: required", ""},
 		// Arrays.
 		{"an exploded array", form("/form", "qty=1&ids=1&ids=2"), "pass", ""},
@@ -508,7 +510,7 @@ func TestCheckForm(t *testing.T) {
 		{"a method override in another spelling", form("/form", "qty=1&_METHOD=delete"), "request_invalid body /_method: methodOverride", ""},
 		{"a method override with brackets", form("/form", "qty=1&_method[]=PUT"), "request_invalid body /_method: methodOverride", ""},
 		{"no method override", form("/form", "qty=1&_method=post&_method=+"), "pass", ""},
-		{"a method override in a PUT", send("PUT", "/form", formType, "qty=1&_method=DELETE"), "pass", "PUT /form"},
+		{"a method override in a PUT", send("PUT", "/form", oasload.FormType, "qty=1&_method=DELETE"), "pass", "PUT /form"},
 		{"a declared _method", form("/method", "_method=a"), "pass", ""},
 		{"a declared _method in another spelling", form("/method", "_METHOD=DELETE"), "request_invalid body /_method: alias", ""},
 		{"an undeclared name", form("/form", "qty=1&role=admin&role=user"), "pass", ""},

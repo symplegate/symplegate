@@ -1,3 +1,6 @@
+- code: API_DOCUMENT_INVALID
+  severity: error
+  meaning: A document that a validator loads is no valid OpenAPI or WSDL document, or an OpenAPI document refers to something outside the input of the resource that names it.
 - code: API_ENVIRONMENT
   severity: error
   meaning: An API lists an environment that does not exist.
@@ -121,6 +124,15 @@
 - code: DEF_WHEN
   severity: error
   meaning: A capability's `when` names a setting that does not exist or is not a boolean.
+- code: DOCUMENT_UNCHECKED
+  severity: warning
+  meaning: The validator loads the document, but it leaves a part of it unchecked, such as the schema of a body in a media type that it does not read.
+- code: DOCUMENT_UNSUPPORTED
+  severity: error
+  meaning: The document is valid, but it uses something that the validator cannot check, such as a pattern with look-ahead or SOAP encoding.
+- code: DOCUMENT_VERSION
+  severity: error
+  meaning: '`info.version` of an OpenAPI document or `wsdlVersion` is no semantic version, or an API with `wsdl` has no `wsdlVersion`.'
 - code: EXEMPTION_DIRECTION
   severity: error
   meaning: The replacement in an exemption lacks a direction of the policy it replaces.

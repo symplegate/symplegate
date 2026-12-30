@@ -41,7 +41,7 @@ func TestEnvironments(t *testing.T) {
 		if err != nil {
 			t.Fatal(dir, err)
 		}
-		a, err := analyse(Options{Inputs: inputs}, loaded)
+		a, err := analyse(Options{Inputs: inputs}, loaded, withoutLoads)
 		if err != nil {
 			t.Fatal(dir, err)
 		}

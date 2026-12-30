@@ -40,6 +40,7 @@ var rootProblems = map[trust.RootProblem]string{
 func (f *files) rules() []rule {
 	return []rule{
 		{everyVariant, f.groupFiles},
+		{everyVariant, f.documentVersions},
 		{once, f.platformFiles},
 		{once, f.unused},
 		{everyGateway, f.gatewayCA},

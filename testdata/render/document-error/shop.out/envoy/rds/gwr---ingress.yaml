@@ -1,0 +1,15 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "gwr---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "cart.shop.example.com"
+        "name": "shop---cart"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---shop"
+              "timeout": "0s"

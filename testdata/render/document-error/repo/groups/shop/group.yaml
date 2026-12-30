@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: shop }
+spec:
+  owner: team-shop@example.com
+  apis:
+    cart:
+      host: cart.shop.example.com
+      upstream: https://cart.internal

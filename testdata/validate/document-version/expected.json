@@ -1,0 +1,73 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 58,
+      "column": 13,
+      "message": "apis.missing.wsdl: the API has no wsdlVersion, the semantic version of its WSDL document"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 63,
+      "column": 20,
+      "message": "apis.wrong.wsdlVersion: \"1.0\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/alias.yaml",
+      "line": 3,
+      "column": 33,
+      "message": "info.version: \"1.0\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/date.yaml",
+      "line": 2,
+      "column": 33,
+      "message": "info.version: \"2026-12-21\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/infoalias.yaml",
+      "line": 2,
+      "column": 38,
+      "message": "info.version: \"1.0\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/short.yaml",
+      "line": 2,
+      "column": 33,
+      "message": "info.version: \"1.0\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/tag.yaml",
+      "line": 2,
+      "column": 33,
+      "message": "info.version: \"1.0\" is no semantic version, such as 1.0.0"
+    },
+    {
+      "code": "DOCUMENT_VERSION",
+      "severity": "error",
+      "file": "groups/billing/specs/twodocs.yaml",
+      "line": 2,
+      "column": 33,
+      "message": "info.version: \"1.0\" is no semantic version, such as 1.0.0"
+    }
+  ],
+  "summary": {
+    "errors": 8,
+    "warnings": 0,
+    "files": 2
+  }
+}

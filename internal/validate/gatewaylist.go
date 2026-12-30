@@ -33,7 +33,7 @@ func GatewayList(o Options, hosts bool) (gateway.List, []finding.Finding, error)
 	if err != nil {
 		return nil, nil, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withoutLoads)
 	if err != nil {
 		return nil, nil, err
 	}

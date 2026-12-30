@@ -37,7 +37,7 @@ func Explain(o Options, q Request) (*explain.API, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withoutLoads)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func ExplainBinding(o Options, group string, ofGroup bool, name string) (*explai
 	if err != nil {
 		return nil, err
 	}
-	a, err := analyse(o, loaded)
+	a, err := analyse(o, loaded, withoutLoads)
 	if err != nil {
 		return nil, err
 	}
@@ -224,13 +224,15 @@ func aboutExemption(f chainFinding) bool { return strings.HasPrefix(string(f.cod
 
 // listed returns the findings that gwr explain lists, as gwr validate
 // reports them: those of resolution with an occurrence that is shown, and
-// the errors, and for an API EXEMPTION_UNUSED, at a place that counts.
+// the errors, and for an API EXEMPTION_UNUSED, at a place that counts. The
+// findings of documents are left to gwr validate (spec 010, The same check
+// in the pipeline).
 func (a *analysis) listed(counts func(place, seen) bool, shown func(chainFinding) bool) []finding.Finding {
 	everything := &scope{all: true}
 	places := newPlaceIndex(a.built, a.dropped, a.masked)
 	var found []seen
 	for _, x := range a.found {
-		if x.Severity != finding.Error && (shown == nil || x.Code != codeExemptionUnused) {
+		if documentCode(x.Code) || x.Severity != finding.Error && (shown == nil || x.Code != codeExemptionUnused) {
 			continue
 		}
 		at := func(f finding.Finding) bool {

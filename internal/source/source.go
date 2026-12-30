@@ -110,6 +110,10 @@ type Problem struct {
 	Line    int
 	Column  int
 	Message string
+	// Valid is true for an anchor, an alias, an explicit tag or a merge
+	// key: valid YAML that a resource file must not use, but a data file
+	// may.
+	Valid bool
 }
 
 // Parse reads every document of data. Empty documents are skipped. A syntax
@@ -170,6 +174,11 @@ func (c *converter) problem(n *yaml.Node, format string, args ...any) {
 	c.problems = append(c.problems, Problem{Line: n.Line, Column: n.Column, Message: fmt.Sprintf(format, args...)})
 }
 
+// notPlain records valid YAML that a resource file must not use.
+func (c *converter) notPlain(n *yaml.Node, message string) {
+	c.problems = append(c.problems, Problem{Line: n.Line, Column: n.Column, Message: message, Valid: true})
+}
+
 // decimal is the form in which the library takes a text for a decimal number.
 var decimal = regexp.MustCompile(`^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$`)
 
@@ -195,15 +204,15 @@ func tooLarge(text string) bool {
 func (c *converter) node(n *yaml.Node) *Node {
 	out := &Node{File: c.file, Line: n.Line, Column: n.Column}
 	if n.Anchor != "" {
-		c.problem(n, "anchors are not allowed")
+		c.notPlain(n, "anchors are not allowed")
 		c.anchored[n] = out
 	}
 	if n.Style&yaml.TaggedStyle != 0 || n.Tag == "!" {
-		c.problem(n, "explicit tags are not allowed")
+		c.notPlain(n, "explicit tags are not allowed")
 	}
 	switch n.Kind {
 	case yaml.AliasNode:
-		c.problem(n, "aliases are not allowed")
+		c.notPlain(n, "aliases are not allowed")
 		out.Kind = Scalar
 		out.Tag = "!!null"
 		out.Alias = c.anchored[n.Alias]
@@ -235,7 +244,7 @@ func (c *converter) node(n *yaml.Node) *Node {
 			case k.Kind != yaml.ScalarNode:
 				c.problem(k, "a map key must be a scalar")
 			case k.Tag == "!!merge":
-				c.problem(k, "merge keys are not allowed")
+				c.notPlain(k, "merge keys are not allowed")
 			case first[k.Value] != nil:
 				// The key is not named: it may lie below a credential
 				// property, which the load stage cannot know.

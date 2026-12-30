@@ -6,11 +6,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
 // queryName is a name of the query, folded as a backend may read it: the
-// whole name up to its first index and with that index (nameParts.keys),
+// whole name up to its first index and with that index (NameParts.Keys),
 // and the part before its first [ for a deepObject.
 type queryName struct {
 	name, base                        string
@@ -23,8 +25,8 @@ func (s *sent) queryNames() []queryName {
 		s.folded = make([]queryName, 0, len(s.query))
 		for key := range s.query {
 			base, _, _ := strings.Cut(key, "[")
-			folded, indexed := partsOf(key).keys()
-			s.folded = append(s.folded, queryName{name: key, base: base, foldedName: folded, foldIndexed: indexed, foldBase: foldQuery(base)})
+			folded, indexed := oasload.PartsOf(key).Keys()
+			s.folded = append(s.folded, queryName{name: key, base: base, foldedName: folded, foldIndexed: indexed, foldBase: oasload.FoldQuery(base)})
 		}
 	}
 	return s.folded
@@ -81,7 +83,7 @@ func (s *sent) alias(p *openapi3.Parameter, params []*openapi3.Parameter) *Viola
 // queryAlias reports whether the query holds a name of p, and whether it
 // holds an alias of one. The names of p are its own; for a query object
 // with style form and explode true, those of its properties; a deepObject
-// writes its name before a [. A name meets a declared name by declaredKey.
+// writes its name before a [. A name meets a declared name by DeclaredKey.
 func (s *sent) queryAlias(p *openapi3.Parameter, params []*openapi3.Parameter) (own, other bool) {
 	sm, err := p.SerializationMethod()
 	if err != nil {
@@ -89,11 +91,11 @@ func (s *sent) queryAlias(p *openapi3.Parameter, params []*openapi3.Parameter) (
 	}
 	names := []string{p.Name}
 	deep := sm.Style == openapi3.SerializationDeepObject
-	if p.Content == nil && shapeOf(p.Schema) == openapi3.TypeObject && sm.Style == openapi3.SerializationForm && sm.Explode {
+	if p.Content == nil && oasload.ShapeOf(p.Schema) == openapi3.TypeObject && sm.Style == openapi3.SerializationForm && sm.Explode {
 		names = declaredNames(p.Schema, nil)
 	}
 	for _, name := range names {
-		want := declaredKey(name)
+		want := oasload.DeclaredKey(name)
 		mine, alias := false, false
 		for _, q := range s.queryNames() {
 			key, meets := q.name, q.foldedName == want || q.foldIndexed == want
@@ -137,7 +139,7 @@ func declaredQuery(params []*openapi3.Parameter, key string) bool {
 			return true
 		}
 		if sm, err := o.SerializationMethod(); err == nil && o.Content == nil && sm.Style == openapi3.SerializationForm && sm.Explode &&
-			shapeOf(o.Schema) == openapi3.TypeObject && declares(o.Schema, key) {
+			oasload.ShapeOf(o.Schema) == openapi3.TypeObject && declares(o.Schema, key) {
 			return true
 		}
 	}
@@ -147,7 +149,7 @@ func declaredQuery(params []*openapi3.Parameter, key string) bool {
 // declaredNames adds the names of the properties that a schema or one of
 // its allOf, anyOf or oneOf members declares.
 func declaredNames(sr *openapi3.SchemaRef, out []string) []string {
-	eachMember(sr, func(s *openapi3.Schema) bool {
+	oasload.EachMember(sr, func(s *openapi3.Schema) bool {
 		for name := range s.Properties {
 			out = append(out, name)
 		}
@@ -170,8 +172,8 @@ func bodyAlias(op *openapi3.Operation, params []*openapi3.Parameter, query url.V
 	for key := range query {
 		if !declaredQuery(params, key) {
 			base, _, _ := strings.Cut(key, "[")
-			sent[foldQuery(base)] = true
-			if _, indexed := partsOf(key).keys(); indexed != "" {
+			sent[oasload.FoldQuery(base)] = true
+			if _, indexed := oasload.PartsOf(key).Keys(); indexed != "" {
 				sent[indexed] = true
 			}
 		}
@@ -181,23 +183,23 @@ func bodyAlias(op *openapi3.Operation, params []*openapi3.Parameter, query url.V
 	}
 	var names []string
 	for key, mt := range op.RequestBody.Value.Content {
-		if mt != nil && mt.Schema != nil && (jsonType(strings.ToLower(key)) || fieldsKey(key)) {
+		if mt != nil && mt.Schema != nil && (oasload.JSONType(strings.ToLower(key)) || fieldsKey(key)) {
 			names = declaredNames(mt.Schema, names)
 		}
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		if sent[declaredKey(name)] {
-			return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + escapeToken(name), Rule: RuleAlias}
+		if sent[oasload.DeclaredKey(name)] {
+			return &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: "/" + oasload.EscapeToken(name), Rule: RuleAlias}
 		}
 	}
 	return nil
 }
 
 // fieldsKey reports whether a key of a content map reads a form or a
-// multipart body (keyKinds).
+// multipart body (KeyKinds).
 func fieldsKey(key string) bool {
-	return slices.ContainsFunc(keyKinds(key), func(k bodyKind) bool { return k == kindForm || k == kindMultipart })
+	return slices.ContainsFunc(oasload.KeyKinds(key), func(k oasload.BodyKind) bool { return k == oasload.KindForm || k == oasload.KindMultipart })
 }
 
 // overrideHeaders are the headers with which a client can ask a backend to
@@ -233,7 +235,7 @@ func overridden(params []*openapi3.Parameter, query url.Values, header http.Head
 		return nil
 	}
 	for key, values := range query {
-		if foldQuery(key) == foldQuery(field) && other(values) {
+		if oasload.FoldQuery(key) == oasload.FoldQuery(field) && other(values) {
 			return &Violation{Code: CodeInvalid, Status: 400, In: InQuery, At: field, Rule: RuleMethodOverride}
 		}
 	}

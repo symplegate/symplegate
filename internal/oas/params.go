@@ -6,13 +6,14 @@ import (
 	"errors"
 	"maps"
 	"math"
-	"mime"
 	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 
 	counted "github.com/andreaseri/gatewright/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
@@ -68,49 +69,16 @@ var paramOptions = &openapi3filter.Options{
 // parameter.
 const errorText = "oas: the value of a parameter breaks its schema"
 
-// patterns holds the patterns of the schemas of the parameters, compiled
-// once at the load with the copy of Go's matcher whose match counts its
-// steps (third_party/regexp), by the pattern as the library hands it over.
-type patterns map[string]*counted.Regexp
-
-// parameterPatterns compiles the pattern of every schema that the check of
-// a parameter reads, as the library compiles it (kinPattern).
-func parameterPatterns(doc *openapi3.T) patterns {
-	out := patterns{}
-	seen := map[*openapi3.Schema]bool{}
-	for _, p := range parameters(operations(doc)) {
-		for _, root := range checkedSchemas(p.p) {
-			eachSchema(root, seen, func(s *openapi3.Schema) {
-				if _, done := out[s.Pattern]; s.Pattern == "" || done {
-					return
-				}
-				if re, err := counted.Compile(kinPattern(s.Pattern)); err == nil {
-					out[s.Pattern] = re
-				}
-			})
-		}
-	}
-	return out
-}
-
-// kinRewrite is the rewrite of the escape \uXXXX that the library applies
-// to a pattern before it compiles it (intoGoRegexp, openapi3/schema_pattern.go
-// of kin-openapi v0.154.0).
-var kinRewrite = regexp.MustCompile(`(?P<replaced_with_slash_x>\\u)(?P<code>[0-9A-F]{4})`)
-
-// kinPattern gives a pattern as the library compiles it.
-func kinPattern(p string) string { return kinRewrite.ReplaceAllString(p, `\x{${code}}`) }
-
-// compiler gives the compiler of patterns for the library's check of the
-// parameters of one request: each match charges its steps to b, and stops
-// once b is spent (spec 010, Memory). A pattern that the load did not
+// patternCompiler gives the compiler of patterns for the library's check of
+// the parameters of one request: each match charges its steps to b, and
+// stops once b is spent (spec 010, Memory). A pattern that the load did not
 // compile, which no document has, is compiled now, as the library would.
-func (ps patterns) compiler(b *schemaBudget) openapi3.RegexCompilerFunc {
+func patternCompiler(ps oasload.Patterns, b *schemaBudget) openapi3.RegexCompilerFunc {
 	return func(expr string) (openapi3.RegexMatcher, error) {
 		re := ps[expr]
 		if re == nil {
 			var err error
-			if re, err = counted.Compile(kinPattern(expr)); err != nil {
+			if re, err = counted.Compile(oasload.KinPattern(expr)); err != nil {
 				return nil, err
 			}
 		}
@@ -168,7 +136,7 @@ func (c *Checker) parameters(route *routers.Route, path map[string]string, u *ur
 	params := effective(route)
 	b := &schemaBudget{left: maxParameterSchemas}
 	options := *paramOptions
-	options.RegexCompiler = c.patterns.compiler(b)
+	options.RegexCompiler = patternCompiler(c.patterns, b)
 	in := &openapi3filter.RequestValidationInput{
 		Request: req, PathParams: path, QueryParams: query,
 		Options: &options,
@@ -250,7 +218,7 @@ func (s *sent) firstParse(in *openapi3filter.RequestValidationInput, p *openapi3
 		return err
 	}
 	var chain []string
-	for at := p.Schema.Value; at != nil && len(at.Properties) > 0 && len(chain) < maxDecodeDepth; {
+	for at := p.Schema.Value; at != nil && len(at.Properties) > 0 && len(chain) < oasload.MaxDecodeDepth; {
 		found := false
 		for _, name := range slices.Sorted(maps.Keys(at.Properties)) {
 			try := openapi3filter.ValidateParameter(context.Background(), in, sentAsRequired(s, withChain(p, append(chain, name))))
@@ -301,8 +269,8 @@ func withChain(p *openapi3.Parameter, chain []string) *openapi3.Parameter {
 // in another case): ASP.NET Core, Jackson and Go's encoding/json can bind a
 // name in another case to the declared property.
 func (s *sent) contentCase(p *openapi3.Parameter) *Violation {
-	key, mt := onlyEntry(p.Content)
-	if mt == nil || !jsonContent(key) || mt.Schema == nil || mt.Schema.Value == nil {
+	key, mt := oasload.OnlyEntry(p.Content)
+	if mt == nil || !oasload.JSONContent(key) || mt.Schema == nil || mt.Schema.Value == nil {
 		return nil
 	}
 	raw := s.primitive(p)
@@ -361,7 +329,7 @@ func queryRule(raw string) string {
 // whole.
 func validEscapes(s string) bool {
 	for i := 0; i < len(s); i++ {
-		if s[i] == '%' && (i+2 >= len(s) || !hexByte(s[i+1]) || !hexByte(s[i+2])) {
+		if s[i] == '%' && (i+2 >= len(s) || !oasload.HexByte(s[i+1]) || !oasload.HexByte(s[i+2])) {
 			return false
 		}
 	}
@@ -403,7 +371,7 @@ func ignoredHeader(p *openapi3.Parameter) bool {
 // at makes the violation of a parameter at a place inside its value. The
 // place starts with the name of the parameter as the document writes it.
 func at(p *openapi3.Parameter, tokens []string, rule string) *Violation {
-	return &Violation{Code: CodeInvalid, Status: 400, In: p.In, At: p.Name + pointer(tokens), Rule: rule}
+	return &Violation{Code: CodeInvalid, Status: 400, In: p.In, At: p.Name + oasload.Pointer(tokens), Rule: rule}
 }
 
 // present reports whether the request carries a parameter, as the library
@@ -430,7 +398,7 @@ func (s *sent) present(p *openapi3.Parameter) bool {
 // unless the parameter is required. A primitive parameter that is sent with
 // a value is therefore checked as required.
 func sentAsRequired(s *sent, p *openapi3.Parameter) *openapi3.Parameter {
-	if p.Required || p.Content != nil || shapeOf(p.Schema) != "" || alternative(p.Schema) == "" || s.primitive(p) == "" {
+	if p.Required || p.Content != nil || oasload.ShapeOf(p.Schema) != "" || alternative(p.Schema) == "" || s.primitive(p) == "" {
 		return p
 	}
 	q := *p
@@ -483,7 +451,7 @@ func (s *sent) repeated(p *openapi3.Parameter, params []*openapi3.Parameter) *Vi
 		return nil
 	}
 	twice := len(s.repeats(p, params)) > 0
-	if !twice && p.Content == nil && shapeOf(p.Schema) == openapi3.TypeObject {
+	if !twice && p.Content == nil && oasload.ShapeOf(p.Schema) == openapi3.TypeObject {
 		keys, _ := s.objectKeys(p, sm)
 		twice = mostOften(keys) > 1
 	}
@@ -535,7 +503,7 @@ func (s *sent) undeclared(p *openapi3.Parameter) *Violation {
 	if p.In == openapi3.ParameterInQuery && sm.Style == openapi3.SerializationDeepObject {
 		return s.deepKeys(p)
 	}
-	if shapeOf(p.Schema) != openapi3.TypeObject {
+	if oasload.ShapeOf(p.Schema) != openapi3.TypeObject {
 		return nil
 	}
 	// The library splits the names of an object at U+001F into a path and
@@ -609,7 +577,7 @@ func (s *sent) deepKeys(p *openapi3.Parameter) *Violation {
 			var items []*openapi3.SchemaRef
 			named := false
 			for _, sr := range set {
-				items = allItems(sr, items)
+				items = oasload.AllItems(sr, items)
 				named = named || hasProperty(sr, tok)
 			}
 			if len(items) > 0 && !named {
@@ -656,28 +624,15 @@ func (s *sent) deepKeys(p *openapi3.Parameter) *Violation {
 // key (openapi3filter/req_resp_decoder.go).
 const urlDecoderDelimiter = "\x1f"
 
-// allItems adds the items of a schema that the library may read as an
-// array: of the schema itself and of each of its allOf, anyOf and oneOf
-// members.
-func allItems(sr *openapi3.SchemaRef, out []*openapi3.SchemaRef) []*openapi3.SchemaRef {
-	eachMember(sr, func(m *openapi3.Schema) bool {
-		if m.Items != nil && m.Type != nil && m.Type.Permits(openapi3.TypeArray) && !m.Type.Permits(openapi3.TypeObject) {
-			out = appendNew(out, m.Items)
-		}
-		return false
-	})
-	return out
-}
-
 // allChildren adds the schemas of a token inside a value, as childOf finds
 // them, of the schema and of each of its members.
 func allChildren(sr *openapi3.SchemaRef, tok string, out []*openapi3.SchemaRef) []*openapi3.SchemaRef {
-	eachMember(sr, func(m *openapi3.Schema) bool {
+	oasload.EachMember(sr, func(m *openapi3.Schema) bool {
 		if p := m.Properties[tok]; p != nil {
-			out = appendNew(out, p)
+			out = oasload.AppendNew(out, p)
 		}
 		if m.Items != nil && m.Type != nil && m.Type.Permits(openapi3.TypeArray) && !m.Type.Permits(openapi3.TypeObject) && index(tok) {
-			out = appendNew(out, m.Items)
+			out = oasload.AppendNew(out, m.Items)
 		}
 		return false
 	})
@@ -687,56 +642,13 @@ func allChildren(sr *openapi3.SchemaRef, tok string, out []*openapi3.SchemaRef) 
 // allAdditional adds the schemas of additionalProperties that the library
 // may read an undeclared key with: of the schema and of its members.
 func allAdditional(sr *openapi3.SchemaRef, out []*openapi3.SchemaRef) []*openapi3.SchemaRef {
-	eachMember(sr, func(m *openapi3.Schema) bool {
+	oasload.EachMember(sr, func(m *openapi3.Schema) bool {
 		if m.AdditionalProperties.Schema != nil {
-			out = appendNew(out, m.AdditionalProperties.Schema)
+			out = oasload.AppendNew(out, m.AdditionalProperties.Schema)
 		}
 		return false
 	})
 	return out
-}
-
-// eachMember calls fn for a schema and for each schema that its allOf,
-// anyOf and oneOf reach, depth first in their order, each once, until fn
-// returns true; it reports whether fn did. A schema that two members reach
-// is met once, so that the walk takes no longer than the schemas it meets.
-func eachMember(sr *openapi3.SchemaRef, fn func(*openapi3.Schema) bool) bool {
-	var seen map[*openapi3.Schema]bool
-	var walk func(sr *openapi3.SchemaRef, depth int) bool
-	walk = func(sr *openapi3.SchemaRef, depth int) bool {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth || seen[sr.Value] {
-			return false
-		}
-		s := sr.Value
-		if fn(s) {
-			return true
-		}
-		if len(s.AllOf)+len(s.AnyOf)+len(s.OneOf) == 0 {
-			return false
-		}
-		if seen == nil {
-			seen = map[*openapi3.Schema]bool{}
-		}
-		seen[s] = true
-		for _, list := range []openapi3.SchemaRefs{s.AllOf, s.AnyOf, s.OneOf} {
-			for _, m := range list {
-				if walk(m, depth+1) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-	return walk(sr, 0)
-}
-
-// appendNew appends a schema that the list does not hold yet, so that a
-// schema that several members reach is walked once.
-func appendNew(out []*openapi3.SchemaRef, sr *openapi3.SchemaRef) []*openapi3.SchemaRef {
-	if slices.ContainsFunc(out, func(o *openapi3.SchemaRef) bool { return o.Value == sr.Value }) {
-		return out
-	}
-	return append(out, sr)
 }
 
 // objectKeys gives the keys of an object parameter that is written in its
@@ -890,43 +802,13 @@ func undeclaredAt(sr *openapi3.SchemaRef, tokens []string) ([]string, bool) {
 
 // ---- the schema of a parameter ----
 
-// shapeOf gives the type that the library decodes a parameter as: array,
-// object, or "" for a primitive. Like the library, it looks at allOf, anyOf
-// and oneOf before the type.
-func shapeOf(sr *openapi3.SchemaRef) string {
-	seen := map[*openapi3.Schema]bool{}
-	var shape func(sr *openapi3.SchemaRef, depth int) string
-	shape = func(sr *openapi3.SchemaRef, depth int) string {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth || seen[sr.Value] {
-			return ""
-		}
-		s := sr.Value
-		seen[s] = true // a schema met again gives "" again
-		for _, list := range []openapi3.SchemaRefs{s.AllOf, s.AnyOf, s.OneOf} {
-			for _, m := range list {
-				if k := shape(m, depth+1); k != "" {
-					return k
-				}
-			}
-		}
-		// soleType, because unsupported calls this before parameterSchemas has
-		// made a 3.1 [X, "null"] the nullable X of 3.0.
-		switch t := soleType(s); t {
-		case openapi3.TypeArray, openapi3.TypeObject:
-			return t
-		}
-		return ""
-	}
-	return shape(sr, 0)
-}
-
 // childOf gives the schema of a token inside a value: a property that the
 // schema or one of its allOf, anyOf or oneOf members declares, or the items
 // of an array. A token that names neither gives nil: it is a name that the
 // request chose.
 func childOf(sr *openapi3.SchemaRef, tok string) *openapi3.SchemaRef {
 	var child *openapi3.SchemaRef
-	eachMember(sr, func(s *openapi3.Schema) bool {
+	oasload.EachMember(sr, func(s *openapi3.Schema) bool {
 		if p := s.Properties[tok]; p != nil {
 			child = p
 			return true
@@ -958,7 +840,7 @@ func index(tok string) bool {
 // declares reports whether a schema or one of its members declares a
 // property.
 func declares(sr *openapi3.SchemaRef, name string) bool {
-	return eachMember(sr, func(s *openapi3.Schema) bool { return s.Properties[name] != nil })
+	return oasload.EachMember(sr, func(s *openapi3.Schema) bool { return s.Properties[name] != nil })
 }
 
 // closed reports whether a schema, or one of its allOf members, allows no
@@ -968,7 +850,7 @@ func closed(sr *openapi3.SchemaRef) bool {
 	seen := map[*openapi3.Schema]bool{}
 	var walk func(sr *openapi3.SchemaRef, depth int)
 	walk = func(sr *openapi3.SchemaRef, depth int) {
-		if found || sr == nil || sr.Value == nil || depth > maxDecodeDepth || seen[sr.Value] {
+		if found || sr == nil || sr.Value == nil || depth > oasload.MaxDecodeDepth || seen[sr.Value] {
 			return
 		}
 		seen[sr.Value] = true
@@ -1046,7 +928,7 @@ func schemaAt(sr *openapi3.SchemaRef, loc []string) *openapi3.SchemaRef {
 // intFormat reports whether a schema or one of its members is an integer
 // with the format int32 or int64.
 func intFormat(sr *openapi3.SchemaRef) bool {
-	return eachMember(sr, func(s *openapi3.Schema) bool {
+	return oasload.EachMember(sr, func(s *openapi3.Schema) bool {
 		return (s.Format == "int32" || s.Format == "int64") && s.Type.Permits(openapi3.TypeInteger)
 	})
 }
@@ -1058,7 +940,7 @@ func alternative(sr *openapi3.SchemaRef) string {
 	seen := map[*openapi3.Schema]bool{}
 	var find func(sr *openapi3.SchemaRef, depth int) string
 	find = func(sr *openapi3.SchemaRef, depth int) string {
-		if sr == nil || sr.Value == nil || depth > maxDecodeDepth || seen[sr.Value] {
+		if sr == nil || sr.Value == nil || depth > oasload.MaxDecodeDepth || seen[sr.Value] {
 			return ""
 		}
 		s := sr.Value
@@ -1092,7 +974,7 @@ func schemaOf(p *openapi3.Parameter) *openapi3.SchemaRef {
 	if p.Content == nil {
 		return p.Schema
 	}
-	if _, mt := onlyEntry(p.Content); mt != nil {
+	if _, mt := oasload.OnlyEntry(p.Content); mt != nil {
 		return mt.Schema
 	}
 	return nil
@@ -1187,7 +1069,7 @@ var schemaRules = map[string]string{
 // those the first place counts. A oneOf with a discriminator nests the
 // violation of the one schema it chose, which the body check names too.
 func (s *sent) schemaViolation(p *openapi3.Parameter, se *openapi3.SchemaError) (*Violation, error) {
-	for depth := 0; depth < maxDecodeDepth; depth++ {
+	for depth := 0; depth < oasload.MaxDecodeDepth; depth++ {
 		chosen := se.SchemaField == "oneOf" && se.Schema != nil && se.Schema.Discriminator != nil
 		if se.SchemaField != "allOf" && se.SchemaField != "" && !chosen {
 			break
@@ -1265,7 +1147,7 @@ func (s *sent) jsonHas(p *openapi3.Parameter, loc []string, name string) bool {
 
 // schemaErrors gives the violations that an error of the library holds.
 func schemaErrors(err error, out []*openapi3.SchemaError) []*openapi3.SchemaError {
-	for depth := 0; err != nil && depth < maxDecodeDepth; depth++ {
+	for depth := 0; err != nil && depth < oasload.MaxDecodeDepth; depth++ {
 		switch e := err.(type) {
 		case *openapi3.SchemaError:
 			return append(out, e)
@@ -1298,8 +1180,8 @@ func decodeContent(p *openapi3.Parameter, values []string, b *schemaBudget) (any
 	if len(values) == 0 {
 		return nil, nil, nil
 	}
-	key, mt := onlyEntry(p.Content)
-	if !jsonContent(key) || mt == nil || mt.Schema == nil || mt.Schema.Value == nil {
+	key, mt := oasload.OnlyEntry(p.Content)
+	if !oasload.JSONContent(key) || mt == nil || mt.Schema == nil || mt.Schema.Value == nil {
 		return values[0], nil, nil
 	}
 	// An empty value is no value, as in a styled parameter: the library
@@ -1329,35 +1211,9 @@ func decodeContent(p *openapi3.Parameter, values []string, b *schemaBudget) (any
 	return value, mt.Schema.Value, nil
 }
 
-// jsonContent reports whether the value of a content parameter with this
-// key is checked: as JSON, for application/json or a +json type.
-func jsonContent(key string) bool {
-	base, _, err := mime.ParseMediaType(key)
-	return err == nil && jsonType(base)
-}
-
-// checkedSchemas gives the schemas that the check of a parameter reads: its
-// schema, or that of its content if the value is JSON.
-func checkedSchemas(p *openapi3.Parameter) []*openapi3.SchemaRef {
-	out := []*openapi3.SchemaRef{p.Schema}
-	if key, mt := onlyEntry(p.Content); mt != nil && jsonContent(key) {
-		out = append(out, mt.Schema)
-	}
-	return out
-}
-
 // jsonNull stands for a JSON null that its schema allows; the library
 // checks no value whose schema is nil.
 type jsonNull struct{}
-
-// onlyEntry gives the entry of a content map, which has one.
-func onlyEntry(content openapi3.Content) (string, *openapi3.MediaType) {
-	if len(content) == 0 {
-		return "", nil
-	}
-	key := slices.Min(slices.Collect(maps.Keys(content)))
-	return key, content[key]
-}
 
 // ---- formats ----
 
@@ -1371,7 +1227,7 @@ func SetFormats() {
 	clear(openapi3.SchemaStringFormats)
 	clear(openapi3.SchemaNumberFormats)
 	clear(openapi3.SchemaIntegerFormats)
-	openapi3.DefineStringFormatValidator("byte", openapi3.NewCallbackValidator(func(s string) error { return validateByte(s) }))
+	openapi3.DefineStringFormatValidator("byte", openapi3.NewCallbackValidator(func(s string) error { return oasload.ValidateByte(s) }))
 	openapi3.DefineStringFormatValidator("date", openapi3.NewCallbackValidator(func(s string) error { return date.Validate(s) }))
 	openapi3.DefineStringFormatValidator("date-time", openapi3.NewCallbackValidator(func(s string) error { return dateTime.Validate(s) }))
 	openapi3.DefineIntegerFormatValidator("int32", openapi3.NewRangeFormatValidator[int64](math.MinInt32, math.MaxInt32))
@@ -1383,7 +1239,7 @@ func SetFormats() {
 func jsonSchemaFormat(name string) *jsonschema.Schema {
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
-	c.UseLoader(refuseLoader{})
+	c.UseLoader(oasload.RefuseLoader{})
 	c.AssertFormat()
 	const url = "https://formats.gatewright.invalid/format.json"
 	if err := c.AddResource(url, map[string]any{"format": name}); err != nil {

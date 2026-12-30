@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/entry.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the type \"xs:ENTITY\" needs a DTD, which the validator does not support, so every value would be refused: use xs:NCName or a list of it"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

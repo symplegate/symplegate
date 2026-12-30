@@ -1209,7 +1209,7 @@ func (l *loader) leftOut() Finding {
 	if l.dropped > 1 {
 		msg = fmt.Sprintf("%d more findings are left out", l.dropped)
 	}
-	return Finding{Code: l.droppedCode, File: l.root, Message: msg + ": correct the ones above and load the document again"}
+	return Finding{Code: l.droppedCode, File: l.root, Message: msg + ": correct the other findings and load the document again"}
 }
 
 // add records a finding once. Beyond maxFindings-1 it counts the finding

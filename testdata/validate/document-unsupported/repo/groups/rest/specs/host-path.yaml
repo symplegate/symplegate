@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info: { title: Orders, version: 1.0.0 }
+servers:
+  - url: https://api.example.com/{basePath}
+    variables:
+      basePath: { default: /v2 }
+  - url: /proxy/http://backend/v1
+paths:
+  /orders:
+    get:
+      responses: { "200": { description: the orders } }

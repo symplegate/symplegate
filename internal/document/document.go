@@ -1,9 +1,10 @@
 // Package document lists the files a document refers to (spec 001, Files):
 // $ref in YAML and JSON, location and schemaLocation of import and include
-// in WSDL and XML Schema, and the entries of extends in rule files. The
-// format is detected from the content, not from the field that names the
-// document or the name of its file. A document that cannot be parsed refers
-// to nothing. Spec 009 extends the package.
+// in WSDL and XML Schema, schemaLocation of redefine in XML Schema, and the
+// entries of extends in rule files. The format is detected from the
+// content, not from the field that names the document or the name of its
+// file. A document that cannot be parsed refers to nothing. Spec 009 extends
+// the package.
 package document
 
 import (
@@ -22,11 +23,26 @@ import (
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
-// The namespaces in which import and include refer to files.
+// The namespaces in which import and include refer to files, and the one in
+// which redefine does as well.
 var namespaces = map[string]bool{
 	"http://schemas.xmlsoap.org/wsdl/": true, // WSDL 1.1
 	"http://www.w3.org/ns/wsdl":        true, // WSDL 2.0
-	"http://www.w3.org/2001/XMLSchema": true, // XML Schema
+	nsXMLSchema:                        true,
+}
+
+const nsXMLSchema = "http://www.w3.org/2001/XMLSchema"
+
+// refers reports whether an element refers to files: import and include in
+// the namespaces above, and redefine of XML Schema.
+func refers(name xml.Name) bool {
+	switch name.Local {
+	case "import", "include":
+		return namespaces[name.Space]
+	case "redefine":
+		return name.Space == nsXMLSchema
+	}
+	return false
 }
 
 // bom is the byte-order mark of UTF-8.
@@ -337,10 +353,11 @@ func (m mark) utf16() bool { return m == utf16LEMark || m == utf16BEMark }
 var encodingPattern = regexp.MustCompile(`\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)')`)
 
 // xmlRefs returns the location and schemaLocation of every import and
-// include element of WSDL 1.1, WSDL 2.0 and XML Schema, nil if the document
-// is not well-formed XML or declares an encoding gwr does not read or that
-// differs from its byte-order mark (spec 001, Files, How references are
-// read).
+// include element of WSDL 1.1, WSDL 2.0 and XML Schema, and of every
+// redefine element of XML Schema, nil if the document is not well-formed
+// XML or declares an encoding gwr does not read or that differs from its
+// byte-order mark (spec 001, Files, How references are read). The white
+// space of a schemaLocation of XML Schema is collapsed.
 func xmlRefs(data []byte, m mark) []ref {
 	dec := xml.NewDecoder(bytes.NewReader(tightDeclaration(data)))
 	dec.CharsetReader = func(label string, in io.Reader) (io.Reader, error) { return charsetReader(label, in, m) }
@@ -361,16 +378,27 @@ func xmlRefs(data []byte, m mark) []ref {
 			}
 		}
 		el, ok := tok.(xml.StartElement)
-		if !ok || !namespaces[el.Name.Space] || (el.Name.Local != "import" && el.Name.Local != "include") {
+		if !ok || !refers(el.Name) {
 			continue
 		}
 		for _, a := range el.Attr {
-			if a.Name.Space == "" && (a.Name.Local == "location" || a.Name.Local == "schemaLocation") {
+			switch {
+			case a.Name.Space != "":
+			case a.Name.Local == "schemaLocation" && el.Name.Space == nsXMLSchema:
+				// An xs:anyURI: XML Schema collapses its white space, and
+				// so does the loader of gwr-wsdl-validation.
+				out = append(out, ref{strings.Join(strings.FieldsFunc(a.Value, xmlSpace), " "), true})
+			case a.Name.Local == "schemaLocation", a.Name.Local == "location" && el.Name.Local != "redefine":
+				// redefine has a schemaLocation only.
 				out = append(out, ref{a.Value, true})
 			}
 		}
 	}
 }
+
+// xmlSpace reports whether r is white space in XML: space, tab, line feed or
+// carriage return.
+func xmlSpace(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r == '\r' }
 
 // The encodings an XML document is read in besides UTF-8 (spec 001, Files,
 // How references are read): UTF-16 with a byte-order mark, which XML

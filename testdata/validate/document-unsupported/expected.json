@@ -1,0 +1,465 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/base-paths.yaml",
+      "line": 261,
+      "column": 1,
+      "message": "The servers give more than 256 base paths with the values of their variables, and each is a route for every path: give fewer servers or values."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/bodies.yaml",
+      "line": 9,
+      "column": 1,
+      "message": "The schema of the form body of POST /forms for \"application/x-www-form-urlencoded; v=1\" is no object, and the validator reads a form or a multipart body as one object: give the body an object schema."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/bodies.yaml",
+      "line": 14,
+      "column": 1,
+      "message": "The property \"address\" of the form body of POST /forms for \"application/x-www-form-urlencoded; v=2\" is an object, which the validator reads only with an encoding of style deepObject, or form with explode false: give it such an encoding."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/bodies.yaml",
+      "line": 15,
+      "column": 1,
+      "message": "The property \"lines\" of the form body of POST /forms for \"application/x-www-form-urlencoded; v=2\" is an array of objects, which a form cannot carry: send them in a multipart body, one JSON part for each item."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/bodies.yaml",
+      "line": 20,
+      "column": 1,
+      "message": "The schema of the multipart body of POST /forms for \"multipart/form-data\" has oneOf at its top, which the validator cannot read the parts against: move it into a property."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/bodies.yaml",
+      "line": 23,
+      "column": 1,
+      "message": "The schema of the text/plain body of POST /forms for \"text/plain\" is no string, and the validator reads such a body as one string: give it a string schema."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/brace-run.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The server \"/orders--------------------------------------------------v1\" holds 50 hyphens in a row, which the router takes for a brace: shorten the run."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/cycle.yaml",
+      "line": 13,
+      "column": 1,
+      "message": "The schema #/components/schemas/Loop contains itself on the same value, with no property or item between, and JSON Schema leaves its check undefined: remove the cycle."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/dialect.yaml",
+      "line": 3,
+      "column": 1,
+      "message": "The jsonSchemaDialect \"https://example.com/dialect\" is not supported: remove it, and the schemas are JSON Schema 2020-12 as OpenAPI 3.1 defines."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/dialect.yaml",
+      "line": 20,
+      "column": 1,
+      "message": "The keyword $id is not supported, which can make the check read files outside the document or ignore parts of a schema: refer to other schemas with $ref."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/dialect.yaml",
+      "line": 23,
+      "column": 1,
+      "message": "The keyword $dynamicAnchor is not supported, which can make the check read files outside the document or ignore parts of a schema: refer to other schemas with $ref."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/dialect.yaml",
+      "line": 26,
+      "column": 1,
+      "message": "The keyword $dynamicRef is not supported, which can make the check read files outside the document or ignore parts of a schema: refer to other schemas with $ref."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/dialect.yaml",
+      "line": 28,
+      "column": 1,
+      "message": "The $schema \"http://json-schema.org/draft-07/schema\" is not supported, which can make the check read files outside the document or ignore parts of a schema: refer to other schemas with $ref or remove it."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/expansion.yaml",
+      "line": 13,
+      "column": 1,
+      "message": "The schema of the request body of POST /items for \"application/json\" meets more than 10000 schemas on one value and the values below it, counted once per path, and the check follows every path: refer to each schema once on a value."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/host-path.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The server \"https://api.example.com//v2\" gives the base path \"//v2\", which the router reads as a host or a scheme: remove the empty segment or the ://."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/host-path.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "The server \"/proxy/http://backend/v1\" gives the base path \"/proxy/http://backend/v1\", which the router reads as a host or a scheme: remove the empty segment or the ://."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/later.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "OpenAPI \"3.2.0\" is not supported: the validator checks 3.0.x and 3.1.x, so convert the document."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/operation-servers.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "The operation POST /uploads has servers of its own, which the library ignores: move them to the path."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/parameters.yaml",
+      "line": 9,
+      "column": 1,
+      "message": "The parameter \"filter\" of GET /search has the style deepObject without an object schema, which the library cannot decode: give it a schema of type object."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/parameters.yaml",
+      "line": 11,
+      "column": 1,
+      "message": "The cookie \"crumbs\" of GET /search is an array or an object with explode true, which the library cannot decode: set explode to false."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/parameters.yaml",
+      "line": 14,
+      "column": 1,
+      "message": "The cookie \"jar\" of GET /search is an array or an object with explode true, which the library cannot decode: set explode to false."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/parameters.yaml",
+      "line": 20,
+      "column": 1,
+      "message": "The schema of the parameter \"either\" of GET /search has oneOf of different simple types, which the library decodes as the wrong type: give the parameter a simpler schema and check the rest in the backend."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/parameters.yaml",
+      "line": 30,
+      "column": 1,
+      "message": "The schema of the parameter \"merged\" of GET /search has allOf below its top, in a property or an item, and the library drops the values there that a member does not decode: flatten the schema of the parameter."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/patterns.yaml",
+      "line": 9,
+      "column": 1,
+      "message": "The pattern \"^(?<!x)[0-9]+$\" uses a look-behind, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/patterns.yaml",
+      "line": 17,
+      "column": 1,
+      "message": "The pattern \"^(?=.*[0-9]).{8,}$\" uses a look-ahead, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/patterns.yaml",
+      "line": 18,
+      "column": 1,
+      "message": "The pattern \"^(a)\\\\1$\" uses a back-reference, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/patterns.yaml",
+      "line": 19,
+      "column": 1,
+      "message": "The pattern \"(?>a+)b\" uses a construct such as an atomic group or \\Z, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/patterns.yaml",
+      "line": 20,
+      "column": 1,
+      "message": "The pattern \"end\\\\Z\" uses a construct such as an atomic group or \\Z, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/read-only.yaml",
+      "line": 10,
+      "column": 1,
+      "message": "The schema of the request body of POST /copies for \"application/json\" meets more than 10000 schemas on one value and the values below it, counted once per path, and the check follows every path: refer to each schema once on a value."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/read-only.yaml",
+      "line": 21,
+      "column": 1,
+      "message": "The readOnly properties of the request bodies need more than 10000 copies of schemas, one for each schema and set of required readOnly names on its value: declare fewer required properties readOnly where schemas nest, such as #/components/schemas/Copy11."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/swagger.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "Swagger 2.0 is not supported: convert the document to OpenAPI 3.0 or 3.1."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/attachments.wsdl",
+      "line": 17,
+      "column": 1,
+      "message": "mime:multipartRelated is SOAP with Attachments without XOP, which the validator does not support: use MTOM"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/backslash.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"types%5Cbase.xsd\" holds a backslash: copy the schema next to the WSDL and refer to it with a relative location"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/depth.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the file nests elements deeper than 256 levels, a limit of the validator"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/doctype.wsdl",
+      "line": 2,
+      "column": 1,
+      "message": "the file has a DOCTYPE, which the validator does not support: remove the DOCTYPE"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/encoded.wsdl",
+      "line": 17,
+      "column": 1,
+      "message": "soap:body has use=\"encoded\": the validator does not support SOAP encoding"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/entity.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the type \"xs:ENTITY\" needs a DTD, which the validator does not support, so every value would be refused: use xs:NCName or a list of it"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/fault.wsdl",
+      "line": 9,
+      "column": 1,
+      "message": "the type \"{http://www.w3.org/2003/05/soap-envelope}Fault\" is left out of the validator's schema of its namespace, because requests do not carry it: refer to it only where requests do not reach"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/hash.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"a%23b.xsd\" names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas: rename the file"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/headertype.wsdl",
+      "line": 18,
+      "column": 1,
+      "message": "the soap:header binds the part \"token\" with type=, which the WS-I Basic Profile forbids (R2205): use element="
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/latin1.wsdl",
+      "line": 1,
+      "column": 1,
+      "message": "the file is not in UTF-8: convert the file to UTF-8"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/nonamespace.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the type \"{urn:none}T\" is in a namespace for which the document holds no schema: copy the schema next to the WSDL and refer to it with a relative location"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/nosoap.wsdl",
+      "line": 2,
+      "column": 1,
+      "message": "the document has no SOAP 1.1 or 1.2 binding over HTTP: the validator checks SOAP 1.1 and 1.2 over HTTP only"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/oldschema.wsdl",
+      "line": 9,
+      "column": 1,
+      "message": "the schema uses a namespace of XML Schema before the recommendation: convert it to XML Schema 1.0"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/overloaded.wsdl",
+      "line": 17,
+      "column": 1,
+      "message": "the operation \"getShipment\" is overloaded, and the binding cannot tell its operations apart, which the WS-I Basic Profile forbids (R2304): give the operations different names"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/redefine.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the schema uses a feature that the validator does not support: xs:redefine is not supported"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/reserved.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:include location \"gwr%3Aenvelope11.xsd\" names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas: rename the file"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/rpcnamespace.wsdl",
+      "line": 14,
+      "column": 1,
+      "message": "the rpc operation \"add\" has no soap:body/@namespace, which the WS-I Basic Profile requires (R2717): add the namespace"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/scheme.wsdl",
+      "line": 7,
+      "column": 1,
+      "message": "the xs:import location \"http://example.com/u.xsd\" has a scheme: copy the schema next to the WSDL and refer to it with a relative location"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/typepart.wsdl",
+      "line": 14,
+      "column": 1,
+      "message": "the document operation \"get\" has the body part \"a\" with type=, which the WS-I Basic Profile forbids (R2204): wrap the body parts in one element"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/undeclared.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the file refers to an entity that no DTD declares: replace the entity by its character"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/utf16.wsdl",
+      "line": 1,
+      "column": 1,
+      "message": "the file is not in UTF-8: convert the file to UTF-8"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/wsdl20.wsdl",
+      "line": 2,
+      "column": 1,
+      "message": "the document is WSDL 2.0, which the validator does not support: convert the document to WSDL 1.1"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/wsi.wsdl",
+      "line": 15,
+      "column": 1,
+      "message": "the document operation \"get\" has 2 body parts, which the WS-I Basic Profile forbids (R2201): wrap the body parts in one element"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/xml11.wsdl",
+      "line": 1,
+      "column": 1,
+      "message": "the file is not XML 1.0: use XML 1.0"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/xmlbase.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "xml:base is not supported: remove it, it changes where relative locations point"
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/soap/wsdl/xsd11.wsdl",
+      "line": 8,
+      "column": 1,
+      "message": "the schema uses a feature that the validator does not support: XSD 1.1 feature assert is not supported"
+    }
+  ],
+  "summary": {
+    "errors": 57,
+    "warnings": 0,
+    "files": 7
+  }
+}

@@ -235,7 +235,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 - **Every document.** The check covers every document that an API names, with or without a validator policy. It is built with the check of documents of spec 010.
 - **Form.** A version is `MAJOR.MINOR.PATCH` with an optional pre-release and build part, as [semver.org](https://semver.org/) defines it, without a leading `v`.
 - **Position.** The finding points to the value of `info.version` in the document, to the value of `wsdlVersion`, or to the value of `wsdl` if `wsdlVersion` is missing.
-- **No version to read.** A document that cannot be parsed, or whose `info.version` is missing or no string, gets no `DOCUMENT_VERSION`. It is not a valid document, which `API_DOCUMENT_INVALID` reports.
+- **No version to read.** A document that cannot be parsed, or whose `info.version` is missing or no string, gets no `DOCUMENT_VERSION`. It is not a valid document, which `API_DOCUMENT_INVALID` reports, in the MVP only for a document that a validator loads (spec 008; spec 010, The same check in the pipeline).
 - **No effect yet.** Until the rest of this spec is built, the version decides nothing: no stage, no label, no rule.
 
 `API_ENVIRONMENT` and `CONTRACT_API_ENVIRONMENT` for the field `environments` are in spec 001. Violations of `released` and `immutable` are `RULE_VIOLATED`, an invalid document is `API_DOCUMENT_INVALID` (both spec 008).

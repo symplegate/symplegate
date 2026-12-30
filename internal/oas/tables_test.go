@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 )
 
 // The tables of spec 010, plan, Testing: every directory below testdata/oas
@@ -514,7 +516,7 @@ func fuzzTable(f *testing.F, table, mediaType string) {
 }
 
 // The check of a form body, on the forms of the tables.
-func FuzzTableForms(f *testing.F) { fuzzTable(f, "forms", formType) }
+func FuzzTableForms(f *testing.F) { fuzzTable(f, "forms", oasload.FormType) }
 
 // The check of a multipart body, on the multipart bodies of the tables.
-func FuzzTableMultipart(f *testing.F) { fuzzTable(f, "multipart", multipartType) }
+func FuzzTableMultipart(f *testing.F) { fuzzTable(f, "multipart", oasload.MultipartType) }

@@ -1,0 +1,3 @@
+components:
+  schemas:
+    Order: { type: object, properties: { qty: { type: integer } } }

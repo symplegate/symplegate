@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info: { title: Parameters, version: 1.0.0 }
+paths:
+  /search:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          schema: { type: string }
+        - { name: crumbs, in: cookie, schema: { type: array, items: { type: string } } }
+        - name: jar
+          in: cookie
+          explode: true
+          schema: { type: object, properties: { a: { type: string } } }
+        - name: either
+          in: query
+          schema:
+            oneOf:
+              - type: number
+              - type: boolean
+        - name: merged
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              page:
+                allOf:
+                  - { $ref: "#/components/schemas/Paging" }
+                  - { $ref: "#/components/schemas/Sorting" }
+      responses: { "200": { description: the results } }
+components:
+  schemas:
+    Paging: { type: object, properties: { page_size: { type: integer, maximum: 100 } } }
+    Sorting: { type: object, properties: { sort: { type: string, enum: [asc, desc] } } }

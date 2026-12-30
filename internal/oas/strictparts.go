@@ -10,6 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/andreaseri/gatewright/internal/mimeparts"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -376,7 +378,7 @@ type formPart struct {
 // reading, so every such part is looked at. A part whose headers do not
 // read counts as a field. With allowCharset, the charset that a part names
 // does not count, and the part is read as UTF-8 (rules.charset).
-func readParts(body []byte, boundary string, ascii, allowCharset bool, fb *fieldsBody) ([]formPart, *Violation) {
+func readParts(body []byte, boundary string, ascii, allowCharset bool, fb *oasload.FieldsBody) ([]formPart, *Violation) {
 	var parts []formPart
 	var names [][]byte
 	var first *Violation
@@ -429,8 +431,8 @@ func readParts(body []byte, boundary string, ascii, allowCharset bool, fb *field
 // list); a charset outside the list does not change what a part is. With
 // allowCharset, the charset of a part does not count. names is the buffer
 // of eachParam.
-func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *fieldsBody, names *[][]byte) (formPart, *Violation) {
-	p := formPart{n: n, data: mp.Bytes(body), typ: textType}
+func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *oasload.FieldsBody, names *[][]byte) (formPart, *Violation) {
+	p := formPart{n: n, data: mp.Bytes(body), typ: oasload.TextType}
 	var cd, ct, cte []byte
 	cds, cts, ctes := 0, 0, 0
 	mimeparts.EachHeader(mp.Headers(body), func(name, value []byte) {
@@ -485,7 +487,7 @@ func readHeaders(body []byte, mp mimeparts.Part, n int, allowCharset bool, fb *f
 	// headers do not read counts as a field.
 	p.name, p.file = name, file
 	if p.own == charsetRefused {
-		return p, &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: fb.place(name), Rule: RuleCharset}
+		return p, &Violation{Code: CodeInvalid, Status: 400, In: InBody, At: namePlace(fb, name), Rule: RuleCharset}
 	}
 	return p, nil
 }
@@ -507,30 +509,30 @@ func spaceAtEnd(name []byte) bool {
 // with the strict scan, whose fault has the place of its property, and a
 // field of text/plain as valid UTF-8. A file and a part of any other type
 // are not read.
-func (p *formPart) readContent(fb *fieldsBody) *Violation {
+func (p *formPart) readContent(fb *oasload.FieldsBody) *Violation {
 	switch {
 	case p.file:
-	case jsonType(p.typ):
+	case oasload.JSONType(p.typ):
 		values, v := ScanJSON(p.data)
 		if v != nil {
-			v.At = fb.place(p.name)
+			v.At = namePlace(fb, p.name)
 			return v
 		}
 		p.values = values
-	case p.typ == textType && !utf8.Valid(p.data):
+	case p.typ == oasload.TextType && !utf8.Valid(p.data):
 		return invalidBody(CodeInvalid, RuleUTF8)
 	}
 	return nil
 }
 
-// place gives the place of a name of the body: its property where the
+// namePlace gives the place of a name of the body: its property where the
 // document declares it, else the body (spec 010, Errors: no foreign
 // names).
-func (fb *fieldsBody) place(name []byte) string {
-	if fb.props[string(name)] == nil {
+func namePlace(fb *oasload.FieldsBody, name []byte) string {
+	if fb.Props[string(name)] == nil {
 		return ""
 	}
-	return "/" + escapeToken(string(name))
+	return "/" + oasload.EscapeToken(string(name))
 }
 
 // partsWork gives the values and the bytes of a multipart body that its
@@ -589,7 +591,7 @@ func partsReserve(parts []formPart, n int) Reserve {
 func (fc *fieldCheck) part(p *formPart, info nameOf) *Violation {
 	rule := ""
 	switch {
-	case p.file && info.takes == takesField, !p.file && info.takes == takesFile:
+	case p.file && info.takes == oasload.TakesField, !p.file && info.takes == oasload.TakesFile:
 		rule = RuleFilename
 	case fc.wrongType(p, info):
 		rule = RuleContentType
@@ -609,17 +611,17 @@ func (fc *fieldCheck) part(p *formPart, info nameOf) *Violation {
 func (fc *fieldCheck) wrongType(p *formPart, info nameOf) bool {
 	var ranges []string
 	if info.prop != "" {
-		ranges = fc.fb.props[info.prop].ranges
+		ranges = fc.fb.Props[info.prop].Ranges
 	}
 	switch {
 	case len(ranges) > 0:
 		return !meets(p.typ, ranges)
 	case p.file || !info.covered:
 		return false
-	case info.read.json:
-		return !jsonType(p.typ)
+	case info.read.JSON:
+		return !oasload.JSONType(p.typ)
 	}
-	return p.typ != textType
+	return p.typ != oasload.TextType
 }
 
 // errPartDecode is a JSON part that ScanJSON accepted and that does not
@@ -664,14 +666,14 @@ func (fc *fieldCheck) addPart(name string, p *formPart, info nameOf) {
 // placeholder differs, so that uniqueItems never fails on files.
 func (fc *fieldCheck) partValue(p *formPart, info nameOf) (any, bool) {
 	switch {
-	case p.file || !info.covered && p.typ != textType:
-	case p.typ == textType:
-		t := info.read.types
+	case p.file || !info.covered && p.typ != oasload.TextType:
+	case p.typ == oasload.TextType:
+		t := info.read.Types
 		if info.many {
-			t = info.read.items
+			t = info.read.Items
 		}
 		return readScalar(string(p.data), t)
-	case jsonType(p.typ):
+	case oasload.JSONType(p.typ):
 		if !p.decoded {
 			v, err := decodeJSON(p.data)
 			if err != nil {
@@ -711,8 +713,8 @@ func (c *Checker) checkParts(ctx context.Context, f found, body []byte) (*Violat
 		}
 		return v, nil
 	}
-	if f.parts.schema == nil {
+	if f.parts.Schema == nil {
 		return nil, nil
 	}
-	return c.checkFields(ctx, fc, each, f.parts.schema, values+int64(n/jsonschema.BytesPerUnit))
+	return c.checkFields(ctx, fc, each, f.parts.Schema, values+int64(n/jsonschema.BytesPerUnit))
 }

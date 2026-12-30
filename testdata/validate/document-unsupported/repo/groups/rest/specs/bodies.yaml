@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info: { title: Bodies, version: 1.0.0 }
+paths:
+  /forms:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded; v=1:
+            schema: { type: array, items: { type: string } }
+          application/x-www-form-urlencoded; v=2:
+            schema:
+              type: object
+              properties:
+                address: { type: object, properties: { city: { type: string } } }
+                lines: { type: array, items: { $ref: "#/components/schemas/Line" } }
+          multipart/form-data:
+            schema:
+              type: object
+              oneOf:
+                - { $ref: "#/components/schemas/Line" }
+                - { $ref: "#/components/schemas/Note" }
+          text/plain:
+            schema: { type: object }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Line: { type: object, properties: { qty: { type: integer } } }
+    Note: { type: object, properties: { text: { type: string } } }

@@ -13,3 +13,4 @@ spec:
       host: orders.example.com
       upstream: https://orders.internal
       wsdl: wsdl/orders.wsdl
+      wsdlVersion: 1.0.0

@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: soap }
+spec:
+  owner: team-soap@example.com
+  apis:
+    case:
+      host: case.soap.example.com
+      upstream: https://case.internal
+      wsdl: wsdl/case.wsdl  # an xs:include differs in case from its file
+      wsdlVersion: 1.0.0
+    message:
+      host: message.soap.example.com
+      upstream: https://message.internal
+      wsdl: wsdl/message.wsdl  # an input names a message that the document lacks
+      wsdlVersion: 1.0.0
+    include:
+      host: include.soap.example.com
+      upstream: https://include.internal
+      wsdl: wsdl/include.wsdl  # an xs:include names no file
+      wsdlVersion: 1.0.0
+    spaced:
+      host: spaced.soap.example.com
+      upstream: https://spaced.internal
+      wsdl: wsdl/spaced.wsdl  # white space around an xs:include location, which XML Schema drops: no finding
+      wsdlVersion: 1.0.0
+    shared:
+      host: shared.soap.example.com
+      upstream: https://shared.internal
+      wsdl: wsdl/message.wsdl  # the same document, loaded once
+      wsdlVersion: 1.0.0

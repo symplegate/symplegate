@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info: { title: Uploads, version: 1.0.0 }
+paths:
+  /uploads:
+    post:
+      servers:
+        - url: https://files.example.com/v2
+      responses: { "204": { description: done } }

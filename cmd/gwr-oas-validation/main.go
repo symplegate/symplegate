@@ -33,8 +33,8 @@ func main() {
 
 // setup sets the global state of kin-openapi before the service checks a
 // request: the formats of the spec, and no decoders for YAML and CSV bodies,
-// which a multipart part could otherwise name. gwr links internal/oas and
-// does not run it.
+// which a multipart part could otherwise name. gwr links internal/oasload,
+// not internal/oas, and does not run it.
 func setup() {
 	oas.SetFormats()
 	for _, mediaType := range []string{"application/x-yaml", "application/yaml", "text/csv"} {

@@ -273,11 +273,21 @@ func (c *renderConcerns) findings() []finding.Finding {
 			continue
 		}
 		at := func(f finding.Finding) bool {
-			if x.Code == codeFileUnused { // it lies in no resource
+			switch {
+			case x.Code == codeFileUnused: // it lies in no resource
 				file := c.a.built.Loaded.File(f.File)
 				return file != nil && c.holdsFile(file)
+			case x.loadedBy != nil: // it lies in a document and occurs in the route chains that load it
+				return slices.ContainsFunc(x.loadedBy, func(a loadingAPI) bool {
+					return a.env == c.r.Environment && c.rendered[[2]string{a.group, a.name}]
+				})
 			}
-			return slices.ContainsFunc(c.places.of(f), func(p place) bool { return c.counts(p, x) })
+			places := c.places.of(f)
+			if x.Code == codeDocumentVersion && len(places) == 0 {
+				// It lies in the document, and in the group of each API that names it.
+				return slices.ContainsFunc(f.Units, func(u finding.Unit) bool { return u.Kind == finding.UnitGroup && c.contains(u.Key) })
+			}
+			return slices.ContainsFunc(places, func(p place) bool { return c.counts(p, x) })
 		}
 		if at(x.Finding) || x.Other != nil && at(*x.Other) {
 			found = append(found, x)

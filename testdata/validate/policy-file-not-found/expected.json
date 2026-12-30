@@ -52,7 +52,7 @@
       "code": "POLICY_FILE_NOT_FOUND",
       "severity": "error",
       "file": "groups/billing/group.yaml",
-      "line": 40,
+      "line": 41,
       "column": 30,
       "message": "rulesets.api-style.rules.spectral.openapi: \"groups/billing/rules/missing.yaml\" does not exist"
     },

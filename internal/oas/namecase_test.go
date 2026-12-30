@@ -3,47 +3,20 @@ package oas
 import (
 	"context"
 	"fmt"
-	"runtime"
-	"slices"
 	"strings"
 	"testing"
-	"unicode/utf8"
+
+	"github.com/andreaseri/gatewright/internal/oasload"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
-
-// Folding makes no letter more than three times shorter: the Kelvin sign
-// of 3 bytes becomes K, and no letter of 4 bytes folds to one of 1. So
-// nameCase can skip a name more than three times as long as the longest
-// folded name it declares (maxFoldShrink).
-func TestFoldShrinks(t *testing.T) {
-	most := 0.0
-	for r := rune(0); r <= utf8.MaxRune; r++ {
-		if !utf8.ValidRune(r) {
-			continue
-		}
-		s := string(r)
-		f := appendFold(nil, s)
-		if len(s) > maxFoldShrink*len(f) {
-			t.Fatalf("%U folds from %d to %d bytes", r, len(s), len(f))
-		}
-		most = max(most, float64(len(s))/float64(len(f)))
-	}
-	if most != maxFoldShrink {
-		t.Errorf("folding shrinks a letter at most %v times, want %d", most, maxFoldShrink)
-	}
-	// A byte that is no UTF-8 folds to U+FFFD, which is longer.
-	if f := appendFold(nil, "\xff"); len(f) < 1 {
-		t.Errorf("an invalid byte folds to %q", f)
-	}
-}
 
 // nameCase finds a name that folds to a declared one also at three times
 // its length, and neither hashes nor folds a longer name: a body of one
 // long name costs no copy of it (spec 010, Memory).
 func TestNameCaseLongNames(t *testing.T) {
-	e := newNameCase(1)
-	e.declare("k")
+	e := oasload.NewNameCase(1)
+	e.Declare("k")
 	for _, c := range []struct {
 		name string
 		want bool
@@ -54,12 +27,12 @@ func TestNameCaseLongNames(t *testing.T) {
 		{"kk", false},
 		{strings.Repeat("\u212a", 2), false},
 	} {
-		if got := e.clash(map[string]any{c.name: 0.0}); got != c.want {
+		if got := clash(e, map[string]any{c.name: 0.0}); got != c.want {
 			t.Errorf("%q against k: %v, want %v", c.name, got, c.want)
 		}
 	}
 	long := map[string]any{strings.Repeat("a", 1<<16): 0.0}
-	if n := testing.AllocsPerRun(10, func() { e.clash(long) }); n != 0 {
+	if n := testing.AllocsPerRun(10, func() { clash(e, long) }); n != 0 {
 		t.Errorf("a name of 64 KiB: %v allocations, want none", n)
 	}
 }
@@ -168,7 +141,7 @@ func TestNameCaseReadCounts(t *testing.T) {
 	}
 	left := func(ctx context.Context) int64 {
 		work := int64(1 << 30)
-		if v, err := b.validate(ctx, b.schemas[mt], []*openapi3.Schema{mt.Schema.Value}, v, &work); v != nil || err != nil {
+		if v, err := b.validate(ctx, b.Schemas[mt], []*openapi3.Schema{mt.Schema.Value}, v, &work); v != nil || err != nil {
 			t.Fatalf("%s, %v", describe(t, v), err)
 		}
 		return work
@@ -277,59 +250,13 @@ components:
     N: { type: object, properties: { a: { $ref: "#/components/schemas/N" }, b: { $ref: "#/components/schemas/N" }, qty: { type: integer } }, %s }
 `
 
-// What the reading of nameCase keeps of the places it read stays within
-// maxSameValue schemas, the deepest first, so a small body against many
-// schemas on each level holds little more than one level does (spec 010,
-// Memory). A place above what it keeps is read from the top again, and
-// gives the schemas that a reading of its own gives.
+// The body of the reading of TestNameCaseReadMemory of internal/oasload,
+// which meets 4,900 schemas on each of 98 levels, ends the check at its
+// object, under rules.nameCase: reject only.
 func TestNameCaseReadMemory(t *testing.T) {
 	for _, version := range []string{"3.0.3", "3.1.0"} {
-		doc := loadDoc(t, []byte(fmt.Sprintf(heavyDoc, version, allOfOf("p", 4900))))
-		b, mt := mustBodies(t, doc), bodyOf(t, doc, "/n")
 		const depth = 98
 		body := strings.Repeat(`{"a":`, depth) + `{"QTY":1}` + strings.Repeat("}", depth)
-		// The same with a b at the top and at the object above the last.
-		branched := `{"b":{"QTY":1},"a":` + strings.Repeat(`{"a":`, depth-2) + `{"a":{"QTY":1},"b":{"QTY":1}}` + strings.Repeat("}", depth-1)
-		v, err := decodeJSON([]byte(branched))
-		if err != nil {
-			t.Fatal(err)
-		}
-		top := []*openapi3.Schema{mt.Schema.Value}
-		path := func(toks ...string) []string { return append(slices.Repeat([]string{"a"}, depth-len(toks)), toks...) }
-		_, cc := withCaseCheck(context.Background(), top, v, b.declared)
-		var before, after runtime.MemStats
-		runtime.GC()
-		runtime.ReadMemStats(&before)
-		units := 0
-		take := func(n int) bool { units += n; return true }
-		for _, loc := range [][]string{path(), path("b"), path()[:depth-1], {"b"}, path(), path("b")} {
-			on, ok := cc.on(loc, take)
-			_, fresh := withCaseCheck(context.Background(), top, v, b.declared)
-			want, _ := fresh.on(loc, func(int) bool { return true })
-			if !ok || !slices.Equal(on, want) || len(on) != 4901 && len(loc) != depth-1 {
-				t.Errorf("%s, %d levels: %d schemas, %v, want the %d of a reading of its own", version, len(loc), len(on), ok, len(want))
-			}
-			held := 0
-			for _, set := range cc.sets[:cap(cc.sets)] {
-				held += len(set)
-			}
-			if held > maxSameValue || held != cc.held {
-				t.Errorf("%s, %d levels: the reading keeps %d schemas (%d counted), want at most %d", version, len(loc), held, cc.held, maxSameValue)
-			}
-		}
-		runtime.GC()
-		runtime.ReadMemStats(&after)
-		// 10,000 pointers are 80 KB. Before, every level stayed: 4.87 MB.
-		grown := int64(after.HeapAlloc) - int64(before.HeapAlloc)
-		if grown > 256<<10 {
-			t.Errorf("%s: the reading holds %d bytes", version, grown)
-		}
-		t.Logf("%s: the reading holds %d bytes", version, grown)
-		runtime.KeepAlive(cc)
-		runtime.KeepAlive(doc)
-		runtime.KeepAlive(v)
-		runtime.KeepAlive(b)
-		t.Logf("%s: %d units", version, units)
 		// The check names the object, under reject only.
 		reject := checkerOf(t, fmt.Sprintf(heavyDoc, version, allOfOf("p", 4900)), "")
 		r := send("POST", "/n", "application/json", body)

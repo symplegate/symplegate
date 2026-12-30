@@ -67,10 +67,17 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [ ] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints, also for form, multipart and text bodies
-- [ ] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
-- [ ] Images for both validators, release with tag `validators/<name>/v1.0.0`, e.g. `validators/gwr-oas-validation/v1.0.0`
-- [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml` with a page each: options, the switches of `rules`, example, error codes; the page of `gwr-wsdl-validation` recommends that a route to an Axis2 backend names the exact path of the endpoint
+- [x] `third_party/kin-openapi`: a copy of the packages of `kin-openapi` v0.154.0 in use, without the generators, under its own `go.mod` with a `replace`; `ReadFromHTTP` gone, both default readers refusing every URI, and `path_item.go` with the method names of `internal/httpmethod`, so that `gwr` links no function that opens a socket; its entry in `third_party/README.md`
+- [x] `internal/oasload`: the load of `internal/oas` without the router, which `gwr` links; it refuses what the router reads otherwise than the library, such as a template variable with a `:`; `oas.Load` adds the router build, and `TestLoadRoutes` and `FuzzLoadRoutes` show that every document the load accepts also routes
+- [x] The import guard lets `internal/value` of the XSD library import `unsafe` for `unsafe.Sizeof` alone, which it checks; its header names the loaders that `gwr` links, and the plan of spec 001 says so in CI
+- [x] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints, also for form, multipart and text bodies: for each value of a property with `x-from: api.openapi` or `x-from: api.wsdl`, also one that an entry sets, loaded once from the files of the bundle
+- [x] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
+- [x] `xs:redefine` counts as a reference (spec 001), so its file reaches the bundle
+- [x] `gwr render` stops at a document with an error: a finding of a load in a route chain of an API that it renders, and `DOCUMENT_VERSION` in a group that it can contain
+- [x] Golden cases of the four codes in `testdata/validate/`, the test of acceptance criterion 15, and `site/data/findings/codes.yaml` written again by `make site-data`
+- [x] The notices of `gwr` name `kin-openapi`, the XSD library and the W3C schemas of `internal/wsdl`, and `TestNoticesOf` has a row for `./cmd/gwr-oas-validation` (agreed with the spec 015 session); `test/release/image_test.go` builds and runs the image of `gwr-oas-validation`
+- [ ] Images for both validators, built by the scripts of spec 015, Images: first the candidates, under the tags `validators/<name>/v1.0.0-rc.1`, e.g. `validators/gwr-oas-validation/v1.0.0-rc.1`, each pushed on its own once the owner agrees; `v1.0.0` comes with the first release (spec 015, Candidates)
+- [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
 - [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
 - [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 
@@ -83,7 +90,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
+- [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation` and `gwr-wsdl-validation`, each with its options, the switches of `rules`, an example and the error codes, and the page of `gwr-wsdl-validation` recommends that a route to an Axis2 backend names the exact path of the endpoint; Validate requests against OpenAPI or WSDL; Build a policy as a service
 
 ## Later, when a client needs it
 

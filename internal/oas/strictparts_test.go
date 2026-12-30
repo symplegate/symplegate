@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/andreaseri/gatewright/internal/oasload"
+
 	"github.com/andreaseri/gatewright/internal/mimeparts"
 )
 
@@ -208,7 +210,7 @@ func mpBody(parts ...string) string {
 // mpPost is a POST of a multipart body with the boundary b, with more
 // parameters of its Content-Type.
 func mpPost(target string, body string, params ...string) Request {
-	return send("POST", target, strings.Join(append([]string{multipartType, "boundary=b"}, params...), "; "), body)
+	return send("POST", target, strings.Join(append([]string{oasload.MultipartType, "boundary=b"}, params...), "; "), body)
 }
 
 const jsonPart = "Content-Type: application/json"
@@ -219,7 +221,7 @@ const jsonPart = "Content-Type: application/json"
 // the faults of the splitter after them. A charset of the body that lets
 // its fields hold ASCII alone is 415 before any of them.
 func TestReadParts(t *testing.T) {
-	fb := &fieldsBody{props: map[string]*fieldProp{"meta": {name: "meta"}, "note": {name: "note"}}}
+	fb := &oasload.FieldsBody{Props: map[string]*oasload.FieldProp{"meta": {Name: "meta"}, "note": {Name: "note"}}}
 	parts := func(n int) string {
 		ps := make([]string, n)
 		for i := range ps {
@@ -322,12 +324,12 @@ func TestReadPartsParts(t *testing.T) {
 		mpField("m", `{"a":[1,2]}`, "Content-Type: application/json; charset=us-ascii"),
 		mpField("x", "<a/>", "Content-Type: Application/XML; charset=UTF-8"),
 	))
-	parts, v := readParts(body, "b", false, false, &fieldsBody{})
+	parts, v := readParts(body, "b", false, false, &oasload.FieldsBody{})
 	if v != nil {
 		t.Fatal(describe(t, v))
 	}
 	want := []formPart{
-		{n: 1, name: []byte("a"), data: []byte("1"), typ: textType},
+		{n: 1, name: []byte("a"), data: []byte("1"), typ: oasload.TextType},
 		{n: 2, name: []byte("f"), data: []byte("\x00\x01"), file: true, typ: "image/png"},
 		{n: 3, name: []byte("m"), data: []byte(`{"a":[1,2]}`), typ: "application/json", named: true, own: charsetASCII, values: 7},
 		{n: 4, name: []byte("x"), data: []byte("<a/>"), typ: "application/xml", named: true, own: charsetAny},
@@ -373,12 +375,12 @@ func FuzzReadParts(f *testing.F) {
 	} {
 		f.Add([]byte(seed))
 	}
-	_, table := tableRequests(f, "multipart", multipartType)
+	_, table := tableRequests(f, "multipart", oasload.MultipartType)
 	for _, r := range table {
 		f.Add(r.Body)
 	}
 	f.Fuzz(func(t *testing.T, body []byte) {
-		parts, v := readParts(body, "b", false, false, &fieldsBody{})
+		parts, v := readParts(body, "b", false, false, &oasload.FieldsBody{})
 		if v != nil {
 			return
 		}
@@ -616,7 +618,7 @@ func TestCheckMultipart(t *testing.T) {
 			mpField("lines", `{"qty":1}`, jsonPart), mpField("lines", `{"qty":2}`, jsonPart),
 		)), "pass", "POST /upload"},
 		{"no part", mpPost("/upload", "--b--"), "request_invalid body /qty: required", ""},
-		{"no body", send("POST", "/upload", multipartType+"; boundary=b", ""), "pass", ""},
+		{"no body", send("POST", "/upload", oasload.MultipartType+"; boundary=b", ""), "pass", ""},
 		// Fields by the types of the schema, as the fields of a form.
 		{"maximum", mpPost("/upload", mpBody(mpField("qty", "11"))), "request_invalid body /qty: maximum", ""},
 		{"no integer", mpPost("/upload", mpBody(mpField("qty", "x"))), "request_invalid body /qty: type", ""},
@@ -642,7 +644,7 @@ func TestCheckMultipart(t *testing.T) {
 		{"a method override", mpPost("/upload", mpBody(qty, mpField("_method", "DELETE"))), "request_invalid body /_method: methodOverride", ""},
 		{"a method override in another spelling", mpPost("/upload", mpBody(qty, mpField("_METHOD", "put"))), "request_invalid body /_method: methodOverride", ""},
 		{"a file _method", mpPost("/upload", mpBody(qty, mpFile("_method", "DELETE"))), "pass", ""},
-		{"a method override in a PUT", send("PUT", "/upload", multipartType+"; boundary=b", mpBody(mpField("_method", "DELETE"))), "pass", "PUT /upload"},
+		{"a method override in a PUT", send("PUT", "/upload", oasload.MultipartType+"; boundary=b", mpBody(mpField("_method", "DELETE"))), "pass", "PUT /upload"},
 		{"a declared _method", mpPost("/method", mpBody(mpField("_method", "a"))), "pass", ""},
 		{"an undeclared part", mpPost("/upload", mpBody(qty, mpField("role", "admin"), mpField("role", "user"))), "pass", ""},
 		{"a part without a name in the document", mpPost("/upload", mpBody(qty, mpField("", "x"))), "pass", ""},
@@ -684,7 +686,7 @@ func TestCheckMultipart(t *testing.T) {
 		{"a token with '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data;a=x';name=note;b="';name=qty;c='"`))), "request_invalid body: apostrophe", ""},
 		{"a name in '", mpPost("/upload", mpBody(qty, mpPart("999", `Content-Disposition: form-data; name='qty'`))), "request_invalid body: apostrophe", ""},
 		// PHP takes the boundary after the first "boundary" of the header.
-		{"a parameter that holds boundary before the boundary", send("POST", "/upload", multipartType+"; xboundary=evil; boundary=b", mpBody(qty)), "media_type_unsupported header Content-Type: phpBoundary", ""},
+		{"a parameter that holds boundary before the boundary", send("POST", "/upload", oasload.MultipartType+"; xboundary=evil; boundary=b", mpBody(qty)), "media_type_unsupported header Content-Type: phpBoundary", ""},
 		{"a parameter that holds boundary after the boundary", mpPost("/upload", mpBody(qty), "xboundary=evil"), "pass", ""},
 		// The number of files.
 		{"maxItems of files", mpPost("/upload", mpBody(qty, mpFile("files", "a"), mpFile("files", "b"), mpFile("files", "c"))), "request_invalid body /files: maxItems", ""},
@@ -765,17 +767,17 @@ func TestCheckMultipart(t *testing.T) {
 		{"_charset_ us-ascii, an undeclared part of another type", mpPost("/upload", mpBody(mpField("_charset_", "us-ascii"), qty, mpField("x", "\xff", "Content-Type: image/png"))), "request_invalid body: charset", ""},
 		{"a file _charset_", mpPost("/upload", mpBody(mpFile("_charset_", "utf-7"), qty)), "pass", ""},
 		// The boundary.
-		{"no boundary", send("POST", "/upload", multipartType, mpBody(qty)), CodeMediaType, ""},
+		{"no boundary", send("POST", "/upload", oasload.MultipartType, mpBody(qty)), CodeMediaType, ""},
 		{"two boundaries", mpPost("/upload", mpBody(qty), "boundary=c"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
 		{"the boundary twice", mpPost("/upload", mpBody(qty), "boundary=b"), "media_type_unsupported header Content-Type: repeatedParameter", ""},
-		{"a boundary in upper case", send("POST", "/upload", multipartType+"; BOUNDARY=b", mpBody(qty)), "pass", ""},
-		{"a quoted boundary", send("POST", "/upload", multipartType+`; boundary="b"`, mpBody(qty)), "pass", ""},
-		{"an empty boundary", send("POST", "/upload", multipartType+`; boundary=""`, "----"), CodeMediaType, ""},
-		{"a boundary of 71 characters", send("POST", "/upload", multipartType+"; boundary="+strings.Repeat("b", 71), mpBody(qty)), CodeMediaType, ""},
-		{"a boundary with a character outside RFC 2046", send("POST", "/upload", multipartType+`; boundary="b{"`, mpBody(qty)), CodeMediaType, ""},
-		{"boundary*", send("POST", "/upload", multipartType+"; boundary*=utf-8''b", mpBody(qty)), "media_type_unsupported header Content-Type: encodedParameter", ""},
+		{"a boundary in upper case", send("POST", "/upload", oasload.MultipartType+"; BOUNDARY=b", mpBody(qty)), "pass", ""},
+		{"a quoted boundary", send("POST", "/upload", oasload.MultipartType+`; boundary="b"`, mpBody(qty)), "pass", ""},
+		{"an empty boundary", send("POST", "/upload", oasload.MultipartType+`; boundary=""`, "----"), CodeMediaType, ""},
+		{"a boundary of 71 characters", send("POST", "/upload", oasload.MultipartType+"; boundary="+strings.Repeat("b", 71), mpBody(qty)), CodeMediaType, ""},
+		{"a boundary with a character outside RFC 2046", send("POST", "/upload", oasload.MultipartType+`; boundary="b{"`, mpBody(qty)), CodeMediaType, ""},
+		{"boundary*", send("POST", "/upload", oasload.MultipartType+"; boundary*=utf-8''b", mpBody(qty)), "media_type_unsupported header Content-Type: encodedParameter", ""},
 		{"another encoded parameter", mpPost("/upload", mpBody(qty), "charset*=utf-8''utf-8"), "media_type_unsupported header Content-Type: encodedParameter", ""},
-		{"a boundary with a backslash", send("POST", "/upload", multipartType+`; boundary="\b"`, mpBody(qty)), "media_type_unsupported header Content-Type: quotedPair", ""},
+		{"a boundary with a backslash", send("POST", "/upload", oasload.MultipartType+`; boundary="\b"`, mpBody(qty)), "media_type_unsupported header Content-Type: quotedPair", ""},
 		{"the boundary before other parameters", mpPost("/upload", mpBody(qty), "x=y"), "pass", ""},
 		// The reading and the limits.
 		{"a line that ends with LF", mpPost("/upload", strings.ReplaceAll(mpBody(qty), "\r\n", "\n")), "request_invalid body: syntax", ""},
@@ -802,7 +804,7 @@ func TestCheckMultipart(t *testing.T) {
 		{"a key without a schema, the reading", mpPost("/raw", mpBody(mpField("a", "\xff"))), "request_invalid body: utf8", ""},
 		{"a key without a schema, a charset", mpPost("/raw", mpBody(mpField("a", "1", "Content-Type: text/plain; charset=utf-7"))), "request_invalid body: charset", ""},
 		{"a key without a schema, a method override", mpPost("/raw", mpBody(mpField("_method", "DELETE"))), "request_invalid body /_method: methodOverride", ""},
-		{"a key without a schema, a boundary", send("POST", "/raw", multipartType, "--b--"), CodeMediaType, ""},
+		{"a key without a schema, a boundary", send("POST", "/raw", oasload.MultipartType, "--b--"), CodeMediaType, ""},
 		// Keys of other kinds.
 		{"a wildcard checks the media type only", mpPost("/any", "no multipart body"), "pass", "POST /any"},
 		{"a key of JSON and multipart", mpPost("/mixed", mpBody(mpField("a", "4"))), "request_invalid body /a: maximum", ""},
@@ -928,7 +930,7 @@ func TestCheckMultipartCost(t *testing.T) {
 		{mpPost("/raw", mpBody(mpField("a", "1"))), false, 0, 0, 0, 0, "pass"},
 		{mpPost("/upload", mpBody(mpField("qty", "\xff"))), false, 0, 0, 0, 0, "request_invalid body: utf8"},
 		{mpPost("/upload", mpBody(mpField("qty", "\u00e9")), "charset=us-ascii"), false, 0, 0, 0, 0, charset415},
-		{send("POST", "/upload", multipartType, "--b--"), false, 0, 0, 0, 0, CodeMediaType},
+		{send("POST", "/upload", oasload.MultipartType, "--b--"), false, 0, 0, 0, 0, CodeMediaType},
 	} {
 		want := Reserve{}
 		if x.reserves {
@@ -1072,7 +1074,7 @@ func TestCheckMultipartMemory(t *testing.T) {
 			start := allocated()
 			for _, obj := range objects {
 				work := int64(1 << 30)
-				if v, err := c.bodies.validate(context.Background(), f.parts.schema, f.parts.on, obj, &work); v != nil || err != nil {
+				if v, err := c.bodies.validate(context.Background(), f.parts.Schema, f.parts.On, obj, &work); v != nil || err != nil {
 					t.Fatalf("%s %s: %s, %v", version, shape.name, describe(t, v), err)
 				}
 			}

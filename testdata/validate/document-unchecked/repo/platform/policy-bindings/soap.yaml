@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: soap }
+spec:
+  selector: { gatewright.org/group: soap }
+  require:
+    - ref: gwr-wsdl-validation@1
+  reason: Every SOAP request is checked against its WSDL

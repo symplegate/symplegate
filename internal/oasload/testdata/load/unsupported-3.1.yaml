@@ -1,0 +1,313 @@
+# Every row of DOCUMENT_UNSUPPORTED (spec 010) that a 3.1 document can have.
+# A line with "want" is the line of a finding with that code.
+openapi: 3.1.0
+info: { title: unsupported, version: "1.0.0" }
+jsonSchemaDialect: https://example.com/dialect # want DOCUMENT_UNSUPPORTED
+paths:
+  /bodies:
+    post:
+      servers:
+        - url: https://files.example.com/v2 # want DOCUMENT_UNSUPPORTED
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ahead: { type: string, pattern: "^(?=.*[0-9]).{8,}$" } # want DOCUMENT_UNSUPPORTED
+                fine: { type: string, pattern: "^caf\\u00e9$" }
+                loop: { $ref: "#/components/schemas/Loop" }
+              patternProperties:
+                "^(?!x-)": { type: string } # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                twice: { type: string, pattern: "^(a)\\1$" } # want DOCUMENT_UNSUPPORTED
+          text/plain:
+            schema: { type: string, pattern: "end\\Z" } # want DOCUMENT_UNSUPPORTED
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                atomic: { type: string, pattern: "(?>a+)b" } # want DOCUMENT_UNSUPPORTED
+          application/xml:
+            schema: { type: string, pattern: "^(?=x)" } # want DOCUMENT_UNCHECKED
+      responses:
+        "200":
+          description: a response is never checked
+          content:
+            application/json:
+              schema: { type: string, pattern: "^(?=x)" }
+  /fields:
+    post:
+      requestBody:
+        content:
+          application/x-www-form-urlencoded; v=1:
+            schema: false # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded; v=2:
+            schema: { type: ["null", string] } # want DOCUMENT_UNSUPPORTED
+          application/x-www-form-urlencoded; v=3:
+            schema: { type: [object, "null"] }
+          application/x-www-form-urlencoded; v=4:
+            schema:
+              type: object
+              properties:
+                address: { type: [object, "null"] } # want DOCUMENT_UNSUPPORTED
+                deep: { $ref: "#/components/schemas/Point" }
+                lines: { type: [array, "null"], items: { $ref: "#/components/schemas/Point" } } # want DOCUMENT_UNSUPPORTED
+                tags: { type: array, items: { type: string } }
+              dependentSchemas:
+                tags:
+                  properties:
+                    inner: { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+            encoding:
+              deep: { style: deepObject }
+          multipart/form-data; v=1:
+            schema: true
+          multipart/form-data; v=2:
+            schema: # want DOCUMENT_UNSUPPORTED
+              type: [array, "null"]
+          multipart/form-data; v=3:
+            schema:
+              anyOf:
+                - { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+                - { type: string }
+          multipart/form-data; v=4:
+            schema:
+              type: object
+              allOf:
+                - oneOf:
+                    - { $ref: "#/components/schemas/Point" } # want DOCUMENT_UNSUPPORTED
+          text/plain; v=1:
+            schema: { type: [string, "null"], maxLength: 5 }
+          text/plain; v=2:
+            schema: { type: [integer, "null"] } # want DOCUMENT_UNSUPPORTED
+          text/plain; v=3:
+            schema: false # want DOCUMENT_UNSUPPORTED
+          text/plain; v=4:
+            schema: # want DOCUMENT_UNSUPPORTED
+              oneOf: [ { type: object }, { type: array } ]
+      responses: { "204": { description: done } }
+  /cycles:
+    post:
+      parameters:
+        - { name: loop, in: query, style: deepObject, schema: { $ref: "#/components/schemas/FormLoop" } }
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/FormLoop" }
+      responses: { "204": { description: done } }
+  /runs:
+    servers:
+      - url: /a--------------------------------------------------b # want DOCUMENT_UNSUPPORTED
+      - url: https://example.com//v1 # want DOCUMENT_UNSUPPORTED
+    get:
+      responses: { "204": { description: done } }
+  /copies:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Copy0" } } } }
+      responses: { "204": { description: done } }
+  /parameters:
+    get:
+      parameters:
+        - name: behind
+          in: query
+          schema: { type: string, pattern: "(?<=a)b" } # want DOCUMENT_UNSUPPORTED
+        - name: filter
+          in: query
+          style: deepObject # want DOCUMENT_UNSUPPORTED
+          schema: { type: array, items: { type: string } }
+        - { name: crumbs, in: cookie, schema: { type: array, items: { type: string } } } # want DOCUMENT_UNSUPPORTED
+        - name: jar
+          in: cookie
+          explode: true # want DOCUMENT_UNSUPPORTED
+          schema: { type: object, properties: { a: { type: string } } }
+        - { name: tin, in: cookie, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: maybeCrumbs, in: cookie, schema: { type: [array, "null"], items: { type: string } } } # want DOCUMENT_UNSUPPORTED
+        - { name: maybeJar, in: cookie, schema: { type: [object, "null"], properties: { a: { type: string } } } } # want DOCUMENT_UNSUPPORTED
+        - { name: arrayOrString, in: query, schema: { type: [array, string], items: { type: string } } } # want DOCUMENT_UNSUPPORTED
+        - { name: maybe, in: query, schema: { type: [array, "null"], items: { type: string } } }
+        - { name: several, in: query, schema: { type: [integer, string, "null"] } }
+        - { name: maybeDeep, in: query, style: deepObject, schema: { type: [object, "null"], properties: { a: { type: string } } } }
+        - name: negated
+          in: query
+          schema:
+            type: string
+            not: { enum: [x] } # want DOCUMENT_UNSUPPORTED
+        - name: either
+          in: query
+          schema:
+            oneOf:
+              - type: integer # want DOCUMENT_UNSUPPORTED
+              - type: string
+        - name: any
+          in: header
+          schema:
+            anyOf:
+              - { type: boolean } # want DOCUMENT_UNSUPPORTED
+              - { type: string, maxLength: 3 }
+        - name: constant
+          in: query
+          schema: { type: string, const: fixed } # want DOCUMENT_UNSUPPORTED
+        - name: nothing
+          in: query
+          schema: { const: null } # want DOCUMENT_UNSUPPORTED
+        - name: pair
+          in: query
+          schema:
+            type: array
+            prefixItems: # want DOCUMENT_UNSUPPORTED
+              - { type: integer }
+        - name: deep
+          in: query
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deep" }
+        - { name: circle, in: query, schema: { $ref: "#/components/schemas/ParamLoop" } }
+        - { name: X-Circle, in: header, schema: { type: object, properties: { a: { $ref: "#/components/schemas/HeaderLoop" } } } }
+        - { name: circled, in: query, content: { application/json: { schema: { $ref: "#/components/schemas/ContentLoop" } } } }
+        - name: nested
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              page:
+                type: object
+                allOf: [ { properties: { size: { type: integer, maximum: 100 } } } ] # want DOCUMENT_UNSUPPORTED
+            allOf: [ { properties: { sort: { type: string } } } ]
+        - name: merged
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              page:
+                allOf:
+                  - { $ref: "#/components/schemas/Paging" } # want DOCUMENT_UNSUPPORTED
+                  - { $ref: "#/components/schemas/Sorting" }
+        - name: picked
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              p:
+                anyOf:
+                  - { $ref: "#/components/schemas/Range" } # want DOCUMENT_UNSUPPORTED
+                  - { type: object, properties: { a: { type: integer } } }
+        - name: listed
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              list: { type: array, items: { oneOf: [ { type: integer, maximum: 5 }, { type: integer, minimum: 10 } ] } } # want DOCUMENT_UNSUPPORTED
+        - name: coded
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              code: { type: string, anyOf: [ { maxLength: 3 }, { pattern: "^x" } ] } # want DOCUMENT_UNSUPPORTED
+        - name: negatedBelow
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              code:
+                not: { type: string, maxLength: 3 } # want DOCUMENT_UNSUPPORTED
+        - name: negatedItem
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              listed: { type: array, items: { not: { enum: [x] } } } # want DOCUMENT_UNSUPPORTED
+        - name: negatedTyped
+          in: query
+          style: deepObject
+          schema:
+            type: object
+            properties:
+              number: { type: integer, not: { enum: [5] } }
+              object: { type: object, properties: { a: { type: integer } }, not: { required: [a] } }
+              word: { enum: [a, b], not: { enum: [a] } }
+        - { name: diamond, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D0" } }
+        - { name: narrow, in: query, style: deepObject, schema: { $ref: "#/components/schemas/D7" } }
+      responses: { "204": { description: done } }
+components:
+  schemas:
+    Range: { type: object, properties: { min: { type: integer } } }
+    Paging: { type: object, properties: { page_size: { type: integer, maximum: 100 } } }
+    Sorting: { type: object, properties: { sort: { type: string, enum: [asc, desc] } } }
+    D0: { anyOf: [ { $ref: "#/components/schemas/D1" }, { $ref: "#/components/schemas/D1" } ] } # want DOCUMENT_UNSUPPORTED
+    D1: { anyOf: [ { $ref: "#/components/schemas/D2" }, { $ref: "#/components/schemas/D2" } ] }
+    D2: { anyOf: [ { $ref: "#/components/schemas/D3" }, { $ref: "#/components/schemas/D3" } ] }
+    D3: { anyOf: [ { $ref: "#/components/schemas/D4" }, { $ref: "#/components/schemas/D4" } ] }
+    D4: { anyOf: [ { $ref: "#/components/schemas/D5" }, { $ref: "#/components/schemas/D5" } ] }
+    D5: { anyOf: [ { $ref: "#/components/schemas/D6" }, { $ref: "#/components/schemas/D6" } ] }
+    D6: { anyOf: [ { $ref: "#/components/schemas/D7" }, { $ref: "#/components/schemas/D7" } ] }
+    D7: { anyOf: [ { $ref: "#/components/schemas/D8" }, { $ref: "#/components/schemas/D8" } ] }
+    D8: { anyOf: [ { $ref: "#/components/schemas/D9" }, { $ref: "#/components/schemas/D9" } ] }
+    D9: { anyOf: [ { $ref: "#/components/schemas/D10" }, { $ref: "#/components/schemas/D10" } ] }
+    D10: { anyOf: [ { $ref: "#/components/schemas/D11" }, { $ref: "#/components/schemas/D11" } ] }
+    D11: { anyOf: [ { $ref: "#/components/schemas/D12" }, { $ref: "#/components/schemas/D12" } ] }
+    D12: { anyOf: [ { $ref: "#/components/schemas/D13" }, { $ref: "#/components/schemas/D13" } ] }
+    D13: { type: object, properties: { a: { type: string } } }
+    Unused:
+      type: string
+      pattern: "^(?=unused)"
+    Point: { type: object, properties: { x: { type: number } } }
+    FormLoop: # want DOCUMENT_UNSUPPORTED
+      type: object
+      properties: { a: { type: string } }
+      allOf: [ { $ref: "#/components/schemas/FormLoop" } ]
+    Loop: # want DOCUMENT_UNSUPPORTED
+      allOf: [ { $ref: "#/components/schemas/Loop" } ]
+    Deep:
+      type: object
+      properties:
+        when:
+          if: { type: string } # want DOCUMENT_UNSUPPORTED
+          then: { minLength: 2 } # want DOCUMENT_UNSUPPORTED
+    Identified:
+      $id: https://schemas.example.com/identified # want DOCUMENT_UNSUPPORTED
+      type: object
+    Dynamic:
+      $dynamicAnchor: node # want DOCUMENT_UNSUPPORTED
+      properties:
+        child: { $dynamicRef: "#node" } # want DOCUMENT_UNSUPPORTED
+    Draft7:
+      $schema: http://json-schema.org/draft-07/schema # want DOCUMENT_UNSUPPORTED
+      type: string
+    Latest:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: string
+    ParamLoop:
+      type: integer
+      maximum: 10
+      allOf: [ { $ref: "#/components/schemas/ParamLoop" } ] # want DOCUMENT_UNSUPPORTED
+    HeaderLoop:
+      anyOf:
+        - type: string
+        - { $ref: "#/components/schemas/HeaderLoop" } # want DOCUMENT_UNSUPPORTED
+    ContentLoop:
+      type: object
+      oneOf:
+        - not: { $ref: "#/components/schemas/ContentLoop" } # want DOCUMENT_UNSUPPORTED
+    Copy0: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy1" }, { properties: { a0: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy1" } ] } # want DOCUMENT_UNSUPPORTED
+    Copy1: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy2" }, { properties: { a1: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy2" } ] }
+    Copy2: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy3" }, { properties: { a2: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy3" } ] }
+    Copy3: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy4" }, { properties: { a3: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy4" } ] }
+    Copy4: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy5" }, { properties: { a4: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy5" } ] }
+    Copy5: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy6" }, { properties: { a5: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy6" } ] }
+    Copy6: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy7" }, { properties: { a6: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy7" } ] }
+    Copy7: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy8" }, { properties: { a7: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy8" } ] }
+    Copy8: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy9" }, { properties: { a8: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy9" } ] }
+    Copy9: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy10" }, { properties: { a9: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy10" } ] }
+    Copy10: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy11" }, { properties: { a10: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy11" } ] }
+    Copy11: { anyOf: [ { allOf: [ { $ref: "#/components/schemas/Copy12" }, { properties: { a11: { readOnly: true } } } ] }, { $ref: "#/components/schemas/Copy12" } ] } # want DOCUMENT_UNSUPPORTED
+    Copy12: { type: object, required: [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11] }

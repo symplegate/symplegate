@@ -1,0 +1,65 @@
+{
+  "findings": [
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 7,
+      "column": 1,
+      "message": "The schema of the parameter \"X-Data\" of POST /uploads has no effect for \"application/xml\": the validator checks the value of a parameter only as JSON."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 11,
+      "column": 1,
+      "message": "The schema of the request body of POST /uploads has no effect for application/xml: the validator checks only that the media type is declared."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 16,
+      "column": 1,
+      "message": "The file schema of the property \"sized\" in a multipart body asserts more than type string with format binary, and the validator checks a file only for its presence, its number and its Content-Type."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 20,
+      "column": 1,
+      "message": "The array of files of the property \"files\" in a multipart body has uniqueItems, which never fails, because the validator does not read the content of a file."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 25,
+      "column": 1,
+      "message": "The headers of the encoding of \"note\" of the multipart body of POST /uploads for \"multipart/form-data\" assert something, and the validator does not check the headers of a part."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/rest/specs/uploads.yaml",
+      "line": 27,
+      "column": 1,
+      "message": "The encoding of the field \"doc\" of the multipart body of POST /uploads for \"multipart/form-data\" names text/csv, so the validator checks its parts only for their presence and their Content-Type."
+    },
+    {
+      "code": "DOCUMENT_UNCHECKED",
+      "severity": "warning",
+      "file": "groups/soap/wsdl/shipments.wsdl",
+      "line": 21,
+      "column": 1,
+      "message": "the binding \"ShipmentsGet\" is not a SOAP binding: the validator refuses requests for operations that only it binds"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 7,
+    "files": 7
+  }
+}
