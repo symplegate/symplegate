@@ -1,0 +1,63 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: binding-report
+    args: ["explain", "--binding", "oas-report", "--platform", "platform/", "--source", "groups/"]
+  - name: binding-reject
+    args: ["explain", "--binding", "prod-external-reject", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-everywhere
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      platform/policy-bindings/oas-report.yaml: oas-report-everywhere.yaml
+      platform/policy-bindings/soap-validation.yaml: soap-validation.yaml
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+  - name: explain-orders
+    args: ["explain", "sales/orders:orders", "--env", "test", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-invoices
+    args: ["explain", "billing:invoices", "POST", "/invoices", "--env", "prod", "--format", "json", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: validate-external
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: billing-group-external.yaml
+  - name: validate-group-report
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      groups/sales/group.yaml: sales-group-report.yaml
+  - name: validate-group-exemption
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      groups/sales/group.yaml: sales-group-exemption.yaml
+  - name: explain-payments
+    args: ["explain", "billing:payments", "POST", "/payments/import", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: validate-soap
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      platform/policy-bindings/soap-validation.yaml: soap-validation.yaml
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+  - name: explain-soap
+    args: ["explain", "sales/shipping:shipments", "--env", "prod", "--format", "json", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      platform/policy-bindings/soap-validation.yaml: soap-validation.yaml
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+  - name: validate-soap-target-action
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      platform/policy-bindings/soap-validation.yaml: soap-validation.yaml
+      groups/sales/shipping/group.yaml: shipping-group-target-action.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+  - name: validate-soap-exemption
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    exit: 1
+    change:
+      platform/policy-bindings/soap-validation.yaml: soap-validation.yaml
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+      platform/exemptions/shipments-without-validation.yaml: shipments-without-validation.yaml

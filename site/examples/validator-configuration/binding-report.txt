@@ -1,0 +1,9 @@
+platform binding oas-report: Log the requests that break the OpenAPI document of a REST API
+prod: 3 APIs
+  billing:invoices
+  billing:payments
+  sales/orders:orders
+test: 3 APIs
+  billing:invoices
+  billing:payments
+  sales/orders:orders

@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: oas-report
+spec:
+  reason: Log the requests that break the OpenAPI document of a REST API
+  selector: {}
+  require:
+    - ref: gwr-oas-validation@1
+      config:
+        mode: report

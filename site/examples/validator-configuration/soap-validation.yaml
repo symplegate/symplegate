@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: soap-validation
+spec:
+  reason: Refuse the SOAP requests that break the WSDL document or whose path names another operation
+  selector:
+    protocol: soap
+  require:
+    - ref: gwr-wsdl-validation@1
+      config:
+        mode: reject
+        rules:
+          targetAction: reject
+  exemptible: false

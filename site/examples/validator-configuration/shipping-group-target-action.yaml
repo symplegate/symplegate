@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/shipping
+spec:
+  apis:
+    shipments:
+      description: Track the shipments of orders
+      host: shipments.example.com
+      upstream: https://shipments.backend.example.com
+      wsdl: files/api-specs/shipments/shipments.wsdl
+      wsdlVersion: 1.0.0
+      labels:
+        exposure: partner
+        protocol: soap
+      policies:
+        - ref: gwr-wsdl-validation@1
+          config:
+            rules:
+              wsdlRequests: reject
+              schemaLocation: allow
+              targetAction: allow

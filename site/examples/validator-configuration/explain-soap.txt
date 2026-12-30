@@ -1,0 +1,96 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-01T00:00:00Z",
+      "until": "2027-04-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "sales/shipping:shipments",
+          "labels": {
+            "exposure": "partner",
+            "gatewright.org/api": "shipments",
+            "gatewright.org/group": "sales/shipping",
+            "gatewright.org/version": "v1",
+            "protocol": "soap"
+          },
+          "bindings": [
+            "soap-validation"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-wsdl-validation",
+                  "definition": "gwr-wsdl-validation@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "custom"
+                  },
+                  "config": {
+                    "mode": "reject",
+                    "rules": {
+                      "charsetMissing": "reject",
+                      "encryptedHeader": "reject",
+                      "schemaLocation": "allow",
+                      "targetAction": "reject",
+                      "wsdlRequests": "reject"
+                    },
+                    "spec": "groups/sales/shipping/files/api-specs/shipments/shipments.wsdl"
+                  },
+                  "capabilities": [
+                    "can-reject",
+                    "reads-body"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "soap-validation",
+                      "file": "platform/policy-bindings/soap-validation.yaml",
+                      "line": 10
+                    },
+                    {
+                      "level": "api",
+                      "resource": "sales/shipping:shipments",
+                      "file": "groups/sales/shipping/group.yaml",
+                      "line": 17
+                    }
+                  ],
+                  "configSources": {
+                    "mode": 0,
+                    "rules": {
+                      "charsetMissing": "default",
+                      "encryptedHeader": "default",
+                      "schemaLocation": 1,
+                      "targetAction": 0,
+                      "wsdlRequests": 1
+                    },
+                    "spec": "api.wsdl"
+                  },
+                  "apiFields": {
+                    "api.wsdl": {
+                      "file": "groups/sales/shipping/group.yaml",
+                      "line": 11
+                    }
+                  }
+                }
+              ],
+              "request": [
+                "gwr-wsdl-validation"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": []
+        }
+      ]
+    }
+  ],
+  "findings": []
+}
