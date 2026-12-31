@@ -1,0 +1,21 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-shipments
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+      groups/sales/shipping/files/api-specs/shipments/shipments.xsd: shipments.xsd
+  - name: explain
+    args: ["explain", "sales/shipping:shipments", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+      groups/sales/shipping/files/api-specs/shipments/shipments.xsd: shipments.xsd
+  - name: validate-remote
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments-remote.wsdl

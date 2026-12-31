@@ -4,7 +4,7 @@ description: "Check a configuration against the resource model and the platform'
 weight: 1
 ---
 
-gwr validate checks a configuration against the resource model and the rules of the platform. It reports every finding in one run. It reads only the files that you name. It needs no network and no Git.
+gwr validate checks a configuration against the resource model and the rules of the platform. If an API runs a validator, gwr also loads its OpenAPI or WSDL document as the validator does ([Validate requests against OpenAPI or WSDL](/docs/guides/api-teams/validate-requests/#validate)). It reports every finding in one run. It reads only the files that you name. It needs no network and no Git.
 
 ## Synopsis
 

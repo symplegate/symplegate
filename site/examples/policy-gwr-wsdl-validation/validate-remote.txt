@@ -1,0 +1,2 @@
+groups/sales/shipping/files/api-specs/shipments/shipments.wsdl:9:1: error DOCUMENT_UNSUPPORTED the xs:import location "https://schemas.example.com/shipments.xsd" has a scheme: copy the schema next to the WSDL and refer to it with a relative location
+1 error, 0 warnings in 6 files

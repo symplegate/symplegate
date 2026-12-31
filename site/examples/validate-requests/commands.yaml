@@ -1,0 +1,33 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-named
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/billing/group.yaml: named.yaml
+  - name: explain-named
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      groups/billing/group.yaml: named.yaml
+  - name: validate-soap
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/sales/shipping/group.yaml: shipping-group.yaml
+      groups/sales/shipping/files/api-specs/shipments/shipments.wsdl: shipments.wsdl
+  - name: validate-document
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      groups/billing/files/api-specs/invoices/openapi.yaml: document-mistakes.yaml
+  - name: validate-allow
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/billing/group.yaml: allow.yaml
+  - name: validate-reject
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/billing/group.yaml: reject.yaml
+  - name: explain-reject
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      groups/billing/group.yaml: reject.yaml
