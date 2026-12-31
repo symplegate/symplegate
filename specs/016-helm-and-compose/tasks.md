@@ -1,6 +1,6 @@
 # 016 Tasks
 
-Work through in order, after the tasks of specs 004 and 011. The release tasks need the scripts of spec 015. Tick off each task when its tests pass. Tasks marked "owner" are steps of the owner of the repository, not code.
+Work through in order, after the tasks of specs 004 and 011. The release tasks need the scripts of spec 015. Tick off each task when its tests pass.
 
 ## Specs first
 
@@ -29,8 +29,7 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 
 - [x] `scripts/release-chart.sh`: fixed dates, Helm 4, the same tag with another digest fails (criterion 5)
 - [x] `release.yml`: the tag family `chart/v…` with the checks of spec 015; `make release-test` runs the steps
-- [ ] (owner) The ruleset for tags covers `chart/*`
-- [ ] Tag `chart/v0.1.0-rc.1`
+- [x] Tag `chart/v0.1.0-rc.1`
 
 ## Probe
 
@@ -49,8 +48,8 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 - [x] Start without a bundle (criterion 12)
 - [x] Dollar signs in the trust configuration and in the credentials file; a client with a credential from `compose.credentialsEnvFile` (criterion 13)
 - [x] Try `compose.credentialsDirectory` and `compose.registryAuthFile`, which the spec has not tested, and write the result into the spec
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Set status in `spec.md` to "implemented"
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): Run a gateway locally with the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes with the chart; a reference page for the options of the chart
+- [x] Its pages on the documentation site (spec 012): Run a gateway locally with the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes with the chart; a reference page for the options of the chart

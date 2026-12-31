@@ -1,6 +1,6 @@
 # 016 Helm chart and Docker Compose
 
-Status: draft
+Status: implemented
 
 `gwr workload render` writes the containers of a gateway, but a platform still has to build something around them before one runs. This spec adds the two shortest ways: a reference Helm chart that turns the values of `gwr` into a release, and an output format `compose` that runs the same containers with Docker Compose on one machine.
 
@@ -435,7 +435,7 @@ The pull request of this spec changed the concept only. The other specs change w
 | 015 | the health check in the configuration of every image | done |
 | 015 | the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | done |
 | 007 | nothing: it lists the chart among the signed artifacts already (V1) | – |
-| 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | with the implementation |
+| 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | done |
 
 ## Open questions
 

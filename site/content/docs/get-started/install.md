@@ -95,4 +95,4 @@ make stops if you have another version of Go, and names the one it needs. Otherw
 
 ## Related pages
 
-{{< next-steps "docs/get-started/first-configuration" "reference/cli/gwr-validate" >}}
+{{< next-steps "docs/get-started/first-configuration" "docs/get-started/local-gateway" "reference/cli/gwr-validate" >}}

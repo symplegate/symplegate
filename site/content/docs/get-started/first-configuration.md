@@ -84,4 +84,4 @@ The first line names the API, the environment and the date from which the result
 
 ## Next steps
 
-{{< next-steps "docs/guides/api-teams/publish-an-api" "docs/concepts/groups-apis-clients" "docs/concepts/policies" "docs/concepts/contracts-and-plans" >}}
+{{< next-steps "docs/get-started/local-gateway" "docs/guides/api-teams/publish-an-api" "docs/concepts/groups-apis-clients" "docs/concepts/policies" "docs/concepts/contracts-and-plans" >}}

@@ -6,7 +6,7 @@ weight: 9
 
 The chart `gatewright` runs one bundle of a gateway in Kubernetes 1.29 or newer. It takes the containers from the values file of [gwr workload render](/reference/cli/gwr-workload-render/) and adds what your cluster decides. [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/) installs a gateway with it.
 
-It lies in `deploy/helm/gatewright` of the Gatewright repository. Helm 3 and Helm 4 give the same result.
+The chart lies at `oci://ghcr.io/andreaseri/gatewright/charts/gatewright`. Its newest version is the [candidate](/docs/overview/status/#candidates) `0.1.0-rc.1`. Helm does not choose a candidate by itself, so name it with `--version`. The chart is private, so log in with `helm registry login ghcr.io` first. Helm 3 and Helm 4 give the same result.
 
 ## Two kinds of values
 

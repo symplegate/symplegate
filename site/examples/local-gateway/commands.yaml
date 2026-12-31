@@ -1,0 +1,21 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--env", "local", "--now", "2027-01-15", "-o", "out/"]
+  - name: bundle
+    args: ["bundle", "out/", "--revision", "111111111111", "-o", "bundle/"]
+    in: render
+  - name: compose
+    args: ["workload", "render", "--platform", "platform/", "--env", "local", "--format", "compose", "-o", "compose.yaml"]
+  - name: validate-more
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/billing/group.yaml: more-requests.yaml
+  - name: render-more
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--env", "local", "--now", "2027-01-15", "-o", "out/"]
+    change:
+      groups/billing/group.yaml: more-requests.yaml
+  - name: bundle-more
+    args: ["bundle", "out/", "--revision", "222222222222", "-o", "bundle/"]
+    in: render-more
