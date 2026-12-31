@@ -5,7 +5,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 ## Specs first
 
 - [ ] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
-- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK
+- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`
 - [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
 - [ ] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
 - [ ] Spec 015: the tag family `sdk/v…` and its checks
@@ -55,8 +55,8 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] The trial records its answers and lines below `site/examples/external-policies/`; `make golden-update` rewrites them
 - [ ] `site/examples/external-policies/commands.yaml` (criterion 14)
 - [ ] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
-- [ ] For authors: Choose how to build a policy, Build a Wasm policy, Publish a Wasm module, Build a policy as a service, Publish a service image, Build a policy without the SDK, Log from a policy
+- [ ] For authors: Choose how to build a policy, Build a Wasm policy, Publish a Wasm module, Build a policy as a service, Publish a service image, Build a policy without the SDK, Log from a policy. Build a Wasm policy and Log from a policy start from the drafts of the documentation session (`feature/wasm-guides-draft`)
 - [ ] For platform teams: Adopt a policy from another repository, Run Wasm policies, Add a service to the pod of the gateway, Run a policy service of its own (criterion 18)
-- [ ] Reference: Custom policy contract, SDK, Environment
+- [ ] Reference: Custom policy contract, which is published by then and names the package `policy`; SDK; Environment
 - [ ] Deploy to Kubernetes and Import and adapt the policy catalog link the new pages
 - [ ] Publish the pages; the spec gets the status implemented

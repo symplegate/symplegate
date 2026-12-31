@@ -245,6 +245,7 @@ The SDK is a Go module of its own in the tool repository. It holds the helpers t
 - **The own policies use the SDK** like any author: `gwr-client-contract`, the probe module and both validators import the packages above and nothing in their place. So every release of Gatewright tests the SDK.
 - **`--probe` of the agent stays** in `internal/probe`. The SDK holds its own copy of these 45 lines below `sdk/internal/`.
 - **The bytes change.** A package path is part of a binary. The module of `gwr-client-contract` built from the copy differed from the one built from `main` (tested). Each module and validator therefore gets a new candidate, with a new digest in the catalog (spec 015).
+- **The contract states every rule that the library enforces.** An author without the library must be able to keep them. One is missing today: the library leaves out a `detail` that holds `<`, `>`, `&` or U+FFFD (read in `internal/extproc/policy.go`). Spec 010 names the first three, spec 003 none. Proposal: spec 003 states the full rule.
 - **Pinned libraries.** The SDK names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. Dependabot reads `/sdk` as it reads `/` and `/wasm`, and leaves to a person what it leaves there (spec 013).
 
 ### A service of its own on the library
@@ -351,7 +352,7 @@ The demo also runs in the job that tests Compose. The session writes the results
 
 ## Documentation
 
-The pages belong to spec 012 and keep its page types and writing rules. Authors read the first group, platform teams the second.
+The pages belong to spec 012 and keep its page types and writing rules. Authors read the first group, platform teams the second. Their sources are the specs, not `docs/runtime`, which is older than spec 003.
 
 | Page | Path | State | Says | Shows |
 | --- | --- | --- | --- | --- |
@@ -366,11 +367,13 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 | Run Wasm policies | `docs/guides/platform/run-wasm-policies` | new | sources and credentials, what the agent pulls and checks, a mirror, a new version, the limits, what a failure does, where the lines are | `country-allow-list` from the author's registry; from a mirror; a new version; `response-stamp` |
 | Add a service to the pod of the gateway | `docs/guides/platform/services-in-the-pod` | new | `local`, `policyContainers`, resources, user and volumes, the variables, the probes, the order of a rollout, a new version, Kubernetes and Compose | `json-depth-limit` on Kubernetes; on Compose; `request-tag` next to it |
 | Run a policy service of its own | `docs/guides/platform/services-of-their-own` | new | the deployment, `Environment.spec.services`, TLS and the client certificate, time limit and `onFailure`, what such a service does not get, a change without a rollout | `word-filter` with TLS on Kubernetes; plain on Compose; `json-depth-limit` moved out of the pod |
-| Custom policy contract | `reference/custom-policy-contract` | outline today | the table of Three ways to run a policy; the document field by field; variables, volumes, endpoints; the log lines; that the helpers are optional | the document of each example |
+| Custom policy contract | `reference/custom-policy-contract` | outline today, published before this spec is built | the table of Three ways to run a policy; variables, volumes, endpoints; the packages of the SDK in place of `policy`; that the helpers are optional | the document of each example |
 | SDK | `reference/sdk` | new | the packages, what each covers and does not, the versions | – |
 | Environment | `reference/resources/environment` | changed | `services` | `word-filter` |
 
 - **Each page for platform teams answers the same five questions** (decided, in substance): what pins the artifact, who verifies its signature and when, what the definition must hold, what the platform sets, and what the policy is handed. The table of Three ways to run a policy is the source.
+- **Custom policy contract is published first.** The documentation session publishes the page with the pages of the renderer: the document field by field, the answers, the limits and the log lines. It names the package `policy` in several places. This spec therefore changes a published page (reported by that session, 2026-12-31; its branch is not pushed).
+- **Two guides exist as drafts** in the documentation session: Build a Wasm policy and Log from a policy. They build the module in a clone, below `wasm/policies/`. The build of this spec rewrites them for a repository of one's own and keeps what holds: the push with oras, the fixed date, the output of the log test.
 - **The pages that exist** stay true: Deploy to Kubernetes and Import and adapt the policy catalog already say how a new service reaches a pod. They link the new page.
 - **Published with the feature** (spec 012, D-04). Until then a page is an outline.
 
@@ -430,9 +433,9 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | concept | features E-02, E-10, E-15 and E-16; open decision 33; Choosing an Implementation Type names who decides and the service of its own; Repositories, Layout of the Tool Repository and Versions and Releases get the SDK and the examples | in this pull request |
 | 007 | the inventory names a third party as the producer of a module and of the image of a service | in this pull request |
 | 001 | `Environment.spec.services` in the schema and the text; `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED` in the findings | with the implementation: a test counts the codes of its table |
-| 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK | with the implementation; pull request #135 changes spec 003 now |
+| 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail` | with the implementation; pull request #135 changes spec 003 now |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
-| 012 | the rows of the pages above; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/` | open: the documentation session holds changes to spec 012 that are not pushed |
+| 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/` | open: the documentation session holds changes to spec 012 that are not pushed |
 | 015 | the tag family `sdk/v…`, its checks, and the new candidates of the module and the validators | with the implementation |
 | 002, 004, 005, 011, 014, 016 | none | – |
 
