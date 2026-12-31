@@ -98,6 +98,7 @@ func healthy(t *testing.T, r *repository, id string) {
 func TestImages(t *testing.T) {
 	oras := os.Getenv("ORAS")
 	r, reg := clone(t), newRegistry(t)
+	reg.denials.Store(1) // of the two manifests of the first image, as ghcr.io did for a new package
 	arch := r.run("docker", "version", "--format", "{{.Server.Arch}}")
 	for _, tt := range []struct {
 		tag, name, path, version string
