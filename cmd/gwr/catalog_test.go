@@ -19,6 +19,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -433,6 +434,56 @@ func TestCatalogSample(t *testing.T) {
 	}
 	if exit, out := gwrRun(t, "", "validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow); exit != exitOK || !strings.HasPrefix(out, "0 errors, 0 warnings in ") {
 		t.Errorf("exit code %d\n%s", exit, out)
+	}
+}
+
+// The tutorials with a gateway import definitions of the catalog and run released
+// images. So both examples hold what the import writes, both gateways name the
+// same images, and the page copies the module that the definition names (spec 012,
+// Checks).
+func TestCatalogTutorials(t *testing.T) {
+	site, err := filepath.Abs("../../site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(site, "content/docs/get-started/local-gateway.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gateway []byte
+	for _, example := range []string{"local-gateway", "kubernetes"} {
+		files := enter(t, filepath.Join(site, "examples", example))
+		if err := os.RemoveAll("platform/policy-definitions"); err != nil {
+			t.Fatal(err)
+		}
+		if exit, out := gwrRun(t, "", "catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions", "--policy", "gwr-client-contract,gwr-contract-rate-limit,gwr-rate-limit"); exit != exitOK {
+			t.Fatalf("exit code %d\n%s", exit, out)
+		}
+		if !maps.EqualFunc(files, readDir(t, "."), bytes.Equal) {
+			t.Errorf("%s does not hold the definitions that gwr catalog import writes", example)
+		}
+		// The second gateway is the first with a block more.
+		if !bytes.HasPrefix(files["platform/gateways/main.yaml"], gateway) {
+			t.Errorf("%s: the gateway is not that of the tutorial before", example)
+		}
+		gateway = files["platform/gateways/main.yaml"]
+	}
+	names, err := filepath.Glob("platform/policy-definitions/gwr-client-contract/*.yaml")
+	if err != nil || len(names) != 1 {
+		t.Fatalf("definitions of gwr-client-contract: %v, %v", names, err)
+	}
+	definition, err := os.ReadFile(names[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	module := regexp.MustCompile(`(?m)^    image: (\S+):\S+\n    digest: (\S+)$`).FindSubmatch(definition)
+	if module == nil {
+		t.Fatal("gwr-client-contract names no module")
+	}
+	for _, want := range []string{filepath.ToSlash(names[0]), fmt.Sprintf("oras cp %s@%s --to-oci-layout", module[1], module[2])} {
+		if !bytes.Contains(page, []byte(want)) {
+			t.Errorf("the page does not hold %q", want)
+		}
 	}
 }
 

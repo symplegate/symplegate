@@ -1,0 +1,5 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/"]
+  - name: import
+    args: ["catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions", "--policy", "gwr-client-contract,gwr-contract-rate-limit,gwr-rate-limit"]

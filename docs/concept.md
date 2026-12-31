@@ -1562,7 +1562,7 @@ The OpenAPI validator finds the operation with a router of its own instead of `g
 | Local validators `gwr-oas-validation` and `gwr-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
-| Reference Helm chart and Compose file | YAML, Go | chart as OCI artifact; the Compose file is an output of `gwr workload render` | R-03 | [016](../specs/016-helm-and-compose/spec.md), draft |
+| Reference Helm chart and Compose file | YAML, Go | chart as OCI artifact; the Compose file is an output of `gwr workload render` | R-03 | [016](../specs/016-helm-and-compose/spec.md) |
 | Help from a language model, `gwr ai` | Go | part of `gwr`; the model is the user's choice and no part of it | C-19, L-04 to L-07 | [017](../specs/017-ai-command/spec.md), draft |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |

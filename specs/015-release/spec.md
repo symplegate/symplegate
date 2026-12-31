@@ -144,9 +144,9 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 2. **Catalog.** A pull request adds a definition for each new artifact, with these lines (spec 014, rule 7: as a new version, never as a change). It states whether the version is a patch, a minor or a major one.
 3. **Golden bundle and root certificates.** The same or another pull request adds `testdata/bundles/<version>/` with `scripts/golden-bundle.sh` (spec 004, Upgrades and versions). It also takes the newest root certificates of the agent, with `go get golang.org/x/crypto/x509roots/fallback@latest`. The module has no tagged versions. Dependabot takes a version of `golang.org/x/crypto` for one and fails (tested), so its list leaves the module out (spec 013, Repository settings).
 4. **`gwr`.** A maintainer tags the merge commit, e.g. `v0.1.0`. The workflow checks, builds and publishes. A tag cannot be moved, so the maintainer can run `scripts/catalog-digests.sh` first.
-5. **The site.** A pull request names the new version on the pages Install gwr and Project status. Nothing checks this, because the site is built without the releases.
+5. **The site.** A pull request names the new version on the pages Install gwr and Project status. It also writes the image and the digest of the new agent into the gateways of the examples `local-gateway` and `kubernetes`. With an older agent, `gwr render` warns the reader with `BUNDLE_AGENT_BEHIND` (spec 005), and the tutorials do not show that. Nothing checks this, because the site is built without the releases.
 
-**The chart** stands outside this order, because no definition names it. A maintainer tags it when it has changed. A chart that knows a new key of the values is published before the `gwr` that writes this key (spec 016, Schema).
+**The chart** stands outside this order, because no definition names it. A maintainer tags it when it has changed. A chart that knows a new key of the values is published before the `gwr` that writes this key (spec 016, Schema). After its tag, a pull request names the new version on the pages Project status, Helm chart, Deploy to Kubernetes and Deploy a first gateway to Kubernetes.
 
 Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `gwr`.
 

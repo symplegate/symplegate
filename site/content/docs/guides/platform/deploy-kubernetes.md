@@ -11,6 +11,7 @@ Run gwr workload render once per bundle and install what it writes with the [Hel
 - A gateway in the platform. See [Define gateways](/docs/guides/platform/gateways/).
 - A cluster with Kubernetes 1.29 or newer. The local services and the agent run as sidecars, which Kubernetes starts by default from 1.29 on.
 - Helm 3 or Helm 4. [Other formats](#other-formats) work without it.
+- A GitHub account that can read the [repository](https://github.com/andreaseri/gatewright), and a [classic token](https://github.com/settings/tokens) of this account with the scope `read:packages`. The chart and the images of Gatewright are private.
 - A namespace for the gateways. The pods meet the Pod Security Standard `restricted`, so the namespace may enforce it.
 - The bundle in the registry, pushed by your pipeline with [gwr push](/reference/cli/gwr-push/). Until it is there, the pods wait.
 
@@ -46,10 +47,16 @@ The report names the overrides that gwr merged. The file holds everything about 
 
 ### Install it
 
-The chart lies in the Gatewright repository, which you cloned to build gwr. Here the clone lies next to your configuration:
+The chart lies in the registry `ghcr.io`. Log in with the name of your GitHub account, and with the token as the password:
 
 ```bash
-helm upgrade --install gatewright-main--finance ../gatewright/deploy/helm/gatewright --namespace gateways -f finance.yaml
+helm registry login ghcr.io
+```
+
+Then install it:
+
+```bash
+helm upgrade --install gatewright-main--finance oci://ghcr.io/andreaseri/gatewright/charts/gatewright --version 0.1.0-rc.1 --namespace gateways -f finance.yaml
 ```
 
 You get a ServiceAccount, a Deployment, a Service and a NetworkPolicy, all called `gatewright-main--finance`.
