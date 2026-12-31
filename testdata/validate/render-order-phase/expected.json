@@ -1,17 +1,25 @@
 {
   "findings": [
     {
+      "code": "RENDER_ORDER",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 18,
+      "message": "apis.orders.policies[0].ref: policy web runs only on the request, but its filter needs both directions on billing:orders default (in prod)"
+    },
+    {
       "code": "POLICY_PHASE_OUTSIDE_BINDING",
       "severity": "error",
       "file": "groups/billing/group.yaml",
       "line": 11,
-      "column": 27,
+      "column": 25,
       "message": "apis.orders.policies[0].phase: allowed only in a platform PolicyBinding"
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
-    "files": 5
+    "files": 3
   }
 }

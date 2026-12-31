@@ -466,18 +466,12 @@ func TestRandomRoutes(t *testing.T) {
 	for range 3000 {
 		var chains []chain
 		for _, c := range randomAPI(r) {
-			if len(orderClashes(c)) > 0 {
-				continue
-			}
 			b, next := &builder{}, chain{Chain: c, parts: sequence(c)}
 			for _, p := range next.parts {
 				config := &buffer.Buffer{MaxRequestBytes: wrapperspb.UInt32(1 + r.Uint32N(2))}
 				next.filters = append(next.filters, &core.TypedExtensionConfig{Name: p.name(), TypedConfig: b.pack("f", "r", config)})
 			}
 			chains = append(chains, next)
-		}
-		if len(chains) == 0 {
-			continue
 		}
 		var hosts []*route.VirtualHost
 		var count int

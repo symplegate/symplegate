@@ -8,4 +8,4 @@ spec:
       host: orders.example.com
       upstream: https://orders.internal
       policies:
-        - { ref: pages@1, phase: { response: pre-client }, config: { allowOrigins: ["https://shop.example.com"] } }
+        - { ref: web@1, phase: { request: auth }, directions: [request], config: { allowOrigins: ["https://shop.example.com"] } }

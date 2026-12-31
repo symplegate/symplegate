@@ -80,7 +80,7 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 
 ## A second instance of a definition
 
-- [ ] Acceptance criterion 36 and its row in the table below; spec 003 builds the finding (One CORS policy per route chain)
+- [x] Acceptance criterion 36 and its row in the table below; spec 003 builds the finding (One CORS policy per route chain)
 
 ## Acceptance criteria and their tests
 
@@ -123,6 +123,7 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 | 33 | `resolve-scope-group`, `resolve-label-override-all` |
 | 34 | `resolve-incomplete-selector`; explain `left-out/elsewhere` |
 | 35 | `resolve-reasons` |
+| 36 | `render-conflict-cors-id`, `render-conflict-cors-named`, `render-conflict-cors-list`; `cors-second/prod` in `testdata/render/`, run by `TestRenderGolden` |
 
 ## Documentation
 

@@ -41,7 +41,8 @@ The gateway does not send a list that you leave out. A page reads the [lifecycle
 - A preflight for a route without `gwr-cors`, such as one that drops it, goes to the backend, with the policies of that route.
 - `gwr-cors` does not change the [SOAP fault](/reference/error-responses/#errors-of-the-backend) that [`gwr-soap-fault`](/policies/gwr-soap-fault/) puts in place of an error of the backend.
 - In the [access log](/reference/log-formats/#access-line), the route of a preflight ends in `preflight`.
-- `gwr-cors` must run in both directions. If the `directions` of its entries leave it only one, gwr validate reports `RENDER_ORDER`.
+- A route runs one instance of `gwr-cors`. A second one, such as an entry with an `id` of its own, is [`RENDER_CONFLICT`](/reference/findings/#RENDER_CONFLICT). Otherwise the answers would allow what either instance allows, and a team could lift the rule of a binding. To tighten the policy of a binding, list `gwr-cors` once, without an `id`.
+- `gwr-cors` must run in both directions. If the `directions` of its entries leave it only one, gwr validate reports [`RENDER_ORDER`](/reference/findings/#RENDER_ORDER).
 
 ## Answers a caller can get
 
