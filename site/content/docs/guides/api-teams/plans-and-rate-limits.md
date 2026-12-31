@@ -42,13 +42,13 @@ To give a plan other values in one environment, such as `prod`, see [Set values 
 
 ### Apply the plans
 
-A plan limits its clients only on routes that run `gwr-contract-rate-limit`. On every other route, the clients of the plan have no limit of their own. gwr validate does not warn about such a route.
+A plan limits its clients only on routes that run `gwr-contract-rate-limit`. On every other route, the clients of the plan have no limit of their own. gwr validate warns about such a route with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED).
 
-Add the policy under `policies` of the API, as in the file above. It then runs on every route of the API. A client's requests on all these routes count against one limit. A route that drops the policy has no limit per client.
+Add the policy under `policies` of the API, as in the file above. It then runs on every route of the API. A client's requests on all these routes count against one limit. A route that then names the policy in its `drop` has no limit per client, and gwr validate does not warn about it.
 
 `gwr-contract-rate-limit` needs `gwr-client-contract` in front of it, because that policy identifies the client. Without it, gwr validate reports `RESOLVE_DEPENDENCY`.
 
-The platform team can require `gwr-contract-rate-limit` for every API with a [binding](/docs/guides/platform/require-and-forbid/). You then need no entry of your own.
+The platform team can require `gwr-contract-rate-limit` for every API with a [binding](/docs/guides/platform/require-and-forbid/). You then need no entry of your own. A route cannot drop the policy then. That takes an [exemption](/docs/guides/platform/exemptions/).
 
 ### Give one client a limit of its own
 

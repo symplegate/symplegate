@@ -183,7 +183,7 @@ gwr push gives a bundle two tags in the repository of its gateway:
 
 ## Digest
 
-The digest of a bundle is the SHA-256 of its OCI manifest, such as `sha256:aa5f5b96…` on the page [gwr bundle](/reference/cli/gwr-bundle/#examples). gwr bundle prints it, gwr push uploads the bundle under it, cosign signs it, and the agent shows it in [`/status`](/docs/guides/operations/status-and-health/).
+The digest of a bundle is the SHA-256 of its OCI manifest, such as `sha256:149ab9dd…` on the page [gwr bundle](/reference/cli/gwr-bundle/#examples). gwr bundle prints it, gwr push uploads the bundle under it, cosign signs it, and the agent shows it in [`/status`](/docs/guides/operations/status-and-health/).
 
 - One release of gwr gives the same digest for the same rendered directory and the same revision, on every run and every platform.
 - Another revision gives another digest, because the manifest holds the revision.

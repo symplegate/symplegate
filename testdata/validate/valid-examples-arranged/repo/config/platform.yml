@@ -125,6 +125,23 @@ spec:
     digest: sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa
 ---
 apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-contract-rate-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase: { request: post-auth }
+    capabilities: [can-reject]
+    requires: [client-identity]
+    configSchema: { type: object, additionalProperties: false }
+  implementation:
+    type: envoy
+    filter: gwr.contract_rate_limit
+---
+apiVersion: gatewright.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: client-contract
@@ -133,3 +150,4 @@ spec:
   selector: {}
   require:
     - ref: gwr-client-contract@1
+    - ref: gwr-contract-rate-limit@1

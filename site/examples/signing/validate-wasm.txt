@@ -1,2 +1,2 @@
 platform/environments/prod.yaml:30:7: warning TRUST_CLASS_UNVERIFIED trust.verify.wasm: nothing in this release verifies this class; set mode: off until a release does
-0 errors, 1 warning in 11 files
+0 errors, 1 warning in 12 files

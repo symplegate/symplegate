@@ -464,6 +464,30 @@
                   "configSources": {}
                 },
                 {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "client-contract",
+                      "file": "platform/policy-bindings/client-contract.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
                   "id": "gwr-jwt",
                   "definition": "gwr-jwt@1.0.0",
                   "directions": [
@@ -568,6 +592,7 @@
               "request": [
                 "gwr-client-contract",
                 "gwr-jwt",
+                "gwr-contract-rate-limit",
                 "gwr-oas-validation",
                 "gwr-rate-limit"
               ],
@@ -601,6 +626,30 @@
                       "resource": "client-contract",
                       "file": "platform/policy-bindings/client-contract.yaml",
                       "line": 10
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "client-contract",
+                      "file": "platform/policy-bindings/client-contract.yaml",
+                      "line": 11
                     }
                   ],
                   "configSources": {}
@@ -680,6 +729,7 @@
               "request": [
                 "gwr-client-contract",
                 "gwr-jwt",
+                "gwr-contract-rate-limit",
                 "gwr-oas-validation"
               ],
               "response": []

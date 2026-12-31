@@ -7,3 +7,4 @@ spec:
   selector: {}
   require:
     - ref: gwr-client-contract@1
+    - ref: gwr-contract-rate-limit@1

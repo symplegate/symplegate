@@ -114,7 +114,7 @@ func TestPerformance(t *testing.T) {
 	if exit != 0 {
 		t.Fatalf("exit %d, want 0\n%s%s", exit, stdout.String(), stderr.String())
 	}
-	if want := "0 errors, 0 warnings in 638 files\n"; stdout.String() != want {
+	if want := "0 errors, 0 warnings in 639 files\n"; stdout.String() != want {
 		t.Errorf("got %q, want %q", stdout.String(), want)
 	}
 	t.Logf("validated in %v", elapsed)
@@ -155,7 +155,7 @@ func TestRenderPerformance(t *testing.T) {
 	start := time.Now()
 	exit, got := gwrRun(t, "", "render", "--platform", "platform", "--source", "groups", "--now", goldenNow, "--env", "prod", "-o", "out", "--validation-dir", "check")
 	elapsed := time.Since(start)
-	if want := "0 errors, 0 warnings in 619 files (gateway: main; environment: prod)\n"; exit != exitOK || got != want {
+	if want := "0 errors, 0 warnings in 620 files (gateway: main; environment: prod)\n"; exit != exitOK || got != want {
 		t.Fatalf("exit code %d, got\n%s\nwant\n%s", exit, got, want)
 	}
 	m := manifestOf(t, readDir(t, "out"))

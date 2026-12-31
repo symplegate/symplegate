@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: own-plan-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase: { request: post-auth }
+    capabilities: [can-reject]
+    requires: [client-identity]
+    provides: [plan-limits]
+    configSchema: { type: object, additionalProperties: false }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/own-plan-limit:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

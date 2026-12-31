@@ -10,7 +10,7 @@ The team billing describes its API `invoices` in the file of its group:
 
 {{< example "what-is-gatewright/groups/billing/group.yaml" >}}
 
-The file names the host that clients call, the backend behind it, a rate limit for the whole API and two plans. The platform team requires the policy [`gwr-client-contract`](/policies/gwr-client-contract/) for every API. The policy identifies the calling client. gwr explain shows both policies of the API and where each one comes from:
+The file names the host that clients call, the backend behind it, a rate limit for the whole API and two plans. The platform team requires two policies for every API. [`gwr-client-contract`](/policies/gwr-client-contract/) identifies the calling client, and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) applies the limit of the client's plan. gwr explain shows the policies of the API and where each one comes from:
 
 {{< output "what-is-gatewright/explain" >}}
 

@@ -21,6 +21,7 @@ spec:
             requests: 100
             per: 1s
       policies:
+        - ref: gwr-contract-rate-limit@1
         - ref: gwr-rate-limit@1
           config:
             requests: 50
@@ -28,7 +29,7 @@ spec:
       routes:
         - path: /health
           methods: [GET]
-          drop: [gwr-rate-limit]
+          drop: [gwr-contract-rate-limit, gwr-rate-limit]
         - path: /invoices
           methods: [POST]
           policies:

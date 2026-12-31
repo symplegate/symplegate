@@ -1,2 +1,2 @@
 groups/billing/group.yaml:8:5: error LABEL_MISSING apis.invoices: label "exposure" is required
-1 error, 0 warnings in 11 files
+1 error, 0 warnings in 12 files

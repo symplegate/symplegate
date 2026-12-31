@@ -1,0 +1,13 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: batch
+spec:
+  ref: gwr-contract-rate-limit
+  mode: skip
+  scope:
+    api: billing:exempt
+    routes:
+      - { path: /batch }
+  expires: 2027-09-30
+  reason: An example
