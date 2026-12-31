@@ -98,4 +98,4 @@ A capability can depend on a setting, with `when`. `message-log` has `logs-heade
 
 ## Related pages
 
-{{< next-steps "docs/concepts/policy-enforcement" "docs/guides/api-teams/explain-policies" "docs/guides/custom-policies/policy-definition" "reference/resources/policy-definition" "reference/resources/policy" >}}
+{{< next-steps "docs/concepts/policy-enforcement" "docs/guides/api-teams/routes" "docs/guides/api-teams/explain-policies" "docs/concepts/request-flow" "docs/guides/custom-policies/policy-definition" "reference/resources/policy-definition" "reference/resources/policy" >}}

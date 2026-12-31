@@ -59,9 +59,9 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 
 - [x] Spec 003: Gateway error responses, Log formats, Call an API through the gateway, Offer plans and limit traffic
 - [x] Spec 003: the policy pages, each with an example; Policies in the main menu; the policies on Project status link to their pages
-- [ ] Spec 003: Custom policy contract, `gwr render`, How a request passes the gateway, the other guides that use policies
+- [x] Spec 003: Custom policy contract, `gwr render`, How a request passes the gateway, the other guides that use policies
 - [x] Spec 004: Agent, Secrets and credentials, Operate a gateway, Rotate a client secret
-- [ ] Specs 001 and 004: Define environments and the secret store
+- [x] Specs 001 and 004: Define environments and the secret store
 - [x] Spec 005: Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
 - [x] Spec 007: Signatures and trust, Sign and verify bundles
 - [ ] Spec 010: `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service

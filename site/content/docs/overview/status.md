@@ -14,7 +14,7 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 | --- | --- |
 | [gwr validate](/reference/cli/gwr-validate/) | Checks a configuration against the resource model and the rules of the platform, in every environment, today and on each later date when a contract or an exemption ends. It reports every finding in one run, as text, JSON or JUnit. |
 | [gwr explain](/reference/cli/gwr-explain/) | Shows the policies of an API on each route and where each one comes from, or the APIs that a binding matches. |
-| gwr render | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
+| [gwr render](/reference/cli/gwr-render/) | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
 | [gwr bundle](/reference/cli/gwr-bundle/) | Packs the files of gwr render into a bundle, an OCI image layout. |
 | [gwr push](/reference/cli/gwr-push/) | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, such as an earlier one for a rollback, and first checks its signature if the environment asks for one. |

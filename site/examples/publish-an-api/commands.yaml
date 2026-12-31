@@ -1,0 +1,14 @@
+commands:
+  - name: validate-empty
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: empty.yaml
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: explain
+    args: ["explain", "billing:invoices", "--env", "test,prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-15"]
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "test", "--now", "2027-01-15", "-o", "out/"]
+  - name: hosts
+    args: ["gateway", "list", "--platform", "platform/", "--source", "groups/", "--format", "json"]

@@ -72,10 +72,10 @@ An API is an entry under `apis`, such as `invoices` of `billing` above. Its name
 | `description` | one or two sentences about the API |
 | `plans` | the service levels that a client can choose; see [Contracts and plans](/docs/concepts/contracts-and-plans/) |
 | `policies` | the policies for every route of the API; see [Policies](/docs/concepts/policies/) |
-| `routes` | parts of the API with policies of their own |
+| `routes` | parts of the API with policies of their own; see [Define routes](/docs/guides/api-teams/routes/) |
 | `labels` | keys and values by which bindings select APIs; see [Restrict labels](/docs/guides/platform/labels/) |
 
-`host` and `upstream` are required. [Group](/reference/resources/group/) lists every field.
+`host` and `upstream` are required. [Group](/reference/resources/group/) lists every field. [Publish an API](/docs/guides/api-teams/publish-an-api/) shows how to add one.
 
 A route takes the requests to a path and below it, optionally only those with some methods. The route above takes `GET` and `POST` requests to `/invoices`. A route runs the policies of the bindings and of its API, and its own. A request that matches no route takes the default route, which has no policies of its own.
 

@@ -6,7 +6,7 @@ weight: 8
 
 gwr workload render writes the [workload](/docs/overview/terms/#workload) of one bundle of a gateway in one environment: the pod with Envoy, the agent and the local services, ready for Kubernetes, or the same containers for Docker Compose. It reads only the platform. It needs no network, no Git and no secret store, and the same input gives the same bytes.
 
-The workload changes when the platform changes, not when an API changes. gwr render writes the bundle, which the agent in the running pod loads. [Gateways and workloads](/docs/concepts/gateways/) explains the split.
+The workload changes when the platform changes, not when an API changes. [gwr render](/reference/cli/gwr-render/) writes the bundle, which the agent in the running pod loads. [Gateways and workloads](/docs/concepts/gateways/) explains the split.
 
 ## Synopsis
 

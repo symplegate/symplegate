@@ -172,7 +172,7 @@ A Wasm module that crashed or a local service that does not answer writes no lin
 | `event` | string | Always `policy_failed`. |
 | `status` | number | The status of the answer, such as `503`. |
 | `traceId` | string | The 32 hexadecimal digits behind the version in the header `traceparent`. This line can have one where the lines of the policies have none. |
-| `policies` | object | The policies of the route's chain that run as a Wasm module or a local service, each as `<definition>@<version>` under the name of its slot, such as `"slot-01": "gwr-client-contract@1.3.0"`. |
+| `policies` | object | The policies of the route's chain that run as a Wasm module or a local service, each as `<definition>@<version>` under the name of its [slot](/docs/concepts/request-flow/#slots), such as `"slot-01": "gwr-client-contract@1.3.0"`. |
 | `details` | string | Envoy's reason up to the first `{`, such as `wasm_fail_stream`. |
 | `failedOpen` | object | For each slot with a local service: `"1"` if the service failed and let the request pass, otherwise `"0"`. |
 | `calls` | object | For each slot with a local service, what Envoy knows about its calls, as a list separated by commas. |

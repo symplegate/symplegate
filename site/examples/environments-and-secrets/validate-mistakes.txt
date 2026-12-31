@@ -1,0 +1,3 @@
+platform/environments/prod.yaml:8:14: error SCHEMA secretStore.address: must be an http or https URL with a host of at most 253 characters, an optional port and an optional path
+platform/environments/prod.yaml:12:17: error SCHEMA secretStore.pathPrefix: must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all
+2 errors, 0 warnings in 6 files

@@ -19,7 +19,7 @@ The agent lets Envoy start only once it has written its files. Look in the log o
 | --- | --- | --- |
 | `AGENT_CONFIG`, `AGENT_BOOTSTRAP` | The agent cannot read its settings. It ends, and Kubernetes starts it again. | Correct the settings that the message names. |
 | `AGENT_REGISTRY` | The registry does not answer, refuses the login, or has no bundle with the tag of this environment. | Check the address, the login and the tag. The agent tries again by itself. |
-| `AGENT_SECRET_STORE` | The store does not answer, refuses the login, or knows none of several paths. | Check the role of the agent in Vault and `pathPrefix`. For a new gateway, write the hash of the first client. |
+| `AGENT_SECRET_STORE` | The store does not answer, refuses the login, or knows none of several paths. | Check the [role of the agent in Vault](/docs/guides/platform/environments-and-secrets/#let-the-pods-log-in) and `pathPrefix`. For a new gateway, write the hash of the first client. |
 | `AGENT_SERVICE_MISSING` | The bundle needs a service that does not run in this pod. | Add the service to the pod, or remove the policy that uses it. |
 | `AGENT_ENVOY_REJECTED` | Envoy refused the files. | Read in the log of `envoy` why. Deliver a corrected bundle, or correct `GWR_ENVOY_BOOTSTRAP`. |
 

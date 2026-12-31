@@ -83,4 +83,4 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies
+- [x] Its pages on the documentation site (spec 012): the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies

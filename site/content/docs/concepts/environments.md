@@ -65,4 +65,4 @@ gwr validate reports a key that an override adds, or a list of another length, a
 
 ## Related pages
 
-{{< next-steps "docs/guides/api-teams/environment-values" "docs/concepts/configuration" "reference/resources/environment" "reference/resources/group-override" >}}
+{{< next-steps "docs/guides/platform/environments-and-secrets" "docs/guides/api-teams/environment-values" "docs/concepts/configuration" "reference/resources/environment" "reference/resources/group-override" >}}
