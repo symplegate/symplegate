@@ -11,7 +11,7 @@ Here the pipeline signs the bundles of the gateway `main` in `prod` as the [sign
 ## What you need
 
 - cosign 3 in the pipeline. gwr is tested with cosign 3.1.7. The options of cosign differ between releases.
-- A pipeline that delivers with gwr render, gwr bundle and gwr push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
+- A pipeline that delivers with [gwr render](/reference/cli/gwr-render/), gwr bundle and gwr push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
 - A login that may push to the repository of the gateway's bundles, here `registry.example.com/gateway/bundles/main`. cosign needs it too, because it stores the signature in that repository.
 - A way to roll out the pods of the gateway, such as [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
 - Access to port 8081 of the pods.

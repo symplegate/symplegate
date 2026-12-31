@@ -1,0 +1,10 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: validate-mistakes
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      platform/environments/prod.yaml: prod-mistakes.yaml
+  - name: list
+    args: ["gateway", "list", "--platform", "platform/"]

@@ -9,7 +9,7 @@ After the merge, four commands of gwr and an agent in every pod bring a change t
 | Step | Runs in | Reads | Result |
 | --- | --- | --- | --- |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | the pipeline | the platform and the groups | the bundles to render |
-| gwr render | the pipeline | the platform and the groups | the files for Envoy, without secrets |
+| [gwr render](/reference/cli/gwr-render/) | the pipeline | the platform and the groups | the files for Envoy, without secrets |
 | [gwr bundle](/reference/cli/gwr-bundle/) | the pipeline | the files of gwr render | a bundle and its [digest](/docs/overview/terms/#digest) |
 | [gwr push](/reference/cli/gwr-push/) | the pipeline | the bundle | the bundle and its tags in the registry |
 | [agent](/reference/agent/) | every pod of the gateway | the registry and the secret store | the files that Envoy reads |

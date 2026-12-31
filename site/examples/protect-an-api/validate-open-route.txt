@@ -1,0 +1,3 @@
+groups/billing/group.yaml:12:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices GET /health (in prod)
+groups/billing/group.yaml:32:11: error RESOLVE_REQUIREMENT_UNMET apis.invoices.routes[1]: binding authentication requires one of gwr-client-contract@1, gwr-jwt@1 for the category authentication on billing:invoices GET /health (in prod): Every API lets only known callers in
+1 error, 1 warning in 11 files

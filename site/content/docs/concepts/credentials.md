@@ -41,7 +41,7 @@ The agent ignores every other key, so a value can hold notes for people.
 
 The field `secretStore` of the [environment](/reference/resources/environment/) names one of three stores:
 
-- **`vault`** is a HashiCorp Vault with version 2 of its KV secrets engine. The first segment of `pathPrefix` is the mount. The agent logs in with the method `kubernetes`, as the service account of its pod. Its role needs a policy that lets it read everything below `pathPrefix`. In the path of the policy, `data/` follows the mount. For `kv/gateway` this is `path "kv/data/gateway/*" { capabilities = ["read"] }`.
+- **`vault`** is a HashiCorp Vault with version 2 of its KV secrets engine. The first segment of `pathPrefix` is the mount. The agent logs in with the method `kubernetes`, as the ServiceAccount of its pod. Its role needs a policy that lets it read everything below `pathPrefix`. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) sets up both.
 - **`file`** is a directory in the pod, such as mounted Kubernetes Secrets. A path is a file with the JSON object, or a directory with one file per key. A mounted TLS Secret with `tls.crt` and `tls.key` works as it is.
 - **`env`** is meant for a gateway on your own machine. The path `sales/orders/orders-app` becomes the variable `GWR_CREDENTIAL_SALES_ORDERS_ORDERS_APP`.
 
@@ -66,4 +66,4 @@ A client changes its secret without an outage, because the store can hold two ha
 
 ## Related pages
 
-{{< next-steps "docs/guides/consumers/rotate-credentials" "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" "reference/bundle" >}}
+{{< next-steps "docs/guides/platform/environments-and-secrets" "docs/guides/consumers/rotate-credentials" "docs/concepts/environments" "docs/guides/operations/status-and-health" "reference/agent" "reference/resources/environment" "reference/bundle" >}}

@@ -65,4 +65,4 @@ gwr explain exits with 0 if no error concerns the API. Otherwise it prints the c
 
 ## Related pages
 
-{{< next-steps "docs/concepts/policies" "docs/concepts/policy-enforcement" "reference/cli/gwr-explain" >}}
+{{< next-steps "docs/concepts/policies" "docs/concepts/policy-enforcement" "docs/guides/api-teams/routes" "reference/cli/gwr-explain" >}}

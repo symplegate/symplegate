@@ -43,7 +43,7 @@ The registry holds the immutable tag with this digest. gwr push uploads nothing 
 
 ### Push a revision only once
 
-Because the immutable tag never moves, gwr push refuses other content under a revision that the registry holds. Here gwr render ran for the same commit with `--now 2027-01-16`. Another [reference date](/docs/overview/terms/#reference-date) gives another bundle, and gwr bundle packed it with the same revision:
+Because the immutable tag never moves, gwr push refuses other content under a revision that the registry holds. Here [gwr render](/reference/cli/gwr-render/) ran for the same commit with `--now 2027-01-16`. Another [reference date](/docs/overview/terms/#reference-date) gives another bundle, and gwr bundle packed it with the same revision:
 
 {{< output "gwr-push/conflict" >}}
 

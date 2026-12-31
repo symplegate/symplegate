@@ -50,7 +50,7 @@ Two gateways may not share a repository, nor may one lie below the other. gwr ap
 
 {{< output "gateways/validate" >}}
 
-gwr gateway list prints a line per gateway, environment and bundle. A pipeline can run gwr render once per line:
+gwr gateway list prints a line per gateway, environment and bundle. A pipeline can run [gwr render](/reference/cli/gwr-render/) once per line:
 
 {{< output "gateways/list" >}}
 

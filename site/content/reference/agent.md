@@ -75,7 +75,7 @@ These paths are fixed:
 | `/var/lib/gwr` | the volume of the agent, with the last bundle |
 | `/var/run/envoy/admin.sock` | the admin socket of Envoy. Without it, the agent takes Envoy for stopped. |
 | `/var/run/gwr/proc/<service>.sock` | the socket of a service |
-| `/var/run/secrets/gwr/vault/token` | the token of the service account, for the login to Vault |
+| `/var/run/secrets/gwr/vault/token` | the token of the ServiceAccount of the pod, for the login to Vault |
 
 ## Endpoints
 
@@ -160,7 +160,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_REGISTRY` | warning | The registry does not answer, refuses the login, asks to wait, or does not have the bundle. | It tries again, less and less often. |
 | `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It [refuses the bundle](/docs/concepts/signing/#when-the-agent-refuses-a-bundle) and looks for a signature that comes later. After a warning, it applies the bundle. |
 | `AGENT_TARGET` | error | The bundle is for another gateway, bundle or environment. | It refuses the bundle. |
-| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of gwr render for a preview. | It refuses the bundle. |
+| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of [gwr render for a preview](/reference/cli/gwr-render/#render-a-preview). | It refuses the bundle. |
 | `AGENT_FORMAT` | error | The tag names something that is no bundle, its [`bundle.json`](/reference/bundle/#manifest) is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
 | `AGENT_FORMAT_UNKNOWN_FIELD` | warning | The manifest has a field that the agent does not know. | It ignores the field and applies the bundle. |
 | `AGENT_VERSION` | error | The bundle needs a newer agent. | It refuses the bundle. |

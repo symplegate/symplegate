@@ -4,7 +4,7 @@ description: "A gateway: its APIs, images, bundles and resources."
 weight: 11
 ---
 
-A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. gwr render writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
+A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. [gwr render](/reference/cli/gwr-render/) writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
 
 | Property | Value |
 | --- | --- |

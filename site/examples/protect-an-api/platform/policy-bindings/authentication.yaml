@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: authentication
+spec:
+  reason: Every API lets only known callers in
+  selector: {}
+  require:
+    - category: authentication
+      oneOf: [gwr-client-contract@1, gwr-jwt@1]

@@ -60,4 +60,4 @@ A service that only decides whether a request may pass is an `extProc` with `nee
 
 ## Related pages
 
-{{< next-steps "docs/guides/custom-policies/policy-definition" "docs/concepts/policies" "reference/resources/policy-definition" >}}
+{{< next-steps "docs/guides/custom-policies/policy-definition" "reference/custom-policy-contract" "docs/concepts/policies" "reference/resources/policy-definition" >}}

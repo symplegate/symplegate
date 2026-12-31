@@ -24,7 +24,7 @@ The agent reads the secrets from the store of the environment. With a Vault, it 
 
 {{< example "deploy-kubernetes/platform/environments/prod.yaml" >}}
 
-- The Vault role, here `gateway-agent`, must accept the ServiceAccount `gatewright-main--finance`, or the one that `kubernetes.serviceAccount` names.
+- The Vault role, here `gateway-agent`, must accept the ServiceAccount `gatewright-main--finance`, or the one that `kubernetes.serviceAccount` names. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/#let-the-pods-log-in) creates the role.
 - `auth.audience` sets the audience of the token. If the role names an audience, the two must be equal.
 - With a store of type `file`, the secrets lie in a volume that you name in `kubernetes.credentialsVolume`, such as `{ secret: { secretName: gateway-credentials } }`. The pod mounts it at `pathPrefix`.
 
@@ -180,7 +180,7 @@ A changed workload replaces the pods. A changed bundle does not. Some changes ne
 | A new local service, or a new entry in `policyContainers` | workload | the agents refuse the bundle and keep the old configuration until the new pods run |
 | A local service removed | bundle | the new pods do not become ready until the new bundle is there; the old pods keep serving |
 | A newer Envoy | workload | the agents refuse the bundle |
-| A newer agent | workload | gwr render stops, because the bundle needs the newer agent |
+| A newer agent | workload | [gwr render](/reference/cli/gwr-render/) stops, because the bundle needs the newer agent |
 | A new gateway or bundle | bundle | the pods wait for their first bundle |
 
 `listener.port` cannot change without an interruption, because the bundle and the workload both hold it. Add a second gateway with the new port instead, and switch the load balancer.

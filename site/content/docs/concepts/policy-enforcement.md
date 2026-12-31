@@ -16,7 +16,7 @@ A binding is a rule for every API that its selector matches. There are two kinds
 A binding does one or more of these things:
 
 - **`require`** inserts policies into every route of the APIs it matches. Its entries look like those of an API: a definition with `ref` and its settings, or a named policy with `policy`. The API team can neither remove a required policy nor change its order.
-- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [gwr-client-contract@1, gwr-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which.
+- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [gwr-client-contract@1, gwr-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which, as [Protect an API](/docs/guides/api-teams/protect-an-api/#check-what-the-platform-requires) shows.
 - **`forbid`** names capabilities or definitions that no API it matches may use. gwr judges a policy by the capabilities it has with its settings. [`message-log`](/docs/concepts/policies/#definition) logs headers only with `includeHeaders: true`. Only then does a binding that forbids `logs-headers` forbid it.
 - **`place`** moves a policy to another phase wherever an API uses it, without inserting it, as [Phases](#phases) explains.
 

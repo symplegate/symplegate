@@ -1,0 +1,2 @@
+groups/billing/group.yaml:22:17: error API_ROUTE_PATH apis.invoices.routes[0].path: must not hold "{": a path is a prefix without templates
+1 error, 0 warnings in 11 files (gateway: main; environment: prod)

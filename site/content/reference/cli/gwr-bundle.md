@@ -4,7 +4,7 @@ description: "Pack rendered files into a bundle."
 weight: 6
 ---
 
-gwr bundle checks the directory of a [bundle](/docs/overview/terms/#bundle) that gwr render wrote and packs it as an OCI image layout, which [gwr push](/reference/cli/gwr-push/) uploads. It adds the [revision](/docs/overview/terms/#revision), the hash of the Git commit that was rendered, to the manifest of the bundle. gwr bundle changes nothing in the rendered directory. It needs no network, no Git and no secret store.
+gwr bundle checks the directory of a [bundle](/docs/overview/terms/#bundle) that [gwr render](/reference/cli/gwr-render/) wrote and packs it as an OCI image layout, which [gwr push](/reference/cli/gwr-push/) uploads. It adds the [revision](/docs/overview/terms/#revision), the hash of the Git commit that was rendered, to the manifest of the bundle. gwr bundle changes nothing in the rendered directory. It needs no network, no Git and no secret store.
 
 ## Synopsis
 

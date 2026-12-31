@@ -4,7 +4,7 @@ description: "Copy the standard definitions of a release into a configuration."
 weight: 9
 ---
 
-gwr catalog import copies the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your platform directory. gwr carries these definitions, the [policy catalog](/docs/overview/terms/#policy-catalog), but no other command uses them. gwr validate and gwr render know only the definitions in your repository.
+gwr catalog import copies the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your platform directory. gwr carries these definitions, the [policy catalog](/docs/overview/terms/#policy-catalog), but no other command uses them. gwr validate and [gwr render](/reference/cli/gwr-render/) know only the definitions in your repository.
 
 The import only adds files. It never changes, moves or removes one. It needs no network and no Git.
 
