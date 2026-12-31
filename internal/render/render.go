@@ -169,7 +169,7 @@ func faulty(a *resolve.API) string {
 		if !c.OrderKnown() {
 			return "the policies of route " + c.Name() + " are not known"
 		}
-		if len(orderClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
+		if len(directionClashes(c)) > 0 || len(fieldClashes(c)) > 0 {
 			return "the policies of route " + c.Name() + " exclude each other"
 		}
 		for _, i := range c.Instances {

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 18,
+      "message": "apis.invoices.policies[0].ref: policy partner and policy gwr-cors both set the CORS headers on 2 routes (first: billing:invoices /x) (in prod)"
+    },
+    {
+      "code": "RESOLVE_LOOSENED",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 27,
+      "column": 101,
+      "message": "apis.payments.policies[0].config.allowCredentials: must be less than or equal to the value that policyBindings.browser-pages.require[0] sets on billing:payments default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

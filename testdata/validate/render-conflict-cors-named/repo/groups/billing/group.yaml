@@ -1,0 +1,22 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  policies:
+    partner-pages:
+      ref: gwr-cors@1
+      config: { allowOrigins: [https://partner.example.net], allowCredentials: true }
+  policyBindings:
+    browser-pages:
+      reason: Only our pages, and without cookies
+      selector: { gatewright.org/api: "NotIn [open]" }
+      exemptible: true
+      require:
+        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowCredentials: false } }
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { policy: partner-pages }

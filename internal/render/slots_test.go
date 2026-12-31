@@ -76,7 +76,6 @@ func TestSequence(t *testing.T) {
 		{"several", "cors! jwt hm log trace | hm cors! trace log", "log/response trace/response cors jwt hm log/request trace/request"},
 		{"the first that differs stays whole", "a b c d | b a d c", "c/response d/response a b c/request d/request"},
 		{"one direction only", "a cors! | cors!", "a cors"},
-		{"two that cannot be split", "a! b! | b! a!", "a b"},
 		{"request before response between whole ones", "a w b | x w y", "a y w b x"},
 		{"response only", "| x y", "y x"},
 		{"a route feature has no filter", "a r~ b |", "a b"},
@@ -132,20 +131,30 @@ func TestAssign(t *testing.T) {
 	}
 }
 
-// A policy that cannot be split and runs in one direction clashes on its own,
-// not with others as well.
+// A policy that cannot be split has to run in both directions, and two of them
+// clash whatever their order (spec 003, acceptance criterion 4).
 func TestClashes(t *testing.T) {
 	for text, want := range map[string][]string{
-		"a! b! | b! a!":         nil,
-		"a! b! | a! b!":         {"b a"},
-		"a b! | a b!":           nil,
-		"a! b! | b!":            {"a"},
-		"b! a! | b!":            {"a"},
-		"a! b! c! | a! b! c!":   {"b a", "c a", "c b"},
-		"x a! b! | x~ b! a! y!": {"y"},
+		"a b! | b! a":         nil,
+		"a b! | a b!":         nil,
+		"a | a":               nil,
+		"a! | ":               {"a"},
+		"a b | a b!":          nil,
+		"a! b! | b! a!":       {"b a"},
+		"a! b! | a! b!":       {"b a"},
+		"b! x a! | a! b! x":   {"a b"},
+		"a! b! c! | c! a! b!": {"b a", "c a", "c b"},
+		"a! b! | b!":          {"a", "b a"},
+		"x a! | a! y! x":      {"y", "y a"},
 	} {
+		chain := readChains(text)[0]
+		for _, i := range chain.Instances {
+			if !i.Adapter.Single {
+				i.Adapter.Name = corsAdapter
+			}
+		}
 		var got []string
-		for _, c := range orderClashes(readChains(text)[0]) {
+		for _, c := range Clashes(&resolve.API{Chains: []*resolve.Chain{chain}}) {
 			ids := c.Later.ID
 			if c.First != nil {
 				ids += " " + c.First.ID
@@ -155,6 +164,27 @@ func TestClashes(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: got %q, want %q", text, got, want)
 		}
+		if got := orderable(chain); got != (len(want) == 0) {
+			t.Errorf("%s: orderable is %t", text, got)
+		}
+	}
+}
+
+// Two policies with a filter that cannot be split are a conflict for every
+// such filter. Otherwise a chain without a clash could have no order.
+func TestUnsplittable(t *testing.T) {
+	found := 0
+	for _, name := range schema.Filters() {
+		i := &resolve.Instance{Adapter: schema.AdapterOf(model.TypeEnvoy, name)}
+		if !unsplittable(i) {
+			continue
+		}
+		if found++; len(fieldsOf(i)) == 0 {
+			t.Errorf("two policies with %s in one chain are no conflict", name)
+		}
+	}
+	if found == 0 {
+		t.Error("no filter needs both directions")
 	}
 }
 
@@ -227,15 +257,16 @@ func randomAPI(r *rand.Rand) []*resolve.Chain {
 		request, response, rank int // the phases, -1 for not in this direction
 	}
 	var base []policy
+	whole := r.IntN(9) // the policy that cannot be split, if the chain has it
 	for i := range r.IntN(9) {
 		p := policy{fmt.Sprint("p", i), r.IntN(5), r.IntN(3), i * 10}
-		switch r.IntN(8) {
-		case 0, 1:
-			p.request = -1
-		case 2, 3, 4:
-			p.response = -1
-		case 5:
+		switch n := r.IntN(8); {
+		case i == whole:
 			p.word += "!"
+		case n < 2:
+			p.request = -1
+		case n < 5:
+			p.response = -1
 		}
 		if i == 3 && p.response < 0 {
 			p.word += "#"
@@ -288,14 +319,14 @@ func randomAPI(r *rand.Rand) []*resolve.Chain {
 	return readChains(append(out, write(base))...)
 }
 
-// splits is the reference for sequence and Clashes: the fewest instances to
-// split so that one list gives the order of both directions, false if no
+// splits is the reference for sequence: the fewest instances to split so that
+// one list gives the order of both directions, more than there are if no
 // choice does.
-func splits(c *resolve.Chain) (fewest int, ok bool) {
+func splits(c *resolve.Chain) int {
 	response := slices.Clone(c.Response)
 	slices.Reverse(response)
 	a := without(c.Request, func(i *resolve.Instance) bool { return !slices.Contains(response, i) })
-	fewest = len(a) + 1
+	fewest := len(a) + 1
 	for choice := range 1 << len(a) {
 		var x []*resolve.Instance
 		possible := true
@@ -311,27 +342,22 @@ func splits(c *resolve.Chain) (fewest int, ok bool) {
 			fewest = min(fewest, len(a)-len(x))
 		}
 	}
-	return fewest, fewest <= len(a)
+	return fewest
 }
 
-// For random chains the sequence splits as few policies as possible and
-// exists exactly if a search finds one, and no route uses a slot twice.
+// For random chains the sequence splits as few policies as possible, and no
+// route uses a slot twice.
 func TestRandomChains(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	split, impossible, several := 0, 0, 0
+	split, around, several := 0, 0, 0
 	for range 20000 {
 		var parts [][]part
 		chains := randomAPI(r)
 		for _, c := range chains {
-			fewest, ok := splits(c)
-			if clashes := len(orderClashes(c)) > 0; clashes == ok {
-				t.Fatalf("%s: a search finds an order: %v, clashes: %v", describe(c), ok, clashes)
+			if !orderable(c) {
+				t.Fatalf("%s: a chain with one policy that cannot be split has a clash", describe(c))
 			}
-			if !ok {
-				impossible++
-				continue
-			}
-			s := sequence(c)
+			fewest, s := splits(c), sequence(c)
 			halves := 0
 			for _, p := range s {
 				if p.direction != "" {
@@ -345,10 +371,10 @@ func TestRandomChains(t *testing.T) {
 				t.Fatalf("%s: %s splits %d, possible with %d", describe(c), partNames(s), halves/2, fewest)
 			}
 			split += fewest
+			if fewest > 0 && slices.ContainsFunc(c.Instances, unsplittable) {
+				around++
+			}
 			parts = append(parts, s)
-		}
-		if len(parts) == 0 {
-			continue
 		}
 		count, at := assign(parts)
 		slotsOf := map[slotKey]map[int]bool{}
@@ -393,8 +419,8 @@ func TestRandomChains(t *testing.T) {
 			t.Fatalf("%d of %d slots are used", len(used), count)
 		}
 	}
-	if split < 1000 || impossible < 100 || several < 1000 {
-		t.Errorf("only %d splits, %d impossible chains and %d contradictions", split, impossible, several)
+	if split < 1000 || around < 1000 || several < 1000 {
+		t.Errorf("only %d splits, %d chains with splits around a policy that cannot be split and %d contradictions", split, around, several)
 	}
 }
 

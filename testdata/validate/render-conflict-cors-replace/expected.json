@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "EXEMPTION_EXPIRING",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "exemptions.partner.expires: the exemption expires at the end of 2027-06-30, in 29 days"
+    },
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 26,
+      "column": 18,
+      "message": "apis.invoices.policies[0].ref: policy gwr-cors and policy gwr-cors#2 both set the CORS headers on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 3
+  }
+}

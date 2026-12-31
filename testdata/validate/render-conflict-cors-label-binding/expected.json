@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 7,
+      "column": 23,
+      "message": "apis.orders: policy web and policy pages both set the CORS headers on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 1
+  }
+}

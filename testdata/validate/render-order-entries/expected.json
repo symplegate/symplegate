@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_ORDER",
+      "severity": "error",
+      "file": "platform/policy-bindings/web.yaml",
+      "line": 9,
+      "column": 14,
+      "message": "require[0].ref: policy web runs only on the request, but its filter needs both directions on billing:orders default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 4
+  }
+}

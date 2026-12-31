@@ -5,4 +5,4 @@ spec:
   apis:
     orders:
       policies:
-        - { ref: pages@1, config: { allowOrigins: ["https://shop.example.com"] } }
+        - { ref: web@1, directions: [request], config: { allowOrigins: ["https://shop.example.com"] } }

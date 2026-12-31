@@ -239,6 +239,13 @@ func TestDocumentTooLong(t *testing.T) {
 		return DocumentTooLong(m, a, c, i)
 	}
 	same := func(*resolve.Chain) {}
+	cors := func(c *resolve.Chain, directions ...string) {
+		i := &resolve.Instance{ID: "cors", Adapter: schema.AdapterOf(model.TypeEnvoy, corsAdapter), Directions: directions}
+		c.Instances, c.Request = append(c.Instances, i), append(c.Request, i)
+		if len(directions) > 1 {
+			c.Response = append([]*resolve.Instance{i}, c.Response...)
+		}
+	}
 	in := newBuilder(m).input("f", a, &resolve.Chain{}, part{instance: serviceInstance(t, nil, nil, "{ text: '' }"), direction: model.Request})
 	rest := maxMetadata - len(newBuilder(m).document(in))
 	for _, test := range []struct {
@@ -253,6 +260,12 @@ func TestDocumentTooLong(t *testing.T) {
 		{"doubled, more", same, strings.Repeat("%", rest/2+1), true},
 		{"escaped", same, strings.Repeat("ä", rest/6+1), true},
 		{"another policy with an error", func(c *resolve.Chain) { c.Instances = append(c.Instances, &resolve.Instance{}) }, strings.Repeat("x", rest+1), false},
+		{"a policy for CORS", func(c *resolve.Chain) { cors(c, model.Request, model.Response) }, strings.Repeat("x", rest+1), true},
+		{"a policy for CORS in one direction", func(c *resolve.Chain) { cors(c, model.Request) }, strings.Repeat("x", rest+1), false},
+		{"two policies for CORS", func(c *resolve.Chain) {
+			cors(c, model.Request, model.Response)
+			cors(c, model.Request, model.Response)
+		}, strings.Repeat("x", rest+1), false},
 		{"without a configuration", func(c *resolve.Chain) { c.Instances[0].Config = nil }, strings.Repeat("x", rest+1), false},
 		{"another type", func(c *resolve.Chain) { c.Instances[0].Definition.Implementation.V.Type = value(model.TypeWasm) }, strings.Repeat("x", rest+1), false},
 	} {
