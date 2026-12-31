@@ -172,6 +172,7 @@ One workflow, `release.yml`, starts for a tag of one of the four forms. Its step
 - **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. Only the job for `gwr` may write releases. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013), and it reads no cache, because the other workflows can write one.
 - **Order inside a run.** Everything is built before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
 - **A run can be repeated.** It replaces a draft that an earlier run has left. A published release stays as it is: the run passes if the release has the same archives, and fails otherwise. A run that is repeated late does not make an older version the latest release.
+- **A failed copy is repeated.** `oras` sends the manifests of amd64 and arm64 at the same time. On the first push of `gwr-wsdl-validation`, ghcr.io took one and denied the other. The same run, started again, pushed the rest (observed, 2026-12-31). According to a report about the same error, the registry creates a package with its first manifest and denies others until the repository has access to it ([NVIDIA/aicr #3518](https://github.com/NVIDIA/aicr/pull/3518)). So the workflow copies up to four times, with 30 seconds of waiting in all. A copy skips what the registry already holds.
 - **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the four forms, and lets nobody move or delete one. GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). Until the repository is public, everyone with write access can set and move a tag.
 - **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
 
@@ -196,7 +197,7 @@ A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/gwr-client-con
 Criteria 1 to 8 run against the registry for tests, without the network.
 
 1. The steps for a tag `wasm/gwr-client-contract/v1.0.0` publish a manifest of the form above. `gwr render --wasm-dir` accepts a layout copied from the registry, and the agent of the pod test loads the module from it.
-2. Run twice for the same tag, the steps push once and report the same digest twice. If the tag exists in the registry with another digest, they fail and push nothing.
+2. Run twice for the same tag, the steps push once and report the same digest twice. If the tag exists in the registry with another digest, they fail and push nothing. If the registry denies a manifest once, they copy again and pass. If it denies every copy, they fail.
 3. Two clones of one commit, in two directories, give the same module, the same `gwr`, the same `gwr-agent` and the same archives, byte for byte.
 4. A tag on a commit that is not on `main`, a tag `wasm/nope/v1.0.0`, a tag `v0.1` and a tag whose commit `ci` has not passed each fail before anything is built.
 5. With a catalog that names an image the registry lacks, or under another digest, the steps for `v0.1.0` fail and name the definition. So do those for a local service whose image lacks arm64.
