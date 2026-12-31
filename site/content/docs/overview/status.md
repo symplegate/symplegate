@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. It writes the same containers for Docker Compose. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. It writes the same containers for Docker Compose. The first release is not out yet. You can try its [candidates](#candidates).
 
 ## Works today
 
@@ -61,10 +61,25 @@ gwr carries the definitions of these policies. [Import and adapt the policy cata
 
 gwr render also renders custom policies, built as a Wasm module or as a service next to Envoy (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
+## Candidates
+
+These parts are published as candidates for the first release. Until then, their names, files and settings can still change.
+
+| Part | Version | Where |
+| --- | --- | --- |
+| gwr | `v0.1.0-rc.1` | [release on GitHub](https://github.com/andreaseri/gatewright/releases/tag/v0.1.0-rc.1); see [Install gwr](/docs/get-started/install/) |
+| Agent | `0.1.0-rc.1` | `ghcr.io/andreaseri/gatewright/gwr-agent` |
+| Helm chart | `0.1.0-rc.1` | `ghcr.io/andreaseri/gatewright/charts/gatewright` |
+| Wasm module of `gwr-client-contract` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/policies/gwr-client-contract` |
+| Image of `gwr-oas-validation` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/validators/gwr-oas-validation` |
+| Image of `gwr-wsdl-validation` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/validators/gwr-wsdl-validation` |
+
+All of them are private. You need a login with an account that can read the repository. The notes of the release name the agent, the module and both images of the policies with their digests.
+
 ## Being built
 
 - **Signatures without a key,** made with the identity of your pipeline.
-- **A first release** of gwr.
+- **The first release.**
 
 ## Planned
 

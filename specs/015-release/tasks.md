@@ -42,11 +42,11 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 ## The first release
 
 - [x] Tag `wasm/gwr-client-contract/v1.0.0-rc.1`; then its definition in the catalog (the open task of spec 014)
-- [ ] The candidates of the two validators and their definitions (tasks of spec 010)
-- [ ] `v0.1.0-rc.1`, and `chart/v0.1.0-rc.1` (tasks of spec 016)
+- [x] The candidates of the two validators and their definitions (tasks of spec 010)
+- [x] `v0.1.0-rc.1`, and `chart/v0.1.0-rc.1` (tasks of spec 016)
 - [ ] (owner) Once the names are final (spec 013, F-09): the tags of the module and the validators as `1.0.0`, their digests in the catalog, then `v0.1.0`; `chart/v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): Install gwr downloads a release, Project status names the candidates
+- [x] Its pages on the documentation site (spec 012): Install gwr downloads a release, Project status names the candidates
