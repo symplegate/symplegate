@@ -10,8 +10,8 @@ Before any code.
 
 - [x] Build by hand the first request of the three examples of the spec: the API from a sentence, the contract with the wrong plan, the policy chain
 - [x] Send each to one model on a laptop with Ollama, with and without a raised context length
-- [ ] Send each to one hosted model
-- [x] Note for each: whether the answer has the JSON form, whether the file is unchanged outside the change, whether the result passes `gwr validate`, and the tokens
+- [x] Note for each answer of the laptop: whether it has the JSON form, whether the file is unchanged outside the change, whether the result passes `gwr validate`, and the tokens
+- [ ] Send each to one hosted model, and note the same as for the laptop
 - [x] Bring what the laptop shows into `spec.md`
 - [ ] Bring what the hosted model shows into `spec.md`
 - [ ] Settle open question 10 with the maintainer: plain HTTP or the official library
