@@ -10,7 +10,7 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 - [x] Spec 004: the option `--probe`
 - [x] Spec 010: `--probe` in the library
 - [x] Spec 015: the health check in the configuration of an image
-- [ ] Spec 015: the tag family `chart/v…`; its open question 4
+- [x] Spec 015: the tag family `chart/v…`; its open question 4
 
 ## Values
 
@@ -27,8 +27,8 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 
 ## Release of the chart
 
-- [ ] `scripts/release-chart.sh`: fixed dates, Helm 4, the same tag with another digest fails (criterion 5)
-- [ ] `release.yml`: the tag family `chart/v…` with the checks of spec 015; `make release-test` runs the steps
+- [x] `scripts/release-chart.sh`: fixed dates, Helm 4, the same tag with another digest fails (criterion 5)
+- [x] `release.yml`: the tag family `chart/v…` with the checks of spec 015; `make release-test` runs the steps
 - [ ] (owner) The ruleset for tags covers `chart/*`
 - [ ] Tag `chart/v0.1.0-rc.1`
 

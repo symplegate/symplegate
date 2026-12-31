@@ -7,6 +7,7 @@ How releases are built and published. The spec in [spec.md](spec.md) is authorit
 | Purpose | Tool | Notes |
 | --- | --- | --- |
 | OCI artifacts | `oras` 1.5.0 | pinned by its SHA-256 in `scripts/oras-release.txt`, for Linux and macOS. Writes a module with its config and layer type into a layout, asks the registry for a tag, copies an artifact |
+| Helm chart | Helm 4 | pinned in `scripts/helm-release.txt`, for Linux and macOS. Packs the archive; `oras` writes the manifest (spec 016, plan) |
 | Images | `scripts/release-image.sh` with `scripts/release` and `oras` | `scripts/release` writes the layer, the script the configuration, `oras` the manifests and the index. No step runs a file of the image, so the arm64 image needs no emulation |
 | Archives | `scripts/release`, a small Go program | writes the `tar.gz` files: owner 0, the date of the commit, no name of a user. `tar` and `gzip` write other bytes on macOS than on Linux |
 | GitHub release | `gh` of the runner | `gh release create --draft`, then `gh api` publishes the draft |
@@ -16,7 +17,7 @@ One new Go dependency: the root certificates below.
 ## Layout
 
 ```text
-.github/workflows/release.yml     # a job for modules and validators, one for gwr, one after a candidate
+.github/workflows/release.yml     # a job for modules, validators and the chart, one for gwr, one after a candidate
 LICENSE, NOTICE                   # as spec 013 describes them
 scripts/build.sh                  # one binary or module, with the flags of a release
 scripts/release-source.sh         # a clone with one tag, in which a release is built
@@ -24,13 +25,15 @@ scripts/release-check.sh          # the checks before anything is published
 scripts/release-artifact.sh       # build what a tag releases, push it, print its image and digest
 scripts/release-module.sh         # a Wasm module as an OCI artifact, in a layout
 scripts/release-image.sh          # an image for two architectures, in a layout
-scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module, notes
+scripts/release-chart.sh          # the Helm chart as an OCI artifact, in a layout (spec 016)
+scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module, the config of a chart, notes
 third_party/notices/              # licenses that a module does not hold
 scripts/release-gwr.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
 scripts/release-publish.sh        # the release on GitHub: a draft, published last
 scripts/release-verify.sh         # a published release used as a platform would (criterion 9)
 scripts/oras.sh                   # oras: $ORAS, or the release in scripts/oras-release.txt
+scripts/helm.sh                   # Helm: $HELM3 or $HELM4, or a release in scripts/helm-release.txt
 test/ci/                          # the tests of release-check.sh and release.yml
 test/release/                     # the tests of the other scripts, run by make release-test
 ```

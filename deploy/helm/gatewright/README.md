@@ -2,11 +2,11 @@
 
 This chart runs a gateway in Kubernetes 1.29 or newer. It takes the containers from the values file that `gwr workload render` writes, and it adds what only your cluster knows, such as the type of the Service.
 
-It works with Helm 3 and Helm 4.
+It works with Helm 3 and Helm 4. The oldest `gwr` whose values file it takes is 0.1.0, with its candidates. A newer one may need a newer chart, see Options.
 
 ## Install a gateway
 
-Write the values file, then install the chart with it. `<chart>` is this directory:
+Write the values file, then install the chart with it. `<chart>` is this directory, or the `oci://` address of a released chart followed by `--version` and its version:
 
 ```sh
 gwr workload render --platform platform --gateway main --env prod --format helm-values -o values.yaml
@@ -52,4 +52,4 @@ Put your options into a second file and add it with `-f`.
 
 ## License
 
-Apache License 2.0, see `LICENSE`.
+Apache License 2.0, see `LICENSE` and `NOTICE`.

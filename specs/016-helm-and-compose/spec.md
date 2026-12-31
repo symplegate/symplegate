@@ -143,7 +143,7 @@ Each option gave the expected resource with both Helm versions (tested with `hel
 - **What lies below the other keys is not checked,** except that `labels` is not empty and that `pod.serviceAccountName` is a name, because the chart reads both. The rest is passed on, and the API server checks it.
 - **An option that is left empty fails.** Helm takes `networkPolicy: { create: }` for the wish to drop the default, and the policy would vanish without a word. Every option whose default is a switch, a number or a type therefore needs a value. `service.port` has no default, so `null` is allowed there.
 - **A value that Helm cannot write fails.** `toYaml` gives no text and no error for a string with a control character such as U+0091 (tested with Helm 3 and 4). The Deployment would lose all init containers. The chart stops and names the value, and `gwr` escapes these characters in the configuration of the agent (spec 011).
-- **`gwr` and the chart move in one pull request.** A pull request that moves the pipeline to a `gwr` with a new key moves it to the chart that knows the key. The release notes of a chart name the oldest `gwr` whose values it takes.
+- **`gwr` and the chart move in one pull request.** A pull request that moves the pipeline to a `gwr` with a new key moves it to the chart that knows the key. The README of the chart names the oldest `gwr` whose values it takes. The chart has no release on GitHub with notes, and `helm show readme` prints the README of each version.
 
 ### Version and release
 
@@ -156,10 +156,11 @@ The chart is a fourth artifact of a release (spec 015):
 - **A version of its own** (decided, Andreas, 2026-12-29), as the concept states. The chart changes only with a new key or a new option, `gwr` far more often.
 - **The same checks as every tag:** the commit lies on `main`, `ci` has passed, and a tag in the registry is never overwritten.
 - **The version comes from the tag.** `Chart.yaml` in the repository states `0.0.0`, and the workflow packages with `--version`. A chart copied from the repository thus shows that it is no release.
-- **Helm 4 builds the package.** Two runs of `helm package` over the same files gave two different archives with Helm 3.22 and the same archive with Helm 4.3. Helm 4 takes the dates from the files: with the files set to one date, packages built in two directories were the same file. `helm push` writes the date of the archive into the manifest, and with that date fixed two pushes gave the same digest (all tested). The workflow sets both to the date of the tagged commit.
-- **Helm 3 reads what Helm 4 pushed.** Both pulled the chart by version and by digest (`oci://…/gatewright@sha256:…`) and rendered the same (tested).
+- **Helm 4 builds the package.** Two runs of `helm package` over the same files gave two different archives with Helm 3.22 and the same archive with Helm 4.3. Helm 4 takes the dates from the files: with the files set to one date, packages built in two directories were the same file (all tested). The workflow sets them to the date of the tagged commit. The script refuses Helm 3.
+- **`oras` pushes it,** like every artifact of a release. `helm push` would move a tag that exists, and it tells the digest only afterwards. So `oras` writes the manifest into an image layout first, with the config and the layer of `helm push`, and the workflow compares its digest with the registry (spec 015). The annotations are those of the other artifacts: date, repository, version and commit.
+- **Helm 3 and Helm 4 read what `oras` pushed.** Both pulled the chart by version and by digest (`oci://…/gatewright@sha256:…`) and rendered the same (tested).
 - **Candidates.** Until the names are final, the chart gets candidates only, like every artifact (spec 015): the name of the project is the name of the chart and the start of every resource name. Helm takes a candidate only if the version is named: in a repository that held only `0.1.0-rc.1`, both Helm versions found nothing without `--version` (tested).
-- **Content of the package:** `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md` and `LICENSE`.
+- **Content of the package:** `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md`, `LICENSE` and `NOTICE` (spec 013).
 
 ## Docker Compose
 
@@ -430,7 +431,7 @@ The pull request of this spec changed the concept only. The other specs change w
 | 004 | the option `--probe` | done |
 | 010 | the library gives a service the option `--probe` | done |
 | 015 | the health check in the configuration of every image | done |
-| 015 | the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | open: with the release of the chart |
+| 015 | the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | done |
 | 007 | nothing: it lists the chart among the signed artifacts already (V1) | – |
 | 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | with the implementation |
 

@@ -1,8 +1,8 @@
 //go:build unix
 
 // Package release_test runs the scripts that build a release (spec 015). It
-// needs a registry and oras and builds every program several times, so
-// scripts/release-test.sh runs it and go test skips it.
+// needs a registry, oras, Helm 3 and Helm 4 and builds every program several
+// times, so scripts/release-test.sh runs it and go test skips it.
 package release_test
 
 import (
@@ -166,9 +166,11 @@ sh scripts/release-gwr.sh "$tag" "$out/gwr"
 . scripts/release-source.sh
 sh scripts/release-module.sh gwr-client-contract 1.0.0 "$out/layout"
 sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
+sh scripts/release-chart.sh 0.1.0 "$out/charts"
 "$ORAS" resolve --oci-layout "$out/layout:1.0.0" >"$out/module"
+"$ORAS" resolve --oci-layout "$out/charts:0.1.0" >"$out/chart"
 "$ORAS" resolve --oci-layout "$out/layout:0.1.0" >"$out/image"`
-	files := []string{"gwr/checksums.txt", "module", "image"} // the last two hold a digest
+	files := []string{"gwr/checksums.txt", "module", "image", "chart"} // the last three hold a digest
 
 	a, b := clone(t), clone(t)
 	b.git("tag", "v0.0.9", "HEAD^")
@@ -178,16 +180,21 @@ sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
 	b.write("new.go", "package main\n")
 	settings := t.TempDir()
 	goenv, gitconfig := filepath.Join(settings, "goenv"), filepath.Join(settings, "gitconfig")
+	if err := os.Mkdir(filepath.Join(settings, "git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	for name, text := range map[string]string{
 		goenv:     "GOFLAGS=-ldflags=-s\nCGO_ENABLED=1\n",
 		gitconfig: "[log]\n\texcludeDecoration = refs/tags/*\n[clone]\n\tdefaultRemoteName = upstream\n",
+		filepath.Join(settings, "git", "attributes"): "README.md export-ignore\n",
 	} {
 		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	b.env = []string{"GOENV=" + goenv, "GIT_CONFIG_GLOBAL=" + gitconfig, "GOFLAGS=-ldflags=-s", "GOOS=windows", "GOAMD64=v3", "GOARM64=v8.2", "GOWASM=satconv",
-		"GOEXPERIMENT=nojsonv2", "GOFIPS140=latest", "GO_EXTLINK_ENABLED=1", "GOWORK=/nonexistent"}
+		"GOEXPERIMENT=nojsonv2", "GOFIPS140=latest", "GO_EXTLINK_ENABLED=1", "GOWORK=/nonexistent",
+		"TZ=Asia/Tokyo", "SOURCE_DATE_EPOCH=0", "XDG_CONFIG_HOME=" + settings}
 	built := map[string][2]string{}
 	for i, r := range []*repository{a, b} {
 		r.git("tag", "v0.1.0")
