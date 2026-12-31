@@ -1,7 +1,7 @@
 ---
 title: "Bundle format"
 description: "What a bundle contains."
-weight: 8
+weight: 9
 ---
 
 A [bundle](/docs/overview/terms/#bundle) holds the files that Envoy needs for one gateway in one environment, without secrets. [gwr render](/reference/cli/gwr-render/) writes it as a directory. [gwr bundle](/reference/cli/gwr-bundle/) packs the directory into an OCI image layout, and [gwr push](/reference/cli/gwr-push/) uploads it to a registry. The [agent](/docs/overview/terms/#agent) loads it from there.

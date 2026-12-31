@@ -15,7 +15,7 @@ import (
 
 // pageCount is the number of pages besides the section pages (spec 012,
 // Pages).
-const pageCount = 99
+const pageCount = 107
 
 // page is a content file and the file that Hugo builds from it.
 type page struct {

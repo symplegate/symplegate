@@ -1,7 +1,7 @@
 ---
 title: "Restrict labels"
 description: "Say which values a label takes and make every API set it, so that a typo fails validation."
-weight: 6
+weight: 7
 ---
 
 Restrict a label that your bindings rely on to the values you allow, and make every API set it. gwr validate then rejects an API without the label. It also rejects a value that you do not allow, in an API or in a selector.

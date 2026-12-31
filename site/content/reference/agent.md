@@ -1,7 +1,7 @@
 ---
 title: "Agent"
 description: "Settings, endpoints and metrics of the agent."
-weight: 7
+weight: 8
 ---
 
 The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. It comes as a container image, which [Project status](/docs/overview/status/#candidates) names. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.

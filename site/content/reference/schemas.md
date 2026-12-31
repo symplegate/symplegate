@@ -1,7 +1,7 @@
 ---
 title: "JSON Schemas"
 description: "The JSON Schemas of every kind, for editors and other tools."
-weight: 10
+weight: 11
 ---
 
 Every kind has a JSON Schema, so your editor can complete and check a resource while you write it.

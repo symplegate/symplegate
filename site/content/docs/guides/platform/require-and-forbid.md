@@ -1,7 +1,7 @@
 ---
 title: "Require and forbid policies"
 description: "Write one binding that requires or forbids a policy for many APIs at once."
-weight: 5
+weight: 6
 ---
 
 Write a binding to set a rule for many APIs at once. Here the binding `prod-baseline` gives every API reachable from outside a rate limit in `prod`. There it also forbids every policy that logs headers or bodies.

@@ -1,7 +1,7 @@
 ---
 title: "Grant exemptions"
 description: "Let one API deviate from the rule of a binding until a date."
-weight: 7
+weight: 8
 ---
 
 Exempt one API from the rule of a binding until a date. Here the payment provider sends its notifications to the route `POST /payments` of `billing:invoices`, but cannot send a client ID. The platform binding `client-contract` requires [`gwr-client-contract`](/policies/gwr-client-contract/) on every route. An exemption puts the custom policy `webhook-signature` in its place until 2027-03-31.

@@ -1,7 +1,7 @@
 ---
 title: "Define gateways"
 description: "Decide which gateway serves which APIs."
-weight: 8
+weight: 9
 ---
 
 Write one `Gateway` per kind of traffic, and split it into bundles where groups need pods of their own. Here the gateway `edge` serves the APIs that are reachable from outside, in a bundle per area, and `internal` serves all others.
