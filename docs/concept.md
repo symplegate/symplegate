@@ -172,7 +172,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | ID | Feature | Phase |
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
-| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
+| E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for `ext_proc` services, in the gateway pod (E-11) and outside it (decided, Andreas, 2026-12-31; spec 019); V1 for `ext_authz` |
 | E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP, because `catalog import` copies them (decided with C-17, spec 014), and their pages with them (decided, Andreas, 2026-12-31) |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
@@ -180,11 +180,13 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | E-07 | Verify signatures, approved sources only; details in I-01 to I-15 | MVP for bundles, V1 for Wasm modules |
 | E-08 | Swap at runtime without dropping connections | V1 |
 | E-09 | Local state across agent restarts; new pods start from a registry mirror in the cluster (decided) | V1 |
-| E-10 | SDK and test harness for custom Wasm policies | V1; log helper and log test in the MVP (E-14) |
+| E-10 | SDK and test harness for custom Wasm policies | V1 for the harness; the helpers, the log test and the test of a built Go module in the MVP (E-14, E-16; spec 019) |
 | E-11 | Local `ext_proc` services in the gateway pod, reachable only via Unix socket | MVP |
 | E-12 | Load validator data (OAS, WSDL, XSD) at runtime without restarting the validator | MVP |
 | E-13 | Generic `ext_proc` host that runs Wasm modules outside Envoy | Later |
 | E-14 | Uniform, complete logs of all custom policies: identity, group, correlation and trace ID, result, reason, errors, four levels (decided as a ground rule, Andreas, 2026-12-23; spec 003) | MVP |
+| E-15 | External policies: Wasm modules and `ext_proc` services that anyone builds in a repository of their own and that the platform team adopts (decided, Andreas, 2026-12-31; spec 019) | MVP |
+| E-16 | Public, optional helpers for the authors of custom policies: the SDK (decided, Andreas, 2026-12-31; spec 019) | MVP |
 
 ### Credentials
 
@@ -381,12 +383,14 @@ implementation:
 
 Envoy rates the security posture of its Wasm extension as unknown and recommends it only when clients and backends are trusted ([Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/wasm/v3/wasm.proto)). Decided: clients are not trusted, and the first Wasm policies are still part of the MVP (E-01). The risk is accepted and reduced as follows:
 
-- **Only platform modules.** Wasm modules are built, signed and pinned by digest by the platform team (E-06, E-07). Teams can propose modules but cannot load their own.
+- **Only modules that the platform adopts.** The platform team pins every Wasm module by digest in a definition among the platform inputs, whoever built it: Gatewright, the organization or someone else (decided, Andreas, 2026-12-31; spec 019). It reviews a foreign module first, because Envoy does not hold a module to its capabilities. Teams can propose modules but cannot load their own (E-06, E-07).
 - **Artifacts are not public.** The registry is private and holds only compiled binaries, not source code. This does not replace the other measures, since a binary can be analyzed.
 - **Fail closed.** If a Wasm policy fails, the request is denied; there is no option to let it pass (specs 001 and 003).
 - **Isolation from secrets.** The Vault token stays in the agent container, not in Envoy (see Agent as Sidecar).
 - **Untrusted bodies go to `ext_proc`.** Decided: parsing untrusted bodies (V-01 to V-04, V-06, X-03) runs in a separate process via `ext_proc`, not in Envoy, so a parser flaw cannot affect Envoy or other APIs (see Local ext_proc Services). Wasm stays for small logic on headers.
 - **Proposal:** the test harness (E-10) includes fuzzing with malformed input.
+
+Decided (Andreas, 2026-12-31; [spec 019](../specs/019-external-policies/spec.md)): a policy comes from Gatewright, from the organization or from someone else, and the platform team decides which ones it adopts. The author chooses between a Wasm module and an `extProc` service. The platform team chooses where a service runs: in the pod of the gateway, or on its own.
 
 ### Names of Policies
 
@@ -1064,7 +1068,7 @@ Envoy's metrics take the same way (decided, Andreas, 2026-12-23): the agent's `/
 
 ### Wasm Artifacts
 
-Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in a private registry and pinned by digest in the `implementation` of their `PolicyDefinition`. There is no separate artifact resource. Only compiled binaries are distributed, never the source code.
+Decided: the agent loads the artifacts. Wasm modules are stored as OCI artifacts in a private registry and pinned by digest in the `implementation` of their `PolicyDefinition`. There is no separate artifact resource. Only compiled binaries are distributed, never the source code. A module that someone else built comes from its author's registry or from a mirror of the platform. `bundle.allowedSources` of the gateway names the repositories that may hold modules (specs 011 and 019).
 
 ```yaml
 implementation:
@@ -1085,7 +1089,7 @@ Decided: validators that parse untrusted bodies run as separate containers in th
 
 **Rule (decided): dynamic code only as Wasm, native code only as a container image.**
 
-- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names it in the optional `local` block; without `local`, `service` is an external service as before. `gwr workload render` turns it into a container of the gateway pod (see Integrating Local Services). A new or changed validator image means a pod rollout with connection draining.
+- **Native `ext_proc` code** is a container image. A `PolicyDefinition` with `implementation.type: extProc` names it in the optional `local` block. Without `local`, `service` names a service that the platform runs on its own, in a pod of its own or elsewhere; `Environment.spec.services` gives it its address (decided, Andreas, 2026-12-31; spec 019). Such a service gets no data files. `gwr workload render` turns it into a container of the gateway pod (see Integrating Local Services). A new or changed validator image means a pod rollout with connection draining.
 - **The agent does not run native binaries.** A runner that starts binaries fetched at runtime would bypass image scanning, signature checks at admission (e.g. Kyverno with cosign) and per-container permissions, would have no sandbox, and would make all binaries share one container. With untrusted clients this is the part that must stay hardened.
 - **Code changes rarely, data often.** The agent loads only data (OAS, WSDL, XSD) at runtime, so frequent changes need no rollout.
 
@@ -1557,8 +1561,9 @@ The OpenAPI validator finds the operation with a router of its own instead of `g
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files, carried by `gwr` for `gwr catalog import`, and one page per policy | E-03, C-17, chapter 4 | [014](../specs/014-catalog-import/spec.md) for the directory and the import; the content per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `gwr-client-contract`, `gwr-message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
-| Wasm SDK helpers and test harness | same as the modules | library, test tool with fuzzing | E-10, E-14 | open; log helper in 003 |
-| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14 | [010](../specs/010-validators/spec.md), draft |
+| Wasm SDK helpers and test harness | same as the modules | library in the SDK, test tool with fuzzing | E-10, E-14, E-16 | [019](../specs/019-external-policies/spec.md), draft, for the helpers; the harness is open |
+| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14, E-16 | [010](../specs/010-validators/spec.md), draft; public and with a TCP listener in [019](../specs/019-external-policies/spec.md), draft |
+| Example policies | Go | five small policies in `examples/policies/`, which the pages show and the tests run | E-15 | [019](../specs/019-external-policies/spec.md), draft |
 | Local validators `gwr-oas-validation` and `gwr-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
@@ -1591,14 +1596,14 @@ These contracts are the main reason for one tool repository: a change to the bun
 
 ### Custom Policy Contract
 
-Decided. All custom policies share one format, so the renderer needs one generic adapter per implementation type, not one per policy. A new Wasm module or local service then needs only a `PolicyDefinition` and an image, no `gwr` release. The Wasm SDK helpers and the ext_proc library implement the module side, so every custom policy reads its input the same way.
+Decided. All custom policies share one format, so the renderer needs one generic adapter per implementation type, not one per policy. A new Wasm module or local service then needs only a `PolicyDefinition` and an image, no `gwr` release. The Wasm SDK helpers and the ext_proc library implement the module side, so every custom policy reads its input the same way. They are optional: a policy may keep the contract by its own code, in any language (decided, Andreas, 2026-12-31; spec 019).
 
 | Part | Wasm | ext_proc |
 | --- | --- | --- |
 | Configuration | one JSON document with `config`, `context` and, on request, `contracts`, as `StringValue` in the plugin `configuration` | the same document in the gRPC `initial_metadata` |
 | Configuration of a route | an own variant of the filter on that route with the merged configuration; the module needs no logic for routes | the same |
 | Client context | `client_id` and `plan` from the filter state that `gwr-client-contract` sets as Wasm properties | the same filter state, sent with `request_attributes` and, for responses, `response_attributes` |
-| Data files | – | path under `/etc/gwr/files/<group-path>/@<digest>/` in the configuration |
+| Data files | – | path under `/etc/gwr/files/<group-path>/@<digest>/` in the configuration; none for a service outside the pod (spec 019) |
 | Rejection | status and error code, formatted uniformly by `local_reply_config` (O-08) | the same, optionally with a line `detail` that names place and rule (proposal, specs 003 and 010) |
 | Failure | always denied | `onFailure: deny` or `allow` |
 | Logging | JSON lines through the helper of the SDK, in Envoy's log | JSON lines through the library, on standard output |
@@ -1615,6 +1620,7 @@ Decided. All custom policies share one format, so the renderer needs one generic
 | --- | --- | --- |
 | `gatewright` (this one, mono-repo) | code of all components, schemas, standard catalog, Wasm modules, validators, deployment templates, docs, specs | gateway developers |
 | configuration repository, one or more per organization | platform and group resources and the files they name, in any arrangement, e.g. `platform/` and `groups/` as in the example arrangement of spec 001 | platform team and owning teams |
+| repository of a policy, any number | the code of a Wasm module or an `ext_proc` service, its definition as a file, its tests (spec 019) | its author: the organization or someone else |
 
 The split between tool and configuration is already set in spec 001. Within the tool, one repository is proposed because:
 
@@ -1650,10 +1656,10 @@ gatewright/
 │   ├── imageref/                 # names of images and the sources that cover them, for gwr and the agent
 │   ├── secrets/                  # secret store clients: file, environment, Vault
 │   ├── workload/                 # workload render and verify, Envoy bootstrap template
-│   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003)
+│   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003); moves to sdk/ (spec 019)
 │   ├── catalog/ catalogimport/   # names of the standard policies (spec 002), catalog import (spec 014)
 │   ├── ai/                       # gwr ai: request, check, drafts, and the two interfaces to a model (spec 017)
-│   └── extproc/                  # shared ext_proc server for local validators
+│   └── extproc/                  # shared ext_proc server for local validators; moves to sdk/ (spec 019)
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
 │   ├── adapters/<filter>.json    # configuration of each built-in adapter (spec 003)
@@ -1662,8 +1668,12 @@ gatewright/
 │   ├── catalog.go                                 # embeds the definitions for gwr catalog import (spec 014)
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
 │   └── rulesets/<name>.yaml                       # standard rulesets (spec 008, proposal)
+├── sdk/                          # Go module of its own: optional helpers for the authors of custom policies (spec 019)
+│   ├── policylog/                # document, log lines and the common test
+│   ├── wasmpolicy/               # frame of a Wasm policy
+│   └── extproc/                  # server for ext_proc services, in the pod or on their own
 ├── wasm/                         # Go module of its own
-│   ├── policy/                   # helper for Wasm policies, policy/policytest/ its sender for the common test
+│   ├── policy/                   # helper for Wasm policies, policy/policytest/ its sender for the common test; moves to sdk/ (spec 019)
 │   ├── policies/<name>/          # platform Wasm modules
 │   ├── probe/                    # module for tests
 │   └── harness/                  # test harness and fuzzing (E-10)
@@ -1674,6 +1684,7 @@ gatewright/
 │   └── gitlab/gatewright.yml
 ├── scripts/                      # checks of CI and the steps of a release (spec 015)
 ├── examples/config-repo/         # example configuration repository: platform/, groups/
+├── examples/policies/            # five example policies, built as an author outside the repository builds them (spec 019)
 ├── test/e2e/                     # pinned Envoy, agent and validators, real requests
 ├── testdata/                     # golden tests (spec 001 plan)
 ├── site/                         # documentation site for users: pages, examples, generated data (spec 012)
@@ -1690,10 +1701,10 @@ gatewright/
 └── Makefile
 ```
 
-- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` is the module `github.com/andreaseri/gatewright/wasm` with a `replace` to the root, because it builds for a different target (`GOOS=wasip1`) and `gwr` must not depend on the Wasm SDK. `internal/` works across the two modules, so both use `internal/policylog`, which needs only the standard library and knows neither Envoy nor the SDK (decided, Andreas, 2026-12-27).
+- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` is the module `github.com/andreaseri/gatewright/wasm` with a `replace` to the root, because it builds for a different target (`GOOS=wasip1`) and `gwr` must not depend on the proxy-wasm SDK. `internal/` works across the two modules, so both use `internal/policylog`, which needs only the standard library and knows neither Envoy nor the proxy-wasm SDK (decided, Andreas, 2026-12-27). Decided with its name (Andreas, 2026-12-31; spec 019): the helpers become a third module, `github.com/andreaseri/gatewright/sdk`. Proposal: the other two require it with a `replace`, and an author outside the repository requires it by a version. `wasm/` then no longer needs the root module.
 - **Tool chain:** decided (Andreas, 2026-12-22): `go 1.26.0` in `go.mod`, the oldest Go release supported upstream in December 2026. Since spec 010 it is `go 1.27.0`, because the XSD library of open decision 10 requires it (documented, its `go.mod`). The module in `wasm/` follows, because it requires the root module. The exact tool chain is pinned in `.tool-versions` for local runs and CI. YAML is read with `go.yaml.in/yaml/v4`, because it reports the column of syntax errors; `go.yaml.in/yaml/v3`, the continuation of the archived `gopkg.in/yaml.v3`, receives security fixes only and is the fallback.
 - **Changed copy of the JSON Schema library:** decided (Andreas, 2026-12-24). `third_party/jsonschema/` holds `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3, the latest release, and `go.mod` replaces the module with it. The one change: the location of a `propertyNames` error, and of a `contentSchema` error, is a copy, as for every other error. In the release it is the validator's own slice, which validating later properties overwrites, so the error can name another map. `gwr` cannot rebuild the location from outside for every schema: with an `if`, `then` or `else` that tests the same key, or the same schema reached twice, a finding was lost, reported twice, or dropped below a credential. A fork was rejected because it lives outside the repository. An update of the library means copying the new release and applying the change again; a test fails if the change is missing. `third_party/README.md` describes the change. Because `go.mod` holds a `replace`, `go install github.com/andreaseri/gatewright/cmd/gwr@<version>` does not work; `gwr` is built from a checkout or taken from a release (spec 007).
-- **`internal/`** because there is no public Go API yet.
+- **`internal/`** because there is no public Go API yet. The SDK becomes the only one (spec 019).
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
 - **Schemas check structure, rules check meaning:** decided (Andreas, 2026-12-22). The schemas check field names, types, fixed sets of values, required fields and value forms without a code of their own, such as a digest, a URL or a date. Every constraint with a finding code of its own, in any spec, is a rule in `gwr`, so a problem is reported once. Editors therefore see the structure but not those constraints.
 - **Spec 001 writes the schemas of the ten kinds it validates:** decided (Andreas, 2026-12-22). They include the structural `Ruleset` schema and the fields that specs 002, 004, 007, 008 and 009 add, because unknown fields are errors; the rules of those specs stay with them. `promotion` in an `Environment` (spec 005) is not accepted until its spec adds it to spec 001. The kinds `Gateway` and `GatewayOverride` were added with spec 011 (2026-12-26).
@@ -1711,6 +1722,7 @@ gatewright/
 | validator | own, per validator | `validators/<name>/v1.0.0` |
 | catalog definition | in the file name `<name>/<version>.yaml` | – |
 | Helm chart | own | `chart/v0.1.0` |
+| SDK (spec 019) | own | `sdk/v0.1.0` |
 
 `<name>` is the name of the policy including its prefix, e.g. `wasm/gwr-client-contract/v1.3.0` (see Names of Policies).
 
@@ -1786,3 +1798,4 @@ The first three items affect architecture and MVP the most.
 30. **How is the documentation site built, and when is it published?** The generator is decided (Andreas, 2026-12-27): Hugo with the theme Hextra, because the pair needs no Node or Python tool chain, the theme is pinned like a Go dependency, and search, dark mode and the parts of a home page come with it. Not chosen: Astro Starlight, Docusaurus, Material for MkDocs and Jekyll; the reasons and what a preview showed are in spec 012. When the site is published is open. Proposal: with GitHub Pages when the repository becomes public (open decision 8): a Pages site is public also if its repository is private, and a private repository needs a paid plan for it (documented, GitHub Docs). Until then every pull request builds and checks the site without deploying it.
 31. **How do language models help users write configurations?** Decided (Andreas, 2026-12-27): `gwr ai` is a command of `gwr`, in the same code base and the same binary, and it sends to a model the user chooses. No model is built into `gwr`, also not in a later stage. A model on the user's machine stays possible as one such choice: a local runtime such as Ollama serves it, and `gwr` neither ships nor starts it. Rejected: a binary of its own, which would add a second release artifact although `push` needs the network in the same binary anyway. Rejected: a model built into `gwr`. The weights of a small open model take several gigabytes and llama.cpp is a native library, so neither fits into the binary; `gwr` would have to download both and maintain the library per platform (assessed; the Go binding [yzma](https://github.com/hybridgroup/yzma) loads llama.cpp as shared libraries that are installed apart, documented). Decided as well (Andreas, 2026-12-27): a result that still has errors after the last round is not dropped. `--write` leaves the files as they are and keeps it next to its target as `<file>.invalid`, which `-f` reads again. Decided as well (Andreas, 2026-12-31): the first version of `gwr ai` sends the context with the request, and the model looks nothing up. The task set (L-07) measures how often a model lacks context. Whether the model then gets tools, or `gwr ai` starts an agent on the user's machine such as `claude -p`, is decided after that. Still proposals: the rule that the model proposes and `gwr validate` decides, the features L-01 to L-10 with their phases, and the names of the subcommands, options and variables. See Writing Configurations with a Language Model, and [spec 017](../specs/017-ai-command/spec.md) for the command.
 32. **How does a gateway run with Helm and with Docker Compose?** Decided (Andreas, 2026-12-29; [spec 016](../specs/016-helm-and-compose/spec.md)): the reference chart has a version of its own (`chart/v0.1.0`), and its options hold only what the cluster decides, with no resource of a monitoring system. Under Compose the listener is published on `127.0.0.1` only, a stop does not drain Envoy in the MVP, because the hook would need a shell in the Envoy image and a failing hook blocks the stop, and Wasm modules reach a local bundle with `oras cp`. Draining returns with VMs (R-04). The names are `--probe` for the option with which an image checks its own health, and `compose` for the block of the `Gateway` with the fields `layout`, `credentialsEnvFile`, `credentialsDirectory` and `registryAuthFile`. Still proposals: the rest of spec 016, e.g. that the Compose file is an output of `gwr workload render`, that each image declares its health check, and the four new keys in the Helm values.
+33. **Who builds custom policies, and where do they run?** Decided (Andreas, 2026-12-31; [spec 019](../specs/019-external-policies/spec.md)): anyone builds Wasm modules and `ext_proc` services in a repository of their own, and the platform team decides which ones it adopts. The modules and validators of Gatewright stay in the tool repository. The helpers for authors are optional: a policy must keep the contract, by whatever means. An `ext_proc` service runs in the pod of the gateway or on its own, as the platform team chooses, so services outside the pod move from V1 to the MVP; `ext_authz` stays V1. All of this belongs to the MVP. The session that builds it proves every way with a demo. The documentation says how to run each type and tests itself against the examples. `v0.1.0` waits for spec 019. Also decided that day: the helpers are the Go module `sdk` with the packages `policylog`, `wasmpolicy` and `extproc`; its line writer stays internal for the first tag, and it tests the built file of a Wasm policy; from `v0.1.0` on the contract only grows; five examples lie in `examples/policies/`, two of them without the SDK; a service of its own gets its address and `tls` from `Environment.spec.services.<name>`, and plain `http` to it is allowed. Still proposals: the rest of spec 019, e.g. the tags `sdk/v…` with their checks, that the modules and validators of Gatewright use the SDK like any author, the trial and the demo as the spec describes them, and the pages. With the SDK, the rule of 2026-12-27 that `internal/` serves both Go modules ends.

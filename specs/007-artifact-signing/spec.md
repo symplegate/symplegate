@@ -65,15 +65,15 @@ Out of scope:
 | --- | --- | --- | --- | --- |
 | Bundle: manifest, xDS files, validator data, time slices | `bundle` | `gwr bundle`; `gwr push` uploads it | pipeline of the configuration repository, with cosign | agent, before reading content; `gwr push --existing` |
 | Files inside the bundle: LDS, CDS, RDS, SDS, OAS, WSDL, XSD, `schedule/` | – | `gwr render` | covered by the bundle signature: the signed manifest lists the SHA-256 of every file (spec 005) | agent, with the bundle |
-| Wasm policy modules | `wasm` | release pipeline of the tool repository, or the platform's own module pipeline | that pipeline | agent, before writing the module |
-| Container images: `gwr-agent`, local services such as validators, `gwr` for pipelines | `image` | release pipeline of the tool repository | that pipeline | admission controller of the cluster (I-08); deploy step outside Kubernetes |
+| Wasm policy modules | `wasm` | release pipeline of the tool repository, the platform's own module pipeline, or the pipeline of an external author (spec 019) | that pipeline | agent, before writing the module |
+| Container images: `gwr-agent`, local services such as validators, `gwr` for pipelines | `image` | release pipeline of the tool repository; for the service of an external policy, the pipeline of its author (spec 019) | that pipeline | admission controller of the cluster (I-08); deploy step outside Kubernetes |
 | Envoy image | `image` | upstream | the platform, after mirroring (see Release artifacts) | as above |
 | `gwr` binaries with the catalog they carry, checksum file, Helm chart | – | release pipeline of the tool repository | that pipeline | pipeline templates before running `gwr`; deploy step |
 | Push receipt | `receipt` | `gwr push` | the pipeline, with `cosign sign-blob` | `gwr push --promoted-from` |
 | Status records (spec 004, optional) | `status` | agent | the agent, with a key per environment from the secret store | `gwr push --wait` |
 | Workload output: Envoy bootstrap, Helm values, manifests | – | `gwr workload render` | the pipeline, with cosign | the deploy step or the GitOps tool |
 
-No artifact is exempt (I-01). Two are signed by a different party than the rest: status records by the agent (I-14), the workload output by the pipeline that deploys it (I-15).
+No artifact is exempt (I-01). Two are signed by a different party than the rest: status records by the agent (I-14), the workload output by the pipeline that deploys it (I-15). The module or the image of an external policy is built by someone else: its author signs it, or the platform does after mirroring it, as for the Envoy image (spec 019).
 
 ## Signature format
 
