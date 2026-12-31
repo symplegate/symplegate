@@ -21,7 +21,7 @@ Decided (Andreas, 2026-12-31):
 
 Everything else in this spec is a proposal.
 
-Statements are marked. **Tested** means tried on 2026-12-31 with Go 1.27.5, Envoy 1.40.2, oras 1.5.0 and a `gwr` built from `main` (ba92105d), in a copy of the repository. **Documented** refers to the documentation of a project. **Assessed** is neither.
+Statements are marked. **Tested** means tried on 2026-12-31 with Go 1.27.5, Envoy 1.40.2, oras 1.5.0 and a `gwr` built from `main` (ba92105d), in a copy of the repository. **Documented** refers to the documentation of a project. **Assessed** is neither. The documentation session ran a design of its own for the helpers, with its own copy and tests, and posted the result on pull request #137. Where a statement rests on that run, it says so.
 
 ## Requirements covered
 
@@ -46,7 +46,7 @@ Out of scope:
 - The workload of a service of its own. The platform deploys it; `gwr workload render` writes nothing for it.
 - Data files and credentials for a service of its own.
 - An index of external policies, and a command that imports their definitions. `gwr catalog import --from <dir>` was rejected (Andreas, 2026-12-29; spec 014), and a platform copies a definition as a file.
-- Helpers in other languages than Go, and a test for a finished module of any language (E-10, V1).
+- Helpers in other languages than Go, and a tool that tests a finished module of any language (E-10, V1). The SDK tests the built file of an author who writes Go (proposal, The SDK).
 - A library for policies that change a message or act on responses. The library of spec 010 checks complete requests.
 
 ## Overview
@@ -230,23 +230,30 @@ The SDK is a Go module of its own in the tool repository. It holds the helpers t
 
 | Package | Today | Takes off the author |
 | --- | --- | --- |
-| `sdk/policylog` | `internal/policylog` | reads the JSON document; builds the log line with every fixed field; the verdicts pass, reject, report and fail |
+| `sdk/policylog` | `internal/policylog` | the JSON document as Go types; the verdicts pass, reject, report and fail, each with a constructor |
 | `sdk/policylog/logtest` | `internal/policylog/logtest` | the log test: every case at all four levels, complete lines, no content of a message in the log |
 | `sdk/wasmpolicy` | `wasm/policy` | the frame of a Wasm policy: the directions, one line per message, the rejection, the IDs, the catch for crashes |
-| `sdk/wasmpolicy/policytest` | `wasm/policy/policytest` | runs the log test for a Wasm policy, in the emulator of the proxy-wasm SDK |
+| `sdk/wasmpolicy/policytest` | `wasm/policy/policytest` | runs the log test for a Wasm policy, in the emulator of the proxy-wasm SDK and against the built file |
 | `sdk/extproc` | `internal/extproc` | the whole service: socket, protocol, time limit, memory budgets, data files, log lines, metrics, endpoints, `--probe`, the stop |
 | `sdk/extproc/proctest` | `internal/extproc/proctest` | runs the log test for a service, and sends single requests as Envoy does |
 
 - **Why a module of its own.** Go lets only code below the repository's path import a package below `internal/` (documented, [internal directories](https://pkg.go.dev/cmd/go#hdr-Internal_Directories)). Today an author can import `wasm/policy`, but its `Configure` and `Handler` name types of `internal/policylog`, whose import Go refuses. The library `internal/extproc` cannot be imported at all (both tested). A `replace` counts only in the main module (documented, [go.mod reference](https://go.dev/ref/mod#go-mod-file-replace)), so the one in `wasm/go.mod` does not reach an author, and `go` then fails on the root module's version `v0.0.0` (tested).
 - **Tested in a copy of the repository:** with the six packages moved into `sdk/`, the SDK passes its tests, the root module builds, and `gwr-client-contract` builds and passes its tests. A Wasm policy and a service, each in a module `example.com/acme/…` outside the copy and without a `replace`, build against the version `v0.1.0-rc.1` and pass the log test with `go test`. The service answers `--probe`.
-- **The author's `go.mod` gets one line.** Go loads only the modules a build needs (documented, [graph pruning](https://go.dev/ref/mod#graph-pruning)). The Wasm policy's `go.sum` named no gRPC module, and the service's named no proxy-wasm module (tested).
+- **The author's `go.mod` gets one line.** Go loads only the modules a build needs (documented, [graph pruning](https://go.dev/ref/mod#graph-pruning)). The Wasm policy's `go.sum` named no gRPC module, and the service's named no proxy-wasm module (tested). The libraries of the other way still stand in the author's module graph and set the lowest version the author may choose of each (tested by the documentation session). That is accepted: nothing of them is downloaded or linked.
 - **The SDK depends on nothing else of Gatewright.** Its `go.mod` has no `replace` and does not require the root module. No exported name of the SDK has a type from a package below `internal/`.
-- **The root module requires the SDK** with a `replace` to `./sdk`, as it already replaces two libraries with their copies in `third_party/`. Its `go.mod` and `go.sum` then name no proxy-wasm module (tested), so `gwr` still does not depend on the Wasm SDK (concept).
+- **The root module requires the SDK** with a `replace` to `./sdk`, as it already replaces two libraries with their copies in `third_party/`. Its `go.mod` and `go.sum` then name no proxy-wasm module (tested), and the binary of `gwr` links none. `go mod graph` does list the proxy-wasm SDK, because it prints every requirement of every module (both tested by the documentation session). The rule of the concept, that `gwr` must not depend on the proxy-wasm SDK, therefore reads: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module.
 - **The module in `wasm/` requires only the SDK,** with a `replace` to `../sdk`. It no longer needs the root module (tested). The decision of 2026-12-27 that `internal/` serves both modules ends with this.
 - **The own policies use the SDK** like any author: `gwr-client-contract`, the probe module and both validators import the packages above and nothing in their place. So every release of Gatewright tests the SDK.
-- **`--probe` of the agent stays** in `internal/probe`. The SDK holds its own copy of these 45 lines below `sdk/internal/`.
+- **`--probe` of the agent stays** in `internal/probe`. The SDK holds its own copy of these 45 lines below `sdk/internal/`. A test runs both copies and compares their exit codes.
 - **The bytes change.** A package path is part of a binary. The module of `gwr-client-contract` built from the copy differed from the one built from `main` (tested). Each module and validator therefore gets a new candidate, with a new digest in the catalog (spec 015).
 - **The contract states every rule that the library enforces.** An author without the library must be able to keep them. One is missing today: the library leaves out a `detail` that holds `<`, `>`, `&` or U+FFFD (read in `internal/extproc/policy.go`). Spec 010 names the first three, spec 003 none. Proposal: spec 003 states the full rule.
+- **The line writer lies below `sdk/internal/`.** It builds the line with every fixed field. Only the two frames and the log test use it; the validators, the commands and the renderer use the types of the document and the verdicts alone (read by the documentation session). Proposal: it stays internal for the first tag. A name can be added in any version, and one that authors use cannot be taken back. A policy outside the limits of the frames writes its lines itself, as two of the examples do.
+- **Every verdict has a constructor.** `policylog.Report` joins `Pass`, `Reject` and `Fail`. Today a policy that reports writes the struct by hand.
+- **`policytest.Host.Started()`** says whether the policy started. A test of the start then imports no package of the proxy-wasm SDK.
+- **A test of the built file** (proposal of the documentation session). `policytest.StartWasm` and `CheckWasm` run the log test against the `.wasm` file that the author pushes, in the WebAssembly runtime that the proxy-wasm SDK brings for tests. The emulator alone runs the Go code and never the file. Tested by the documentation session: the 16 cases passed in 27.6 s, a wrong file failed with the answer it gave, and a file built without `-buildmode=c-shared` failed with `module closed with exit_code(0)`. The helper names the build flags when the file stops at its start. It is the one check an author has of the file without an Envoy. A tool for modules of other languages stays V1 (E-10).
+- **`go 1.26.0` in `sdk/go.mod`,** the rule of 2026-12-22 (concept, Tool chain). The root module needs 1.27 only for the XSD library, which stays there. Every library that the SDK names asks for 1.26.0 or less (read from their `go.mod` files at the versions of the root module). A test fails when the line changes, so that each raise is a choice. `wasm/go.mod` keeps its line.
+- **`sdk/NOTICE`.** Go puts the `LICENSE` of the repository's root into the archive of a module in a subdirectory, but not `NOTICE` (documented, [LICENSE files](https://go.dev/ref/mod#vcs-license); read by the documentation session in the source of `go`). The license wants `NOTICE` passed on (spec 013). So `sdk/` holds a copy, and `make licenses` compares it with the one in the root.
+- **The name.** In this spec "the SDK" is Gatewright's. The other one is always "the proxy-wasm SDK". Spec 003 says "the SDK" for both today, and follows.
 - **Pinned libraries.** The SDK names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. Dependabot reads `/sdk` as it reads `/` and `/wasm`, and leaves to a person what it leaves there (spec 013).
 
 ### A service of its own on the library
@@ -268,7 +275,7 @@ Proposal. One image runs both ways. The variables decide:
 | `sdk/wasmpolicy` | decisions by the headers of a request or a response, removing a header, the identity of the client | adding or changing a header, bodies, calls to other services |
 | `sdk/extproc` | checks of a complete request, headers and body, with pass, reject and report | responses, changed headers or bodies |
 
-A policy outside these limits keeps the contract by its own code. `sdk/policylog` still gives it the document and the line.
+A policy outside these limits keeps the contract by its own code. `sdk/policylog` still gives it the types of the document.
 
 ### Versions
 
@@ -285,7 +292,8 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 - **A tag of the SDK is checked before it is pushed.** For a module of Go the tag is the release. A check that fails after the push takes nothing back, and once the repository is public the mirror keeps the version (see the table). The plan names the steps.
 - **Semantic versions.** A patch version changes no exported name. Before `v1.0.0`, a minor version may change one, and the release notes say which.
 - **Proposal: the contract only grows.** A policy ignores fields of the document that it does not know (decided, spec 003). From `v0.1.0` of `gwr` on, a release adds to the contract and removes or renames nothing. The release notes of `gwr` name each change to the contract under a heading of its own.
-- **Proposal: a policy states its SDK.** `sdk/policylog` writes the version of the SDK into the line `config_loaded`, read from the build information of the binary. A platform then sees in its logs what a policy was built with.
+- **One version covers three APIs.** A break in `extproc` is a new minor version for the author of a Wasm policy too. The SDK stays at `v0` until the names are decided (spec 013, F-09). If it is ever split into several modules, that happens before `v1`.
+- **Types of others in the API.** `wasmpolicy` and `policytest` show types of the proxy-wasm SDK, which has no tagged version, and `extproc` shows types of go-control-plane, which are pinned to Envoy. The promise of `v0` leaves these types out. What `v1` promises about them is decided before `v1`.
 
 ## The examples
 
@@ -319,7 +327,9 @@ examples/policies/
 A check in the tool repository runs on every commit.
 
 - A script copies `examples/policies/` to a directory outside the clone. It packs `sdk/` of the working tree as a version into a directory in the form of a module proxy and points `GOPROXY` at it, before the public proxy. The three examples on the SDK then build and run their log tests against this version. This is how the tests of this spec ran.
-- The check fails for an exported name with an internal type, for a `replace` in `sdk/go.mod` and for a requirement on the root module. It runs in `make check`.
+- The copy drops the lines of the SDK from each `go.sum` and runs `go mod tidy`, because the hash of a published version does not fit the working tree (assessed). Each run starts with an empty module cache, so that no run meets the version an earlier run packed.
+- The check fails for an exported name with an internal type, for a `replace` in `sdk/go.mod`, for a requirement on the root module anywhere in the graph of an example, and for a `go` line in `sdk/go.mod` that the test does not expect. It fails when the `go.sum` of a Wasm example names a gRPC module, or that of a service example a proxy-wasm module. It runs in `make check`.
+- It builds both Wasm examples for `wasip1` and runs `CheckWasm` against the file of `country-allow-list`. `response-stamp` imports nothing of Gatewright, so the trial alone tests its file. The documentation session measured about 10 s for the check with warm caches and about 25 s more for `CheckWasm`.
 
 ### The trial
 
@@ -395,9 +405,9 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 
 1. A Go module whose path does not start with the path of the tool repository, and whose `go.mod` has no `replace`, requires the SDK by a version, builds a Wasm policy for `wasip1` and passes the log test with `go test`.
 2. Such a module builds a service on `sdk/extproc`, passes the log test, and its binary answers `--probe` with 1 while nothing listens.
-3. `sdk/go.mod` has no `replace` and no requirement on the root module. No exported name of the SDK has a type from a package below `internal/`. The consumer check fails if either is broken.
+3. `sdk/go.mod` has no `replace`, no requirement on the root module and the line `go 1.26.0`. No exported name of the SDK has a type from a package below `internal/`. The consumer check fails if one of these is broken.
 4. `internal/policylog`, `internal/extproc` and `wasm/policy` no longer exist. `gwr-client-contract`, the probe module and both validators import the SDK.
-5. `go.mod` and `go.sum` of the root module name no proxy-wasm module. The `go.sum` of `country-allow-list` names no gRPC module, and that of `json-depth-limit` no proxy-wasm module.
+5. `go.mod` and `go.sum` of the root module name no proxy-wasm module, and `gwr` and `gwr-agent` link none. The `go.sum` of `country-allow-list` names no gRPC module, and that of `json-depth-limit` no proxy-wasm module.
 6. `go get <repository>/sdk@<version>` works from a copy of the examples outside the clone, for the tag `sdk/<version>` of a commit on `main`.
 7. An `Environment` with `services` passes `gwr validate`. A path in `url`, `tls` with `http`, and an entry that no definition without `local` names each give their finding. A use of the policy in an environment without the entry is `RENDER_SERVICE_ADDRESS`.
 8. For a service of its own, `cds.yaml` holds the cluster `service---<name>` with the address, HTTP/2 and, with `https`, the checks of the table; the filter names the host as `authority`. `gwr workload render` writes no container for it, and the manifest lists it nowhere under `services`.
@@ -411,6 +421,8 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 16. After the move, every test of the tool repository passes, and each module and validator has a new candidate whose digest stands in the catalog.
 17. The pages of Documentation are published. None holds a typed command, file or output. A changed script, answer or log line of an example fails a test until the page's file follows.
 18. Each page for platform teams states the digest, the signature, the definition, the settings of the platform and what the policy is handed, for its way of running a policy.
+19. `policytest.CheckWasm` passes for the built file of `country-allow-list`. It fails for the file of another policy, and for a file built without `-buildmode=c-shared` it names the build flags.
+20. `sdk/NOTICE` equals the `NOTICE` in the root, and `make licenses` fails when it differs.
 
 ## Alternatives considered
 
@@ -420,6 +432,8 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | Names of its own in `wasm/policy` that stand for the internal types | an author still needs the root module, at a version that `wasm/go.mod` reaches only through its `replace`; it does nothing for `internal/extproc` |
 | Public packages in the root module | the helpers would share the version of `gwr`, and every author would require all of `gwr`; a Wasm helper there makes `gwr` name the proxy-wasm SDK, which the concept excludes |
 | Three modules: log, Wasm, service | three tags and requirements between them; graph pruning already keeps the libraries of one way out of the other (tested) |
+| The version of the SDK in the line `config_loaded` | the line is written at `debug`, and the default level is `info` (read: `wasm/policy/policy.go`, `internal/extproc/config.go`, spec 003); the own policies would state `v0.0.0`, because they build with a `replace` (tested by the documentation session) |
+| The line writer as a public package | six more names to keep, used by nobody but the frames today; it can become public when an author needs it |
 | A repository of its own for the SDK | the contract changes with the renderer; one pull request should change both, and the own modules should test the SDK |
 | A workspace file (`go.work`) in place of `replace` | the root module has `replace` lines already, and release builds would need the workspace too |
 | The examples in a repository of their own | the pages could not show their files, and a test of the tool repository could not hold the pages to them; the consumer check and the demo build them outside the clone |
@@ -436,16 +450,20 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | concept | features E-02, E-10, E-15 and E-16; open decision 33; Choosing an Implementation Type names who decides and the service of its own; Repositories, Layout of the Tool Repository and Versions and Releases get the SDK and the examples | in this pull request |
 | 007 | the inventory names a third party as the producer of a module and of the image of a service | in this pull request |
 | 001 | `Environment.spec.services` in the schema and the text; `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED` in the findings | with the implementation: a test counts the codes of its table |
-| 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail` | with the implementation; pull request #135 changes spec 003 now |
+| 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one | with the implementation |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
 | 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/` | open: the documentation session holds changes to spec 012 that are not pushed |
 | 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `gwr`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation, by the session that builds part A, which also changes the scripts of the release |
+| 013 | Dependabot reads `/sdk`; `sdk/NOTICE` and its check in `make licenses` | with the implementation |
 | 002, 004, 005, 011, 014, 016 | none | – |
 
 ## Open questions
 
-1. **The names** `sdk`, `wasmpolicy`, `extproc`, `Environment.spec.services.<name>.tls` and the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`, and whether the two proposals under Versions hold.
+1. **The names** `sdk`, `wasmpolicy`, `extproc`, `Environment.spec.services.<name>.tls` and the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`, and whether the proposal under Versions holds, that the contract only grows.
 2. **Five examples.** The two without the SDK prove that the helpers are optional. Without them the examples shrink by two, and that claim stays tested only by the throwaway programs of specs 003, 010 and this one.
 3. **A public copy of the examples.** Once the project is public, a template repository could mirror `examples/policies/`. Proposal: later; the pages show the files either way.
 4. **Another language.** An example in Rust would prove that the contract needs no Go. Proposal: after the MVP, with the test for finished modules (E-10).
 5. **Plain `http` to a service of its own.** Proposal: allowed without a finding, as for a backend. A warning in an environment named in a list of the platform would need a new field.
+6. **The line writer: internal or public?** Proposal: internal for the first tag (The SDK). Public, it would give a policy that changes a message the line for free, and the project six more names to keep.
+7. **`StartWasm` and `CheckWasm` in the MVP?** Proposal: yes, for authors who write Go. They cost about 25 s in the consumer check and no new module: the emulator's package links the runtime already (read in the proxy-wasm SDK, `proxytest/wasmwrapper.go`). Without them an author learns of a wrong build only in Envoy.
+8. **A vanity import path,** such as a host of the project in place of the host of the repository. It survives a change of the owner, not of the name. Proposal: decide it with the name (spec 013, F-09), before the first version that is no candidate.

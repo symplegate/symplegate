@@ -10,7 +10,8 @@ sdk/                             # a Go module of its own: <repository>/sdk
   policylog/, policylog/logtest/ # from internal/policylog
   wasmpolicy/, wasmpolicy/policytest/   # from wasm/policy
   extproc/, extproc/proctest/    # from internal/extproc; GWR_PROC_ADDRESS and GWR_PROC_TLS_*
-  internal/probe/                # a copy of internal/probe, which the agent keeps
+  internal/                      # the line writer; probe/, a copy of internal/probe, which the agent keeps
+  NOTICE                         # a copy of the root's
 go.mod                           # require <repository>/sdk v0.0.0, replace => ./sdk
 wasm/go.mod                      # requires only the SDK, replace => ../sdk
 wasm/policies/, wasm/probe/      # import sdk/wasmpolicy and sdk/policylog
@@ -50,9 +51,14 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 ## The move
 
 - `git mv`, so that the history of each file stays. The packages `policy` and `policytest` take the name of their directory, `wasmpolicy`.
+- The line writer of `policylog` (`Log`, `Line`, `Crash`, the two functions for the IDs and the names of the 503 answer) moves to a package below `sdk/internal/`. `sdk/policylog` keeps the types of the document and the verdicts, and gains `Report`.
+- `internal/render/document_test.go` decodes every rendered document into `sdk/policylog.Document` and refuses unknown fields. So the renderer and the SDK stay in step, and a new field of the contract changes both in one pull request.
+- `sdk/go.mod` has the line `go 1.26.0`. A test holds it.
+- `sdk/NOTICE` is a copy of the root's, and `scripts/check-licenses.sh` compares the two.
 - `sdk/go.mod` names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. A test compares the versions of the two files: the own builds use those of the root module, and an author gets those of `sdk/go.mod`.
 - The root module gets the requirement with version `v0.0.0` and the `replace`. Release builds work as before: `scripts/build.sh` builds inside the repository.
-- `scripts/guard-imports.sh` gains two rules: `go.mod` and `go.sum` of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module.
+- `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module.
+- A test runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes.
 - `make wasm` and `make check` enter `sdk/` as they enter `wasm/`: vet, staticcheck, tests.
 - The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests in the same step as before.
 
@@ -67,6 +73,8 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 ## Examples, trial and demo
 
 - Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
+- `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). It does not call `go list -m all`, which fetches more than a build does (tested by the documentation session).
+- `StartWasm` and `CheckWasm` start one VM per host. The documentation session measured 1.5 s per case, because the runtime compiles the module each time; a cache of the compiled module is worth a try. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
 - The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
 - The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.
 - The trial reuses the helpers of `test/e2e/render`: the start of Envoy, the backend, the reader of logs.
@@ -120,6 +128,8 @@ The session that builds part A changes spec 015 and the scripts of the release w
 | 14, 15 | `site/examples/external-policies/commands.yaml`, and a test that reads the imports of the two examples |
 | 16 | `make check`, `scripts/catalog-digests.sh` |
 | 17, 18 | `test/site` |
+| 19 | a test of `sdk/wasmpolicy/policytest` with three built files, and `scripts/consumer.sh` |
+| 20 | `make licenses` |
 
 ## Size
 
@@ -127,7 +137,7 @@ An estimate, measured against what the CLI sessions have built so far. Spec 016 
 
 | Part | Pull requests | Working time of a session |
 | --- | --- | --- |
-| A | 3 | about a day; the move is mechanical, the new candidates and the catalog take the time |
+| A | 3 to 4 | a day to a day and a half; the move is mechanical, the test of the built file, the new candidates and the catalog take the time |
 | B | 2 to 3 | half a day to a day; the cluster and the certificate reuse the code for backends |
 | C | 2 to 3 | about a day; five small programs, one test, one script |
 | D | 2 to 3 | about a day; eleven new or rewritten pages and three checks |
