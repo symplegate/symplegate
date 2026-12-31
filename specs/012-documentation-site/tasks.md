@@ -24,9 +24,9 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] The same for kinds; shortcode for fields
 - [x] `description` for every property of the JSON Schemas (spec 001)
 - [x] The same for findings, with severity and meaning in the registry (spec 001): `site/data/findings/codes.yaml`, the shortcode `findings` (`TestSiteDataFindings`, `TestFindings`)
-- [ ] The same for policies: `site/data/policies/<name>.yaml` from `catalog/`, with what a lower level may do per setting; the shortcodes `policy-badges`, `policy-summary`, `settings` and `versions` (`TestSiteDataPolicies`)
+- [x] The same for policies: `site/data/policies/<name>.yaml` from `catalog/`, with what a lower level may do per setting; the shortcodes `policy-badges`, `policy-summary`, `settings` and `versions` (`TestSiteDataPolicies`)
 - [x] Completeness test for kinds and commands
-- [ ] The same for codes and policies, with their data
+- [x] The same for codes and policies, with their data
 - [x] The JSON Schemas below `/schemas/v1alpha1/`
 
 ## Examples

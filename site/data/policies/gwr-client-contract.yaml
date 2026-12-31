@@ -1,0 +1,27 @@
+name: gwr-client-contract
+version: 1.0.0
+category: authentication
+runs:
+- direction: request
+  phase: auth
+capabilities:
+- name: can-reject
+- name: modifies-headers
+- name: reads-secrets
+provides:
+- client-identity
+carriedBy:
+  type: wasm
+  image: ghcr.io/andreaseri/gatewright/policies/gwr-client-contract:1.0.0-rc.1
+settings:
+- path: ''
+  fields:
+  - name: idHeader
+    type:
+    - text: string
+    required: false
+    default: '"x-client-id"'
+    merge: cannot change it
+    description: The header with the client ID. The secret stands in the header x-client-secret. A request with neither header can send ID and secret with HTTP Basic instead. Choose a header that nothing else uses, so not authorization.
+versions:
+- 1.0.0

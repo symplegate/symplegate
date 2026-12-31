@@ -1,0 +1,15 @@
+name: gwr-soap-fault
+version: 1.0.0
+category: transformation
+runs:
+- direction: response
+  phase: pre-client
+capabilities:
+- name: modifies-headers
+- name: modifies-body
+carriedBy:
+  type: envoy
+  name: envoy.filters.http.custom_response
+settings: []
+versions:
+- 1.0.0

@@ -28,12 +28,14 @@ type level struct {
 }
 
 // field is a member of a level. Default is the default of the schema as
-// JSON, empty if there is none.
+// JSON, empty if there is none. Merge says what a lower level may do with
+// it, only for the settings of a policy.
 type field struct {
 	Name        string `yaml:"name"`
 	Type        []*alt `yaml:"type"`
 	Required    bool   `yaml:"required"`
 	Default     string `yaml:"default,omitempty"`
+	Merge       string `yaml:"merge,omitempty"`
 	Description string `yaml:"description"`
 }
 
@@ -122,6 +124,7 @@ type walker struct {
 	seen    map[string]string // the levelKey of every placed level: its path
 	missing []Missing
 	err     error
+	merge   bool // whether the fields get their Merge: settings of a policy
 }
 
 func (w *walker) fail(err error) {
@@ -179,6 +182,9 @@ func (w *walker) level(at string, s set) {
 		f := &field{Name: name, Type: types, Required: required[name], Description: description(roots)}
 		if d, ok := fs.first("default"); ok {
 			f.Default = encodeJSON(d)
+		}
+		if w.merge {
+			f.Merge = merge(fs, types)
 		}
 		if f.Description == "" {
 			w.missing = append(w.missing, Missing{Schema: roots[0].key(), Kind: w.kind, Path: p})

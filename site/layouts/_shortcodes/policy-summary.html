@@ -1,0 +1,75 @@
+{{- /*
+  Shows the summary of a policy from the interface of its highest version,
+  as a list: the category, where the policy runs, what carries it out, its
+  capabilities, the facts that it provides and requires, and its latest
+  version.
+
+    {{< policy-summary "gwr-cors" >}}
+
+  The argument names a file of data/policies without .yaml, which make
+  site-data writes from the catalog. A name without a file fails the
+  build.
+*/ -}}
+
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "policy-summary needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+{{- end -}}
+{{- $p := index (site.Data.policies | default dict) $name -}}
+{{- if not $p -}}
+  {{- errorf "policy-summary %q: there is no data/policies/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+
+{{- $capabilities := slice -}}
+{{- range $p.capabilities -}}
+  {{- $c := printf "`%s`" .name -}}
+  {{- with .directions -}}
+    {{- $c = printf "%s on the %s" $c (delimit . " and ") -}}
+  {{- end -}}
+  {{- with .when -}}
+    {{- $c = printf "%s if `%s` is `true`" $c (strings.TrimPrefix "config." .) -}}
+  {{- end -}}
+  {{- $capabilities = $capabilities | append $c -}}
+{{- end -}}
+
+{{- $runs := slice -}}
+{{- range $p.runs -}}
+  {{- $runs = $runs | append (printf "on the %s, in the [phase](/docs/overview/terms/#phase) `%s`" .direction (.phase | default "custom")) -}}
+{{- end -}}
+
+{{- $by := $p.carriedBy -}}
+{{- $carried := "" -}}
+{{- if eq $by.type "wasm" -}}
+  {{- $carried = printf "a Wasm module inside Envoy, from the image `%s`" $by.image -}}
+{{- else if eq $by.type "extProc" -}}
+  {{- $carried = printf "a service next to Envoy, from the image `%s`" $by.image -}}
+{{- else if hasPrefix $by.name "envoy.access_loggers." -}}
+  {{- $carried = printf "the access log of Envoy, `%s`" $by.name -}}
+{{- else -}}
+  {{- $carried = printf "the Envoy filter `%s`" $by.name -}}
+{{- end -}}
+
+{{- $facts := slice -}}
+{{- range $p.provides -}}
+  {{- $facts = $facts | append (printf "`%s`" .) -}}
+{{- end -}}
+{{- $needs := slice -}}
+{{- range $p.requires -}}
+  {{- $needs = $needs | append (printf "`%s`" .) -}}
+{{- end -}}
+
+{{- $list := slice
+  (printf "- **Category:** `%s`" $p.category)
+  (printf "- **Runs:** %s" (delimit $runs "; "))
+  (printf "- **Carried out by:** %s" $carried)
+  (printf "- **[Capabilities](/docs/concepts/policies/#category-and-capabilities):** %s" (cond (gt (len $capabilities) 0) (delimit $capabilities ", " " and ") "none"))
+-}}
+{{- with $facts -}}
+  {{- $list = $list | append (printf "- **Provides the [fact](/docs/concepts/policies/#facts)** %s" (delimit . ", " " and ")) -}}
+{{- end -}}
+{{- with $needs -}}
+  {{- $list = $list | append (printf "- **Requires the [fact](/docs/concepts/policies/#facts)** %s" (delimit . ", " " and ")) -}}
+{{- end -}}
+{{- $list = $list | append (printf "- **Latest version:** `%s`" $p.version) -}}
+
+{{ $.Page.RenderString (dict "display" "block") (delimit $list "\n") }}

@@ -1,0 +1,318 @@
+package sitedata
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"go.yaml.in/yaml/v4"
+
+	"github.com/andreaseri/gatewright/internal/model"
+)
+
+// policy is the data of a policy page, written to site/data/policies. The
+// summary and the settings come from the highest version.
+type policy struct {
+	Name         string        `yaml:"name"`
+	Version      string        `yaml:"version"`
+	Category     string        `yaml:"category"`
+	Runs         []*runsIn     `yaml:"runs"`
+	Capabilities []*capability `yaml:"capabilities"`
+	Provides     []string      `yaml:"provides,omitempty"`
+	Requires     []string      `yaml:"requires,omitempty"`
+	CarriedBy    *carrier      `yaml:"carriedBy"`
+	Settings     []*level      `yaml:"settings"`
+	Versions     []string      `yaml:"versions"`
+}
+
+// runsIn is a direction in which the policy acts, with the phase in which
+// it runs unless an entry names another.
+type runsIn struct {
+	Direction string `yaml:"direction"`
+	Phase     string `yaml:"phase"`
+}
+
+// capability is what the policy may do. When names the setting that turns
+// it on, if it depends on one, and Directions limits it to some directions.
+type capability struct {
+	Name       string   `yaml:"name"`
+	When       string   `yaml:"when,omitempty"`
+	Directions []string `yaml:"directions,omitempty"`
+}
+
+// carrier is what carries the policy out. Type is envoy for a filter of
+// Envoy, with its name; wasm for a module, with its image; extProc for a
+// service next to Envoy, with its image.
+type carrier struct {
+	Type  string `yaml:"type"`
+	Name  string `yaml:"name,omitempty"`
+	Image string `yaml:"image,omitempty"`
+}
+
+// features are the adapters of gwr whose name starts with gwr.: they are no
+// filter of their own, and the renderer carries them out with the part of
+// Envoy named here (spec 003, Adapters). gwr.route is in no definition of
+// the catalog.
+var features = map[string]string{
+	"gwr.access_log":          "envoy.access_loggers.stdout",
+	"gwr.contract_rate_limit": "envoy.filters.http.local_ratelimit",
+	"gwr.soap_fault":          "envoy.filters.http.custom_response",
+}
+
+// Policies returns the data files of the policies by file name,
+// gwr-cors.yaml for the definitions in gwr-cors/, from the definitions of
+// the catalog as <name>/<version>.yaml. It also returns the settings
+// without a description, each once.
+func Policies(defs fs.FS) (map[string][]byte, []Missing, error) {
+	byName := map[string][]string{}
+	err := fs.WalkDir(defs, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		dir, file := path.Split(p)
+		name := strings.TrimSuffix(dir, "/")
+		if name == "" || strings.Contains(name, "/") || path.Ext(file) != ".yaml" {
+			return fmt.Errorf("%s: a definition belongs in <name>/<version>.yaml", p)
+		}
+		byName[name] = append(byName[name], strings.TrimSuffix(file, ".yaml"))
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	out := map[string][]byte{}
+	var missing []Missing
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		versions := byName[name]
+		slices.SortFunc(versions, func(a, b string) int { return model.CompareVersions(b, a) })
+		file := name + "/" + versions[0] + ".yaml"
+		data, err := fs.ReadFile(defs, file)
+		if err != nil {
+			return nil, nil, err
+		}
+		p, m, err := readPolicy(file, data)
+		if err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", file, err)
+		}
+		if p.Name != name || p.Version != versions[0] {
+			return nil, nil, fmt.Errorf("%s: the file holds %s %s", file, p.Name, p.Version)
+		}
+		p.Versions = versions
+		if out[name+".yaml"], err = dump(p); err != nil {
+			return nil, nil, err
+		}
+		missing = append(missing, m...)
+	}
+	return out, missing, nil
+}
+
+// definition is the part of a PolicyDefinition that a policy page shows.
+// The configSchema stays a node, so that its fields keep their order.
+type definition struct {
+	Metadata struct {
+		Name    string `yaml:"name"`
+		Version string `yaml:"version"`
+	} `yaml:"metadata"`
+	Spec struct {
+		Interface struct {
+			Category     string            `yaml:"category"`
+			Directions   []string          `yaml:"directions"`
+			DefaultPhase map[string]string `yaml:"defaultPhase"`
+			Capabilities []yaml.Node       `yaml:"capabilities"`
+			Provides     []string          `yaml:"provides"`
+			Requires     []string          `yaml:"requires"`
+			ConfigSchema yaml.Node         `yaml:"configSchema"`
+		} `yaml:"interface"`
+		Implementation struct {
+			Type   string `yaml:"type"`
+			Filter string `yaml:"filter"`
+			Image  string `yaml:"image"`
+		} `yaml:"implementation"`
+	} `yaml:"spec"`
+}
+
+func readPolicy(file string, data []byte) (*policy, []Missing, error) {
+	var d definition
+	if err := yaml.Unmarshal(data, &d); err != nil {
+		return nil, nil, err
+	}
+	in, impl := d.Spec.Interface, d.Spec.Implementation
+	p := &policy{
+		Name:         d.Metadata.Name,
+		Version:      d.Metadata.Version,
+		Category:     in.Category,
+		Runs:         []*runsIn{},
+		Capabilities: []*capability{},
+		Provides:     in.Provides,
+		Requires:     in.Requires,
+	}
+	for _, dir := range in.Directions {
+		p.Runs = append(p.Runs, &runsIn{Direction: dir, Phase: in.DefaultPhase[dir]})
+	}
+	for _, n := range in.Capabilities {
+		c := &capability{}
+		switch n.Kind {
+		case yaml.ScalarNode:
+			c.Name = n.Value
+		default:
+			if err := n.Decode(c); err != nil {
+				return nil, nil, err
+			}
+		}
+		if c.Name == "" {
+			return nil, nil, errors.New("a capability without a name")
+		}
+		p.Capabilities = append(p.Capabilities, c)
+	}
+	switch impl.Type {
+	case "envoy":
+		name := impl.Filter
+		if strings.HasPrefix(name, "gwr.") {
+			if name = features[impl.Filter]; name == "" {
+				return nil, nil, fmt.Errorf("the filter %s has no part of Envoy in sitedata.features", impl.Filter)
+			}
+		}
+		p.CarriedBy = &carrier{Type: impl.Type, Name: name}
+	case "wasm", "extProc":
+		p.CarriedBy = &carrier{Type: impl.Type, Image: impl.Image}
+	default:
+		return nil, nil, fmt.Errorf("the implementation type %q", impl.Type)
+	}
+	schema, err := fromYAML(&in.ConfigSchema)
+	if err != nil {
+		return nil, nil, err
+	}
+	w := &walker{docs: map[string]any{file: schema}, kind: file, seen: map[string]string{}, merge: true}
+	root := w.expand([]node{{file: file, v: schema}})
+	w.seen[root.levelKey()] = ""
+	w.level("", root)
+	if w.err != nil {
+		return nil, nil, w.err
+	}
+	p.Settings = slices.DeleteFunc(w.levels, func(lv *level) bool { return lv.Path == "" && len(lv.Fields) == 0 })
+	return p, w.missing, nil
+}
+
+// fromYAML turns a YAML node into the values of decodeJSON: a map becomes
+// an *object in the order of its keys, a number a json.Number.
+func fromYAML(n *yaml.Node) (any, error) {
+	switch n.Kind {
+	case 0:
+		return false, nil // no configSchema: the policy takes no settings
+	case yaml.DocumentNode:
+		return fromYAML(n.Content[0])
+	case yaml.AliasNode:
+		return fromYAML(n.Alias)
+	case yaml.MappingNode:
+		o := &object{vals: map[string]any{}}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			k := n.Content[i].Value
+			if _, dup := o.vals[k]; dup {
+				return nil, fmt.Errorf("line %d: key %q appears twice", n.Content[i].Line, k)
+			}
+			v, err := fromYAML(n.Content[i+1])
+			if err != nil {
+				return nil, err
+			}
+			o.keys = append(o.keys, k)
+			o.vals[k] = v
+		}
+		return o, nil
+	case yaml.SequenceNode:
+		l := []any{}
+		for _, c := range n.Content {
+			v, err := fromYAML(c)
+			if err != nil {
+				return nil, err
+			}
+			l = append(l, v)
+		}
+		return l, nil
+	}
+	var v any
+	if err := n.Decode(&v); err != nil {
+		return nil, err
+	}
+	switch v := v.(type) {
+	case int:
+		return json.Number(strconv.Itoa(v)), nil
+	case int64:
+		return json.Number(strconv.FormatInt(v, 10)), nil
+	case uint64:
+		return json.Number(strconv.FormatUint(v, 10)), nil
+	case float64:
+		return json.Number(strconv.FormatFloat(v, 'g', -1, 64)), nil
+	}
+	return v, nil
+}
+
+// merge says what a lower level may do with a setting that a higher level
+// wrote, as the column Lower levels of a policy page shows it (spec 002,
+// Merging configuration). types are the types that the walker found.
+func merge(s set, types []*alt) string {
+	m, _ := s.first("x-merge")
+	rule, _ := m.(string)
+	kind := ""
+	switch {
+	case s.has("enum"):
+		kind = "enum"
+	case textOf(s, "x-type") == "duration":
+		kind = "duration"
+	case slices.ContainsFunc(types, func(a *alt) bool { return a.Text == "boolean" }):
+		kind = "boolean"
+	}
+	switch rule {
+	case "":
+		for _, a := range types {
+			switch {
+			case a.Text == "object" && a.Level != nil:
+				return "can change its fields as they allow"
+			case strings.HasPrefix(a.Text, "map of"):
+				return "can add keys, not change one"
+			}
+		}
+		return "cannot change it"
+	case "override":
+		return "can set any value"
+	case "min":
+		switch kind {
+		case "enum":
+			return "can pick an earlier value"
+		case "duration":
+			return "can shorten it"
+		case "boolean":
+			return "can change true to false"
+		}
+		return "can lower it"
+	case "max":
+		switch kind {
+		case "enum":
+			return "can pick a later value"
+		case "duration":
+			return "can lengthen it"
+		case "boolean":
+			return "can change false to true"
+		}
+		return "can raise it"
+	case "intersect":
+		items, _ := s.first("items")
+		if o, ok := items.(*object); ok && o.vals["x-type"] == "cidr" {
+			return "can remove networks or narrow them"
+		}
+		return "can remove items"
+	}
+	return rule
+}
+
+// textOf returns the first string of a keyword in s.
+func textOf(s set, keyword string) string {
+	v, _ := s.first(keyword)
+	t, _ := v.(string)
+	return t
+}

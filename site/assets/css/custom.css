@@ -111,6 +111,20 @@
     content: "Required: ";
     font-weight: 600;
   }
+
+  .gwr-merges td:nth-last-child(2)::before {
+    content: "Lower levels: ";
+    font-weight: 600;
+  }
+}
+
+/* The badges of a policy page sit in a row above its summary and wrap on
+   a narrow screen. */
+.gwr-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
 }
 
 /* The shortcode output: a command and its output, each in a code block.

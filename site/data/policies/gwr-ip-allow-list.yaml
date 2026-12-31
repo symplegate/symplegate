@@ -1,0 +1,34 @@
+name: gwr-ip-allow-list
+version: 1.0.0
+category: authorization
+runs:
+- direction: request
+  phase: pre-auth
+capabilities:
+- name: can-reject
+carriedBy:
+  type: envoy
+  name: envoy.filters.http.rbac
+settings:
+- path: ''
+  fields:
+  - name: allow
+    type:
+    - text: list of string
+    required: false
+    merge: can remove networks or narrow them
+    description: The networks whose clients may pass, such as 10.0.0.0/8. A client from any other network is rejected.
+  - name: deny
+    type:
+    - text: list of string
+    required: false
+    merge: cannot change it
+    description: The networks whose clients are rejected, such as 10.1.0.0/16, also if allow contains them.
+  - name: requireHeaders
+    type:
+    - text: list of string
+    required: false
+    merge: cannot change it
+    description: The names of the headers that every request must have, with a value that is not empty. Upper and lower case do not matter.
+versions:
+- 1.0.0
