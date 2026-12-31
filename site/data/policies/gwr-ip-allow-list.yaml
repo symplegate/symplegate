@@ -14,13 +14,13 @@ settings:
   fields:
   - name: allow
     type:
-    - text: list of string
+    - text: list of network
     required: false
-    merge: can remove networks or narrow them
+    merge: can remove networks or narrow them, not all
     description: The networks whose clients may pass, such as 10.0.0.0/8. A client from any other network is rejected.
   - name: deny
     type:
-    - text: list of string
+    - text: list of network
     required: false
     merge: cannot change it
     description: The networks whose clients are rejected, such as 10.1.0.0/16, also if allow contains them.

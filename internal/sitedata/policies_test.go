@@ -179,6 +179,15 @@ func TestPoliciesMerge(t *testing.T) {
 			got[strings.TrimPrefix(lv.Path+"."+f.Name, ".")] = f.Merge
 		}
 	}
+	types := map[string]string{}
+	for _, lv := range p.Settings {
+		for _, f := range lv.Fields {
+			types[f.Name] = f.Type[0].Text
+		}
+	}
+	if types["duration"] != "duration" || types["networks"] != "list of network" || types["locked"] != "string" {
+		t.Errorf("types: %v", types)
+	}
 	for name, want := range map[string]string{
 		"locked":       "cannot change it",
 		"any":          "can set any value",
@@ -187,8 +196,8 @@ func TestPoliciesMerge(t *testing.T) {
 		"flag":         "can change true to false",
 		"mode":         "can pick a later value",
 		"level":        "can pick an earlier value",
-		"names":        "can remove items",
-		"networks":     "can remove networks or narrow them",
+		"names":        "can remove items, not all",
+		"networks":     "can remove networks or narrow them, not all",
 		"headers":      "can add keys, not change one",
 		"nested":       "can change its fields as they allow",
 		"nested.inner": "can lower it",

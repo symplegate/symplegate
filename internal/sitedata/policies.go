@@ -252,6 +252,10 @@ func fromYAML(n *yaml.Node) (any, error) {
 	return v, nil
 }
 
+// xTypes are the names that the settings of a policy show for a string
+// with x-type: a duration such as 30s, a network such as 10.0.0.0/8.
+var xTypes = map[string]string{"duration": "duration", "cidr": "network"}
+
 // merge says what a lower level may do with a setting that a higher level
 // wrote, as the column Lower levels of a policy page shows it (spec 002,
 // Merging configuration). types are the types that the walker found.
@@ -303,9 +307,9 @@ func merge(s set, types []*alt) string {
 	case "intersect":
 		items, _ := s.first("items")
 		if o, ok := items.(*object); ok && o.vals["x-type"] == "cidr" {
-			return "can remove networks or narrow them"
+			return "can remove networks or narrow them, not all"
 		}
-		return "can remove items"
+		return "can remove items, not all"
 	}
 	return rule
 }

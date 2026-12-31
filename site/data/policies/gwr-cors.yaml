@@ -19,29 +19,29 @@ settings:
     type:
     - text: list of string
     required: true
-    merge: can remove items
+    merge: can remove items, not all
     description: The origins whose pages may read the answers, such as https://app.example.com. https://*.example.org stands for every direct subdomain, * for every origin.
   - name: allowMethods
     type:
     - text: list of string
     required: false
-    merge: can remove items
+    merge: can remove items, not all
     description: The methods that a page may use besides GET, HEAD and POST, which browsers always allow, such as PUT. The gateway sends them as Access-Control-Allow-Methods.
   - name: allowHeaders
     type:
     - text: list of string
     required: false
-    merge: can remove items
+    merge: can remove items, not all
     description: The request headers that a page may set, such as Content-Type. The gateway sends them as Access-Control-Allow-Headers.
   - name: exposeHeaders
     type:
     - text: list of string
     required: false
-    merge: can remove items
+    merge: can remove items, not all
     description: The response headers that a page may read, such as X-Request-Id. The gateway sends them as Access-Control-Expose-Headers.
   - name: maxAge
     type:
-    - text: string
+    - text: duration
     required: false
     merge: can shorten it
     description: How long a browser may keep the answer to a preflight request, in whole seconds, minutes or hours, such as 10m.

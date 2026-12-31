@@ -5,6 +5,7 @@
   config.request. Each setting has its type, whether an entry must set it,
   its default, what a lower level may do with a value that a higher level
   wrote, and its description. A policy without settings gets one sentence.
+  A string with x-type shows its form as its type: duration or network.
 
     {{% settings "gwr-cors" %}}
 
@@ -25,5 +26,5 @@
 {{- if $policy.settings -}}
   {{- partial "gwr-levels.html" (dict "levels" $policy.settings "top" "" "prefix" "config") -}}
 {{- else -}}
-  The policy takes no settings: an entry leaves `config` out.
+  The policy takes no settings.
 {{- end -}}

@@ -24,7 +24,7 @@ settings:
     type:
     - text: list of string
     required: true
-    merge: can remove items
+    merge: can remove items, not all
     description: The audiences that the API accepts. The claim aud must contain one of them.
   - name: jwksUri
     type:

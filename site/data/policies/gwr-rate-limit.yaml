@@ -20,7 +20,7 @@ settings:
     description: The number of requests that may pass per period, of all clients together, or of each client in a plan. A route with other values than its API counts on its own, and so does each pod of the gateway.
   - name: per
     type:
-    - text: string
+    - text: duration
     required: true
     merge: cannot change it
     description: The period in whole seconds, minutes or hours, such as 1s, 5m or 1h.

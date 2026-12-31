@@ -253,6 +253,12 @@ func (w *walker) describe(s set, at string, stack map[string]bool) ([]*alt, []*c
 	for _, t := range s.types() {
 		a, c := []*alt{{Text: t}}, []*child(nil)
 		switch t {
+		case "string":
+			// A setting of a policy names the form that x-type gives a
+			// string (spec 002, Merging configuration).
+			if x := textOf(s, "x-type"); w.merge && xTypes[x] != "" {
+				a = []*alt{{Text: xTypes[x]}}
+			}
 		case "object":
 			a, c = w.object(s, at, stack)
 		case "array":
