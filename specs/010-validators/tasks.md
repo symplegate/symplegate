@@ -68,8 +68,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [x] `third_party/kin-openapi`: a copy of the packages of `kin-openapi` v0.154.0 in use, without the generators, under its own `go.mod` with a `replace`; `ReadFromHTTP` gone, both default readers refusing every URI, and `path_item.go` with the method names of `internal/httpmethod`, so that `gwr` links no function that opens a socket; its entry in `third_party/README.md`
-- [x] `internal/oasload`: the load of `internal/oas` without the router, which `gwr` links; it refuses what the router reads otherwise than the library, such as a template variable with a `:`; `oas.Load` adds the router build, and `TestLoadRoutes` and `FuzzLoadRoutes` show that every document the load accepts also routes
+- [x] `third_party/kin-openapi`: a copy of the packages of `kin-openapi` v0.154.0 in use, without the generators, under its own `go.mod` with a `replace`; `ReadFromHTTP` gone, both default readers refusing every URI, and `path_item.go` with the method names of `internal/httpmethod`, so that `gwr` links no function that opens a socket; its entry in `third_party/README.md`; the router's variables match whole escapes, with `TestCheckPathEscapes` and `FuzzPathEscapes` (the own router replaces this change, see R1 and S4)
+- [x] `internal/oasload`: the load of `internal/oas`, which builds the router but checks no request, and which `gwr` links (decided, Andreas, 2026-12-30); it refuses what the router reads otherwise than the library or cannot build, such as a template variable with a `:` or without a name, and a path or a server path that no request reaches, such as `/a%2Fb`; `TestLoadRoutes` and `FuzzLoadRoutes` show that every document the load accepts also routes
 - [x] The import guard lets `internal/value` of the XSD library import `unsafe` for `unsafe.Sizeof` alone, which it checks; its header names the loaders that `gwr` links, and the plan of spec 001 says so in CI
 - [x] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints, also for form, multipart and text bodies: for each value of a property with `x-from: api.openapi` or `x-from: api.wsdl`, also one that an entry sets, loaded once from the files of the bundle
 - [x] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
@@ -81,6 +81,18 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
 - [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
 - [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
+
+## The order of the paths and the work of a lookup
+
+- [x] `internal/oasload/router.go`: the tree of the paths with fixed text, complex segments and lone variables; `Lookup` with the order of the segments, `before` for ties and the search for rivals of Spring, Jakarta REST and find-my-way, empty values included; `Rank` among the routes with the method, with the reading of ASP.NET Core; `Bind` with the greedy, the lazy and ASP.NET Core's reading, without regard to case; the meter of 1,048,576 units
+- [x] `internal/oasload/find.go`: `Find` with the lookups of `find`, moved from `internal/oas`: dot segments, the path as sent, the folded path, ASP.NET Core, the values and the path cut at each `;`, with a verdict for each refusal
+- [x] `internal/oasload/routeorder.go`: the classes of base paths, the routes that meet across base paths, the request of each operation with a fresh unit, reached under one of its base paths, the check under one base path, the messages, and the bound of 4,000,000 steps; `adjacentVariables` in `routePaths`
+- [x] `internal/oasload/rewrite.go`: an empty segment in `unreachable`, the messages of the colon and of `{}`, the reasons of `braceRun` and `falseScheme`; no `escapeRoutes`
+- [x] `internal/oasload/load.go`: `routeOrder` after `routePaths`, and the memory of the routers in `Bytes()`
+- [x] `internal/oas`: `find` wraps `oasload.Find`; `pathOrder`, `complexSegment` and `routing`; the checker holds the two routers of `oasload`; `prepare` checks each other reading of the values
+- [x] `third_party/kin-openapi` without `routers/gorillamux` and without the third change; `third_party/README.md`; `go.mod` without `gorilla/mux`
+- [x] Tests of the router, the load and the check (plan, Testing, Router), the rows of `pathOrder` and `complexSegment` in `testdata/oas/rules/`, the golden cases `adjacent`, `order`, `same-route` and `empty-segment` of `document-unsupported`
+- [x] The comparison with the router of `gorilla/mux` over the documents of the repository and of the APIs.guru directory, and the measurements of the work per request, for the pull request
 
 ## Acceptance
 
@@ -96,3 +108,4 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 ## Later, when a client needs it
 
 - [ ] A switch for a rule of the table Without a switch, named like its detail, as a minor version of the definition (spec 014, Versions of a definition)
+- [ ] A switch for operations that no request reaches: the document loads with a warning that names them, and no request for them passes unchecked. `gwr validate` then needs the rules of a binding (decided, Andreas, 2026-12-30)

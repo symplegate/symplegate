@@ -3,6 +3,14 @@
     {
       "code": "DOCUMENT_UNSUPPORTED",
       "severity": "error",
+      "file": "groups/rest/specs/adjacent.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The path \"/blog/{name}{ext}\" holds the template variables \"{name}\" and \"{ext}\" next to each other, and backends split such a segment differently: put fixed text between them."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
       "file": "groups/rest/specs/base-paths.yaml",
       "line": 261,
       "column": 1,
@@ -54,7 +62,7 @@
       "file": "groups/rest/specs/brace-run.yaml",
       "line": 4,
       "column": 1,
-      "message": "The server \"/orders--------------------------------------------------v1\" holds 50 hyphens in a row, which the router takes for a brace: shorten the run."
+      "message": "The server \"/orders--------------------------------------------------v1\" holds 50 hyphens in a row, which the router of kin-openapi takes for a brace: shorten the run."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -107,6 +115,22 @@
     {
       "code": "DOCUMENT_UNSUPPORTED",
       "severity": "error",
+      "file": "groups/rest/specs/empty-segment.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The server \"https://api.example.com/v1//files\" gives the base path \"/v1//files\", which holds an empty segment, and the public listener merges // into / before the validator sees the path, so no request reaches it: remove the empty segment."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/empty-segment.yaml",
+      "line": 6,
+      "column": 1,
+      "message": "The path \"/a//b\" holds an empty segment, and the public listener merges // into / before the validator sees the path, so no request reaches it: remove the empty segment."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
       "file": "groups/rest/specs/expansion.yaml",
       "line": 13,
       "column": 1,
@@ -118,7 +142,7 @@
       "file": "groups/rest/specs/host-path.yaml",
       "line": 4,
       "column": 1,
-      "message": "The server \"https://api.example.com//v2\" gives the base path \"//v2\", which the router reads as a host or a scheme: remove the empty segment or the ://."
+      "message": "The server \"https://api.example.com//v2\" gives the base path \"//v2\", which holds an empty segment, and the public listener merges // into / before the validator sees the path, so no request reaches it: remove the empty segment."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -126,7 +150,7 @@
       "file": "groups/rest/specs/host-path.yaml",
       "line": 7,
       "column": 1,
-      "message": "The server \"/proxy/http://backend/v1\" gives the base path \"/proxy/http://backend/v1\", which the router reads as a host or a scheme: remove the empty segment or the ://."
+      "message": "The server \"/proxy/http://backend/v1\" has no scheme but holds ://, and the router of kin-openapi takes the text before it for the scheme, so it routes no request there: remove the ://."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -143,6 +167,14 @@
       "line": 7,
       "column": 1,
       "message": "The operation POST /uploads has servers of its own, which the library ignores: move them to the path."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/order.yaml",
+      "line": 9,
+      "column": 1,
+      "message": "No request reaches GET \"/x/{from}-{to}\": each request for it, such as \"/x/0-0\", also matches the path \"/x/{id}\", which Spring, Jakarta REST or find-my-way may run instead, so the check refuses it: give the path fixed text that the other cannot match, or give the paths other servers."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -243,10 +275,42 @@
     {
       "code": "DOCUMENT_UNSUPPORTED",
       "severity": "error",
+      "file": "groups/rest/specs/same-route.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The paths \"/b\" and \"/a/b\" give the same route \"/a/b\" under their servers, so no request reaches either there: give them other servers or other paths."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/same-route.yaml",
+      "line": 8,
+      "column": 1,
+      "message": "The paths \"/a/b\" and \"/b\" give the same route \"/a/b\" under their servers, so no request reaches either there: give them other servers or other paths."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
       "file": "groups/rest/specs/swagger.yaml",
       "line": 1,
       "column": 1,
       "message": "Swagger 2.0 is not supported: convert the document to OpenAPI 3.0 or 3.1."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/unreachable.yaml",
+      "line": 4,
+      "column": 1,
+      "message": "The server \"https://api.example.com/v1/%2E%2E/v2\" gives the base path \"/v1/../v2\", which holds the segment \"..\", and the check refuses such a segment in a request, so no request reaches it: write the path as the client sends it, with its dot segments resolved."
+    },
+    {
+      "code": "DOCUMENT_UNSUPPORTED",
+      "severity": "error",
+      "file": "groups/rest/specs/unreachable.yaml",
+      "line": 6,
+      "column": 1,
+      "message": "The path \"/files/a%2Fb\" holds %2F, and the check looks up the decoded path of a request, so no request reaches it: write the path as the client sends it, decoded."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -458,7 +522,7 @@
     }
   ],
   "summary": {
-    "errors": 57,
+    "errors": 65,
     "warnings": 0,
     "files": 7
   }

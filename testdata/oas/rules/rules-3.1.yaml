@@ -98,3 +98,19 @@ paths:
         content:
           "*/*": {}
       responses: { "204": { description: done } }
+  /users/{id}/profile:
+    get:
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses: { "204": { description: done } }
+  /users/me/{section}:
+    get:
+      parameters: [ { name: section, in: path, required: true, schema: { type: string } } ]
+      responses: { "204": { description: done } }
+  /files/{name}:
+    get:
+      parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
+      responses: { "204": { description: done } }
+  /files/v{version}:
+    get:
+      parameters: [ { name: version, in: path, required: true, schema: { type: integer } } ]
+      responses: { "204": { description: done } }
