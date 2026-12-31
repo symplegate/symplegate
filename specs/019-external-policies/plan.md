@@ -1,0 +1,116 @@
+# 019 Plan
+
+How the SDK, the service of its own, the examples and their pages are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+
+## Layout
+
+```text
+sdk/                             # a Go module of its own: <repository>/sdk
+  go.mod, go.sum                 # no replace, no requirement on the root module
+  policylog/, policylog/logtest/ # from internal/policylog
+  wasmpolicy/, wasmpolicy/policytest/   # from wasm/policy
+  extproc/, extproc/proctest/    # from internal/extproc; GWR_PROC_ADDRESS and GWR_PROC_TLS_*
+  internal/probe/                # a copy of internal/probe, which the agent keeps
+go.mod                           # require <repository>/sdk v0.0.0, replace => ./sdk
+wasm/go.mod                      # requires only the SDK, replace => ../sdk
+wasm/policies/, wasm/probe/      # import sdk/wasmpolicy and sdk/policylog
+cmd/gwr-oas-validation/, cmd/gwr-wsdl-validation/   # import sdk/extproc
+examples/policies/               # the five examples and configuration/ (spec, The examples)
+schemas/v1alpha1/environment.json    # services
+internal/validate/               # ENV_SERVICE_TLS, ENV_SERVICE_UNUSED; DEF_ADAPTER_SCHEMA for a file without local
+internal/render/clusters.go      # service---<name> from an address; authority in the filter
+scripts/consumer.sh              # the consumer check: copy, module proxy, build, test
+scripts/demo.sh                  # the demo with Docker Compose and a registry
+test/e2e/policies/               # the trial, with $ENVOY
+test/site/                       # no typed block, nothing left over
+site/examples/external-policies/ # commands.yaml and the recorded answers
+site/layouts/_shortcodes/example.html   # reads examples/policies/ as well
+site/content/                    # the pages of the spec
+scripts/guard-imports.sh         # the root module names no proxy-wasm module; the SDK nothing of Gatewright
+scripts/code-changed.sh          # examples/ and site/examples/external-policies/ count as code
+scripts/release-*.sh, .github/workflows/release.yml   # the tag family sdk/v…
+.github/dependabot.yml           # the directory /sdk
+```
+
+No new Go dependency. The examples add none to the tool repository: each has its own `go.mod`.
+
+## Order
+
+Four parts. The first two do not depend on each other.
+
+| Part | Holds | Needs |
+| --- | --- | --- |
+| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…`, the new candidates of the module and the validators | – |
+| B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
+| C | the five examples, the trial, the demo | A and B |
+| D | the pages and the checks that hold them to the examples | C |
+
+The consumer check starts with two modules of its own under `test/consumer/`. Part C replaces them with the examples.
+
+## The move
+
+- `git mv`, so that the history of each file stays. The packages `policy` and `policytest` take the name of their directory, `wasmpolicy`.
+- `sdk/go.mod` names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. A test compares the versions of the two files: the own builds use those of the root module, and an author gets those of `sdk/go.mod`.
+- The root module gets the requirement with version `v0.0.0` and the `replace`. Release builds work as before: `scripts/build.sh` builds inside the repository.
+- `scripts/guard-imports.sh` gains two rules: `go.mod` and `go.sum` of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module.
+- `make wasm` and `make check` enter `sdk/` as they enter `wasm/`: vet, staticcheck, tests.
+- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests in the same step as before.
+
+## A service of its own
+
+- **Schema.** `services` in `environment.json`: a map by the name pattern; `url` with the pattern of an API's `upstream`, without a path; `tls` with the two fields of `upstreamTls`.
+- **Validate.** `ENV_SERVICE_TLS` reuses the checks of `API_UPSTREAM_TLS`. `ENV_SERVICE_UNUSED` runs once per environment, over all definitions. The file `tls.ca` joins the named files of spec 001.
+- **Render.** The cluster of a service is built by the code that builds the cluster of a backend, with HTTP/2 and without the options of a route. The client certificate takes the path of `upstreamTls.clientCertificate`: a credential in the manifest, a secret in SDS. `RENDER_SERVICE_ADDRESS` stays for an environment without the entry.
+- **Keepalive.** `connection_keepalive` with an interval of 10 s and a timeout of 5 s on these clusters. The test cuts the connection with a proxy that stops forwarding, and measures when Envoy opens a new one.
+- **The library.** `Serve` chooses the listener by `GWR_PROC_ADDRESS`. The socket code, the probe and the stop stay as they are.
+
+## Examples, trial and demo
+
+- Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
+- The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
+- The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.
+- The trial reuses the helpers of `test/e2e/render`: the start of Envoy, the backend, the reader of logs.
+- `scripts/demo.sh` follows `scripts/compose.sh`: a project name of its own, a registry on the machine, removal after a signal. It writes the digests into a copy of the definitions, never into the clone.
+
+## The pages and their checks
+
+- **The shortcode `example`** resolves a path that starts with `policies/` below `examples/policies/`. Hugo mounts that directory; no file is copied.
+- **No typed block.** `test/site` reads the Markdown of the pages named in the spec and fails for a fenced block whose language is not `mermaid`.
+- **Recorded answers.** The trial writes one file per row of its table and one per policy for the lines. It replaces the time, the request ID and the trace ID by fixed values, as the examples of `gwr push` replace the time of a run (spec 012).
+- **Nothing left over.** `test/site` lists the directories of `examples/policies/` and the shortcodes of the published pages, and compares.
+- **Outlines first.** The new pages are added as outlines with the part that makes them true, and published in part D.
+
+## Release
+
+A Go module needs no artifact: the tag is the release. For a tag `sdk/v…` the workflow runs the checks of spec 015 that fit (the commit is on `main`, `ci` is green, the tag is new), then the consumer check against that tag, fetched by `go` from the repository. It publishes nothing else.
+
+## Testing
+
+| Criterion | Test |
+| --- | --- |
+| 1 to 6 | `scripts/consumer.sh` in `make check`; criterion 6 in `make release-test` against a clone with the tag |
+| 7 to 9 | table tests of `internal/validate` and golden files of `gwr render` |
+| 10 | `test/e2e/render`, one case per row |
+| 11 | tests of `sdk/extproc`, with a client that speaks as Envoy does |
+| 12 | `test/e2e/policies` |
+| 13 | `make demo`, a step of the job `pod` |
+| 14, 15 | `site/examples/external-policies/commands.yaml`, and a test that reads the imports of the two examples |
+| 16 | `make check`, `scripts/catalog-digests.sh` |
+| 17, 18 | `test/site` |
+
+## Size
+
+An estimate, measured against what the CLI sessions have built so far. Spec 016 (chart, Compose, health checks, release of the chart) took four pull requests between 2026-12-29 14:50 and 2026-12-31 12:28 UTC. Spec 014 took three in one night, spec 011 four in one evening and night.
+
+| Part | Pull requests | Working time of a session |
+| --- | --- | --- |
+| A | 3 | about a day; the move is mechanical, the new candidates and the catalog take the time |
+| B | 2 to 3 | half a day to a day; the cluster and the certificate reuse the code for backends |
+| C | 2 to 3 | about a day; five small programs, one test, one script |
+| D | 2 to 3 | about a day; eleven new or rewritten pages and three checks |
+
+One session after another needs three to four working days. With A and B in two sessions at the same time it is two to three days, plus the time until each pull request is reviewed and merged. The largest risks are the new candidates, which touch the catalog of every release, and the keepalive test.
+
+## Minutes of GitHub Actions
+
+About ten pull requests with code. Each costs a run of about 30 minutes on the pull request and one on `main`, so about 600 minutes in all. The trial adds two to three minutes to the job with Envoy, the demo about three to the job `pod` (assessed, from the Compose tests of spec 016).

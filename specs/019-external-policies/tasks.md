@@ -1,0 +1,62 @@
+# 019 Tasks
+
+Work through in order. Parts A and B can run in two sessions at the same time; C needs both, D needs C (plan, Order). Tick off each task when its tests pass. Tasks marked "owner" are steps of the owner of the repository, not code.
+
+## Specs first
+
+- [ ] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
+- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK
+- [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
+- [ ] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
+- [ ] Spec 015: the tag family `sdk/v…` and its checks
+
+## A: the SDK
+
+- [ ] Move `internal/policylog`, `internal/extproc` and `wasm/policy` into `sdk/`, with their tests; `sdk/go.mod` without a `replace`
+- [ ] `sdk/internal/probe`; the agent keeps `internal/probe`
+- [ ] Root module: the requirement and the `replace`; `wasm/go.mod` requires only the SDK
+- [ ] `gwr-client-contract`, the probe module and both validators import the SDK (criterion 4)
+- [ ] `scripts/guard-imports.sh`: no proxy-wasm module in the root module, nothing of the root module below `sdk/` (criteria 3 and 5)
+- [ ] Test: the versions of the shared libraries in `go.mod` and `sdk/go.mod` are equal
+- [ ] `make check` enters `sdk/`; Dependabot reads `/sdk`
+- [ ] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
+- [ ] `sdk/policylog` writes the version of the SDK into `config_loaded`
+- [ ] Release: the tag family `sdk/v…`; `make release-test` fetches the SDK by a tag (criterion 6)
+- [ ] New candidates of `gwr-client-contract` and both validators, and their digests in the catalog (criterion 16)
+- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`
+
+## B: a service of its own
+
+- [ ] `services` in `environment.json`, with examples in `testdata`
+- [ ] `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; `tls.ca` as a named file (criterion 7)
+- [ ] `DEF_ADAPTER_SCHEMA` for a file in a definition without `local` (criterion 9)
+- [ ] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
+- [ ] `connection_keepalive` on these clusters
+- [ ] Tests with Envoy: every row of the table, and a connection that dies silently (criterion 10)
+- [ ] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode (criterion 11)
+- [ ] Generated pages: the findings and the schema of `Environment`
+
+## C: examples, trial, demo
+
+- [ ] `examples/policies/country-allow-list` and `response-stamp`, with tests, scripts and definitions
+- [ ] `examples/policies/json-depth-limit`, `request-tag` and `word-filter`, with tests, scripts, definitions and `deploy/`
+- [ ] `examples/policies/configuration/`: one API that uses all five
+- [ ] The consumer check builds the examples; `test/consumer/` goes
+- [ ] Test: `response-stamp` and `request-tag` import no package of Gatewright (criterion 15)
+- [ ] `test/e2e/policies`: the trial (criterion 12)
+- [ ] `scripts/code-changed.sh`: `examples/` and `site/examples/external-policies/` count as code
+- [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
+- [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
+- [ ] Write the results of the demo into the spec, marked as tested
+
+## D: the pages
+
+- [ ] The shortcode `example` reads `examples/policies/`
+- [ ] The trial records its answers and lines below `site/examples/external-policies/`; `make golden-update` rewrites them
+- [ ] `site/examples/external-policies/commands.yaml` (criterion 14)
+- [ ] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
+- [ ] For authors: Choose how to build a policy, Build a Wasm policy, Publish a Wasm module, Build a policy as a service, Publish a service image, Build a policy without the SDK, Log from a policy
+- [ ] For platform teams: Adopt a policy from another repository, Run Wasm policies, Add a service to the pod of the gateway, Run a policy service of its own (criterion 18)
+- [ ] Reference: Custom policy contract, SDK, Environment
+- [ ] Deploy to Kubernetes and Import and adapt the policy catalog link the new pages
+- [ ] Publish the pages; the spec gets the status implemented
