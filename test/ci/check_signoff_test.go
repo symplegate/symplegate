@@ -3,8 +3,6 @@
 package ci_test
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -13,16 +11,14 @@ import (
 func TestCheckSignoff(t *testing.T) {
 	script := script(t, "check-signoff.sh")
 	run := newRepository(t)
-	t.Setenv("TZ", "America/New_York") // times must not compare in the zone of the machine
-	const before, start, after = "2027-01-01T10:00:00Z", "2027-01-01T12:00:00Z", "2027-01-01T14:00:00Z"
 	// commit makes a commit that changes no file.
-	commit := func(message, author, date string) {
+	commit := func(message, author string) {
 		t.Helper()
-		run("git", "commit", "-q", "--allow-empty", "-m", message, "--author", author, "--date", date)
+		run("git", "commit", "-q", "--allow-empty", "-m", message, "--author", author)
 	}
-	is := func(what, opened, want string) {
+	is := func(what, want string) {
 		t.Helper()
-		out, ok := command("sh", script, "main", "HEAD", opened)
+		out, ok := command("sh", script, "main", "HEAD")
 		if ok != (want == "") || !strings.Contains(out, want) {
 			t.Errorf("%s: passes: %v, want %q\n%s", what, ok, want, out)
 		}
@@ -31,72 +27,46 @@ func TestCheckSignoff(t *testing.T) {
 	const unsigned = "These commits have no sign-off"
 
 	run("git", "checkout", "-q", "-b", "main")
-	commit("first", ada, before)
-	run("git", "update-ref", "refs/remotes/origin/main", "main")
-	run("git", "checkout", "-q", "-b", "work")
-	commit("x", ada, after)
-	is("before main has the check", after, "")
+	commit("first", ada)
 
-	// The check comes to main with a merge, and its time counts, not that of the
-	// commit in it.
-	run("git", "checkout", "-q", "-b", "check", "main")
-	if err := os.Mkdir("scripts", 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join("scripts", "check-signoff.sh"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	run("git", "add", "-A")
-	commit("the check", ada, before)
-	run("git", "checkout", "-q", "main")
-	t.Setenv("GIT_COMMITTER_DATE", start)
-	run("git", "merge", "-q", "--no-ff", "-m", "x", "check")
-	t.Setenv("GIT_COMMITTER_DATE", after)
-	run("git", "update-ref", "refs/remotes/origin/main", "main")
-
-	for _, tt := range []struct{ name, author, date, message, opened, want string }{
-		{"no sign-off", ada, after, "x", after, unsigned},
-		{"no sign-off, without a time of the pull request", ada, after, "x", "", unsigned},
-		{"a pull request that was open before", ada, after, "x", before, ""},
-		{"a commit that was written before", ada, before, "x", after, ""},
-		{"another time zone", ada, "2027-01-01T13:30:00+02:00", "x", after, ""},
-		{"a sign-off of the author", ada, after, "x\n\nSigned-off-by: Ada <ada@example.com>", after, ""},
-		{"in other letters", ada, after, "x\n\nsigned-off-by: ada <Ada@Example.com>", after, ""},
-		{"an author with capitals in the address", "Ada <Ada@Example.com>", after, "x\n\nSigned-off-by: Ada <ada@example.com>", after, ""},
-		{"before other lines", ada, after, "x\n\nSigned-off-by: Ada <ada@example.com>\n\nmore", after, ""},
-		{"a sign-off of the committer", ada, after, "x\n\nSigned-off-by: a <a@example.com>", after, ""},
-		{"a sign-off of someone else", ada, after, "x\n\nSigned-off-by: Bob <bob@example.com>", after, unsigned},
-		{"in the middle of a line", ada, after, "x\n\nIt has Signed-off-by: Ada <ada@example.com>", after, unsigned},
-		{"an address that only begins like it", ada, after, "x\n\nSigned-off-by: Ada <ada@example.com.org>", after, unsigned},
-		{"no address", ada, after, "x\n\nSigned-off-by: Ada", after, unsigned},
-		{"a program that signs", "Claude <noreply@anthropic.com>", after, "x\n\nSigned-off-by: Claude <noreply@anthropic.com>", after, unsigned},
-		{"a person who signs for a program", "Claude <noreply@anthropic.com>", after, "x\n\nSigned-off-by: a <a@example.com>", after, ""},
-		{"Dependabot", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", after, "x\n\nSigned-off-by: dependabot[bot] <support@github.com>", after, ""},
-		{"the address of Dependabot under another author", ada, after, "x\n\nSigned-off-by: dependabot[bot] <support@github.com>", after, unsigned},
+	for _, tt := range []struct{ name, author, message, want string }{
+		{"no sign-off", ada, "x", unsigned},
+		{"a sign-off of the author", ada, "x\n\nSigned-off-by: Ada <ada@example.com>", ""},
+		{"in other letters", ada, "x\n\nsigned-off-by: ada <Ada@Example.com>", ""},
+		{"an author with capitals in the address", "Ada <Ada@Example.com>", "x\n\nSigned-off-by: Ada <ada@example.com>", ""},
+		{"before other lines", ada, "x\n\nSigned-off-by: Ada <ada@example.com>\n\nmore", ""},
+		{"a sign-off of the committer", ada, "x\n\nSigned-off-by: a <a@example.com>", ""},
+		{"a sign-off of someone else", ada, "x\n\nSigned-off-by: Bob <bob@example.com>", unsigned},
+		{"in the middle of a line", ada, "x\n\nIt has Signed-off-by: Ada <ada@example.com>", unsigned},
+		{"an address that only begins like it", ada, "x\n\nSigned-off-by: Ada <ada@example.com.org>", unsigned},
+		{"no address", ada, "x\n\nSigned-off-by: Ada", unsigned},
+		{"a program that signs", "Claude <noreply@anthropic.com>", "x\n\nSigned-off-by: Claude <noreply@anthropic.com>", unsigned},
+		{"a person who signs for a program", "Claude <noreply@anthropic.com>", "x\n\nSigned-off-by: a <a@example.com>", ""},
+		{"Dependabot", "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>", "x\n\nSigned-off-by: dependabot[bot] <support@github.com>", ""},
+		{"the address of Dependabot under another author", ada, "x\n\nSigned-off-by: dependabot[bot] <support@github.com>", unsigned},
 	} {
 		run("git", "checkout", "-q", "-B", "work", "main")
-		commit(tt.message, tt.author, tt.date)
-		is(tt.name, tt.opened, tt.want)
+		commit(tt.message, tt.author)
+		is(tt.name, tt.want)
 	}
 
 	run("git", "checkout", "-q", "-B", "work", "main")
-	run("env", "GIT_COMMITTER_EMAIL=noreply@github.com", "git", "commit", "-q", "--allow-empty", "--author", ada, "--date", after,
+	run("env", "GIT_COMMITTER_EMAIL=noreply@github.com", "git", "commit", "-q", "--allow-empty", "--author", ada,
 		"-m", "x\n\nSigned-off-by: Ada <noreply@github.com>")
-	is("the address of GitHub as the committer", after, unsigned)
+	is("the address of GitHub as the committer", unsigned)
 
-	t.Setenv("GIT_AUTHOR_DATE", after) // of the merge
 	// Every commit counts, a merge does not, and only the commits without a sign-off
 	// are named.
 	run("git", "checkout", "-q", "-B", "work", "main")
-	commit("one\n\nSigned-off-by: Ada <ada@example.com>", ada, after)
-	commit("two", ada, after)
-	commit("three\n\nSigned-off-by: Ada <ada@example.com>", ada, after)
+	commit("one\n\nSigned-off-by: Ada <ada@example.com>", ada)
+	commit("two", ada)
+	commit("three\n\nSigned-off-by: Ada <ada@example.com>", ada)
 	run("git", "checkout", "-q", "main")
-	commit("on main", ada, after)
+	commit("on main", ada)
 	run("git", "checkout", "-q", "work")
 	run("git", "merge", "-q", "--no-ff", "-m", "a merge", "main")
-	is("the second of three", after, " two (Ada)")
-	out, _ := command("sh", script, "main", "HEAD", after)
+	is("the second of three", " two (Ada)")
+	out, _ := command("sh", script, "main", "HEAD")
 	for _, name := range []string{" one ", " three ", " on main ", " a merge "} {
 		if strings.Contains(out, name) {
 			t.Errorf("it names%s\n%s", name, out)
@@ -106,13 +76,9 @@ func TestCheckSignoff(t *testing.T) {
 	// The command that it proposes helps.
 	_, proposed, _ := strings.Cut(out, "git rebase --signoff ")
 	run("git", "rebase", "-q", "--signoff", proposed)
-	is("after git rebase --signoff", after, "")
+	is("after git rebase --signoff", "")
 
-	if out, ok := command("sh", script, "nope", "HEAD", after); ok {
+	if out, ok := command("sh", script, "nope", "HEAD"); ok {
 		t.Errorf("an unknown commit passes:\n%s", out)
-	}
-	run("git", "update-ref", "-d", "refs/remotes/origin/main")
-	if out, ok := command("sh", script, "main", "HEAD", after); ok {
-		t.Errorf("a clone without main passes:\n%s", out)
 	}
 }

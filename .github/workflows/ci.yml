@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # every commit of a pull request, and main
+          fetch-depth: 0 # every commit of a pull request
       # Without an answer every check runs, as in a pull request to another branch:
       # its base can become main later, and that starts no new run.
       - id: changes
@@ -80,9 +80,7 @@ jobs:
       # Spec 013, acceptance criteria 4 and 5: every commit of the pull request has a
       # sign-off, and none holds a secret. HEAD merges the pull request into its base.
       - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: sh scripts/check-signoff.sh HEAD^1 HEAD^2 "$OPENED"
-        env:
-          OPENED: ${{ github.event.pull_request.created_at }}
+        run: sh scripts/check-signoff.sh HEAD^1 HEAD^2
       - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: sh scripts/check-secrets.sh HEAD^1..HEAD^2
       # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
