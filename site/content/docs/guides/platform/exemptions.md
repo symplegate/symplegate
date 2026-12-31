@@ -46,7 +46,7 @@ Write a resource of the kind `Exemption` below `platform/`:
 - `scope.api` names the API as `<group-path>:<api>`. `scope.routes` names routes exactly as the API declares them. gwr validate reports any other as `EXEMPTION_ROUTE_NOT_FOUND`. Without `scope.routes`, the exemption covers every route of the API.
 - `environments`, left out here, limits the exemption to some environments.
 - `mode` is `replace`. `replacement` is a policy entry with `ref` or `policy`.
-- `reason` says why the API needs the exemption. gwr explain shows it. `ticket` is free text, such as the ticket that approved the exemption.
+- `reason` says why the API needs the exemption. gwr explain shows it. A finding that names the exemption by its name ends with it. `ticket` is free text, such as the ticket that approved the exemption.
 - `expires` is the last day on which the exemption applies, in UTC. It may lie at most 180 days after the reference date.
 
 ### Check the configuration

@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 15,
       "column": 18,
-      "message": "apis.invoices.policies[0].config.per: must not change the value that binding baseline sets on 3 routes (first: billing:invoices GET,POST /invoices) (in prod, test)"
+      "message": "apis.invoices.policies[0].config.per: must not change the value that binding baseline sets on 3 routes (first: billing:invoices GET,POST /invoices) (in prod, test): An example"
     }
   ],
   "summary": {

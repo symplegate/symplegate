@@ -494,8 +494,8 @@ func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Prob
 	return &Problem{
 		Code:   codeDropUnknown,
 		Places: []Place{{Node: item.Node, Text: fmt.Sprintf("%s: neither the API nor a binding has the policy %q", item.Path, item.V), Units: c.group.Units, Group: c.group}},
-		About: func(*model.Group) string {
-			return fmt.Sprintf("a route drops the policy %q, which neither the API nor a binding has", item.V)
+		About: func(*model.Group) Said {
+			return Say("a route drops the policy %q, which neither the API nor a binding has", item.V)
 		},
 		Parts:   parts,
 		missing: true,
@@ -504,18 +504,18 @@ func (c *chains) dropUnknown(route *model.Route, item model.Value[string]) *Prob
 
 func (c *chains) dropRequired(item model.Value[string], e *Entry) *Problem {
 	t := e.target()
+	drop := Say("%s: %s requires the policy %q; leaving it out needs an exemption", item.Path, e.seenIn(c.group), item.V)
 	return &Problem{
 		Code: codeDropRequired,
 		Places: []Place{
 			{
-				Node:  item.Node,
-				Text:  fmt.Sprintf("%s: %s requires the policy %q; leaving it out needs an exemption", item.Path, e.seenIn(c.group), item.V),
+				Node: item.Node, Text: drop.Text, Reasons: drop.Reasons,
 				Units: c.group.Units, Group: c.group, Parts: []*source.Node{item.Node},
 			},
 			e.place(t.Node, "%s: a route drops the required policy %s", t.Path, item.V),
 		},
-		About: func(g *model.Group) string {
-			return fmt.Sprintf("a route drops the policy %s, which %s requires", item.V, e.seenIn(g))
+		About: func(g *model.Group) Said {
+			return Say("a route drops the policy %s, which %s requires", item.V, e.seenIn(g))
 		},
 		Bindings: bindingsOf(e),
 	}

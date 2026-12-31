@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: has no route * /invoices, which exemption routes names (in prod, test)"
+      "message": "apis.invoices: has no route * /invoices, which exemption routes names (in prod, test): An example"
     },
     {
       "code": "EXEMPTION_ROUTE_NOT_FOUND",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: has no route /, which exemption routes names (in prod, test)"
+      "message": "apis.invoices: has no route /, which exemption routes names (in prod, test): An example"
     },
     {
       "code": "EXEMPTION_ROUTE_NOT_FOUND",
@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: has no route /customers, which exemption none names (in test)"
+      "message": "apis.invoices: has no route /customers, which exemption none names (in test): An example"
     },
     {
       "code": "EXEMPTION_ROUTE_NOT_FOUND",
@@ -30,7 +30,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: has no route /invoices, which exemption routes names (in prod, test)"
+      "message": "apis.invoices: has no route /invoices, which exemption routes names (in prod, test): An example"
     }
   ],
   "summary": {

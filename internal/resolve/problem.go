@@ -1,7 +1,6 @@
 package resolve
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/andreaseri/gatewright/internal/finding"
@@ -40,7 +39,7 @@ type Problem struct {
 	// places, given the group of that resource, nil on the platform: at the
 	// key of the API, and at the expires of an exemption that ends before it
 	// occurs. It is nil for a finding about an exemption itself.
-	About func(g *model.Group) string
+	About func(g *model.Group) Said
 	// Placed is true if the finding does not point to the key of the API
 	// after its places, because one of them is there or because it only has
 	// its own.
@@ -81,9 +80,11 @@ func (p *Problem) in(complete bool) bool {
 // Place is a resource that a finding belongs to: where it points there and
 // what it says there. Text names paths only within this resource.
 type Place struct {
-	Node  *source.Node
-	Text  string
-	Units []finding.Unit
+	Node *source.Node
+	Text string
+	// Reasons are those of the bindings and exemptions that Text names.
+	Reasons []string
+	Units   []finding.Unit
 	// Group is the group the resource belongs to, nil on the platform.
 	Group *model.Group
 	// Parts are the values of the resource that take part: the entry the
@@ -93,7 +94,8 @@ type Place struct {
 
 // place is a place in the resource that holds the entry.
 func (e *Entry) place(n *source.Node, format string, args ...any) Place {
-	return Place{Node: n, Text: fmt.Sprintf(format, args...), Units: e.Units, Group: e.Group, Parts: e.parts()}
+	s := Say(format, args...)
+	return Place{Node: n, Text: s.Text, Reasons: s.Reasons, Units: e.Units, Group: e.Group, Parts: e.parts()}
 }
 
 // settingsPlace is a place in the resource that holds the config of the
@@ -125,7 +127,8 @@ func (p *Problem) At(g *model.Group, a *model.API) (Place, bool) {
 
 // apiPlace is a place at the key of an API.
 func apiPlace(g *model.Group, a *model.API, format string, args ...any) Place {
-	return Place{Node: a.Key, Text: a.Path + ": " + fmt.Sprintf(format, args...), Units: g.Units, Group: g}
+	s := Say(format, args...)
+	return Place{Node: a.Key, Text: a.Path + ": " + s.Text, Reasons: s.Reasons, Units: g.Units, Group: g}
 }
 
 // bindingsOf returns the bindings of the entries that come from one.

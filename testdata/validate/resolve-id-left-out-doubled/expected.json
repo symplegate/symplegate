@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 18,
-      "message": "apis.invoices.policies[1].ref: could belong to several instances of its definition, see binding baseline; an id solves this on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[1].ref: could belong to several instances of its definition, see binding baseline; an id solves this on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

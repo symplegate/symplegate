@@ -563,7 +563,7 @@ func (s seen) suffixed() finding.Finding {
 	if !s.base {
 		f.Message += " (in " + s.where() + ")"
 	}
-	return f
+	return f.WithReasons()
 }
 
 // at builds a finding at a node, with the severity of its code.

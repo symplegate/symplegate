@@ -45,7 +45,7 @@ gwr validate reports these codes for an override. Any resource can also get `SCH
 | `OVERRIDE_ENVIRONMENT` | error | `metadata.environment` names an environment that does not exist. gwr merges nothing. |
 | `OVERRIDE_STRUCTURE` | error | The override adds a key that `group.yaml` lacks, changes the length of a list or the kind of a value, or changes `drop` of a route. gwr leaves that value out and merges the rest. |
 
-The codes of a [Group](/reference/resources/group/#findings) apply to the merged result in every environment. A finding that occurs only in the merged result points to the value in `group.<env>.yaml` that causes it. It ends with its environments, such as `(in prod)`.
+The codes of a [Group](/reference/resources/group/#findings) apply to the merged result in every environment. A finding that occurs only in the merged result points to the value in `group.<env>.yaml` that causes it. It names its environments, such as `(in prod)`.
 
 ## Related kinds
 

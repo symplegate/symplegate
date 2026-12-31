@@ -14,7 +14,7 @@
       "file": "<stdin>",
       "line": 10,
       "column": 23,
-      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:invoices default (in prod)"
+      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_DEPENDENCY",

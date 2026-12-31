@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/early.yaml",
       "line": 9,
       "column": 25,
-      "message": "place[0].phase.request: policy jwt-auth has another phase in binding late on sales:orders default (in prod)"
+      "message": "place[0].phase.request: policy jwt-auth has another phase in binding late on sales:orders default (in prod): An example"
     }
   ],
   "summary": {

@@ -6,7 +6,7 @@
       "file": "groups/sales/group.prod.yaml",
       "line": 9,
       "column": 27,
-      "message": "exemptions.orders.ref: binding sales:partners allows no exemption (in prod)"
+      "message": "exemptions.orders.ref: binding sales:partners allows no exemption (in prod): An example"
     }
   ],
   "summary": {

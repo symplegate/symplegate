@@ -41,7 +41,7 @@ Write a resource of the kind `PolicyBinding` below `platform/`. A group can writ
 - `selector` chooses the APIs.
 - `require` lists policy entries, as an API does. `ref` names the definition and `config` its settings. Every selected API runs `gwr-rate-limit` with 1000 requests per second. Its team can tighten the limit but neither raise it nor remove the policy.
 - `forbid` lists capabilities, or definitions under `definitions`. No policy of a selected API may have them, not even one that another binding requires.
-- `reason` says why the binding exists. gwr explain shows it.
+- `reason` says why the binding exists. gwr explain shows it. A finding that names the binding by its name ends with it.
 
 gwr reads a platform binding only from `--platform`.
 

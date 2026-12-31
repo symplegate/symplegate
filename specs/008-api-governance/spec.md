@@ -352,7 +352,7 @@ gwr validate --base ../base
 ```
 
 - `gwr` reads the same inputs below `<dir>`, i.e. the paths of `--platform` and `--source` resolved there, takes only `Group`, `GroupOverride` and `Contract` from them and combines these with the platform resources of the current state. Both sides are thus judged by the same rules. Inputs must be relative paths when `--base` is given.
-- **Change rules** are rules whose expression reads `old` or `today`, rules with `target: removed-api`, `openapi-breaking` and `document-immutable`. They are checked only for targets that are new or differ from the base. `today` belongs here so that time alone never turns a passing repository into a failing one (principle of spec 001): a contract is judged when it is written or changed, not every day.
+- **Change rules** are rules whose expression reads `old` or `today`, rules with `target: removed-api`, `openapi-breaking` and `document-immutable`. They are checked only for targets that are new or differ from the base. `today` belongs here so that, without `--strict`, time alone never turns a passing repository into a failing one (principle of spec 001): a contract is judged when it is written or changed, not every day.
 - **Identity:** an API is the same if group path and name are the same, a route if path and methods are the same, a plan by its name, a contract by client and API, a client by group path and name.
 - **Without `--base`,** change rules are not checked, and `validate` reports `RULE_NEEDS_BASE` (severity `info`) once per ruleset. The pipeline templates (G-11) always pass a base in pull requests.
 
@@ -481,7 +481,7 @@ spec:
 - An exemption from a rule with `target: client` names the client in `scope.client` (`<group-path>:<name>`) instead of `scope.api`; a group exemption for a client outside its subtree is `EXEMPTION_SCOPE`.
 - An exemption from a rule with `target: removed-api` names an API that is gone after the change. A missing API is therefore `EXEMPTION_UNUSED` instead of `REF_NOT_FOUND` for these rules.
 - For a group of APIs that can never meet a rule, the selector of the ruleset is the right place, not a chain of exemptions.
-- **After expiry,** the violation is a warning as long as the target is unchanged. As soon as someone changes the target, `enforce` applies again. Time alone never blocks a pull request, and an expired exemption still does not last forever.
+- **After expiry,** the violation is a warning as long as the target is unchanged. As soon as someone changes the target, `enforce` applies again. Without `--strict`, time alone never blocks a pull request, and an expired exemption still does not last forever.
 
 Which severity a violation gets, first match wins:
 

@@ -306,7 +306,7 @@ func (c *chains) withoutOwn(i *built) *built {
 func (c *chains) forbidden(id string, p prohibition) *Problem {
 	e, b := p.entry, p.binding
 	t := e.target()
-	of := "binding " + b.FullName()
+	of := b.Named()
 	entry := e.place(t.Node, "%s: %s forbids %s", t.Path, of, p.what())
 	// At the item, the policy has a name that does not depend on the API, so
 	// several APIs with the same cause are one finding there.
@@ -315,26 +315,26 @@ func (c *chains) forbidden(id string, p prohibition) *Problem {
 		entry:  e,
 		Code:   codeForbidden,
 		Policy: unnumbered(id),
-		About: func(g *model.Group) string {
-			return fmt.Sprintf("policy %s: %s forbids %s, which %s adds", id, of, p.what(), e.seenIn(g))
+		About: func(g *model.Group) Said {
+			return Say("policy %s: %s forbids %s, which %s adds", id, of, p.what(), e.seenIn(g))
 		},
 		Bindings: append(bindingsOf(e), b),
 	}
 	if e.Binding == nil {
-		who, policy := "an API", e.Definition.ID.Name
+		who, policy := unnamed("an API"), e.Definition.ID.Name
 		if e.Exemption != nil {
 			who, policy = e.Name(), unnumbered(e.ID)
 		}
-		item.Text = fmt.Sprintf("%s: %s adds the policy %s, which this forbids", p.item.Path, who, policy)
+		item = item.with(Say("%s: %s adds the policy %s, which this forbids", p.item.Path, who, policy))
 		out.Places = []Place{entry, item}
 		return out
 	}
 	out.Code = codeRequireForbid
 	who := e.Name()
 	if e.Binding == b {
-		who = e.Path
+		who = unnamed(e.Path)
 	}
-	item.Text = fmt.Sprintf("%s: %s requires the policy %s, which this forbids", p.item.Path, who, e.ID)
+	item = item.with(Say("%s: %s requires the policy %s, which this forbids", p.item.Path, who, e.ID))
 	if compareBindings(e.Binding, b) > 0 {
 		out.Places = []Place{entry, item}
 	} else {
@@ -350,8 +350,8 @@ func allowExpired(p prohibition, x *Exemption) *Problem {
 	return &Problem{
 		entry: p.entry,
 		Code:  codeAllowExpired,
-		Places: []Place{p.entry.place(t.Node, "%s: binding %s forbids %s, and exemption %s, which allowed it, expired at the end of %s; the entry is left out",
-			t.Path, p.binding.FullName(), p.what(), x.FullName(), x.Expires.V)},
+		Places: []Place{p.entry.place(t.Node, "%s: %s forbids %s, and %s, which allowed it, expired at the end of %s; the entry is left out",
+			t.Path, p.binding.Named(), p.what(), x.Named(), x.Expires.V)},
 		Bindings: []*Binding{p.binding},
 		today:    true,
 	}

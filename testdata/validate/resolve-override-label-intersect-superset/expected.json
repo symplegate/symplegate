@@ -6,7 +6,7 @@
       "file": "groups/sales/group.prod.yaml",
       "line": 10,
       "column": 13,
-      "message": "apis.orders: policy ports: the list that binding zone sets in config.allow leaves no element when it is combined with the lists before it on the same level, the first one in binding all on sales:orders default (in prod)"
+      "message": "apis.orders: policy ports: the list that binding zone sets in config.allow leaves no element when it is combined with the lists before it on the same level, the first one in binding all on sales:orders default (in prod): An example"
     }
   ],
   "summary": {

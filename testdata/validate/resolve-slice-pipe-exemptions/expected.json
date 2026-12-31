@@ -6,7 +6,7 @@
       "file": "<stdin>",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, policy filter: binding more forbids the policy filter, which binding more adds on billing:invoices default from 2027-08-01 (in prod)"
+      "message": "expires: after this date, policy filter: binding more forbids the policy filter, which binding more adds on billing:invoices default from 2027-08-01 (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",

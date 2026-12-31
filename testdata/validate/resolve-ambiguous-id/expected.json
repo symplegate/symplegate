@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: gives its instance the same id as binding baseline; another name or id solves this on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: gives its instance the same id as binding baseline; another name or id solves this on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_AMBIGUOUS",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 31,
-      "message": "apis.invoices.policies[1].id: gives its instance the same id as binding baseline; another name or id solves this on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[1].id: gives its instance the same id as binding baseline; another name or id solves this on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

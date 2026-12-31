@@ -38,7 +38,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: binding forbid-a forbids the capability logs-body, and exemption all, which allowed it, expired at the end of 2027-02-10; the entry is left out on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: binding forbid-a forbids the capability logs-body, and exemption all, which allowed it, expired at the end of 2027-02-10; the entry is left out on billing:invoices default (in prod): An example"
     }
   ]
 }

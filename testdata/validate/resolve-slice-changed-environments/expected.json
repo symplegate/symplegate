@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 10,
       "column": 24,
-      "message": "policyBindings.blocked.require[0].ref: binding baseline forbids the policy filter on sales/orders:portal default (in test)"
+      "message": "policyBindings.blocked.require[0].ref: binding baseline forbids the policy filter on sales/orders:portal default (in test): An example"
     },
     {
       "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
@@ -14,7 +14,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.portal: policy filter: binding baseline forbids the policy filter, which binding sales:blocked adds on sales/orders:portal default from 2027-07-01 (in prod)"
+      "message": "apis.portal: policy filter: binding baseline forbids the policy filter, which binding sales:blocked adds on sales/orders:portal default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

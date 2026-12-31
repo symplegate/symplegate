@@ -1,2 +1,2 @@
-groups/sales/group.yaml:9:12: error EXEMPTION_LEVEL exemptions.orders-without-validation.ref: no binding of the group requires the policy, but binding oas-report does; an exemption from it belongs on the platform
+groups/sales/group.yaml:9:12: error EXEMPTION_LEVEL exemptions.orders-without-validation.ref: no binding of the group requires the policy, but binding oas-report does; an exemption from it belongs on the platform: Log the requests that break the OpenAPI document of a REST API
 1 error, 0 warnings in 11 files

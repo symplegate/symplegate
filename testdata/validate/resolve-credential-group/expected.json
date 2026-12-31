@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: policy hmac: binding a and binding b conflict in config.auth on billing:invoices default (in prod)"
+      "message": "apis.invoices: policy hmac: binding a and binding b conflict in config.auth on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

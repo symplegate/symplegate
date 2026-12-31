@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: binding no-logs forbids the policy logs@1 on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: binding no-logs forbids the policy logs@1 on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

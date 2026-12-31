@@ -88,7 +88,7 @@
       "file": "groups/sales/group.yaml",
       "line": 37,
       "column": 12,
-      "message": "exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform"
+      "message": "exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform: An example"
     },
     {
       "code": "EXEMPTION_TOO_LONG",

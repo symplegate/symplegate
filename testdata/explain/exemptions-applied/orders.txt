@@ -20,4 +20,4 @@ changes
   none
 
 findings
-groups/billing/group.yaml:18:16: warning RESOLVE_ALLOW_EXPIRED apis.orders.policies[0].ref: binding forbid-a forbids the capability logs-body, and exemption orders-a, which allowed it, expired at the end of 2027-02-10; the entry is left out on billing:orders default (in prod)
+groups/billing/group.yaml:18:16: warning RESOLVE_ALLOW_EXPIRED apis.orders.policies[0].ref: binding forbid-a forbids the capability logs-body, and exemption orders-a, which allowed it, expired at the end of 2027-02-10; the entry is left out on billing:orders default (in prod): An example

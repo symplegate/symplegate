@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: binding baseline requires one of ident@2 for the category authentication on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "apis.invoices: binding baseline requires one of ident@2 for the category authentication on billing:invoices default from 2027-07-01 (in prod): An example"
     },
     {
       "code": "RESOLVE_REQUIREMENT_UNMET",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 14,
       "column": 11,
-      "message": "apis.invoices.routes[0]: binding baseline requires one of ident@2 for the category authentication on billing:invoices /old (in prod)"
+      "message": "apis.invoices.routes[0]: binding baseline requires one of ident@2 for the category authentication on billing:invoices /old (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
