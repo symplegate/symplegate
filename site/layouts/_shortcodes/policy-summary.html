@@ -41,12 +41,17 @@
 {{- $carried := "" -}}
 {{- if eq $by.type "wasm" -}}
   {{- $carried = printf "a Wasm module inside Envoy, from the image `%s`" $by.image -}}
-{{- else if eq $by.type "extProc" -}}
-  {{- $carried = printf "a service next to Envoy, from the image `%s`" $by.image -}}
+{{- else if and (in (slice "extProc" "extAuthz") $by.type) $by.image -}}
+  {{- $carried = printf "the service `%s` next to Envoy, in the pod of the gateway, from the image `%s`" $by.service $by.image -}}
+{{- else if in (slice "extProc" "extAuthz") $by.type -}}
+  {{- $carried = printf "the external service `%s`" $by.service -}}
 {{- else if hasPrefix $by.name "envoy.access_loggers." -}}
   {{- $carried = printf "the access log of Envoy, `%s`" $by.name -}}
 {{- else -}}
   {{- $carried = printf "the Envoy filter `%s`" $by.name -}}
+{{- end -}}
+{{- with $by.also -}}
+  {{- $carried = printf "%s, and %s" $carried . -}}
 {{- end -}}
 
 {{- $facts := slice -}}

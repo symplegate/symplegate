@@ -47,22 +47,31 @@ type capability struct {
 }
 
 // carrier is what carries the policy out. Type is envoy for a filter of
-// Envoy, with its name; wasm for a module, with its image; extProc for a
-// service next to Envoy, with its image.
+// Envoy, with its name and, for some, what else of Envoy takes part; wasm
+// for a module, with its image; extProc and extAuthz for a service, with
+// its name and, if it runs in the pod of the gateway, its image.
 type carrier struct {
-	Type  string `yaml:"type"`
-	Name  string `yaml:"name,omitempty"`
-	Image string `yaml:"image,omitempty"`
+	Type    string `yaml:"type"`
+	Name    string `yaml:"name,omitempty"`
+	Also    string `yaml:"also,omitempty"`
+	Service string `yaml:"service,omitempty"`
+	Image   string `yaml:"image,omitempty"`
 }
+
+// feature is the part of Envoy that carries out an adapter of gwr, and
+// what else takes part, in words.
+type feature struct{ name, also string }
 
 // features are the adapters of gwr whose name starts with gwr.: they are no
 // filter of their own, and the renderer carries them out with the part of
 // Envoy named here (spec 003, Adapters). gwr.route is in no definition of
 // the catalog.
-var features = map[string]string{
-	"gwr.access_log":          "envoy.access_loggers.stdout",
-	"gwr.contract_rate_limit": "envoy.filters.http.local_ratelimit",
-	"gwr.soap_fault":          "envoy.filters.http.custom_response",
+var features = map[string]feature{
+	"gwr.access_log":          {name: "envoy.access_loggers.stdout"},
+	"gwr.contract_rate_limit": {name: "envoy.filters.http.local_ratelimit"},
+	// The filter turns the answers of the backend into faults, the local
+	// replies those of the gateway (spec 003, SOAP faults).
+	"gwr.soap_fault": {name: "envoy.filters.http.custom_response", also: "the local replies of Envoy for the errors of the gateway"},
 }
 
 // Policies returns the data files of the policies by file name,
@@ -130,9 +139,13 @@ type definition struct {
 			ConfigSchema yaml.Node         `yaml:"configSchema"`
 		} `yaml:"interface"`
 		Implementation struct {
-			Type   string `yaml:"type"`
-			Filter string `yaml:"filter"`
-			Image  string `yaml:"image"`
+			Type    string `yaml:"type"`
+			Filter  string `yaml:"filter"`
+			Image   string `yaml:"image"`
+			Service string `yaml:"service"`
+			Local   struct {
+				Image string `yaml:"image"`
+			} `yaml:"local"`
 		} `yaml:"implementation"`
 	} `yaml:"spec"`
 }
@@ -172,15 +185,18 @@ func readPolicy(file string, data []byte) (*policy, []Missing, error) {
 	}
 	switch impl.Type {
 	case "envoy":
-		name := impl.Filter
-		if strings.HasPrefix(name, "gwr.") {
-			if name = features[impl.Filter]; name == "" {
+		f := feature{name: impl.Filter}
+		if strings.HasPrefix(impl.Filter, "gwr.") {
+			if f = features[impl.Filter]; f.name == "" {
 				return nil, nil, fmt.Errorf("the filter %s has no part of Envoy in sitedata.features", impl.Filter)
 			}
 		}
-		p.CarriedBy = &carrier{Type: impl.Type, Name: name}
-	case "wasm", "extProc":
+		p.CarriedBy = &carrier{Type: impl.Type, Name: f.name, Also: f.also}
+	case "wasm":
 		p.CarriedBy = &carrier{Type: impl.Type, Image: impl.Image}
+	case "extProc", "extAuthz":
+		// A service with local runs in the pod; without, it is external.
+		p.CarriedBy = &carrier{Type: impl.Type, Service: impl.Service, Image: impl.Local.Image}
 	default:
 		return nil, nil, fmt.Errorf("the implementation type %q", impl.Type)
 	}

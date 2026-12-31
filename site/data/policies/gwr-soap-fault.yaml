@@ -10,6 +10,7 @@ capabilities:
 carriedBy:
   type: envoy
   name: envoy.filters.http.custom_response
+  also: the local replies of Envoy for the errors of the gateway
 settings: []
 versions:
 - 1.0.0

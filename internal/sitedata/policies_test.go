@@ -113,8 +113,8 @@ func TestPoliciesVersions(t *testing.T) {
 	}
 }
 
-// A feature of gwr is named by the part of Envoy that carries it out, and a
-// module or a service by its image. A policy without properties has no
+// A feature of gwr is named by the part of Envoy that carries it out, a
+// module by its image, and a service by its name and, in the pod, its image. A policy without properties has no
 // settings.
 func TestPoliciesCarriedBy(t *testing.T) {
 	spec := func(impl string) string {
@@ -123,12 +123,16 @@ func TestPoliciesCarriedBy(t *testing.T) {
 	files := fstest.MapFS{
 		"log/1.0.0.yaml":     {Data: []byte(definitionFile("log", "1.0.0", spec("    type: envoy\n    filter: gwr.access_log\n")))},
 		"module/1.0.0.yaml":  {Data: []byte(definitionFile("module", "1.0.0", spec("    type: wasm\n    image: example.com/module:1.0.0\n")))},
-		"service/1.0.0.yaml": {Data: []byte(definitionFile("service", "1.0.0", spec("    type: extProc\n    image: example.com/service:1.0.0\n")))},
+		"fault/1.0.0.yaml":   {Data: []byte(definitionFile("fault", "1.0.0", spec("    type: envoy\n    filter: gwr.soap_fault\n")))},
+		"service/1.0.0.yaml": {Data: []byte(definitionFile("service", "1.0.0", spec("    type: extProc\n    service: check\n    timeout: 1s\n    local:\n      image: example.com/service:1.0.0\n      digest: sha256:"+strings.Repeat("0", 64)+"\n")))},
+		"remote/1.0.0.yaml":  {Data: []byte(definitionFile("remote", "1.0.0", spec("    type: extAuthz\n    service: decide\n    timeout: 1s\n")))},
 	}
 	for name, want := range map[string]carrier{
 		"log":     {Type: "envoy", Name: "envoy.access_loggers.stdout"},
+		"fault":   {Type: "envoy", Name: "envoy.filters.http.custom_response", Also: "the local replies of Envoy for the errors of the gateway"},
 		"module":  {Type: "wasm", Image: "example.com/module:1.0.0"},
-		"service": {Type: "extProc", Image: "example.com/service:1.0.0"},
+		"service": {Type: "extProc", Service: "check", Image: "example.com/service:1.0.0"},
+		"remote":  {Type: "extAuthz", Service: "decide"},
 	} {
 		p := policyOf(t, files, name)
 		if *p.CarriedBy != want {
