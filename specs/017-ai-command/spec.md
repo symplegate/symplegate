@@ -6,7 +6,7 @@ Status: draft
 
 Background: [docs/concept.md](../../docs/concept.md), chapter "Writing Configurations with a Language Model", and open decision 31. `gwr validate` and its options are in [spec 001](../001-resource-model/spec.md), `gwr explain` in [spec 002](../002-policy-resolution/spec.md), the network rules of `gwr push` in [spec 005](../005-bundle-format/spec.md).
 
-Two things are decided (Andreas, 2026-12-27, open decision 31). `gwr ai` is a command of `gwr`, in the same code base and the same binary; it sends to a model the user chooses, and no model is built into `gwr`. A result that still has errors after the last round is not dropped: `--write` leaves the files as they are and keeps it as `<file>.invalid`, which `-f` reads again. Everything else in this spec is a proposal.
+Three things are decided (Andreas, open decision 31). `gwr ai` is a command of `gwr`, in the same code base and the same binary; it sends to a model the user chooses, and no model is built into `gwr` (2026-12-27). A result that still has errors after the last round is not dropped: `--write` leaves the files as they are and keeps it as `<file>.invalid`, which `-f` reads again (2026-12-27). The first version sends the context with the request, and the model can look nothing up. The task set measures how often a model lacks context, and only then is it decided whether the model gets tools or `gwr ai` starts an agent (2026-12-31). Everything else in this spec is a proposal.
 
 Statements are marked. **Tested** means tried on 2026-12-30 with a `gwr` built from `main` on the sample configuration of the documentation site. **Documented** refers to the documentation of a provider, read on 2026-12-30. **Assessed** is neither.
 
@@ -35,7 +35,7 @@ Out of scope:
 - The agent skill and `AGENTS.md` (L-03), `gwr mcp` (L-08, C-20), the step in the pipeline templates (L-09) and `gwr lsp` (L-10, C-21).
 - Pipelines. `gwr ai` runs when a user calls it. No pipeline template calls it, and `validate`, `render`, `bundle` and `push` never call a model.
 - A model. `gwr` ships none, downloads none and starts none (decided).
-- Tools for the model. It gets one request and gives one answer. It runs no command and reads no file by itself.
+- Tools for the model. It gets one request and gives one answer. It runs no command and reads no file by itself (decided for the first version, see The request).
 - Git. `gwr ai` commits nothing and reads no history.
 - Copying an API document into the repository. That is `gwr document import` (C-15, [spec 009](../009-api-documents/spec.md)).
 
@@ -137,6 +137,8 @@ gwr ai explain --code CONTRACT_PLAN                          # the findings with
 - **No check.** Nothing can check prose. An explanation can be wrong; `gwr explain` and the finding itself stay the source.
 
 ## The request
+
+**The context comes with the request** (decided for the first version, Andreas, 2026-12-31). Over an API a model sees no file. It sees the text of the request and nothing else, and it cannot ask for more. So `gwr` collects what a task needs and sends it, again in every round. Two other ways exist: tools, with which a model asks `gwr` for a file or a name, and an agent on the user's machine that reads the files itself. Both stay open until the task set has shown how often a model lacks context (see The task set, and open question 13).
 
 A request has six parts, always in this order. The parts that seldom change stand first, so that a provider can reuse what it has already read (documented for the Claude API: a prefix read from the cache costs a tenth of the input price or less, [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)).
 
@@ -528,9 +530,11 @@ expect:
 
 - **A task passes** if the result passes the check and every `holds` entry is true: the document at `file` has `value` at `path`. `passes` alone does not show that a result does what was asked.
 - The harness adds the inputs of `repo/` to `args`.
-- **`make ai-eval MODEL=<provider>/<model>`** runs every task three times and prints one line per task: how often it passed, the rounds and the tokens. It reads the key as `gwr ai` does.
+- **`make ai-eval MODEL=<provider>/<model>`** runs every task three times and prints one line per task: how often it passed, the rounds and the tokens. For a run that fails it also prints the note and the findings of the result. It reads the key as `gwr ai` does.
 - **Not in CI.** A run needs a key, costs money and gives another result each time. CI runs the same tasks against an endpoint of the tests that returns fixed answers, which checks the harness and not a model.
-- **The first set** has ten tasks: an API from a sentence, an API from an OpenAPI document, an API from a WSDL document, a contract, a client, a policy entry with a configuration, a value for one environment in a `GroupOverride`, a fix of `CONTRACT_PLAN`, a fix of `POLICY_CONFIG`, and a fix of a reference to a policy that does not exist.
+- **The first set** has thirteen tasks. Ten ask for what the request holds: an API from a sentence, an API from an OpenAPI document, an API from a WSDL document, a contract, a client, a policy entry with a configuration, a value for one environment in a `GroupOverride`, a fix of `CONTRACT_PLAN`, a fix of `POLICY_CONFIG`, and a fix of a reference to a policy that does not exist.
+- **Missing context.** Three tasks need a fact that the request does not hold. A contract for "the plan with 100 requests a second": part 4 names the plans, not their limits. An API "like `billing:invoices`" in another group: the file of `billing` is no file of the task. A fix of `API_HOST_DUPLICATE`: the request holds no host of another group. They show what a model does without a fact: it guesses, or it says so in the note.
+- **The count that decides.** A person reads every failed run and marks whether the model lacked context. That count goes to the maintainer and decides open question 13.
 
 ## Risks
 
@@ -586,7 +590,7 @@ The tests use an endpoint of their own that returns fixed answers. No test calls
 | Writing nothing when errors remain | rejected (Andreas, 2026-12-27): it loses an answer that was paid for |
 | Writing a result with errors into the files | rejected (Andreas, 2026-12-27): it replaces a valid file by an invalid one, and `gwr` cannot tell whether the old content is saved |
 | The answer as a diff or as a list of edits | a model miscounts lines, and an edit that fits no place needs rounds of its own (assessed). Whole files cost more output and limit the size of a file; see Open questions |
-| Tools for the model: read a file, run `validate` | fewer tokens for a large repository, but the model then decides what leaves the machine, and one call becomes many. `gwr mcp` (L-08) serves a user's own agent that way |
+| Tools for the model in the first version: read a file, look up a name, run `validate` | not in the first version (Andreas, 2026-12-31): one call becomes many, small models use tools badly (assessed), and the model then decides what leaves the machine. The task set measures first whether the context of a request is enough; see open question 13 |
 | Sending the whole configuration | simple, but it sends every team's files for a change in one group, and it grows with the organization |
 | A result passes only if `validate` reports no error at all | simpler, but an old error in another group would make every call fail and leave a draft |
 | An option for the key | a command line shows up in the list of processes and in the history of the shell |
@@ -619,3 +623,6 @@ The tests use an endpoint of their own that returns fixed answers. No test calls
 10. **The Go client for the Claude API.** The plan proposes plain HTTP instead of the official library and gives the tested reasons. This is a question for the maintainer, because the library is the documented way to use the API.
 11. **`-f` for other files.** `gwr ai fix -f` takes only drafts. An editor could pass a buffer the same way, as `validate -f -` allows. Proposal: later, with the language server (L-10).
 12. **Documents of several files.** `--from` sends one file. An OpenAPI or WSDL document that refers to other files arrives incomplete. Proposal: the user passes a document in one file, until `gwr ai` follows the references as the loaders of [spec 010](../010-validators/spec.md) do.
+13. **More context for the model: tools, or an agent.** Decided (Andreas, 2026-12-31): not in the first version. The task set measures first how often a model lacks context. Two ways are open after that.
+    - **Tools.** `gwr` sends the task and offers functions: read a resource file of the inputs, list the names of a group, give the schema of a kind, run `validate`. The model asks, and `gwr` answers from the machine. Every answer of `gwr` is a request of its own. The Claude API and the OpenAI-compatible interface both have a field `tools`; not every model behind the second one uses it well (assessed).
+    - **An agent on the user's machine.** `gwr ai` starts a program such as `claude -p` or `codex exec`. The agent reads the files itself and calls `gwr validate`. Both programs read a request from standard input, use their own login instead of a key, and take a JSON Schema for the answer; neither offers a local API that passes a request on (documented: [Claude Code](https://code.claude.com/docs/en/headless), [Codex](https://learn.chatgpt.com/docs/non-interactive-mode)). This way needs no key and no HTTP in `gwr ai`. It needs an exception to the rule that no command of `gwr` starts a program (spec 001, plan, CI), and the agent then decides what it reads and sends. `claude -p` also runs the hooks and the MCP servers that its working directory configures (documented), so a file of a configuration repository could start a program. Andreas expected this way when he read the spec (2026-12-31).

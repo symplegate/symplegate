@@ -61,9 +61,10 @@ Before any code. No model was called for the spec.
 
 ## Task set
 
-- [ ] `test/ai/`: the harness and the ten tasks of the spec
+- [ ] `test/ai/`: the harness and the thirteen tasks of the spec, three of them with a fact that the request does not hold
 - [ ] `make ai-eval MODEL=<provider>/<model>`
-- [ ] A first run against one hosted and one local model; its table goes to the maintainer, with open questions 5 and 6
+- [ ] A first run against one hosted and one local model
+- [ ] Read every failed run and mark whether the model lacked context; the table and this count go to the maintainer, with open questions 5, 6 and 13
 
 ## Documentation
 
