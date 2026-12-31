@@ -15,8 +15,8 @@ fail() {
 
 number='(0|[1-9][0-9]*)'
 label='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
-printf '%s\n' "$tag" | grep -q -x -E "((wasm|validators)/[a-z0-9-]+/)?v$number\.$number\.$number(-$label(\.$label)*)?" ||
-	fail "a tag has the form v1.2.3, wasm/<policy>/v1.2.3 or validators/<name>/v1.2.3, with -rc.1 or the like for a candidate"
+printf '%s\n' "$tag" | grep -q -x -E "((wasm|validators)/[a-z0-9-]+/|chart/)?v$number\.$number\.$number(-$label(\.$label)*)?" ||
+	fail "a tag has the form v1.2.3, wasm/<policy>/v1.2.3, validators/<name>/v1.2.3 or chart/v1.2.3, with -rc.1 or the like for a candidate"
 commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || fail "there is no such tag"
 git merge-base --is-ancestor "$commit" refs/remotes/origin/main || fail "$commit does not lie on main"
 
@@ -32,6 +32,9 @@ wasm/*)
 validators/*)
 	case $name in gwr | gwr-agent) fail "$name is no validator" ;; esac
 	holds "cmd/$name" || fail "there is no cmd/$name"
+	;;
+chart/*)
+	holds deploy/helm/gatewright || fail "there is no deploy/helm/gatewright"
 	;;
 *)
 	case $version in

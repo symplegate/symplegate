@@ -18,6 +18,9 @@ spec:
           rateLimit:
             requests: 100
             per: 1s
+      policies:
+        - ref: gwr-contract-rate-limit@1
       routes:
         - path: /payments
           methods: [POST]
+          drop: [gwr-contract-rate-limit]

@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 12,
-      "message": "exemptions.own.ref: no binding of the group forbids the policy, but binding no-bodies does; an exemption from it belongs on the platform"
+      "message": "exemptions.own.ref: no binding of the group forbids the policy, but binding no-bodies does; an exemption from it belongs on the platform: An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
@@ -38,7 +38,7 @@
       "file": "platform/policy-bindings/no-bodies.yaml",
       "line": 7,
       "column": 28,
-      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-08-01 (in prod)"
+      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-08-01 (in prod): An example"
     }
   ],
   "summary": {

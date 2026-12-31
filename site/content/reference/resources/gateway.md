@@ -4,7 +4,7 @@ description: "A gateway: its APIs, images, bundles and resources."
 weight: 11
 ---
 
-A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. gwr render writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
+A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. [gwr render](/reference/cli/gwr-render/) writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
 
 | Property | Value |
 | --- | --- |
@@ -31,7 +31,7 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
 - **Docker Compose.** `compose` holds paths on the machine that runs the containers. Only the format `compose` of [gwr workload render](/reference/cli/gwr-workload-render/#docker-compose) reads it, so it usually stands in the override of one environment. `layout` names the bundle on the disk. Without it the agent follows `bundle.repository`.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
-- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a local service, such as `gwr-client-contract`. [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
+- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a local service, such as [`gwr-client-contract`](/policies/gwr-client-contract/). [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
 - **Agent.** `agent.ca` names a PEM file with the certificates of the authorities that signed the registry and the secret store, besides the public ones. Its path is relative to the file of the gateway. An excerpt:
 
 ```yaml

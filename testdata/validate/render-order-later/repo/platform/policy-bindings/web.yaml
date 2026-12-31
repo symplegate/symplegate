@@ -6,4 +6,4 @@ spec:
   selector: {}
   exemptible: true
   require:
-    - { ref: web@1, config: { allowOrigins: ["https://shop.example.com"] } }
+    - { ref: web@1, directions: [request], config: { allowOrigins: ["https://shop.example.com"] } }

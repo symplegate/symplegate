@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 18,
       "column": 18,
-      "message": "apis.reports.policies[1].ref: resolves to other@1.0.0, but binding baseline to headers@1.2.0 on billing:reports default (in prod)"
+      "message": "apis.reports.policies[1].ref: resolves to other@1.0.0, but binding baseline to headers@1.2.0 on billing:reports default (in prod): An example"
     }
   ],
   "summary": {

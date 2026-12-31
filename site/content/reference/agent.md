@@ -4,7 +4,7 @@ description: "Settings, endpoints and metrics of the agent."
 weight: 7
 ---
 
-The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. [Install gwr](/docs/get-started/install/) shows how to build it. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
+The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. It comes as a container image, which [Project status](/docs/overview/status/#candidates) names. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
 
 ## Settings
 
@@ -75,7 +75,7 @@ These paths are fixed:
 | `/var/lib/gwr` | the volume of the agent, with the last bundle |
 | `/var/run/envoy/admin.sock` | the admin socket of Envoy. Without it, the agent takes Envoy for stopped. |
 | `/var/run/gwr/proc/<service>.sock` | the socket of a service |
-| `/var/run/secrets/gwr/vault/token` | the token of the service account, for the login to Vault |
+| `/var/run/secrets/gwr/vault/token` | the token of the ServiceAccount of the pod, for the login to Vault |
 
 ## Endpoints
 
@@ -85,7 +85,7 @@ On `listen`:
 | --- | --- | --- |
 | `/status` | GET | What the gateway runs, as JSON. [Check status and health](/docs/guides/operations/status-and-health/) explains it. |
 | `/sync` | POST | `202`: the agent looks at the registry and the secret store now. `429` within 5 seconds of the last call. |
-| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. |
+| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. The health check of the image calls it with `gwr-agent --probe`. |
 | `/healthz` | GET | `200` as long as the agent runs. For the liveness probe of the agent. |
 | `/envoy/ready` | GET | `200` if Envoy serves requests with a confirmed bundle and does not drain. For the readiness probe of Envoy. |
 | `/metrics` | GET | The metrics of the agent. |
@@ -160,7 +160,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_REGISTRY` | warning | The registry does not answer, refuses the login, asks to wait, or does not have the bundle. | It tries again, less and less often. |
 | `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It [refuses the bundle](/docs/concepts/signing/#when-the-agent-refuses-a-bundle) and looks for a signature that comes later. After a warning, it applies the bundle. |
 | `AGENT_TARGET` | error | The bundle is for another gateway, bundle or environment. | It refuses the bundle. |
-| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of gwr render for a preview. | It refuses the bundle. |
+| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of [gwr render for a preview](/reference/cli/gwr-render/#render-a-preview). | It refuses the bundle. |
 | `AGENT_FORMAT` | error | The tag names something that is no bundle, its [`bundle.json`](/reference/bundle/#manifest) is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
 | `AGENT_FORMAT_UNKNOWN_FIELD` | warning | The manifest has a field that the agent does not know. | It ignores the field and applies the bundle. |
 | `AGENT_VERSION` | error | The bundle needs a newer agent. | It refuses the bundle. |

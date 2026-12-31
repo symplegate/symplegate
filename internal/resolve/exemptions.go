@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"cmp"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -221,5 +220,6 @@ func (x *Exemption) Removes(e *Entry) bool {
 
 // place is a place in the resource that holds the exemption.
 func (x *Exemption) place(n *source.Node, format string, args ...any) Place {
-	return Place{Node: n, Text: fmt.Sprintf(format, args...), Units: x.Units, Group: x.Group}
+	s := Say(format, args...)
+	return Place{Node: n, Text: s.Text, Reasons: s.Reasons, Units: x.Units, Group: x.Group}
 }

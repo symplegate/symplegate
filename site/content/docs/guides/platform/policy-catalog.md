@@ -6,7 +6,7 @@ weight: 4
 
 Copy the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your repository, so that APIs and bindings can use them. gwr carries these definitions but reads only those in your repository. A new version of gwr therefore changes no policy until you import its definitions and merge them.
 
-Here the API `invoices` uses `gwr-jwt` and `gwr-size-limit`:
+Here the API `invoices` uses [`gwr-jwt`](/policies/gwr-jwt/) and [`gwr-size-limit`](/policies/gwr-size-limit/):
 
 {{< example "policy-catalog/groups/billing/group.yaml" >}}
 
@@ -31,7 +31,7 @@ Name the policies that you want with `--policy`, and the directory for them with
 
 Without `--policy`, gwr imports every policy of the catalog.
 
-`gwr-contract-rate-limit` needs the client that `gwr-client-contract` identifies, so import both. Otherwise gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
+[`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) needs the client that [`gwr-client-contract`](/policies/gwr-client-contract/) identifies, so import both. Otherwise gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
 
 `gwr-client-contract` runs as a Wasm module, which the agent loads from the repository that the definition names. Add `ghcr.io/andreaseri/gatewright/policies` to `bundle.allowedSources` of each [gateway](/reference/resources/gateway/) that uses the policy. Otherwise gwr validate reports [`GATEWAY_SOURCE`](/reference/findings/#GATEWAY_SOURCE).
 
@@ -79,7 +79,7 @@ Change the version in your pipeline and import with the options of the last run,
 
 The import adds a new version next to the one that you hold. An entry such as `gwr-jwt@1` takes the highest version 1.x, so the new file changes every API that uses it. In the pull request, gwr validate checks every API against the new definitions, and [gwr explain](/reference/cli/gwr-explain/) shows which version an entry takes.
 
-A new major version changes no API until its entry names it, such as `gwr-jwt@2`. `gwr-rate-limit` is the exception: gwr checks the limits in [plans and contracts](/docs/concepts/contracts-and-plans/) against its highest version.
+A new major version changes no API until its entry names it, such as `gwr-jwt@2`. [`gwr-rate-limit`](/policies/gwr-rate-limit/) is the exception: gwr checks the limits in [plans and contracts](/docs/concepts/contracts-and-plans/) against its highest version.
 
 ### Install new local services first
 

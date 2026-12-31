@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 23,
       "column": 16,
-      "message": "apis.invoices.policies[2].ref: binding baseline forbids the capability logs-body on 2 routes (first: billing:invoices /invoices) (in prod)"
+      "message": "apis.invoices.policies[2].ref: binding baseline forbids the capability logs-body on 2 routes (first: billing:invoices /invoices) (in prod): An example"
     },
     {
       "code": "REF_NOT_FOUND",

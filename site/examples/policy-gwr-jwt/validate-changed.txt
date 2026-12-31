@@ -1,0 +1,3 @@
+groups/billing/group.yaml:24:25: error RESOLVE_LOCKED apis.invoices.routes[0].policies[0].config.issuer: must not change the value that apis.invoices.policies[0] sets on billing:invoices POST /invoices (in prod)
+groups/billing/group.yaml:25:39: error RESOLVE_LOOSENED apis.invoices.routes[0].policies[0].config.audiences[1]: must be in the list that apis.invoices.policies[0] sets on billing:invoices POST /invoices (in prod)
+2 errors, 0 warnings in 3 files

@@ -1,3 +1,3 @@
 groups/billing/group.yaml:13:19: error LABEL_VALUE apis.invoices.labels.exposure: must be a value of the LabelDefinition: internal, partner, external
 platform/policy-bindings/prod-baseline.yaml:9:15: error SELECTOR_VALUE selector.exposure: may name only values of the LabelDefinition: internal, partner, external
-2 errors, 0 warnings in 12 files
+2 errors, 0 warnings in 13 files

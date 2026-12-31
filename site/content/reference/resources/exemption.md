@@ -16,7 +16,7 @@ An `Exemption` lets one API deviate from a binding until a date. With `mode: ski
 
 ## Example
 
-The binding `client-contract` requires `gwr-client-contract`. The exemption `invoices-health` removes the policy from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
+The binding `client-contract` requires [`gwr-client-contract`](/policies/gwr-client-contract/). The exemption `invoices-health` removes the policy from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
 
 {{< example "resource-exemption/platform/exemptions/invoices-health.yaml" >}}
 

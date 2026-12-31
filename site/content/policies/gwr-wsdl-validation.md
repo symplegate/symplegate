@@ -13,7 +13,7 @@ draft: true
 
 `mode` and every switch in `rules` have `x-merge: max`. `reject` ranks above `report` and above `allow`. A lower level can tighten a value that a higher level sets, but never loosen it. Only a value that a level writes limits the levels below it. A default limits nothing. [gwr-oas-validation](/policies/gwr-oas-validation/#how-settings-of-several-levels-merge) shows each level in an example.
 
-The example adds the SOAP API `sales/shipping:shipments` to the configuration of that page. The policy catalog lacks the definition of the validator, so the example keeps a copy in `platform/policy-definitions/gwr-wsdl-validation/1.0.0.yaml`.
+The example adds the SOAP API `sales/shipping:shipments` to the configuration of that page. The example keeps a copy of the definition in `platform/policy-definitions/gwr-wsdl-validation/1.0.0.yaml`.
 
 ### The platform sets a switch for every SOAP API
 

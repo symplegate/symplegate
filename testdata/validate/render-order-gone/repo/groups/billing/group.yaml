@@ -9,4 +9,4 @@ spec:
       upstream: https://orders.internal
       lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone }
       policies:
-        - { ref: pages@1, config: { allowOrigins: ["https://shop.example.com"] } }
+        - { ref: web@1, directions: [request], config: { allowOrigins: ["https://shop.example.com"] } }

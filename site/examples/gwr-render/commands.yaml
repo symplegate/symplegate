@@ -1,0 +1,33 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-15"]
+  - name: render
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+  - name: json
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/", "--format", "json"]
+  - name: junit
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/", "--format", "junit"]
+  - name: group
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--group", "billing", "--now", "2027-01-15", "-o", "out/"]
+  - name: changed-files
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--changed-files", "-", "--now", "2027-01-15", "-o", "out/"]
+    stdin: changed.txt
+  - name: validation-dir
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/", "--validation-dir", "check/"]
+  - name: validate-route-template
+    args: ["validate", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-15"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: route-template.yaml
+  - name: route-template
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: route-template.yaml
+  - name: not-empty
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "main", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+    exit: 2
+    in: render
+  - name: unknown-gateway
+    args: ["render", "--platform", "platform/", "--source", "groups/", "--gateway", "mian", "--env", "prod", "--now", "2027-01-15", "-o", "out/"]
+    exit: 2

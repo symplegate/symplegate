@@ -114,7 +114,7 @@ An environment whose gateways already run unsigned bundles starts with `warn`. U
 
 ## The flag in the manifest
 
-Under `enforce`, gwr render sets `signature.required: true` in the [manifest](/reference/bundle/#manifest). gwr push without `--hold` refuses such a bundle, so no run of the pipeline can move the tag to it before cosign signs it.
+Under `enforce`, [gwr render](/reference/cli/gwr-render/) sets `signature.required: true` in the [manifest](/reference/bundle/#manifest). gwr push without `--hold` refuses such a bundle, so no run of the pipeline can move the tag to it before cosign signs it.
 
 - **The flag changes the digest.** The same commit gives one bundle under `enforce` and another under `warn` or `off`.
 - **Only the environment decides what is checked.** gwr push `--existing` and the agent do not read the flag. Under `enforce`, they also refuse a bundle from the time before signatures, such as one you roll back to. Once you sign its digest with a listed key, it counts.

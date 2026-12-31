@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata: { name: web }
+spec:
+  reason: The same for every API
+  selector: {}
+  exemptible: true
+  require:
+    - { ref: web@1, directions: [request], config: { allowOrigins: ["https://shop.example.com"] } }

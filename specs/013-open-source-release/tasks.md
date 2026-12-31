@@ -39,7 +39,7 @@ Only if the name changes.
 - [x] Check of the licenses of linked modules, with the allowed list, in `make check`
 - [x] Check for secrets, with `.gitleaks.toml`, in the CI job `smoke`
 - [x] `.github/dependabot.yml`; actions pinned by commit
-- [ ] Once the pull requests that were open before the check of the sign-off are merged or closed, and at the latest before the repository becomes public: take its two exceptions out of `scripts/check-signoff.sh`
+- [x] Once the pull requests that were open before the check of the sign-off are merged or closed, and at the latest before the repository becomes public: take its two exceptions out of `scripts/check-signoff.sh`
 - [x] Script that writes the notices file; the release scripts add it, `LICENSE` and `NOTICE` to every archive, image and Wasm module (with spec 015)
 
 ## Release

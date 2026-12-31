@@ -1,0 +1,3 @@
+groups/billing/group.yaml:8:5: error SCHEMA apis.invoices: host is missing
+groups/billing/group.yaml:8:5: error SCHEMA apis.invoices: upstream is missing
+2 errors, 0 warnings in 6 files

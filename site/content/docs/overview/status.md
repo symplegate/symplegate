@@ -4,7 +4,7 @@ description: "What works today, what is being built and what is planned."
 weight: 4
 ---
 
-Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. It writes the same containers for Docker Compose. There is no release. You build gwr from its source, as [Install gwr](/docs/get-started/install/) shows.
+Today gwr checks a configuration, writes the files for Envoy and uploads them to a registry. An agent loads them into Envoy. gwr workload render writes the pod of a gateway for Kubernetes, and a Helm chart installs it. It writes the same containers for Docker Compose. The first release is not out yet. You can try its [candidates](#candidates).
 
 ## Works today
 
@@ -14,7 +14,7 @@ Today gwr checks a configuration, writes the files for Envoy and uploads them to
 | --- | --- |
 | [gwr validate](/reference/cli/gwr-validate/) | Checks a configuration against the resource model and the rules of the platform, in every environment, today and on each later date when a contract or an exemption ends. It reports every finding in one run, as text, JSON or JUnit. |
 | [gwr explain](/reference/cli/gwr-explain/) | Shows the policies of an API on each route and where each one comes from, or the APIs that a binding matches. |
-| gwr render | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
+| [gwr render](/reference/cli/gwr-render/) | Writes the configuration of one gateway in one environment as files for Envoy, without secrets. |
 | [gwr gateway list](/reference/cli/gwr-gateway-list/) | Lists the gateways per environment, and with `--format json` the hosts they serve. |
 | [gwr bundle](/reference/cli/gwr-bundle/) | Packs the files of gwr render into a bundle, an OCI image layout. |
 | [gwr push](/reference/cli/gwr-push/) | Uploads a bundle to an OCI registry and moves the tag of its environment to it. With `--existing`, it moves the tag to a bundle that is already there, such as an earlier one for a rollback, and first checks its signature if the environment asks for one. |
@@ -44,28 +44,42 @@ gwr render renders these standard policies:
 
 | Policy | What it does |
 | --- | --- |
-| `gwr-client-contract` | Identifies the calling client by its ID and secret and checks its contract. |
-| `gwr-jwt` | Checks a JSON Web Token: signature, issuer, audience and expiry. |
-| `gwr-ip-allow-list` | Lets only callers from the listed networks in. |
-| `gwr-rate-limit` | Limits the requests per time for an API or a route. |
-| `gwr-contract-rate-limit` | Applies the limit of the plan that the client's contract names. |
-| `gwr-size-limit` | Rejects requests whose body is too large. |
-| `gwr-cors` | Answers the cross-origin requests of browsers. |
-| `gwr-header-mutation` | Sets, changes and removes headers. |
-| `gwr-access-log` | Writes one log line per request, with selected headers. |
-| `gwr-soap-fault` | Turns every error response into a valid SOAP fault. |
+| [`gwr-client-contract`](/policies/gwr-client-contract/) | Identifies the calling client by its ID and secret and checks its contract. |
+| [`gwr-jwt`](/policies/gwr-jwt/) | Checks a JSON Web Token: signature, issuer, audience and expiry. |
+| [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) | Lets only callers from the listed networks in. |
+| [`gwr-rate-limit`](/policies/gwr-rate-limit/) | Limits the requests per time for an API or a route. |
+| [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) | Applies the limit of the plan that the client's contract names. |
+| [`gwr-size-limit`](/policies/gwr-size-limit/) | Rejects requests whose body is too large. |
+| `gwr-oas-validation` | Checks requests against the OpenAPI document of the API. |
+| `gwr-wsdl-validation` | Checks SOAP messages against the WSDL of the API, also those with MTOM attachments. |
+| [`gwr-cors`](/policies/gwr-cors/) | Answers the cross-origin requests of browsers. |
+| [`gwr-header-mutation`](/policies/gwr-header-mutation/) | Sets, changes and removes headers. |
+| [`gwr-access-log`](/policies/gwr-access-log/) | Writes one log line per request, with selected headers. |
+| [`gwr-soap-fault`](/policies/gwr-soap-fault/) | Turns every error response into a valid SOAP fault. |
 
-gwr carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definition of `gwr-client-contract` names a candidate of its Wasm module, `1.0.0-rc.1`. The module is not public yet, so a gateway needs a login for its registry. The first release changes this definition under the same version. Delete your copy then and import again.
+gwr carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definitions of `gwr-client-contract`, `gwr-oas-validation` and `gwr-wsdl-validation` name candidates of their Wasm module or image, `1.0.0-rc.1`. None is public yet, so a gateway needs a login for their registry. The first release changes these definitions under the same version. Delete your copies then and import again.
 
 gwr render also renders custom policies, built as a Wasm module or as a service next to Envoy (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
+
+## Candidates
+
+These parts are published as candidates for the first release. Until then, their names, files and settings can still change.
+
+| Part | Version | Where |
+| --- | --- | --- |
+| gwr | `v0.1.0-rc.1` | [release on GitHub](https://github.com/andreaseri/gatewright/releases/tag/v0.1.0-rc.1); see [Install gwr](/docs/get-started/install/) |
+| Agent | `0.1.0-rc.1` | `ghcr.io/andreaseri/gatewright/gwr-agent` |
+| Helm chart | `0.1.0-rc.1` | `ghcr.io/andreaseri/gatewright/charts/gatewright` |
+| Wasm module of `gwr-client-contract` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/policies/gwr-client-contract` |
+| Image of `gwr-oas-validation` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/validators/gwr-oas-validation` |
+| Image of `gwr-wsdl-validation` | `1.0.0-rc.1` | `ghcr.io/andreaseri/gatewright/validators/gwr-wsdl-validation` |
+
+All of them are private. You need a login with an account that can read the repository. The notes of the release name the agent, the module and both images of the policies with their digests.
 
 ## Being built
 
 - **Signatures without a key,** made with the identity of your pipeline.
-- **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
-- **A page for each standard policy.**
-- **Health checks in the images.** Docker Compose needs an image that checks its own health. Until the images of Gatewright do, the Compose file runs only with images that you build with a `HEALTHCHECK`.
-- **A first release** of gwr.
+- **The first release.**
 
 ## Planned
 

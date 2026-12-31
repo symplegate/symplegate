@@ -10,6 +10,8 @@
 //     binary.
 //   - release licenses <package>... fails if a binary links a module under a license
 //     that is not allowed.
+//   - release json <file.yaml> prints a YAML file as JSON, such as the metadata of a
+//     Helm chart, which its config holds.
 //   - release images prints a line for each module and image that the catalog of
 //     this tree names: the policy, its kind, the image and the digest.
 //   - release notes <image of the agent> <digest> prints the notes of a release of
@@ -20,6 +22,7 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -27,6 +30,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"go.yaml.in/yaml/v4"
 
 	"github.com/andreaseri/gatewright/catalog"
 	"github.com/andreaseri/gatewright/internal/bundle"
@@ -73,6 +78,16 @@ func run(args []string) error {
 		return notices(os.Stdout, args[1])
 	case len(args) > 1 && args[0] == "licenses":
 		return checkLicenses(args[1:])
+	case len(args) == 2 && args[0] == "json":
+		data, err := os.ReadFile(args[1])
+		if err != nil {
+			return err
+		}
+		var content map[string]any
+		if err := yaml.Unmarshal(data, &content); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(content)
 	case len(args) == 1 && args[0] == "images":
 		named, err := artifacts(catalog.Definitions)
 		if err != nil {

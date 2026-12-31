@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 31,
-      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on 2 routes (first: billing:invoices /) (in prod)"
+      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on 2 routes (first: billing:invoices /) (in prod): An example"
     },
     {
       "code": "SELECTOR_SYNTAX",

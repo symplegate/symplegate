@@ -1,0 +1,37 @@
+billing:invoices in prod from 2027-01-01
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  none
+exemptions
+  none
+route /invoices/exports
+request
+  auth    gwr-jwt@1.0.0         ← api
+  custom  gwr-rate-limit@1.0.0  ← route; requests narrowed from api
+response
+  none
+route POST /invoices
+request
+  auth    gwr-jwt@1.0.0         ← api
+  custom  gwr-rate-limit@1.0.0  ← route; requests narrowed from api
+response
+  none
+route GET /health
+request
+  custom  gwr-rate-limit@1.0.0  ← api
+response
+  none
+dropped gwr-jwt ← route
+route default
+request
+  auth    gwr-jwt@1.0.0         ← api
+  custom  gwr-rate-limit@1.0.0  ← api
+response
+  none
+contracts
+  none
+changes
+  none

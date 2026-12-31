@@ -168,7 +168,7 @@ func (m *merger) violation(d *definition, c *checked, v schema.Violation, entrie
 			m.configPlace(d, c, v, entries),
 			last.place(t.Node, "%s: policy %s: %s", t.Path, m.id, about),
 		},
-		About:    func(*model.Group) string { return fmt.Sprintf("policy %s: %s", m.id, about) },
+		About:    func(*model.Group) Said { return Say("policy %s: %s", m.id, about) },
 		Bindings: bindingsOf(entries...),
 		missing:  missing,
 		partial:  partial,
@@ -203,9 +203,9 @@ func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, entr
 	text := c.rename(v, i, w)
 	switch at.Origin {
 	case FromAPI:
-		return Place{Node: node, Text: text, Units: m.group.Units, Group: m.group, Parts: []*source.Node{node}}
+		return Place{Node: node, Units: m.group.Units, Group: m.group, Parts: []*source.Node{node}}.with(text)
 	case FromDefault:
-		return Place{Node: node, Text: text, Units: d.units, Parts: []*source.Node{node}}
+		return Place{Node: node, Units: d.units, Parts: []*source.Node{node}}.with(text)
 	}
 	return w.Entry.settingsPlace(node, "%s", text)
 }
@@ -214,15 +214,17 @@ func (m *merger) configPlace(d *definition, c *checked, v schema.Violation, entr
 // names them that holds the value i as w: its own path, those of the maps
 // and lists above it, and that of an equal element of the same list. A field
 // of the API and a default hold only what is written in them, so what stands
-// above has the path of the field or the default as well.
-func (c *checked) rename(v schema.Violation, i int, w Written) string {
-	message := v.Message
+// above has the path of the field or the default as well. The text carries
+// the reason of a binding or an exemption that holds the equal element.
+func (c *checked) rename(v schema.Violation, i int, w Written) Said {
+	message, other := v.Message, unnamed("")
 	if v.Same != nil {
 		j := c.at[locationKey(v.Same)]
 		o := c.values[j].Written
 		path := o.Path
 		if o.Entry != nil && w.Entry != nil && !o.Entry.sameSettings(w.Entry) {
-			path = "an element that " + o.Entry.seenFrom(w.Entry) + " sets"
+			other = o.Entry.seenFrom(w.Entry)
+			path = "an element that " + other.text + " sets"
 		}
 		message = strings.ReplaceAll(message, c.paths[j], path)
 	}
@@ -242,7 +244,7 @@ func (c *checked) rename(v schema.Violation, i int, w Written) string {
 		}
 		message = strings.ReplaceAll(message, c.paths[c.above[i]], path)
 	}
-	return message
+	return Said{Text: message, Reasons: addReason(nil, other.reason)}
 }
 
 // configsOf returns the configs that the entries of an instance state.
@@ -324,7 +326,7 @@ func (m *merger) fieldMissing(field string, entries []*Entry) {
 			apiPlace(m.group, m.api, "policy %s of %s needs %s", m.id, last.seenIn(m.group), field),
 			last.place(t.Node, "%s: policy %s needs %s of the API", t.Path, m.id, field),
 		},
-		About:    func(*model.Group) string { return fmt.Sprintf("policy %s needs %s of the API", m.id, field) },
+		About:    func(*model.Group) Said { return Say("policy %s needs %s of the API", m.id, field) },
 		Placed:   true,
 		Bindings: bindingsOf(entries...),
 		missing:  true,

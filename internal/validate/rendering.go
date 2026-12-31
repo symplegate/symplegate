@@ -13,8 +13,8 @@ import (
 // The codes of what cannot be rendered whatever gateway serves an API (spec
 // 003, Findings).
 var (
-	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "Two policies of a route need an order on the request and the response that the gateway cannot give them, or a policy that needs both directions runs in one.")
-	codeRenderConflict       = finding.Define("RENDER_CONFLICT", finding.Error, "Two policies of a route set the same setting of the whole route, such as its timeout.")
+	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.")
+	codeRenderConflict       = finding.Define("RENDER_CONFLICT", finding.Error, "Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers.")
 	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS", finding.Error, "A route uses a policy whose service has no `local` block, and gwr knows no address for that service.")
 )
 
@@ -38,9 +38,9 @@ func renderProblems(visits []visit) []chainProblem {
 			}
 		}
 		for _, c := range render.Clashes(v.api) {
-			problem := orderProblem
-			if len(c.Fields) > 0 {
-				problem = conflictProblem
+			problem := conflictProblem
+			if c.First == nil {
+				problem = orderProblem
 			}
 			add(chainProblem{Problem: problem(c), group: v.group, api: v.api.API, chain: c.Chain, from: v.from, ended: v.ended(c.Chain)})
 		}
@@ -48,28 +48,14 @@ func renderProblems(visits []visit) []chainProblem {
 	return out
 }
 
-// orderProblem reports a policy whose filter cannot run where the chain needs
-// it.
+// orderProblem reports a policy that runs in one direction although its
+// filter needs both.
 func orderProblem(c render.Clash) *resolve.Problem {
-	p := &resolve.Problem{Code: codeRenderOrder, Policy: c.Later.ID, Bindings: bindingsOf(c.Later.Entries[0])}
-	var text string
-	if c.First == nil {
-		text = "policy " + c.Later.ID + " runs only on the " + c.Later.Directions[0] + ", but its filter needs both directions"
-		p.Places = []resolve.Place{c.Later.Entries[0].ReferencePlace(text)}
-	} else {
-		runs := func(a, b *resolve.Instance) string {
-			where := " runs behind "
-			if render.Before(c.Chain, a, b, model.Request) {
-				where = " runs before "
-			}
-			return "policy " + a.ID + where + b.ID + " in both directions, but Envoy reverses the order for the response and can split neither of them"
-		}
-		text = runs(c.Later, c.First)
-		p.Places = []resolve.Place{c.Later.Entries[0].ReferencePlace(text), c.First.Entries[0].ReferencePlace(runs(c.First, c.Later))}
-		p.Lacks, p.Bindings = c.First.ID, bindingsOf(c.Later.Entries[0], c.First.Entries[0])
+	text := "policy " + c.Later.ID + " runs only on the " + c.Later.Directions[0] + ", but its filter needs both directions"
+	return &resolve.Problem{
+		Code: codeRenderOrder, Policy: c.Later.ID, Bindings: bindingsOf(c.Later.Entries[0]),
+		Places: []resolve.Place{c.Later.Entries[0].ReferencePlace(text)}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },
 	}
-	p.About = func(*model.Group) string { return text }
-	return p
 }
 
 // conflictProblem reports two policies that set the same field of a route,
@@ -88,7 +74,7 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 	return &resolve.Problem{
 		Code: codeRenderConflict, Policy: c.Later.ID, Lacks: c.First.ID,
 		Places:   []resolve.Place{later.ReferencePlace(text(c.Later, c.First)), first.ReferencePlace(text(c.First, c.Later))},
-		About:    func(*model.Group) string { return text(c.Later, c.First) },
+		About:    func(*model.Group) resolve.Said { return resolve.Said{Text: text(c.Later, c.First)} },
 		Bindings: bindingsOf(later, first),
 	}
 }
@@ -103,7 +89,7 @@ func addressProblem(i *resolve.Instance) *resolve.Problem {
 	text := "policy " + i.ID + " calls the service " + quote(d.V.Service.V) + ", which has no local block and no address in the environment"
 	return &resolve.Problem{
 		Code: codeRenderServiceAddress, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
-		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) string { return text },
+		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },
 	}
 }
 

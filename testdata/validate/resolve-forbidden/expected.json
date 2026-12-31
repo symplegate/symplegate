@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body on 2 routes (first: billing:invoices POST /invoices) (in prod)"
+      "message": "apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body on 2 routes (first: billing:invoices POST /invoices) (in prod): An example"
     }
   ],
   "summary": {

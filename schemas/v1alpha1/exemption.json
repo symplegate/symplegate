@@ -49,7 +49,7 @@
         "environments": { "description": "The environments in which the exemption applies. Without it, all of them, and [] is none.", "$ref": "policy.json#/$defs/strings" },
         "mode": { "description": "What the exemption does: skip removes the policy that a binding requires, replace puts the replacement in its place, and allow lifts what a binding forbids.", "enum": ["skip", "replace", "allow"] },
         "replacement": { "description": "The policy that takes the place of the exempted one with mode replace, as an entry with ref or policy. It runs where the replaced policy ran.", "$ref": "policy.json#/$defs/entry" },
-        "reason": { "description": "Why the exemption is needed, in a sentence. gwr explain shows it with the exemption.", "type": "string" },
+        "reason": { "description": "Why the exemption is needed, in a sentence. gwr explain shows it with the exemption. A finding that names the exemption by its name ends with it.", "type": "string" },
         "ticket": { "description": "Free text, such as the ticket that approved the exemption. gwr does not check it.", "type": "string" },
         "expires": { "description": "The last day on which the exemption applies, as YYYY-MM-DD in UTC. It is required, at most 180 days ahead, and gwr validate warns from 30 days before.", "$ref": "policy.json#/$defs/date" }
       },

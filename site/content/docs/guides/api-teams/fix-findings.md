@@ -31,7 +31,9 @@ Each line is one finding. In the first one:
 - `CONTRACT_PLAN` is the code of the rule. [Findings](/reference/findings/#CONTRACT_PLAN) says what each code means.
 - The rest is the message. It names fields by their path, such as `apis.invoices.plans.gold.rateLimit.per`.
 
-A finding that gwr checks per environment ends with the environments where it occurs, such as `(in prod)` or `(in prod, test)`. Findings about the policies of a route are among them. So are findings that occur only once gwr merges an override.
+A finding that gwr checks per environment names the environments where it occurs, such as `(in prod)` or `(in prod, test)`. Findings about the policies of a route are among them. So are findings that occur only once gwr merges an override.
+
+A finding that names a binding or an exemption by its name ends with its `reason`, after the environments, such as `(in prod): Baseline for APIs reachable from outside`. It tells you why the binding or the exemption exists.
 
 The last line counts the errors, the warnings and the files in [scope](/docs/overview/terms/#scope), here every file that gwr read. gwr lists findings with severity `info` but does not count them.
 
@@ -44,7 +46,7 @@ Open the file at the line and column, and correct the value. Here the contract n
 - `CONTRACT_PLAN`: write a plan that the API offers, here `basic` or `gold`, or add the plan in `group.yaml`.
 - `SCHEMA`: `expire` stands for `expires`. [Contract](/reference/resources/contract/) lists the fields. A misspelled required field gives two findings, one unknown and one missing.
 
-The override for `prod` gives `per` a value that `gwr-rate-limit` does not accept:
+The override for `prod` gives `per` a value that [`gwr-rate-limit`](/policies/gwr-rate-limit/) does not accept:
 
 {{< example "fix-findings/groups/billing/group.prod.yaml" >}}
 

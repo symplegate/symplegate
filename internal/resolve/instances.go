@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 
 	"github.com/andreaseri/gatewright/internal/model"
@@ -75,7 +74,7 @@ type instanceKey struct {
 	policy     *model.Entry
 }
 
-func (e *Entry) plain() bool { return e.Target.Policy == nil && e.Entry.ID.Node == nil }
+func (e *Entry) unnamed() bool { return e.Target.Policy == nil && e.Entry.ID.Node == nil }
 
 func keyOf(e *Entry) instanceKey {
 	switch {
@@ -121,7 +120,7 @@ func group(entries, lost []*Entry, reserved map[string]bool) ([]*Instance, []*Pr
 		switch {
 		case i == nil:
 			byKey[k] = add(e)
-		case !e.plain():
+		case !e.unnamed():
 			i.Entries = append(i.Entries, e)
 		case i.Entries[0].sameList(e):
 			split[k.name] = true
@@ -177,7 +176,7 @@ func group(entries, lost []*Entry, reserved map[string]bool) ([]*Instance, []*Pr
 // in the same list that is not, or the entry itself.
 func beside(e *Entry, entries []*Entry) *Entry {
 	if e.lost != "" {
-		if n := slices.IndexFunc(entries, func(o *Entry) bool { return o.plain() && o.sameList(e) && o.definition() == e.lost }); n >= 0 {
+		if n := slices.IndexFunc(entries, func(o *Entry) bool { return o.unnamed() && o.sameList(e) && o.definition() == e.lost }); n >= 0 {
 			return entries[n]
 		}
 	}
@@ -199,11 +198,11 @@ func free(name string, taken func(string) bool) string {
 // has.
 func ambiguous(e, other *Entry, sameID bool) *Problem {
 	a, b := e.naming(), other.naming()
-	text := func(see string) string {
+	text := func(see Name) Said {
 		if sameID {
-			return "gives its instance the same id as " + see + "; another name or id solves this"
+			return Say("gives its instance the same id as %s; another name or id solves this", see)
 		}
-		return "could belong to several instances of its definition, see " + see + "; an id solves this"
+		return Say("could belong to several instances of its definition, see %s; an id solves this", see)
 	}
 	return &Problem{
 		Code: codeAmbiguous,
@@ -211,12 +210,12 @@ func ambiguous(e, other *Entry, sameID bool) *Problem {
 			e.place(a.Node, "%s: %s", a.Path, text(other.seenFrom(e))),
 			other.place(b.Node, "%s: %s cannot be told apart from this entry", b.Path, e.seenFrom(other)),
 		},
-		About: func(g *model.Group) string {
+		About: func(g *model.Group) Said {
 			a, b := e.seenIn(g), other.seenIn(g)
 			if a == b {
-				return fmt.Sprintf("policy %s: two entries of %s cannot be told apart", unnumbered(e.ID), a)
+				return Say("policy %s: two entries of %s cannot be told apart", unnumbered(e.ID), a)
 			}
-			return fmt.Sprintf("policy %s: %s cannot be told apart from %s", unnumbered(e.ID), a, b)
+			return Say("policy %s: %s cannot be told apart from %s", unnumbered(e.ID), a, b)
 		},
 		Bindings: bindingsOf(e, other),
 	}
@@ -243,12 +242,12 @@ func (i *Instance) versions() []*Problem {
 				e.place(a.Node, "%s: resolves to %s, but %s to %s", a.Path, of, first.seenFrom(e), is),
 				first.place(b.Node, "%s: resolves to %s, but %s to %s", b.Path, is, e.seenFrom(first), of),
 			},
-			About: func(g *model.Group) string {
+			About: func(g *model.Group) Said {
 				a, b := e.seenIn(g), first.seenIn(g)
 				if a == b {
-					return fmt.Sprintf("policy %s: two entries of %s resolve to %s and %s", i.ID, a, is, of)
+					return Say("policy %s: two entries of %s resolve to %s and %s", i.ID, a, is, of)
 				}
-				return fmt.Sprintf("policy %s: %s resolves to %s, but %s to %s", i.ID, a, of, b, is)
+				return Say("policy %s: %s resolves to %s, but %s to %s", i.ID, a, of, b, is)
 			},
 			Bindings: bindingsOf(e, first),
 		})
@@ -349,24 +348,24 @@ func (i *Instance) phases(places []*placed) []*Problem {
 // differingPhase reports the phase p of the binding a, which differs from
 // the first one, of the binding b.
 func (i *Instance) differingPhase(p, first phaseAt, a, b *Binding) *Problem {
-	see := func(from, to *Binding, path string) string {
+	see := func(from, to *Binding, path string) Name {
 		if from == to {
-			return path
+			return unnamed(path)
 		}
-		return "binding " + to.FullName()
+		return to.Named()
 	}
 	name := i.Definition.ID.Name
 	return &Problem{
 		Code: codeConflict,
 		Places: []Place{
-			{Node: p.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", p.path, name, see(a, b, first.path)), Units: a.Units, Parts: []*source.Node{p.node}},
-			{Node: first.node, Text: fmt.Sprintf("%s: policy %s has another phase in %s", first.path, name, see(b, a, p.path)), Units: b.Units, Parts: []*source.Node{first.node}},
+			Place{Node: p.node, Units: a.Units, Parts: []*source.Node{p.node}}.with(Say("%s: policy %s has another phase in %s", p.path, name, see(a, b, first.path))),
+			Place{Node: first.node, Units: b.Units, Parts: []*source.Node{first.node}}.with(Say("%s: policy %s has another phase in %s", first.path, name, see(b, a, p.path))),
 		},
-		About: func(*model.Group) string {
+		About: func(*model.Group) Said {
 			if a == b {
-				return fmt.Sprintf("policy %s: binding %s sets different phases", name, a.FullName())
+				return Say("policy %s: %s sets different phases", name, a.Named())
 			}
-			return fmt.Sprintf("policy %s: binding %s and binding %s set different phases", name, b.FullName(), a.FullName())
+			return Say("policy %s: %s and %s set different phases", name, b.Named(), a.Named())
 		},
 		Bindings: []*Binding{a, b},
 	}

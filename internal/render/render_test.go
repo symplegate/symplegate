@@ -66,8 +66,12 @@ func TestSliceRefuses(t *testing.T) {
 			a.Contracts = []*resolve.Contract{{Contract: &model.Contract{Client: value("g:client")}}}
 		},
 		"internal error: api g:a cannot be rendered: the policies of route default exclude each other": func(a *resolve.API) {
-			clash := readChains("web! pages! | web! pages!")[0]
-			a.Chains[0].Instances, a.Chains[0].Request, a.Chains[0].Response = clash.Instances, clash.Request, clash.Response
+			a.Chains[0] = policies(t, "", "web cors { allowOrigins: ['*'] }", "pages cors { allowOrigins: ['*'] }")
+		},
+		"internal error: api g:a cannot be rendered: the policies of route /request exclude each other": func(a *resolve.API) {
+			one := policies(t, "/request", "web cors { allowOrigins: ['*'] }")
+			one.Instances[0].Directions, one.Response = []string{model.Request}, nil
+			a.Chains = append([]*resolve.Chain{one}, a.Chains...)
 		},
 		"internal error: api g:a cannot be rendered: the policies of route /x exclude each other": func(a *resolve.API) {
 			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)

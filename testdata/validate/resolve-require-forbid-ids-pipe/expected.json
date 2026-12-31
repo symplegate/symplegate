@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/forbid.yaml",
       "line": 7,
       "column": 28,
-      "message": "forbid.capabilities[0]: binding billing:own requires the policy logs, which this forbids on 2 routes (first: billing:invoices default) (in prod)"
+      "message": "forbid.capabilities[0]: binding billing:own requires the policy logs, which this forbids on 2 routes (first: billing:invoices default) (in prod): An example"
     }
   ],
   "summary": {

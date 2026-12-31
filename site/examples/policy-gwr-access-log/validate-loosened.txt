@@ -1,0 +1,2 @@
+groups/billing/group.yaml:16:41: error RESOLVE_LOOSENED apis.invoices.policies[0].config.headers[1]: must be in the list that binding access-log sets on 2 routes (first: billing:invoices GET /health) (in prod): Operations looks up every request in the log
+1 error, 0 warnings in 4 files

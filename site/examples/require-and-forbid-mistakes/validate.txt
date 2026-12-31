@@ -1,3 +1,3 @@
-groups/billing/group.yaml:17:23: error RESOLVE_LOOSENED apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding prod-baseline sets on billing:invoices default (in prod)
-groups/billing/group.yaml:19:16: error RESOLVE_FORBIDDEN apis.invoices.policies[1].ref: binding prod-baseline forbids the capability logs-headers on billing:invoices default (in prod)
-2 errors, 0 warnings in 13 files
+groups/billing/group.yaml:17:23: error RESOLVE_LOOSENED apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding prod-baseline sets on billing:invoices default (in prod): Baseline for APIs reachable from outside
+groups/billing/group.yaml:19:16: error RESOLVE_FORBIDDEN apis.invoices.policies[1].ref: binding prod-baseline forbids the capability logs-headers on billing:invoices default (in prod): Baseline for APIs reachable from outside
+2 errors, 0 warnings in 14 files

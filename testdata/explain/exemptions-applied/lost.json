@@ -66,7 +66,7 @@
       "file": "groups/billing/group.yaml",
       "line": 24,
       "column": 16,
-      "message": "apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod)"
+      "message": "apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod): An example"
     },
     {
       "code": "REF_VERSION",

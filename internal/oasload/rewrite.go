@@ -198,12 +198,17 @@ func (r *reader) serverPaths(servers openapi3.Servers) (openapi3.Servers, []Find
 			}
 			if run := braceRun(p); run != "" {
 				findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "url"), fmt.Sprintf(
-					"The server %s holds %d %s in a row, which the router takes for a brace: shorten the run.", Quote(raw), braceRunLength, run)))
+					"The server %s holds %d %s in a row, which the router of kin-openapi takes for a brace: shorten the run.", Quote(raw), braceRunLength, run)))
 				continue
 			}
-			if hostOrScheme(p) {
+			if falseScheme(raw) {
 				findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "url"), fmt.Sprintf(
-					"The server %s gives the base path %s, which the router reads as a host or a scheme: remove the empty segment or the ://.", Quote(raw), Quote(p))))
+					"The server %s has no scheme but holds ://, and the router of kin-openapi takes the text before it for the scheme, so it routes no request there: remove the ://.", Quote(raw))))
+				continue
+			}
+			if why := unreachable(p); why != "" {
+				findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(s.Origin, "url"), fmt.Sprintf(
+					"The server %s gives the base path %s, which holds %s.", Quote(raw), Quote(p), why)))
 				continue
 			}
 			if seen[p] {
@@ -220,34 +225,17 @@ func (r *reader) serverPaths(servers openapi3.Servers) (openapi3.Servers, []Find
 	return out, findings
 }
 
-// extraRoutes estimates the memory of the routes beyond one per path: a
-// path has a route for each base path of its servers, or else of the
-// document's.
-func extraRoutes(doc *openapi3.T) int64 {
-	var n int64
-	for p, item := range doc.Paths.Map() {
-		extra := 0
-		switch {
-		case item == nil:
-		case len(item.Servers) > 0:
-			extra = len(item.Servers) - 1
-		case len(doc.Servers) > 0:
-			extra = len(doc.Servers) - 1
-		}
-		n += int64(extra) * (bytesPerRoute + bytesPerVariable*int64(len(VariableRE.FindAllStringIndex(p, -1))))
-	}
-	return n
-}
-
 // braceRunLength is the length of the runs of hyphens and underscores that
 // the router of kin-openapi puts in place of the braces of a server URL
-// while it parses the URL (gorillamux, bEncode). It reads such a run in a
-// base path as a brace, and a brace that does not pair with another fails
-// its build (spec 010, DOCUMENT_UNSUPPORTED).
+// while it parses the URL (routers/gorillamux, bEncode, in the release of
+// the library). It reads such a run in a base path as a brace, and a brace
+// that does not pair with another fails its build, so a Go backend that
+// routes with it, such as the middleware of oapi-codegen, fails to start
+// (spec 010, DOCUMENT_UNSUPPORTED).
 const braceRunLength = 50
 
-// braceRun names the characters of a run in a base path that the router
-// reads as a brace, "" if there is none.
+// braceRun names the characters of a run in a base path that the router of
+// the library reads as a brace, "" if there is none.
 func braceRun(p string) string {
 	switch {
 	case strings.Contains(p, strings.Repeat("-", braceRunLength)):
@@ -258,16 +246,47 @@ func braceRun(p string) string {
 	return ""
 }
 
-// hostOrScheme reports whether the router reads a part of a base path as a
-// host or a scheme. gorillamux parses each base path again as a URL, so the
-// text after a leading // becomes a host, and the text before :// a
-// scheme, which no request has. Its build fails on a host that is no valid
-// host, and otherwise the routes of the base path match no request. The
-// folded router of internal/oas decodes %2F first (spec 010,
-// DOCUMENT_UNSUPPORTED).
-func hostOrScheme(p string) bool {
-	q := strings.ReplaceAll(p, "%2F", "/")
-	return strings.HasPrefix(q, "//") || strings.Contains(q, "://")
+// falseScheme reports whether a server URL with the values of its
+// variables holds :// but does not start with a scheme. The router of
+// kin-openapi, which Go backends such as the middleware of oapi-codegen
+// route with, takes the text before the first :// for the scheme of the
+// server (routers/gorillamux, newSrv, in the release of the library), so
+// such a backend routes no request under a relative URL such as
+// /proxy/http://backend/v1 (tested, 2026-12-31). After a scheme, a :// in
+// the path is an empty segment, which unreachable refuses, and so is a //
+// (spec 010, DOCUMENT_UNSUPPORTED).
+func falseScheme(raw string) bool {
+	return strings.Contains(raw, "://") && !schemeRE.MatchString(raw)
+}
+
+// schemeRE finds the scheme at the start of a URL, with its ://.
+var schemeRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
+
+// unreachable tells what keeps every request from a route or a base path
+// and how to write it instead, "" if nothing does (spec 010,
+// DOCUMENT_UNSUPPORTED). The check looks a request up by its decoded path,
+// in which %2F is a slash, and refuses a segment . or .. there before the
+// lookup (Finding the operation). The public listener merges // into /
+// before the validator sees the path (spec 003), so an empty segment
+// before the end is never in a request. p is in the form of the routes,
+// which writes an encoded slash as %2F and an encoded dot as a dot. The
+// names of template variables do not count, because the router matches a
+// value there.
+func unreachable(p string) string {
+	text := VariableRE.ReplaceAllString(p, "{}")
+	if strings.Contains(text, "%2F") {
+		return "%2F, and the check looks up the decoded path of a request, so no request reaches it: write the path as the client sends it, decoded"
+	}
+	segments := strings.Split(text, "/")
+	for i, s := range segments {
+		switch {
+		case s == "." || s == "..":
+			return fmt.Sprintf("the segment %s, and the check refuses such a segment in a request, so no request reaches it: write the path as the client sends it, with its dot segments resolved", Quote(s))
+		case s == "" && 0 < i && i < len(segments)-1:
+			return "an empty segment, and the public listener merges // into / before the validator sees the path, so no request reaches it: remove the empty segment"
+		}
+	}
+	return ""
 }
 
 var errTooManyPaths = errors.New("too many server paths")
@@ -432,9 +451,14 @@ func (r *reader) routePaths(doc *openapi3.T) (map[string]*openapi3.PathItem, map
 		if v, colon := misreadVariable(p); v != "" {
 			message := "The path %s holds the template variable %s, whose name the library and the router read differently: name the parameter without a brace or a final asterisk."
 			if colon {
-				message = "The path %s holds the template variable %s with a colon, which the router reads as the start of a pattern: name the parameter without a colon, and give its schema a pattern instead."
+				message = "The path %s holds the template variable %s with a colon, which Spring, Jakarta REST and ASP.NET Core read as the start of a pattern or a constraint: name the parameter without a colon, and give its schema a pattern instead."
 			}
 			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(message, Quote(p), Quote(v))))
+			continue
+		}
+		if emptyVariable(p) {
+			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(
+				"The path %s holds a template variable without a name, which no parameter can name: name the variable.", Quote(p))))
 			continue
 		}
 		if v := repeatedVariable(p); v != "" {
@@ -442,7 +466,17 @@ func (r *reader) routePaths(doc *openapi3.T) (map[string]*openapi3.PathItem, map
 				"The path %s names the template variable %s twice, and the router keeps only its last value: give each a name of its own.", Quote(p), Quote(v))))
 			continue
 		}
+		if a, b := adjacentVariables(p); a != "" {
+			findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(item.Origin, ""), fmt.Sprintf(
+				"The path %s holds the template variables %s and %s next to each other, and backends split such a segment differently: put fixed text between them.", Quote(p), Quote(a), Quote(b))))
+			continue
+		}
 		key := routeKey(p)
+		if why := unreachable(key); why != "" {
+			findings = append(findings, r.finding(CodeDocumentUnsupported, locationOf(item.Origin, ""), fmt.Sprintf(
+				"The path %s holds %s.", Quote(p), why)))
+			continue
+		}
 		unnamed := VariableRE.ReplaceAllString(key, "{}")
 		if first, taken := same[unnamed]; taken {
 			findings = append(findings, r.finding(CodeDocumentInvalid, locationOf(item.Origin, ""), fmt.Sprintf(
@@ -459,13 +493,14 @@ func (r *reader) routePaths(doc *openapi3.T) (map[string]*openapi3.PathItem, map
 }
 
 // misreadVariable gives the first template variable of a path that the
-// library and the router of internal/oas read differently, "" if there is
-// none (spec 010, API_DOCUMENT_INVALID). The library reads a variable from
-// its brace to the next closing one and drops from its name a final
-// asterisk and everything from a colon on; the router reads the innermost
-// pair of braces, and gorilla/mux reads what follows a colon as a pattern.
-// So the two disagree on a variable that holds a colon or a brace, or whose
-// name ends in an asterisk. colon tells the first case.
+// library and the router read differently, or a backend reads as a
+// pattern, "" if there is none (spec 010, API_DOCUMENT_INVALID). The
+// library reads a variable from its brace to the next closing one and drops
+// from its name a final asterisk and everything from a colon on; the
+// router reads the name whole, and Spring, Jakarta REST and ASP.NET Core
+// read what follows a colon as a pattern or a constraint. So they disagree
+// on a variable that holds a colon or a brace, or whose name ends in an
+// asterisk. colon tells the first case.
 func misreadVariable(p string) (variable string, colon bool) {
 	start := -1
 	for i := 0; i < len(p); i++ {
@@ -513,12 +548,10 @@ func repeatedVariable(p string) string {
 	return ""
 }
 
-// foldedRoutes is the estimate of the folded router: a route per path and
-// server, as the router of the document's own servers holds.
-func foldedRoutes(doc *openapi3.T) int64 {
-	var n int64
-	for p := range doc.Paths.Map() {
-		n += bytesPerRoute + bytesPerVariable*int64(len(VariableRE.FindAllStringIndex(p, -1)))
-	}
-	return n + extraRoutes(doc)
+// emptyVariable reports whether a path holds a template variable without a
+// name, {}, which no parameter can name (spec 010, API_DOCUMENT_INVALID).
+// kin-openapi refuses it only in a path with operations, whose parameters
+// it checks against the variables.
+func emptyVariable(p string) bool {
+	return strings.Contains(p, "{}")
 }

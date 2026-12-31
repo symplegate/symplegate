@@ -80,7 +80,7 @@ A secret, such as the secret of a client or a key that a policy needs. No file h
 
 ## Custom policy
 
-A policy that your organization builds itself, as a Wasm module or a service, and describes in a policy definition of its own. Its name must not start with `gwr-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+A policy that your organization builds itself, as a Wasm module or a service, and describes in a policy definition of its own. Its name must not start with `gwr-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/) and [Custom policy contract](/reference/custom-policy-contract/).
 
 ## Data file
 
@@ -96,7 +96,7 @@ Where a policy runs: on the request, on the response, or on both. A policy defin
 
 ## Drop
 
-Leaving out a policy of an API on one route, with the field `drop` of the route, such as `gwr-jwt` on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
+Leaving out a policy of an API on one route, with the field `drop` of the route, such as [`gwr-jwt`](/policies/gwr-jwt/) on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
 
 ## Environment
 
@@ -208,7 +208,7 @@ The team that runs the platform. It writes environments, policy definitions, bin
 
 ## Policy
 
-A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with `gwr-rate-limit`. A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
+A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with [`gwr-rate-limit`](/policies/gwr-rate-limit/). A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
 
 ## Policy catalog
 
@@ -228,11 +228,11 @@ One use of a policy in a list: under `policies` of an API or a route, under `req
 
 ## Preview
 
-A bundle that gwr render writes for part of the configuration, with `--group`, `--changed-files`, `-f` or `--context platform`. Its manifest has `partial: true`, and the summary lines of gwr render and gwr bundle say `partial`. gwr push and the [agent](#agent) refuse it, because the agent replaces the whole configuration. See [Bundle format](/reference/bundle/#manifest).
+A bundle that gwr render writes for part of the configuration, with `--group`, `--changed-files`, `-f` or `--context platform`. Its manifest has `partial: true`, and the summary lines of gwr render and gwr bundle say `partial`. gwr push and the [agent](#agent) refuse it, because the agent replaces the whole configuration. See [gwr render](/reference/cli/gwr-render/#render-a-preview) and [Bundle format](/reference/bundle/#manifest).
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Receipt
 
@@ -248,7 +248,7 @@ The date for which gwr checks and resolves the configuration: today in UTC, or t
 
 ## Render
 
-`gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
+`gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [gwr render](/reference/cli/gwr-render/), [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
 
 ## Request ID
 
@@ -268,7 +268,7 @@ The hash of the Git commit that was rendered. The pipeline passes it to gwr bund
 
 ## Route
 
-A part of an API: the requests to a path such as `/invoices` and below it, optionally only those with some methods. A route runs the policies of the bindings and of its API, and its own. A request that matches no route takes the default route, which has no policies of its own. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+A part of an API: the requests to a path such as `/invoices` and below it, optionally only those with some methods. A route runs the policies of the bindings and of its API, and its own. A request that matches no route takes the default route, which has no policies of its own. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/) and [Define routes](/docs/guides/api-teams/routes/).
 
 ## Scope
 
@@ -276,7 +276,7 @@ The resources whose findings gwr validate reports: everything it reads, or what 
 
 ## Secret store
 
-Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/).
+Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/) and [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/).
 
 ## Selector
 

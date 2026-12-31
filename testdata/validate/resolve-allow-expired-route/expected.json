@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 29,
-      "message": "apis.invoices.routes[0].policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption incident, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices /invoices (in prod)"
+      "message": "apis.invoices.routes[0].policies[0].ref: binding prod-baseline forbids the capability logs-body, and exemption incident, which allowed it, expired at the end of 2027-01-22; the entry is left out on billing:invoices /invoices (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRED",

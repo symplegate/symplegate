@@ -444,6 +444,30 @@ GET /users/me;x
 GET /users/7;x
 --- pass @ GET /users/{id}
 
+=== a path that Spring and Jakarta REST rank otherwise
+GET /users/me/profile
+--- operation_not_found 404 path: pathOrder
+
+=== the paths next to it are reached
+GET /users/me/settings
+--- pass @ GET /users/me/{section}
+
+=== the paths next to it are reached, the other
+GET /users/7/profile
+--- pass @ GET /users/{id}/profile
+
+=== a segment that ASP.NET Core reads to another operation
+GET /files/vv2
+--- operation_not_found 404 path: complexSegment
+
+=== a segment that ASP.NET Core reads alike
+GET /files/v2
+--- pass @ GET /files/v{version}
+
+=== the path that ASP.NET Core reads to is reached
+GET /files/report
+--- pass @ GET /files/{name}
+
 === a ; in a query pair
 GET /orders?qty=1;page_size=2
 --- request_invalid 400 query: semicolon @ GET /orders

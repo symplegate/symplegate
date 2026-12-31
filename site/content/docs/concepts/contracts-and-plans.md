@@ -28,8 +28,8 @@ A plan is a service level of an API, such as `gold`, with the rate limit that ea
 {{< example "contracts-and-plans/groups/billing/group.yaml" >}}
 
 - A plan belongs to its API. `gold` of `invoices` has nothing to do with a `gold` of another API.
-- `rateLimit` takes the settings of the policy `gwr-rate-limit`: here at most 100 requests per second for each client with `gold`. gwr checks them against the definition of `gwr-rate-limit` with the highest version (`PLAN_RATE_LIMIT`). An API with plans needs such a definition (`PLAN_NO_DEFINITION`).
-- The policy `gwr-contract-rate-limit` [applies these limits](/docs/guides/api-teams/plans-and-rate-limits/). A route without it limits no client. gwr does not warn about such a route. The platform team therefore requires the policy with a binding. Each replica of the gateway counts the requests on its own.
+- `rateLimit` takes the settings of the policy [`gwr-rate-limit`](/policies/gwr-rate-limit/): here at most 100 requests per second for each client with `gold`. gwr checks them against the definition of `gwr-rate-limit` with the highest version (`PLAN_RATE_LIMIT`). An API with plans needs such a definition (`PLAN_NO_DEFINITION`).
+- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) [applies these limits](/docs/guides/api-teams/plans-and-rate-limits/). A route without it limits no client. gwr validate warns about such a route, unless the route drops the policy or an exemption removes it. The platform team can require the policy for every API with a binding. Each replica of the gateway counts the requests on its own.
 - An override can change a plan in one environment, but cannot add one. Here `gold` allows 200 requests per second in `prod`:
 
 {{< example "contracts-and-plans/groups/billing/group.prod.yaml" >}}
@@ -69,7 +69,7 @@ A contract that expires changes what applies to its API. gwr therefore divides t
 
 The contract is active until 2027-03-31. From 2027-04-01 on, the API has no contract. `--now` sets the reference date. Without it, gwr takes today in UTC.
 
-The output also shows two policies on the default route that a platform binding requires for every API. `gwr-client-contract` identifies the calling client and checks its contract. `gwr-contract-rate-limit` applies the limit of the contract's plan.
+The output also shows two policies on the default route that a platform binding requires for every API. [`gwr-client-contract`](/policies/gwr-client-contract/) identifies the calling client and checks its contract. `gwr-contract-rate-limit` applies the limit of the contract's plan.
 
 An exemption that expires starts a slice as well. So does the end of the last day of an API with `afterSunset: gone`. gwr validate checks every slice, so a state that would fail on a later date fails today. [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) shows how to read the slices.
 

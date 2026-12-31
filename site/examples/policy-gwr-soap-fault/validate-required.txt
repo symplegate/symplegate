@@ -1,0 +1,2 @@
+groups/billing/group.yaml:19:18: error RESOLVE_DROP_REQUIRED apis.invoices.routes[0].drop[0]: binding soap-faults requires the policy "gwr-soap-fault"; leaving it out needs an exemption on billing:invoices GET /invoices (in prod): SOAP clients cannot read errors in JSON
+1 error, 0 warnings in 4 files

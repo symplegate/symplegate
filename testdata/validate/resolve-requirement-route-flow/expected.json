@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 18,
-      "message": "apis.invoices.routes[0]: binding auth requires one of jwt-auth@1 for the category authentication on billing:invoices /open (in prod)"
+      "message": "apis.invoices.routes[0]: binding auth requires one of jwt-auth@1 for the category authentication on billing:invoices /open (in prod): An example"
     }
   ],
   "summary": {

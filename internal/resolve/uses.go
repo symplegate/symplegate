@@ -217,7 +217,7 @@ func routeNotFound(x *Exemption, s *model.ScopeRoute, g *model.Group, a *model.A
 		Code: codeRouteNotFound,
 		Places: []Place{
 			x.place(s.RoutePath.Node, "%s: the API has no route %s", s.RoutePath.Path, name),
-			apiPlace(g, a, "has no route %s, which exemption %s names", name, x.FullName()),
+			apiPlace(g, a, "has no route %s, which %s names", name, x.Named()),
 		},
 	}
 	if a.Routes.Node != nil {
@@ -250,8 +250,8 @@ func (c *chains) notExemptible(u *Use, b *Binding) {
 	c.report(&Problem{
 		Code: codeNotExemptible,
 		Places: []Place{
-			u.place(u.Ref.Node, "%s: binding %s allows no exemption", u.Ref.Path, b.FullName()),
-			{Node: b.Exemptible.Node, Text: b.Exemptible.Path + ": the binding allows no exemption, but " + u.FullName() + " is one from it", Units: b.Units, Group: b.Group},
+			u.place(u.Ref.Node, "%s: %s allows no exemption", u.Ref.Path, b.Named()),
+			Place{Node: b.Exemptible.Node, Units: b.Units, Group: b.Group}.with(Say("%s: the binding allows no exemption, but %s is one from it", b.Exemptible.Path, Name{text: u.FullName(), reason: u.Reason.V})),
 		},
 		Bindings: []*Binding{b},
 	})

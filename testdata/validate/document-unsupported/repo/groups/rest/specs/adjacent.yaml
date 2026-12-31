@@ -1,0 +1,9 @@
+openapi: 3.1.0
+info: { title: Blog, version: 1.0.0 }
+paths:
+  /blog/{name}{ext}:
+    get:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: ext, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: the post } }

@@ -3,7 +3,6 @@ package render
 import (
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -12,50 +11,56 @@ import (
 type Clash struct {
 	Chain *resolve.Chain
 	// Later is the instance that the clash is about, and First the one before
-	// it in the cascade that it clashes with, nil if it runs in one direction
-	// although its filter needs both.
+	// it in the cascade that sets the same on the route, nil if Later runs in
+	// one direction although its filter needs both.
 	Later, First *resolve.Instance
-	// Fields are the names of what both set on the route, none if the clash is
-	// about their order. LaterValue and FirstValue are the values of the first
-	// field in their configs, nil for one that no option sets.
+	// Fields are the names of what both set on the route. LaterValue and
+	// FirstValue are the values of the first field in their configs, nil for
+	// one that no option sets.
 	Fields                 []string
 	LaterValue, FirstValue *resolve.Value
 }
 
 // Clashes returns the clashes in the route chains of an API (spec 003,
 // Request and response order, and Adapters), without those of policies whose
-// definition does not fit its adapter, and those about the order only for a
-// chain whose order is certain.
+// definition does not fit its adapter. What an incomplete chain lacks may be
+// the entry that adds a direction.
 func Clashes(a *resolve.API) []Clash {
 	var out []Clash
 	for _, c := range a.Chains {
-		if c.OrderKnown() {
-			out = append(out, orderClashes(c)...)
+		if !c.Incomplete {
+			out = append(out, directionClashes(c)...)
 		}
 		out = append(out, fieldClashes(c)...)
 	}
 	return out
 }
 
-func orderClashes(c *resolve.Chain) []Clash {
+// directionClashes returns the instances that run in one direction although
+// their filter needs both.
+func directionClashes(c *resolve.Chain) []Clash {
 	var out []Clash
-	var whole []*resolve.Instance
 	for _, i := range c.Instances {
-		switch {
-		case i.Adapter == nil || len(i.Adapter.Directions) < 2 || i.Adapter.Single:
-			continue
-		case len(i.Directions) < 2:
+		if i.Adapter != nil && unsplittable(i) && len(i.Directions) < 2 {
 			out = append(out, Clash{Chain: c, Later: i})
-			continue
 		}
-		for _, o := range whole {
-			if Before(c, o, i, model.Request) == Before(c, o, i, model.Response) {
-				out = append(out, Clash{Chain: c, Later: i, First: o})
-			}
-		}
-		whole = append(whole, i)
 	}
 	return out
+}
+
+// unsplittable reports whether the filter of an instance needs both
+// directions, so that it cannot become two filters.
+func unsplittable(i *resolve.Instance) bool {
+	return len(i.Adapter.Directions) == 2 && !i.Adapter.Single
+}
+
+// orderable reports whether the filters of a chain can be put in order: every
+// adapter is known, every unsplittable filter runs in both directions, and
+// there is at most one of them.
+func orderable(c *resolve.Chain) bool {
+	unknown := func(i *resolve.Instance) bool { return i.Adapter == nil }
+	return !slices.ContainsFunc(c.Instances, unknown) && len(directionClashes(c)) == 0 &&
+		len(without(c.Instances, func(i *resolve.Instance) bool { return !unsplittable(i) })) < 2
 }
 
 func fieldClashes(c *resolve.Chain) []Clash {
@@ -95,6 +100,8 @@ func fieldsOf(i *resolve.Instance) []field {
 		return nil
 	}
 	switch i.Adapter.Name {
+	case corsAdapter:
+		return []field{{name: "the CORS headers"}}
 	case logAdapter:
 		return []field{{name: "the access log line"}}
 	case soapAdapter:
@@ -120,14 +127,4 @@ func fieldsOf(i *resolve.Instance) []field {
 	}
 	add(i.Config, "", "redirect")
 	return out
-}
-
-// Before reports whether an instance runs before another one in a direction
-// in which both run.
-func Before(c *resolve.Chain, a, b *resolve.Instance, direction string) bool {
-	order := c.Request
-	if direction == model.Response {
-		order = c.Response
-	}
-	return slices.Index(order, a) < slices.Index(order, b)
 }

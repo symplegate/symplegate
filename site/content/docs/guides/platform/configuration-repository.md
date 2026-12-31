@@ -46,7 +46,7 @@ Keep other YAML files, such as your pipeline's configuration, out of these direc
 
 ### Put the platform in its directory
 
-The platform team writes its environments, policy definitions, named policies, bindings, exemptions, label definitions and gateways below `platform/`. It [imports](/docs/guides/platform/policy-catalog/) the definitions of the standard policies. gwr accepts these [platform resources](/docs/overview/terms/#platform-resource) only from an input named with `--platform`. In a source, gwr reports them as `SOURCE_KIND`.
+The platform team writes its [environments](/docs/guides/platform/environments-and-secrets/), policy definitions, named policies, bindings, exemptions, label definitions and gateways below `platform/`. It [imports](/docs/guides/platform/policy-catalog/) the definitions of the standard policies. gwr accepts these [platform resources](/docs/overview/terms/#platform-resource) only from an input named with `--platform`. In a source, gwr reports them as `SOURCE_KIND`.
 
 ### Give every group its group.yaml
 

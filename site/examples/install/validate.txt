@@ -11,8 +11,8 @@ Flags:
   -f, --file stringArray            a file with resources to check in place of those with the same identity, or - for standard input; repeatable
       --format string               output format: text, json or junit (default "text")
       --group stringArray           check the resources of a group, its subgroups and the contracts for their APIs; comma-separated, repeatable
-  -h, --help                        help for validate
+  -h, --help[=true|false]           help for validate
       --now string                  validation date as YYYY-MM-DD (default: today in UTC)
       --platform stringArray        a file or directory with platform resources; repeatable, at least one
       --source stringArray          a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable
-      --strict                      treat warnings as errors for the exit code
+      --strict[=true|false]         treat warnings as errors for the exit code

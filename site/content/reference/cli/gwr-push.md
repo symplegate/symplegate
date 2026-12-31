@@ -43,7 +43,7 @@ The registry holds the immutable tag with this digest. gwr push uploads nothing 
 
 ### Push a revision only once
 
-Because the immutable tag never moves, gwr push refuses other content under a revision that the registry holds. Here gwr render ran for the same commit with `--now 2027-01-16`. Another [reference date](/docs/overview/terms/#reference-date) gives another bundle, and gwr bundle packed it with the same revision:
+Because the immutable tag never moves, gwr push refuses other content under a revision that the registry holds. Here [gwr render](/reference/cli/gwr-render/) ran for the same commit with `--now 2027-01-16`. Another [reference date](/docs/overview/terms/#reference-date) gives another bundle, and gwr bundle packed it with the same revision:
 
 {{< output "gwr-push/conflict" >}}
 
@@ -68,7 +68,7 @@ Sign the digest with cosign 3. cosign stores the signature in the same repositor
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:de91da2c9e46bae26bae51c12a4f20c608faf01f407a53327671bf9124281809
+  registry.example.com/gateway/bundles/main@sha256:4c418db40df08e64b8d65571b94647276e9f70d06c4c8fbc88e540111a1dff9e
 ```
 
 `$KEY` is the private key of `config-pipeline-prod`: a file, whose password cosign reads from `COSIGN_PASSWORD`, or a key in a KMS. Sign the digest, not a tag, so that nobody can swap the bundle in between. In a pipeline, `--format json` gives the digest in the field `digest`.

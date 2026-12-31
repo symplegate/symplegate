@@ -82,7 +82,7 @@ The agent is not a controller: it reads no Gatewright resources, does not talk t
 
 ## Configuration
 
-The workload (`gwr workload render`) passes two environment variables to the agent container and no command-line flag. `--root <directory>` is for local runs and tests: it stands in front of every fixed path (decided, Andreas, 2026-12-28). `--version` prints the version and ends the program, as `gwr --version` does (spec 001): `gwr-agent v0.1.0`, or `gwr-agent (no release)` and the commit.
+The workload (`gwr workload render`) passes two environment variables to the agent container and no command-line flag. `--root <directory>` is for local runs and tests: it stands in front of every fixed path (decided, Andreas, 2026-12-28). `--version` prints the version and ends the program, as `gwr --version` does (spec 001): `gwr-agent v0.1.0`, or `gwr-agent (no release)` and the commit. `--probe` starts no agent. It asks the one that runs with the same configuration for `/ready` and ends with 0 after an answer 200, otherwise with 1. The health check of the image calls it ([spec 016](../016-helm-and-compose/spec.md)).
 
 | Variable | Content |
 | --- | --- |

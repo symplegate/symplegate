@@ -6,7 +6,7 @@
       "file": "platform/exemptions/later.yaml",
       "line": 6,
       "column": 8,
-      "message": "ref: binding no-bodies allows no exemption (in prod)"
+      "message": "ref: binding no-bodies allows no exemption (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/no-bodies.yaml",
       "line": 8,
       "column": 28,
-      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on billing:invoices default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

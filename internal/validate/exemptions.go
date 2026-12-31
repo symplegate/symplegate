@@ -125,7 +125,10 @@ func oneExemptionUse(base *index.Index, x *resolve.Exemption, checked []*index.I
 		if b.Group != nil {
 			where = "in group " + b.Group.Path
 		}
-		return []finding.Finding{at(codeExemptionLevel, x.Ref.Node, x.Units, "%s: no binding of the group %s the policy, but binding %s does; an exemption from it belongs %s", x.Ref.Path, does, b.FullName(), where)}
+		said := resolve.Say("%s: no binding of the group %s the policy, but %s does; an exemption from it belongs %s", x.Ref.Path, does, b.Named(), where)
+		f := at(codeExemptionLevel, x.Ref.Node, x.Units, "%s", said.Text)
+		f.Reasons = said.Reasons
+		return []finding.Finding{f}
 	}
 	if !idle {
 		return nil

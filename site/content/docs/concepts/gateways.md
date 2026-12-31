@@ -45,9 +45,9 @@ Pod
 └── envoy
 ```
 
-- **Envoy** receives the requests of clients and passes them to the backends.
+- **Envoy** receives the requests of clients and passes them to the backends. [How a request passes the gateway](/docs/concepts/request-flow/) follows one request.
 - **The agent** loads the bundle from the registry, inserts the secrets and gives the files to Envoy. It also serves the metrics and the health of Envoy. See [Agent](/reference/agent/).
-- **A local service** runs the code of a policy in a container of its own, such as a check of request bodies. Its definition has a `local` block with image and digest. The gateway calls it through a socket in the pod. See [Choose a kind of custom policy](/docs/guides/custom-policies/choose/#service).
+- **A local service** runs the code of a policy in a container of its own, such as a check of request bodies. Its definition has a `local` block with image and digest. The gateway calls it through a socket in the pod. See [Choose how to build a policy](/docs/guides/custom-policies/choose/#service).
 
 Every pod runs every local service of the platform, so the first API that uses one needs no new pod. `policyContainers` limits them per bundle.
 

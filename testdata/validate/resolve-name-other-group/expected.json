@@ -6,7 +6,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 13,
       "column": 18,
-      "message": "apis.orders.routes[0].drop[0]: binding sales:all requires the policy \"headers\"; leaving it out needs an exemption on sales/orders:orders /a (in prod)"
+      "message": "apis.orders.routes[0].drop[0]: binding sales:all requires the policy \"headers\"; leaving it out needs an exemption on sales/orders:orders /a (in prod): An example"
     }
   ],
   "summary": {

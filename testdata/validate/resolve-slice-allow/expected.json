@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "apis.invoices: binding baseline requires one of logs@1 for the category traffic on billing:invoices default from 2027-07-01 (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
@@ -22,7 +22,7 @@
       "file": "platform/exemptions/reports-replace.yaml",
       "line": 10,
       "column": 23,
-      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:reports default from 2027-08-01 (in prod)"
+      "message": "replacement.ref: binding baseline forbids the policy hmac on billing:reports default from 2027-08-01 (in prod): An example"
     }
   ],
   "summary": {

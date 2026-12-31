@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: binding baseline requires one of ident@1 for the category authentication on 2 routes (first: billing:invoices /old) (in prod)"
+      "message": "apis.invoices: binding baseline requires one of ident@1 for the category authentication on 2 routes (first: billing:invoices /old) (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",

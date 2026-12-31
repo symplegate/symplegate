@@ -38,7 +38,7 @@ gwr validate reports these codes for a contract. Any resource can also get `SCHE
 | `CONTRACT_PLAN` | error | The API has no plan of this name. |
 | `CONTRACT_ENVIRONMENT` | error | An item of `environments` names an environment that does not exist. |
 | `CONTRACT_SUSPENDED_REASON` | error | `suspended: true` stands without `reason`. |
-| `CONTRACT_OVERRIDE` | error | A key of `overrides` is no setting of `gwr-rate-limit`, its value breaks that setting, or the rate limit that results for the client breaks the `configSchema` of `gwr-rate-limit`. |
+| `CONTRACT_OVERRIDE` | error | A key of `overrides` is no setting of [`gwr-rate-limit`](/policies/gwr-rate-limit/), its value breaks that setting, or the rate limit that results for the client breaks the `configSchema` of `gwr-rate-limit`. |
 | `CONTRACT_EXPIRING` | warning | `expires` is the reference date or one of the 30 days after it. |
 | `CONTRACT_EXPIRED` | warning | `expires` lies before the reference date. The contract grants no access. |
 

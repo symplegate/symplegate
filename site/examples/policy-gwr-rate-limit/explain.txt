@@ -1,0 +1,8 @@
+billing:invoices in prod from 2027-01-01
+route POST /invoices
+request
+  custom  gwr-rate-limit@1.0.0  ← route; burst narrowed from platform binding rate-limit; requests narrowed from platform binding rate-limit
+response
+  none
+changes
+  none

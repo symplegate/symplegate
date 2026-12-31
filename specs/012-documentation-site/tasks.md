@@ -24,9 +24,9 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] The same for kinds; shortcode for fields
 - [x] `description` for every property of the JSON Schemas (spec 001)
 - [x] The same for findings, with severity and meaning in the registry (spec 001): `site/data/findings/codes.yaml`, the shortcode `findings` (`TestSiteDataFindings`, `TestFindings`)
-- [ ] The same for policies, once `catalog/` exists
+- [x] The same for policies: `site/data/policies/<name>.yaml` from `catalog/`, with what a lower level may do per setting; the shortcodes `policy-badges`, `policy-summary`, `settings` and `versions` (`TestSiteDataPolicies`)
 - [x] Completeness test for kinds and commands
-- [ ] The same for codes and policies, with their data
+- [x] The same for codes and policies, with their data
 - [x] The JSON Schemas below `/schemas/v1alpha1/`
 
 ## Examples
@@ -58,13 +58,15 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 ## Pages with their features
 
 - [x] Spec 003: Gateway error responses, Log formats, Call an API through the gateway, Offer plans and limit traffic
-- [ ] Spec 003: the policy pages, Custom policy contract, `gwr render`, How a request passes the gateway, the other guides that use policies
+- [x] Spec 003: the policy pages, each with an example; Policies in the main menu; the policies on Project status link to their pages
+- [x] Spec 003: Custom policy contract, `gwr render`, How a request passes the gateway, the other guides that use policies
 - [x] Spec 004: Agent, Secrets and credentials, Operate a gateway, Rotate a client secret
+- [x] Specs 001 and 004: Define environments and the secret store
 - [x] Spec 005: Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
 - [x] Spec 007: Signatures and trust, Sign and verify bundles
 - [ ] Spec 010: `gwr-oas-validation`, `gwr-wsdl-validation`, Validate requests against OpenAPI or WSDL, Build a policy as a service
 - [x] Spec 011: `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes
-- [ ] Spec 011: the two tutorials with a gateway. The first runs one on your machine, which needs `gwr run` (C-05), and the second brings that gateway into a cluster
+- [x] Spec 016: the two tutorials with a gateway. The first runs one on your machine with the format `compose`, so it does not wait for `gwr run` (C-05). The second brings that gateway into a cluster with the chart
 - [ ] V1, specs 008 and 009: API governance, `Ruleset`, Set rules for API definitions, Deprecate and retire an API
 
 ## Publishing

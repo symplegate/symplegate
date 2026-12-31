@@ -14,7 +14,7 @@
       "file": "platform/exemptions/a.yaml",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, policy audit: API billing:invoices cannot be told apart from binding baseline on billing:invoices default from 2027-07-01 (in prod)"
+      "message": "expires: after this date, policy audit: API billing:invoices cannot be told apart from binding baseline on billing:invoices default from 2027-07-01 (in prod): An example"
     }
   ],
   "summary": {

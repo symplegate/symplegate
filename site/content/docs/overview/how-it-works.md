@@ -4,7 +4,7 @@ description: "How a change goes from a pull request to a running gateway."
 weight: 2
 ---
 
-A change to your gateways is a change to YAML files in Git. gwr validate checks it in the pull request. After the merge, gwr render turns it into files for Envoy. An agent loads them into the gateway.
+A change to your gateways is a change to YAML files in Git. gwr validate checks it in the pull request. After the merge, [gwr render](/reference/cli/gwr-render/) turns it into files for Envoy. An agent loads them into the gateway.
 
 ```mermaid
 flowchart LR

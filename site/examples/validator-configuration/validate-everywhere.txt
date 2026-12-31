@@ -1,2 +1,2 @@
-groups/sales/shipping/group.yaml:7:5: error RESOLVE_CONFIG apis.shipments: policy gwr-oas-validation of binding oas-report needs openapi on sales/shipping:shipments default (in prod, test)
+groups/sales/shipping/group.yaml:7:5: error RESOLVE_CONFIG apis.shipments: policy gwr-oas-validation of binding oas-report needs openapi on sales/shipping:shipments default (in prod, test): Log the requests that break the OpenAPI document of a REST API
 1 error, 0 warnings in 13 files

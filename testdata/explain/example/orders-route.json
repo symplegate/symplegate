@@ -232,6 +232,30 @@
                   "configSources": {}
                 },
                 {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "environment",
+                      "resource": "client-contract",
+                      "file": "platform/policy-bindings/client-contract.yaml",
+                      "line": 11
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
                   "id": "gwr-ip-allow-list",
                   "definition": "gwr-ip-allow-list@1.2.0",
                   "directions": [
@@ -270,6 +294,7 @@
               ],
               "request": [
                 "gwr-client-contract",
+                "gwr-contract-rate-limit",
                 "gwr-ip-allow-list"
               ],
               "response": []

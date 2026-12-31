@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/guard.yaml",
       "line": 7,
       "column": 27,
-      "message": "forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: billing:invoices /r) (in prod)"
+      "message": "forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: billing:invoices /r) (in prod): An example"
     }
   ],
   "summary": {

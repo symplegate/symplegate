@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      routes: [{ path: /open, policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-rate-limit@1, config: { requests: 100, per: 1s } }] }]

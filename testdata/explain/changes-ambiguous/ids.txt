@@ -24,4 +24,4 @@ changes
   2027-05-01  custom  filter@1.0.0 added          ← exemption d expires
 
 findings
-groups/billing/group.yaml:19:19: error RESOLVE_AMBIGUOUS apis.reports.policies[0].policy: gives its instance the same id as binding audit; another name or id solves this on billing:reports default from 2027-04-01 (in prod)
+groups/billing/group.yaml:19:19: error RESOLVE_AMBIGUOUS apis.reports.policies[0].policy: gives its instance the same id as binding audit; another name or id solves this on billing:reports default from 2027-04-01 (in prod): An example

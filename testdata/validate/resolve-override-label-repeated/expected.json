@@ -6,7 +6,7 @@
       "file": "groups/sales/group.prod.yaml",
       "line": 11,
       "column": 15,
-      "message": "apis.orders: policy rate-limit: binding baseline and binding partners conflict in config.per on sales:orders default (in prod)"
+      "message": "apis.orders: policy rate-limit: binding baseline and binding partners conflict in config.per on sales:orders default (in prod): An example"
     }
   ],
   "summary": {

@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: prod-baseline
+spec:
+  environments: [prod]
+  selector: {}
+  forbid: { capabilities: [logs-body] }
+  # Line breaks, tabs and runs of spaces become single spaces.
+  reason: "Baseline\tfor APIs\n  reachable   from outside"

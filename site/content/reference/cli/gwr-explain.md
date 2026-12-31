@@ -20,7 +20,7 @@ The API `invoices` sets a rate limit, and its route `POST /invoices` tightens it
 
 {{< output "gwr-explain/api" >}}
 
-The platform binding `client-contract` adds `gwr-client-contract` to every route. The contract of `orders-app` expires on 2027-03-31, so `changes` lists it on the day after.
+The platform binding `client-contract` adds [`gwr-client-contract`](/policies/gwr-client-contract/) and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) to every route. The contract of `orders-app` expires on 2027-03-31, so `changes` lists it on the day after.
 
 ### Show the route of one request
 

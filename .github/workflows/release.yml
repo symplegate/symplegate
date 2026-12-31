@@ -5,7 +5,7 @@ name: release
 
 on:
   push:
-    tags: ["v*", "wasm/**", "validators/**"]
+    tags: ["v*", "wasm/**", "validators/**", "chart/**"]
 
 permissions: {}
 
@@ -20,7 +20,7 @@ env:
 # The actions are pinned by commit, and no job reads a cache: both could change what
 # a release holds.
 jobs:
-  # A Wasm module or the image of a validator.
+  # A Wasm module, the image of a validator or the Helm chart.
   artifact:
     if: contains(github.ref_name, '/')
     runs-on: ubuntu-24.04

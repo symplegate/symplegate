@@ -1,0 +1,5 @@
+groups/billing/group.yaml:28:27: error RESOLVE_LOOSENED apis.invoices.routes[0].policies[0].config.requests: must be less than or equal to the value that apis.invoices.policies[1] sets on billing:invoices POST /invoices (in prod)
+groups/billing/group.yaml:29:17: error API_ROUTE_PATH apis.invoices.routes[1].path: must not end with "/"
+groups/billing/group.yaml:36:18: error RESOLVE_DROP_UNKNOWN apis.invoices.routes[2].drop[0]: neither the API nor a binding has the policy "gwr-jtw" on billing:invoices GET /health (in prod)
+groups/billing/group.yaml:37:17: error API_ROUTE_DUPLICATE apis.invoices.routes[3].path: the same path as apis.invoices.routes[0], with an overlapping method
+4 errors, 0 warnings in 4 files

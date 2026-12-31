@@ -236,7 +236,7 @@ The text is [CONTRIBUTING.md](../../CONTRIBUTING.md). Its rules:
 - **One topic per pull request,** with tests, and `make check` green. CI runs the Envoy checks.
 - **Sign-off (F-04).** Decided (Andreas, 2026-12-29): every commit carries `Signed-off-by`, which certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/): the author has the right to submit the change under the license. Without the line the project has no statement of the author to point to in a dispute. Envoy does the same (documented, its `DCO` file). GitHub's own setting covers only commits made in the browser (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/managing-the-commit-signoff-policy-for-your-repository)).
 - **The check of the sign-off.** A step of the job `smoke` reads every commit of a pull request, also if only documents change. It wants a line with the address of the author or of the committer. The committer counts because a person may sign off what a program has written: commits from cloud sessions of Claude Code name Claude as author and committer, and a person who signs them off with `git rebase --signoff` becomes their committer. Merges need no line. Dependabot signs with another address than its commits carry, and the check knows both.
-- **From when it holds.** The check starts with the merge that brings it to `main`. A pull request that was open before needs no sign-off, and neither does a commit that was written before. So the history stays as it is, and no open pull request is blocked. Both exceptions go once the older pull requests are merged or closed, and at the latest before the repository becomes public.
+- **From when it holds.** The check came to `main` on 2026-12-30 (#118). It reads only the commits that a pull request adds, so the history stays as it is. At first it let through the pull requests and commits that were older than the check. Both exceptions went on 2026-12-31, when no such work was open any more.
 - **Only a person signs off.** A tool leaves the line out unless the person it works for has told it to add it. The maintainer has told two kinds of sessions of Claude Code to add it to every commit (decided, Andreas, 2026-12-30): the sessions on their machine, and the cloud sessions of their own Claude project. A cloud session commits as Claude and signs every commit with a key of its own (tested in a session on 2026-12-30), so a sign-off of the maintainer would not count there. The sessions of that project therefore commit with the maintainer as author and committer, and without that signature. `CLAUDE.md` holds the order, and it covers nobody else.
 - **No contributor license agreement.** It would only be needed to change the license later without asking every contributor. It keeps contributors away, and Apache 2.0 already permits commercial products. Andreas chose the sign-off over it (2026-12-29).
 - **Language models are allowed.** The contributor has read and tested the change, signs it off and names the tool in the pull request.
@@ -289,7 +289,7 @@ Set by the owner; not code. Proposal:
 - **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
 - **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
 - **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
-- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); and the theme of the site, which goes with Hugo (spec 012).
+- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); the root certificates of the agent, which come with each release (spec 015); and the theme of the site, which goes with Hugo (spec 012).
 - **GitHub Pages** as in spec 012.
 
 ## Order of the steps
@@ -303,7 +303,7 @@ Set by the owner; not code. Proposal:
 7. Switch the repository to public. Set the ruleset.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
 
-Before step 8, `gwr`, the Wasm modules and the validators get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them.
+Before step 8, `gwr`, the Wasm modules, the validators and the Helm chart get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them.
 
 Steps 1 to 4 can happen now. The documentation site goes online with step 8, so its address depends on step 1.
 
@@ -321,7 +321,7 @@ They follow the decisions and are not part of this pull request.
 1. `LICENSE` holds the unchanged license text, and `NOTICE` exists. Every release archive and image contains both.
 2. CI fails on a pull request after which a released binary or Wasm module would link a module under a license that is not allowed. The review checks the license of a module that only tests use.
 3. Every release archive and image contains the license texts of the modules its binary links.
-4. CI fails on a pull request with a commit that lacks `Signed-off-by`. It passes one that was open before the check came to `main`, and a commit that was written before.
+4. CI fails on a pull request with a commit that lacks `Signed-off-by`.
 5. CI fails on a pull request that adds a secret that gitleaks knows; the test data on the allow list passes.
 6. `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in the root, and GitHub's community profile lists them.
 7. The Security tab offers "Report a vulnerability".

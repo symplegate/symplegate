@@ -8,7 +8,7 @@ The gateway answers itself when it rejects a request or cannot get an answer fro
 
 ## Form
 
-The answer is a JSON object with the content type `application/problem+json`. A request without credentials to an API with `gwr-client-contract` gets this one:
+The answer is a JSON object with the content type `application/problem+json`. A request without credentials to an API with [`gwr-client-contract`](/policies/gwr-client-contract/) gets this one:
 
 ```sh
 curl -i https://invoices.example.com/invoices
@@ -36,25 +36,25 @@ A field without a value is missing. Apart from `detail`, the reason behind a cod
 
 | Code | Status | Cause |
 | --- | --- | --- |
-| `access_denied` | 403 | `gwr-ip-allow-list` rejected the request: the address of the client lies outside `allow` or inside `deny`, or a header of `requireHeaders` is missing or empty. |
+| `access_denied` | 403 | [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) rejected the request: the address of the client lies outside `allow` or inside `deny`, or a header of `requireHeaders` is missing or empty. |
 | `api_sunset` | 410 | The last day of the API has passed, and its `lifecycle` has `afterSunset: gone`. No policy runs, and the backend gets nothing. See [Lifecycle headers](#lifecycle-headers). |
 | `contract_suspended` | 403 | `gwr-client-contract`: the contract of the client is suspended. Only a request with the right secret gets this code. A wrong secret gets `invalid_client`. |
 | `gateway_error` | varies | The gateway refused the request for another reason: `400` for `%2F` in the path or for a path such as `/;x/admin`, `403` for a request to switch the protocol, such as to WebSocket. |
 | `gateway_overloaded` | 503 | The gateway runs short of memory and refuses new requests. |
 | `idle_timeout` | 504 or 408 | No byte moved in either direction for 5 minutes, unless a policy sets another time. `504` if the client had sent the whole request, `408` otherwise. |
-| `invalid_client` | 401 | `gwr-client-contract`: the client ID or the secret is missing or sent more than once, or the secret is wrong. The policy reads both from the headers `x-client-id` and `x-client-secret`, or else from HTTP Basic. If the secret store has no hash for the client, every secret is wrong. A new secret can get this code until every pod has read its hash. See [Rotate a client secret](/docs/guides/consumers/rotate-credentials/). |
+| `invalid_client` | 401 | `gwr-client-contract`: the client ID or the secret is missing, empty or sent more than once, or the secret is wrong. The policy reads both from the headers `x-client-id` and `x-client-secret`, or else from HTTP Basic. If the secret store has no hash for the client, every secret is wrong. A new secret can get this code until every pod has read its hash. See [Rotate a client secret](/docs/guides/consumers/rotate-credentials/). |
 | `no_contract` | 403 | `gwr-client-contract`: no contract gives this client ID access to the API. The client has none, its contract has expired or applies only in other environments, or no client has this ID. |
 | `policy_overloaded` | 503 | A policy that runs as a [local service](/docs/overview/terms/#local-service) holds as many bodies as its memory allows, and no room became free in time. |
-| `policy_unavailable` | 503 | A policy could not run, or answered in a form that the gateway does not accept. `gwr-jwt` answers it while it has no keys of the issuer and cannot fetch them within 5 seconds. |
-| `rate_limited` | 429 | `gwr-rate-limit` or `gwr-contract-rate-limit` let no more requests through. See [Retry-After](#retry-after) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/). |
-| `request_too_large` | 413 | The body is larger than `maxRequestBytes` of `gwr-size-limit`. A policy that reads bodies takes the same size, or 1 MiB on a route without `gwr-size-limit`. |
-| `token_invalid` | 401 | `gwr-jwt` found no valid token. The header `Authorization: Bearer <token>` is missing, or the token has expired, comes from another issuer or is meant for another audience. |
+| `policy_unavailable` | 503 | A policy could not run, or answered in a form that the gateway does not accept. [`gwr-jwt`](/policies/gwr-jwt/) answers it while it has no keys of the issuer and cannot fetch them within 5 seconds. |
+| `rate_limited` | 429 | [`gwr-rate-limit`](/policies/gwr-rate-limit/) or [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) let no more requests through. See [Retry-After](#retry-after) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/). |
+| `request_too_large` | 413 | The body is larger than `maxRequestBytes` of [`gwr-size-limit`](/policies/gwr-size-limit/). A policy that reads bodies takes the same size, or 1 MiB on a route without `gwr-size-limit`. |
+| `token_invalid` | 401 | `gwr-jwt` found no valid token. The header `Authorization: Bearer <token>` is missing or has another form: it must occur once, hold nothing else and write `Bearer` in this letter case. Or the token fails a check: signature, expiry, issuer or audience. |
 | `unknown_host` | 404 | No API of the gateway has the host of the request, or the request has the method `CONNECT`. A host with a dot at the end is unknown too. No policy runs. |
 | `upstream_error` | 500 or 400 | Only in a SOAP fault: the backend answered with a status from 400 on. See [Errors of the backend](#errors-of-the-backend). |
 | `upstream_timeout` | 504 | The backend did not answer within the timeout of the route: 15 seconds from the end of the request, unless a policy sets another time. |
 | `upstream_unavailable` | 503 or 502 | The gateway could not connect to the backend, or the connection broke before the answer began. A failed TLS handshake counts too. `502` if the backend broke the protocol. |
 
-A [custom policy](/docs/overview/terms/#custom-policy) can send a code of its own, with a status from 400 to 599. Its answer has the same form.
+A [custom policy](/docs/overview/terms/#custom-policy) can send a code of its own, with a status from 400 to 599. Its answer has the same form. [Custom policy contract](/reference/custom-policy-contract/#rejections) gives the rules for such a code.
 
 ## Headers
 
@@ -125,7 +125,7 @@ date: …
 - `sunset` is midnight UTC after the last day, as an HTTP date. An API without `sunset` sends none.
 - One `link` leads to `docs`, another to the successor. Each is there only if its field is set.
 - The headers are missing on `unknown_host`. They are also missing on the answers that the gateway gives before it knows the API, such as `400` for `%2F` in the path, `431` for headers that are too large, and `gateway_overloaded`. An API that is gone also has none on `403 gateway_error` for a request to switch the protocol.
-- A script in a browser reads them only if `exposeHeaders` of `gwr-cors` names them.
+- A script in a browser reads them only if `exposeHeaders` of [`gwr-cors`](/policies/gwr-cors/) names them.
 
 ## Request ID
 
@@ -160,9 +160,9 @@ grpc-status: 16
 - The status is `200`, and the answer has no body.
 - `grpc-message` holds the JSON object with the original `status`. It ends with `%0A`, an encoded line break.
 - `grpc-status` follows from the original status: `16` for 401, `14` for 503, and `2` for 410.
-- On a route with `gwr-soap-fault`, `grpc-message` holds the SOAP 1.1 fault, and `grpc-status` is `2`.
+- On a route with [`gwr-soap-fault`](/policies/gwr-soap-fault/), `grpc-message` holds the SOAP 1.1 fault, and `grpc-status` is `2`.
 - `application/grpc-web` gets the JSON answer.
-- The line of `gwr-access-log` has the status `200` as well.
+- The line of [`gwr-access-log`](/policies/gwr-access-log/) has the status `200` as well.
 
 ## SOAP faults
 
@@ -215,7 +215,7 @@ date: Tue, 29 Dec 2026 12:37:21 GMT
 
   So a `401` or a `429` reaches a SOAP 1.1 client as `500`. Headers such as `retry-after` stay.
 - **Content.** `faultstring`, in SOAP 1.2 `Reason`, holds the code. `detail`, in SOAP 1.2 `Detail`, holds the element `e:error` in the namespace `https://gatewright.org/error`, with `e:code`, `e:requestId` and `e:detail`. `e:detail` is always there, also empty. A code or a detail that a Wasm module or a local service sends stands in a CDATA section. The fault is one line without an XML declaration.
-- **`api_sunset` and `unknown_host`.** `410 api_sunset` becomes a fault only if `gwr-soap-fault` applies to the whole API, through `policies` of the API or through a binding. A route's own policy does not count there. `unknown_host` is always JSON.
+- **`api_sunset` and `unknown_host`.** `410 api_sunset` becomes a fault only if `gwr-soap-fault` applies to the whole API, through `policies` of the API or through a binding. A route's own policy does not count there. An error before the gateway knows the API, such as `unknown_host`, is always JSON.
 
 ### Errors of the backend
 
@@ -241,7 +241,7 @@ date: Tue, 29 Dec 2026 12:37:23 GMT
 
 - `e:detail` names the status of the backend. The body and the headers of its answer are dropped.
 - An answer with the content type `text/xml`, `application/soap+xml` or `multipart/related`, in any letter case, passes unchanged, so the faults of a SOAP backend keep their content.
-- The fault does not pass the other policies of the response again: `gwr-header-mutation`, `gwr-cors` and policies that run as a local service do not change it. The lifecycle headers are added.
+- The fault does not pass the other policies of the response again: [`gwr-header-mutation`](/policies/gwr-header-mutation/), `gwr-cors` and policies that run as a local service do not change it. The lifecycle headers are added.
 
 ## Related pages
 

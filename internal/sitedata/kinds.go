@@ -28,12 +28,14 @@ type level struct {
 }
 
 // field is a member of a level. Default is the default of the schema as
-// JSON, empty if there is none.
+// JSON, empty if there is none. Merge says what a lower level may do with
+// it, only for the settings of a policy.
 type field struct {
 	Name        string `yaml:"name"`
 	Type        []*alt `yaml:"type"`
 	Required    bool   `yaml:"required"`
 	Default     string `yaml:"default,omitempty"`
+	Merge       string `yaml:"merge,omitempty"`
 	Description string `yaml:"description"`
 }
 
@@ -122,6 +124,8 @@ type walker struct {
 	seen    map[string]string // the levelKey of every placed level: its path
 	missing []Missing
 	err     error
+	merge   bool            // whether the fields get their Merge: settings of a policy
+	whole   map[string]bool // the paths of levels inside a value merged as a whole
 }
 
 func (w *walker) fail(err error) {
@@ -179,6 +183,19 @@ func (w *walker) level(at string, s set) {
 		f := &field{Name: name, Type: types, Required: required[name], Description: description(roots)}
 		if d, ok := fs.first("default"); ok {
 			f.Default = encodeJSON(d)
+		}
+		if w.merge {
+			// A list or an override is merged as a whole, and so is
+			// everything below it (spec 002, Where the keywords are found).
+			whole := w.whole[at] || strings.Contains(at, "[")
+			if !whole {
+				f.Merge = w.mergeText(fs, types)
+			}
+			if whole || textOf(fs, "x-merge") == "override" || textOf(fs, "x-type") == "credential" {
+				for _, ch := range c {
+					w.whole[ch.path] = true
+				}
+			}
 		}
 		if f.Description == "" {
 			w.missing = append(w.missing, Missing{Schema: roots[0].key(), Kind: w.kind, Path: p})
@@ -247,6 +264,12 @@ func (w *walker) describe(s set, at string, stack map[string]bool) ([]*alt, []*c
 	for _, t := range s.types() {
 		a, c := []*alt{{Text: t}}, []*child(nil)
 		switch t {
+		case "string":
+			// A setting of a policy names the form that x-type gives a
+			// string (spec 002, Merging configuration).
+			if x := textOf(s, "x-type"); w.merge && xTypes[x] != "" {
+				a = []*alt{{Text: xTypes[x]}}
+			}
 		case "object":
 			a, c = w.object(s, at, stack)
 		case "array":

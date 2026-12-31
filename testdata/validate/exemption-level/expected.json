@@ -6,7 +6,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 14,
       "column": 12,
-      "message": "exemptions.filter.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform"
+      "message": "exemptions.filter.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform: An example"
     },
     {
       "code": "EXEMPTION_LEVEL",
@@ -14,7 +14,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 21,
       "column": 12,
-      "message": "exemptions.jwt.ref: no binding of the group requires the policy, but binding sales:auth does; an exemption from it belongs in group sales"
+      "message": "exemptions.jwt.ref: no binding of the group requires the policy, but binding sales:auth does; an exemption from it belongs in group sales: An example"
     }
   ],
   "summary": {

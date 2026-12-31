@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: blank
+spec:
+  environments: [prod]
+  selector: { gatewright.org/group: billing }
+  forbid: { definitions: [logs] }
+  # A reason of spaces adds nothing.
+  reason: "   "

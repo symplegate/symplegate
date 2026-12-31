@@ -5,7 +5,7 @@ spec:
   interface:
     category: traffic
     directions: [request, response]
-    defaultPhase: { request: pre-auth, response: post-upstream }
+    defaultPhase: { request: pre-auth, response: pre-client }
     capabilities: []
     configSchema: { type: object, required: [allowOrigins], properties: { allowOrigins: { type: array, items: { type: string } } } }
   implementation: { type: envoy, filter: envoy.filters.http.cors }

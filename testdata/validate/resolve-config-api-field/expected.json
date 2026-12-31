@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 5,
-      "message": "apis.orders: policy oas of binding baseline needs openapi on billing:orders default (in prod)"
+      "message": "apis.orders: policy oas of binding baseline needs openapi on billing:orders default (in prod): An example"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 15,
       "column": 5,
-      "message": "apis.reports: policy oas of binding baseline needs openapi on 2 routes (first: billing:reports /reports) (in prod)"
+      "message": "apis.reports: policy oas of binding baseline needs openapi on 2 routes (first: billing:reports /reports) (in prod): An example"
     }
   ],
   "summary": {

@@ -6,7 +6,7 @@
       "file": "<stdin>",
       "line": 12,
       "column": 23,
-      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].config.requests: must be less than or equal to the value that binding baseline sets on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

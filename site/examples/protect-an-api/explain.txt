@@ -1,0 +1,28 @@
+billing:invoices in prod from 2027-01-01
+labels
+  gatewright.org/api      invoices
+  gatewright.org/group    billing
+  gatewright.org/version  v1
+bindings
+  platform binding authentication  Every API lets only known callers in
+exemptions
+  none
+route POST /invoices
+request
+  pre-auth   gwr-ip-allow-list@1.0.0        ← api
+  auth       gwr-client-contract@1.0.0      ← api
+  auth       gwr-jwt@1.0.0                  ← route
+  post-auth  gwr-contract-rate-limit@1.0.0  ← api
+response
+  none
+route default
+request
+  pre-auth   gwr-ip-allow-list@1.0.0        ← api
+  auth       gwr-client-contract@1.0.0      ← api
+  post-auth  gwr-contract-rate-limit@1.0.0  ← api
+response
+  none
+contracts
+  sales/orders:orders-app  gold  active
+changes
+  none

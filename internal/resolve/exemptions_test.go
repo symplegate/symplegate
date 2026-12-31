@@ -14,7 +14,7 @@ const exemptionDefinitions = `--- platform/definitions/a.yaml
 ` + header + `kind: PolicyDefinition
 metadata: { name: a, version: 1.0.0 }
 spec:
-  interface: { category: authentication, directions: [request], defaultPhase: { request: auth }, capabilities: [], provides: [who, client-identity], configSchema: { properties: { n: { type: integer, x-merge: min } } } }
+  interface: { category: authentication, directions: [request], defaultPhase: { request: auth }, capabilities: [], provides: [who, client-identity, plan-limits], configSchema: { properties: { n: { type: integer, x-merge: min } } } }
   implementation: { type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:0000000000000000000000000000000000000000000000000000000000000000 }
 --- platform/definitions/b.yaml
 ` + header + `kind: PolicyDefinition
@@ -347,7 +347,7 @@ func problemsOf(a *API) []string {
 		}
 		line += atAPI
 		if p.About != nil && !p.Placed {
-			line += " | " + p.About(a.Group)
+			line += " | " + p.About(a.Group).Text
 		}
 		if !slices.Contains(out, line) {
 			out = append(out, line)
@@ -600,6 +600,14 @@ func TestRequirements(t *testing.T) {
 	base := bindingFile("base", "  require: [{ ref: a@1 }]\n")
 	forbidA := bindingFile("no", "  forbid: { definitions: [a] }\n") + exemptionFile("over", exempt("allow a", "expires: 2027-05-31"))
 	login := definitionFile("login", "    directions: [request, response]\n    capabilities: []\n    provides: [client-identity]\n    configSchema: {}\n")
+	limit := definitionFile("limit", "    directions: [request, response]\n    capabilities: []\n    provides: [plan-limits]\n    configSchema: {}\n")
+	// copied is a definition with the filter of gwr-contract-rate-limit, and
+	// known an API whose clients login tells.
+	copied := strings.NewReplacer("type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:"+strings.Repeat("0", 64), "type: envoy, filter: gwr.contract_rate_limit").
+		Replace(definitionFile("copied", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n"))
+	known := func(policies, routes string) string {
+		return login + limit + copied + theAPI("", plans+"      policies: [{ ref: login@1 }"+policies+"]\n"+routes)
+	}
 	// An allow for login has expired, and other replaces what base requires.
 	swapped := oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") + strings.ReplaceAll(strings.ReplaceAll(login, "traffic", "authentication"), "login", "other") +
 		strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") +
@@ -714,6 +722,24 @@ func TestRequirements(t *testing.T) {
 			strings.ReplaceAll(strings.ReplaceAll(forbidA, "[a]", "[login]"), "ref: a", "ref: login") + theAPI("", plans+"      policies: [{ ref: login@1 }]\n"),
 			[]string{"RESOLVE_ALLOW_EXPIRED | group apis.x.policies[0].ref", "RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
 		{"no plans", theAPI("", "      plans: {}\n"), nil},
+		{"plans that nothing limits", known("", ""), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans"}},
+		{"plans that a custom policy limits", known(", { ref: limit@1 }", ""), nil},
+		{"plans that a custom policy limits on the response only", known(", { ref: limit@1, directions: [response] }", ""), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans"}},
+		{"plans that a copy of the standard policy limits", known(", { ref: copied@1 }", ""), nil},
+		{"plans, limited on one route only", known("", "      routes: [{ path: /r, policies: [{ ref: copied@1 }] }]\n"), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans"}},
+		{"plans, with a route that drops the limit", known(", { ref: copied@1 }", "      routes: [{ path: /r, drop: [copied] }]\n"), nil},
+		{"plans, with a route that drops the limit by its id", known(", { ref: limit@1, id: own }", "      routes: [{ path: /r, drop: [own] }]\n"), nil},
+		{"plans, with a route that drops another policy", login + theAPI("", plans+"      policies: [{ ref: b@1 }]\n      routes: [{ path: /s, policies: [{ ref: login@1 }], drop: [b] }]\n"), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans", "RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans, with a route that drops a limit on the response", login + limit + theAPI("", plans+"      policies: [{ ref: limit@1, directions: [response] }]\n      routes: [{ path: /s, policies: [{ ref: login@1 }], drop: [limit] }]\n"), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans", "RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans, with a route that drops another policy and the limit", known(", { ref: b@1 }, { ref: copied@1 }", "      routes: [{ path: /r, drop: [b, copied] }]\n"), nil},
+		{"plans, with a route that drops who calls and the limit", known(", { ref: copied@1 }", "      routes: [{ path: /r, drop: [login, copied] }]\n"), []string{"RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans with a limit, but without who calls", copied + theAPI("", plans+"      policies: [{ ref: copied@1 }]\n"), []string{"RESOLVE_CONTRACTS_UNENFORCED | group apis.x.plans"}},
+		{"plans after a skip of the limit", bindingFile("base", "  require: [{ ref: copied@1 }]\n") + exemptionFile("e", exempt("skip copied")) + known("", ""), nil},
+		{"plans after a replacement of the limit", bindingFile("base", "  require: [{ ref: copied@1 }]\n") + exemptionFile("e", exempt("replace copied", "replacement: { ref: b@1 }")) + known("", ""), nil},
+		{"plans after a skip of another policy than the limit", bindingFile("base", "  require: [{ ref: b@1 }]\n") + exemptionFile("e", exempt("skip b")) + known("", ""), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans"}},
+		{"plans with a policy whose implementation has an error", strings.Replace(known(", { ref: copied@1 }", ""), "filter: gwr.contract_rate_limit", "filter: 5", 1), nil},
+		{"plans without a limit in an incomplete chain", known(", { ref: c@1 }", ""), nil},
+		{"no plans and no limit", login + theAPI("", "      plans: {}\n      policies: [{ ref: login@1 }]\n"), nil},
 		{"plans in an incomplete chain", theAPI("", plans+"      policies: [{ ref: c@1 }]\n"), nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

@@ -36,7 +36,7 @@ Every bundle keeps an [immutable tag](/docs/overview/terms/#immutable-tag): the 
 {{< /tab >}}
 {{< /tabs >}}
 
-The second push moved `prod` to the bundle of `8d41c07b`. The bundle before it has the immutable tag `prod-3f2c1ab9e0d4` and the [digest](/docs/overview/terms/#digest) `sha256:aa5f5b96…`.
+The second push moved `prod` to the bundle of `8d41c07b`. The bundle before it has the immutable tag `prod-3f2c1ab9e0d4` and the [digest](/docs/overview/terms/#digest) `sha256:149ab9dd…`.
 
 Two other places name the tag:
 
@@ -104,7 +104,7 @@ Ask the agent of each pod for its status:
 curl http://localhost:8081/status
 ```
 
-In `applied`, `digest` is the one that gwr push printed, `sha256:aa5f5b96…`, and `revision` is `3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2`. `inSync` is `true`. [Check status and health](/docs/guides/operations/status-and-health/) explains the other fields.
+In `applied`, `digest` is the one that gwr push printed, `sha256:149ab9dd…`, and `revision` is `3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2`. `inSync` is `true`. [Check status and health](/docs/guides/operations/status-and-health/) explains the other fields.
 
 ## Related pages
 
