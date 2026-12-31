@@ -9,3 +9,4 @@ spec:
     - ref: gwr-client-contract@1
       config:
         idHeader: x-client-id
+    - ref: gwr-contract-rate-limit@1

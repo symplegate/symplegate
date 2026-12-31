@@ -33,7 +33,7 @@ Each route has two lists, `request` and `response`, with the policies in the ord
 
 On `POST /invoices`, the API sets [`gwr-rate-limit`](/policies/gwr-rate-limit/), and the route tightens it. `requests narrowed from api` says that the route lowered the setting `requests`. A request that matches no route takes `route default`, which runs the policies of the bindings and of the API.
 
-Below a route, `dropped` names a policy of the API that the route leaves out with `drop`. `skipped` names a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit`, and the exemption `invoices-health` of the platform removes [`gwr-client-contract`](/policies/gwr-client-contract/). Until 2027-03-31, the route runs no policy.
+Below a route, `dropped` names a policy of the API that the route leaves out with `drop`. `skipped` names a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit` and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/), and the exemption `invoices-health` of the platform removes [`gwr-client-contract`](/policies/gwr-client-contract/). Until 2027-03-31, the route runs no policy.
 
 ### Show one route
 

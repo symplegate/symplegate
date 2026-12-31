@@ -93,7 +93,7 @@ Then cosign signs the [digest](/docs/overview/terms/#digest) that gwr push print
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:2882c74219efef935b1b2c145ae116e8d13f54779a457390520cf97a188c34e2
+  registry.example.com/gateway/bundles/main@sha256:1a2e8921b31ba16215f06b4b199915d73ded69688a2d5e93d4f5631ac328b77f
 ```
 
 - `$KEY` is `cosign.key`, or the URI of the key in the KMS.
@@ -248,7 +248,7 @@ The finding names the digest. Sign it with the key of a signer that `prod` lists
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:aa5f5b96a19d1f3b6dad354401801189fe2b576dd84562b3a371b2e89312b230
+  registry.example.com/gateway/bundles/main@sha256:149ab9dd1edde0190db14f3a105c9fce44294d7dac05a999bcae5f75db3aacc9
 ```
 
 The signature does not change the bundle, so its digest and its immutable tag stay. Run the same command again:

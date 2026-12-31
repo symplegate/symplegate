@@ -9,7 +9,8 @@ exemptions
   none
 route default
 request
-  auth  gwr-client-contract@1.3.0  ← platform binding client-contract
+  auth       gwr-client-contract@1.3.0      ← platform binding client-contract
+  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding client-contract
 response
   none
 contracts

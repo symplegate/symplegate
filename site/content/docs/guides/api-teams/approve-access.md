@@ -10,7 +10,7 @@ Approve a client's access to your API, and change, suspend, end or revoke it lat
 
 - An API with plans in your `group.yaml`, such as `invoices` with `basic` and `gold`.
 - The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, gwr validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on every route, if your plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn. A platform binding can require it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on every route. Without it, a plan limits nothing, and gwr validate warns with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED). On this page, the same binding requires it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 - A pull request from the client team that adds a contract. See [Request access to an API](/docs/guides/consumers/request-access/).
 
 ## Steps

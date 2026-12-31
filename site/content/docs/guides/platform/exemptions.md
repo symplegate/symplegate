@@ -16,7 +16,10 @@ Exempt one API from the rule of a binding until a date. Here the payment provide
   routes:
     - path: /payments
       methods: [POST]
+      drop: [gwr-contract-rate-limit]
   ```
+
+- No policy on the route that needs the exempted one. [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) needs the client that `gwr-client-contract` identifies, so the route drops it. If a binding requires such a policy, it needs an exemption of its own. Otherwise gwr validate reports [`RESOLVE_DEPENDENCY`](/reference/findings/#RESOLVE_DEPENDENCY).
 
 - The approval of whoever set the rule. An exemption from a platform binding is a platform resource. gwr reads it only from `--platform`, so the platform team approves it. An exemption from a group binding stands under `exemptions` in the `group.yaml` of that group.
 - For a replacement, the definition of the policy that takes the place, here `webhook-signature`. It must run in every direction of the policy that it replaces, here on the request (`EXEMPTION_DIRECTION`). See [Write a policy definition](/docs/guides/custom-policies/policy-definition/).
@@ -69,7 +72,7 @@ From 30 days before the end, gwr validate warns:
 
 {{< output "exemptions/validate-later" >}}
 
-After the end, the warning is `EXEMPTION_EXPIRED`. The exemption no longer applies. Delete it or get a new date approved.
+After the end, the warning is `EXEMPTION_EXPIRED`. The exemption no longer applies. Delete it or get a new date approved. Once you have deleted it, remove the `drop` from the route as well. Until then, the plans limit nothing there, and gwr validate does not warn.
 
 ## Related pages
 
