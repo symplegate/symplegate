@@ -28,3 +28,6 @@ updates:
       - dependency-name: github.com/getkin/kin-openapi
       # A new version must pass the W3C suite first: make xsd-suite (spec 010).
       - dependency-name: github.com/jacoelho/xsd
+      # It has no tagged versions, and Dependabot fails on it. A person takes the newest
+      # root certificates at each release (spec 015).
+      - dependency-name: golang.org/x/crypto/x509roots/fallback
