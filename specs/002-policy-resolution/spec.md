@@ -380,7 +380,7 @@ Route chains do not inherit from each other. The chain of `/invoices/export` con
 
 ### A second instance of a definition
 
-A chain holds a definition in two instances if an entry has an `id`, if a named policy stands next to a `ref` entry, or if one list names the definition twice. No such instance changes the settings of a required one, because its entries do not merge with it. What the two do to one request depends on the policy (proposal):
+A chain holds a definition in two instances if an entry has an `id`, if a named policy stands next to a `ref` entry or another named policy, if one list names the definition twice, or if an exemption puts a replacement next to another instance. No such instance changes the settings of a required one, because its entries do not merge with it. What the two do to one request depends on the policy (proposal):
 
 - **Policies that only reject.** Each instance checks on its own, and a request must pass both, so the second one can only reject more. This holds for `gwr-client-contract`, `gwr-jwt`, `gwr-ip-allow-list`, `gwr-rate-limit`, `gwr-contract-rate-limit` and `gwr-size-limit`. Next to a second instance with a higher limit, the required limit of `gwr-rate-limit` and of `gwr-size-limit` still rejects (tested with Envoy 1.40.2; assessed for the others).
 - **Policies that set one thing for the whole route.** A chain holds one instance of `gwr-cors`, of `gwr-access-log` and of `gwr-soap-fault`. A second one is `RENDER_CONFLICT` (spec 003, Route features), whatever it sets. Otherwise the gateway would do what either instance allows: a second `gwr-cors` with `allowCredentials: true` would let pages read answers with cookies where a binding requires `false` (tested, spec 003, `cors`).
