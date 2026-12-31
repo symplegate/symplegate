@@ -401,11 +401,71 @@ func TestMainSetsTheGoLimit(t *testing.T) {
 	t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
 	t.Setenv("GWR_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
 	t.Setenv("GWR_PROC_LISTEN", "no address")
+	arguments(t)
 	if code := Main("1.0.0", func(*policylog.Document) (Instance, error) { return &policy{}, nil }, nil); code != 1 {
 		t.Errorf("Main returned %d", code)
 	}
 	if got := debug.SetMemoryLimit(-1); got != goLimit(512*mib) {
 		t.Errorf("Go's soft memory limit is %d", got)
+	}
+}
+
+// arguments sets those of the program, which in a test are the flags of go
+// test.
+func arguments(t *testing.T, args ...string) {
+	old := os.Args
+	t.Cleanup(func() { os.Args = old })
+	os.Args = append([]string{"gwr-test"}, args...)
+}
+
+// TestMainProbe asks a service with --probe: while it starts, while it serves
+// and after its end (spec 016, criterion 14). Main itself starts nothing.
+func TestMainProbe(t *testing.T) {
+	web, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the address: --probe needs no other variable.
+	t.Setenv("GWR_PROC_LISTEN", web.Addr().String())
+	arguments(t, "--probe")
+	ask := func() int { return Main("1.0.0", nil, nil) }
+	before := -1
+	t.Cleanup(func() { listenSocket = listen })
+	listenSocket = func(path string) (net.Listener, error) {
+		before = ask()
+		return listen(path)
+	}
+	limit := debug.SetMemoryLimit(-1)
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error)
+	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: 256 * mib, Socket: filepath.Join(socketDir(t), "gwr-test-1-0-0.sock"), Log: &output{}}
+	go func() {
+		done <- run(ctx, o, func(*policylog.Document) (Instance, error) { return &policy{}, nil }, web)
+	}()
+	eventually(t, "the service is ready", func() bool { return ask() == 0 })
+	stop()
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+	if before != 1 {
+		t.Errorf("before the socket was open: %d", before)
+	}
+	if code := ask(); code != 1 {
+		t.Errorf("after the end of the service: %d", code)
+	}
+	if got := debug.SetMemoryLimit(-1); got != limit {
+		t.Errorf("Main has set Go's soft memory limit to %d", got)
+	}
+}
+
+// TestMainRefusesArguments checks that a mistake does not start a second
+// service beside the one that runs.
+func TestMainRefusesArguments(t *testing.T) {
+	for _, args := range [][]string{{"-probe"}, {"probe"}, {"--probe", "x"}, {""}} {
+		arguments(t, args...)
+		if code := Main("1.0.0", nil, nil); code != 2 {
+			t.Errorf("%q: %d", args, code)
+		}
 	}
 }
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs what gwr workload render --format compose writes with Docker Compose
-# (spec 016, Docker Compose). It needs Docker with Compose on this machine.
+# (spec 016, Docker Compose). It needs Docker with Compose on this machine, and
+# oras from $ORAS or from its pinned release.
 # GWR_COMPOSE_RESTART is a command that restarts Docker, such as
 # "sudo systemctl restart docker"; without it that check is left out, because
 # it stops every other container of the machine too.
@@ -33,24 +34,17 @@ host=localhost:5002
 registry=$(docker run -d -p 127.0.0.1:5002:5000 "$(awk '$2 == "/bin/registry" { print $1 }' scripts/pod-images.txt)")
 
 arch=$(docker version --format '{{.Server.Arch}}')
-build() { CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -o "$dir/$1/$1" "$2"; }
-mkdir "$dir/gwr-agent" "$dir/helper"
-build gwr-agent ./cmd/gwr-agent
-build helper ./test/e2e/workload/helper
-# Until the images of a release have a health check of their own, that of the
-# helper stands in for it.
-cp "$dir/helper/helper" "$dir/gwr-agent/helper"
-printf 'FROM scratch\nCOPY gwr-agent helper /\nENTRYPOINT ["/gwr-agent"]\nHEALTHCHECK CMD ["/helper", "probe"]\n' >"$dir/gwr-agent/Dockerfile"
-printf 'FROM scratch\nCOPY helper /\nENTRYPOINT ["/helper"]\nHEALTHCHECK CMD ["/helper", "probe"]\n' >"$dir/helper/Dockerfile"
-push() { # <name>
-	docker build -q -t "$host/$1:1.0.0" "$dir/$1" >/dev/null
-	docker push -q "$host/$1:1.0.0" >/dev/null
-	digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$host/$1:1.0.0" | cut -d@ -f2)
-	docker rmi "$host/$1:1.0.0" >/dev/null
-	echo "$host/$1:1.0.0@$digest"
+ORAS=$(sh scripts/oras.sh "$dir")
+export ORAS
+# The images as a release builds them, with their health check (spec 015).
+image() { # <package> <tag>
+	sh scripts/release-image.sh "$1" "$2" "$dir/${1##*/}" "$arch"
+	set -- "$dir/${1##*/}:$2" "$host/${1##*/}:$2"
+	"$ORAS" cp --no-tty --from-oci-layout "$1" "$2" >&2
+	echo "$2@$("$ORAS" resolve --oci-layout "$1")"
 }
-GWR_COMPOSE_AGENT=$(push gwr-agent)
-GWR_COMPOSE_HELPER=$(push helper)
+GWR_COMPOSE_AGENT=$(image ./cmd/gwr-agent 1.0.0)
+GWR_COMPOSE_HELPER=$(image ./test/e2e/workload/helper 1.0.0)
 go build -o "$dir/gwr" ./cmd/gwr
 (cd wasm && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$dir/gwr-client-contract.wasm" ./policies/gwr-client-contract)
 GWR_COMPOSE_TOOLS=$dir

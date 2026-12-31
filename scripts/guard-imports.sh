@@ -119,7 +119,7 @@ xsdvalue=$(go list -f '{{range .GoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}{{range .
 report "the XSD library uses unsafe for more than unsafe.Sizeof:" "$(sizeofonly $xsdvalue)"
 report "internal/bundle depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle | grep -v -x -E "$own/internal/(bundle|canonical)|golang\.org/x/mod/semver" || true)"
 report "internal/bundle/sign depends on:" "$(go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./internal/bundle/sign | grep -v -x "$own/internal/bundle/sign" || true)"
-agent="$own/(cmd/gwr-agent|internal/(agent|secrets|registry|bundle|canonical|imageref|trust|version)(/.*)?)"
+agent="$own/(cmd/gwr-agent|internal/(agent|secrets|registry|bundle|canonical|imageref|probe|trust|version)(/.*)?)"
 for t in linux/amd64 linux/arm64 darwin/arm64; do
 	export GOOS=${t%/*} GOARCH=${t#*/} CGO_ENABLED=0
 	report "for $t the agent depends on a package that starts programs:" "$(go list -deps ./cmd/gwr-agent ./internal/agent/... | grep -x -E 'os/exec|plugin' || true)"

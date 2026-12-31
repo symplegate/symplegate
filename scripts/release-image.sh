@@ -55,6 +55,7 @@ for arch; do
   "os": "linux",
   "config": {
     "Entrypoint": ["/$name"],
+    "Healthcheck": { "Test": ["CMD", "/$name", "--probe"] },
     "Labels": {
       "org.opencontainers.image.source": "$source",
       "org.opencontainers.image.version": "$version",
