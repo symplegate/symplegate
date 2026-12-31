@@ -28,7 +28,7 @@ Out of scope:
 
 - The content of a single policy: its options, defaults and error codes. A definition is written with its feature, the adapters in [spec 003](../003-renderer/spec.md) and the validators in [spec 010](../010-validators/spec.md).
 - The page of a policy on the documentation site ([spec 012](../012-documentation-site/spec.md)).
-- Standard rulesets (P-10, [spec 008](../008-api-governance/spec.md)) and the agent skill (L-03). Both are V1, see Open questions.
+- Standard rulesets (P-10, [spec 008](../008-api-governance/spec.md)) and the help for coding agents (L-03, [spec 018](../018-guide-command/spec.md)). Both are V1, see Open questions.
 - Building and publishing the images and Wasm modules that the definitions name.
 - Git. The pipeline commits the result and opens the pull request (decided, concept).
 - Copying images into a mirror. The platform does that with its own tools.
@@ -300,5 +300,5 @@ The first release does without all four. Each can be added later without a chang
 
 1. **Listing.** Is a command needed that prints the policies and versions of the catalog, e.g. `gwr catalog list`? An import into an empty directory shows them too, and the site has a page for each.
 2. **Rulesets.** Does the import copy the standard rulesets later (spec 008, open question 7)? Proposal: with an option of its own, `--rulesets <dir>`, and only a ruleset whose name the platform does not hold.
-3. **Agent skill.** Does the same command copy the skill and `AGENTS.md` (L-03), or a command of its own?
+3. **Help for coding agents.** Does the import copy an agent skill and `AGENTS.md` (L-03)? Proposal: no. `gwr guide` prints the help, and a person adds `AGENTS.md` ([spec 018](../018-guide-command/spec.md)).
 4. **`gwr validate`.** Should it warn about a changed copy as well? It would then read the catalog, which only the import does so far.

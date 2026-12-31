@@ -2,7 +2,7 @@
 
 Status: draft
 
-**Put off** (decided, Andreas, 2026-12-31, open decision 31). `gwr ai` moves from V1 to Later, and nothing of this spec is built for now. The agent skill (L-03) stays in V1 and comes first. An agent with a shell reads the files itself, runs `gwr validate` and corrects its answer. `gwr ai` would build a smaller agent of that kind into `gwr`. Tested on 2026-12-31: Claude Code solved the examples of the trial in every run that could use `gwr`. Without `gwr`, it got the API from a sentence right in none of 3 runs and the policy chain in none of 4.
+**Put off** (decided, Andreas, 2026-12-31, open decision 31). `gwr ai` moves from V1 to Later, and nothing of this spec is built for now. The help for coding agents (L-03, [spec 018](../018-guide-command/spec.md)) stays in V1 and comes first. An agent with a shell reads the files itself, runs `gwr validate` and corrects its answer. `gwr ai` would build a smaller agent of that kind into `gwr`. Tested on 2026-12-31: Claude Code solved the examples of the trial in every run that got an answer from `gwr`. In the other runs, it got the API from a sentence right in none of 3 and the policy chain in none of 4. The small model did not look for `gwr`, and one run was refused its calls.
 
 `gwr ai` asks a language model to write or repair resource files, and checks every answer with `gwr validate` before it shows the result. This spec defines the three tasks of the command, what it sends, how it checks an answer, what it prints and writes, and how a user chooses the model.
 
@@ -34,7 +34,7 @@ In scope: the three tasks, the content of a request, the two interfaces to a mod
 Out of scope:
 
 - Examples in the schemas (L-01) and hints in findings (L-02). `gwr ai` sends the text of the schemas and findings unchanged, so it gains from both as soon as they exist.
-- The agent skill and `AGENTS.md` (L-03), `gwr mcp` (L-08, C-20), the step in the pipeline templates (L-09) and `gwr lsp` (L-10, C-21).
+- `gwr guide` and `AGENTS.md` (L-03, C-22, [spec 018](../018-guide-command/spec.md)), `gwr mcp` (L-08, C-20), the step in the pipeline templates (L-09) and `gwr lsp` (L-10, C-21).
 - Pipelines. `gwr ai` runs when a user calls it. No pipeline template calls it, and `validate`, `render`, `bundle` and `push` never call a model.
 - A model. `gwr` ships none, downloads none and starts none (decided).
 - Tools for the model. It gets one request and gives one answer. It runs no command and reads no file by itself (decided for the first version, see The request).
