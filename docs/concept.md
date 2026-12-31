@@ -1544,7 +1544,7 @@ gwr ai fix --print | <program>     # into a program that gwr does not reach
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
 
-The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. `gwr` imports `internal/wsdl` and `internal/oasload`, the load of `internal/oas`, which builds the router but checks no request (decided, Andreas, 2026-12-30). `internal/oas` and `internal/oasload` build on one copy of `kin-openapi` without its HTTP reader, so `gwr` without `push` still opens no socket (decided, Andreas, 2026-12-30). The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
+The validators of spec 010 live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). Their library is part of the SDK (spec 019). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. `gwr` imports `internal/wsdl` and `internal/oasload`, the load of `internal/oas`, which builds the router but checks no request (decided, Andreas, 2026-12-30). `internal/oas` and `internal/oasload` build on one copy of `kin-openapi` without its HTTP reader, so `gwr` without `push` still opens no socket (decided, Andreas, 2026-12-30). The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
 
 The OpenAPI validator finds the operation with a router of its own instead of `gorilla/mux` (spec 010, Finding the operation; 2026-12-30). `gorilla/mux` ordered paths by their text, names of variables included, so `/reports/{reportId}` hid `/reports/{id}.pdf`, and it tried the pattern of each path on a request without a bound: one path of 200 variables took 3.7 s on a path of 60 KB. The own router ranks paths segment by segment, as ASP.NET Core does, and counts its work, so a costly request is `request_too_complex` on every machine. Where Spring, Jakarta REST or find-my-way could run another path, only the request is refused (`pathOrder`), not the document: a rule at the load would have refused 36 of the 1,170 documents of the APIs.guru directory that the validator loads. The lookup searches for such paths at request time and counts that work too, so the load compares no pair of paths. The load looks up one request for each operation with this router and refuses an operation that no request reaches.
 
@@ -1656,10 +1656,8 @@ gatewright/
 │   ├── imageref/                 # names of images and the sources that cover them, for gwr and the agent
 │   ├── secrets/                  # secret store clients: file, environment, Vault
 │   ├── workload/                 # workload render and verify, Envoy bootstrap template
-│   ├── policylog/                # document and log lines of custom policies, and their common test (spec 003); moves to sdk/ (spec 019)
 │   ├── catalog/ catalogimport/   # names of the standard policies (spec 002), catalog import (spec 014)
-│   ├── ai/                       # gwr ai: request, check, drafts, and the two interfaces to a model (spec 017)
-│   └── extproc/                  # shared ext_proc server for local validators; moves to sdk/ (spec 019)
+│   └── ai/                       # gwr ai: request, check, drafts, and the two interfaces to a model (spec 017)
 ├── schemas/
 │   ├── v1alpha1/<kind>.json      # one JSON Schema per kind (source of truth)
 │   ├── adapters/<filter>.json    # configuration of each built-in adapter (spec 003)
@@ -1669,11 +1667,10 @@ gatewright/
 │   ├── policy-definitions/<name>/<version>.yaml   # standard definitions, docs per policy
 │   └── rulesets/<name>.yaml                       # standard rulesets (spec 008, proposal)
 ├── sdk/                          # Go module of its own: optional helpers for the authors of custom policies (spec 019)
-│   ├── policylog/                # document, log lines and the common test
+│   ├── policylog/                # document, verdicts and the common test
 │   ├── wasmpolicy/               # frame of a Wasm policy
 │   └── extproc/                  # server for ext_proc services, in the pod or on their own
 ├── wasm/                         # Go module of its own
-│   ├── policy/                   # helper for Wasm policies, policy/policytest/ its sender for the common test; moves to sdk/ (spec 019)
 │   ├── policies/<name>/          # platform Wasm modules
 │   ├── probe/                    # module for tests
 │   └── harness/                  # test harness and fuzzing (E-10)
@@ -1694,15 +1691,15 @@ gatewright/
 ├── third_party/kin-openapi/      # the OpenAPI library without its HTTP reader (spec 010)
 ├── third_party/regexp/           # the matching part of Go's regexp, which counts its steps (spec 010)
 ├── third_party/licenses.txt      # license texts of linked modules that a person has read (spec 013)
-├── go.mod                        # one Go module for everything except wasm/
+├── go.mod                        # one Go module for everything except sdk/ and wasm/
 ├── .github/                      # CI, the forms for issues, the template for pull requests
 ├── LICENSE, NOTICE               # Apache License 2.0 (spec 013)
 ├── CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md   # rules for contributors (spec 013)
 └── Makefile
 ```
 
-- **One Go module** `github.com/andreaseri/gatewright` for everything except `wasm/`. `wasm/` is the module `github.com/andreaseri/gatewright/wasm` with a `replace` to the root, because it builds for a different target (`GOOS=wasip1`) and `gwr` must not depend on the proxy-wasm SDK. `internal/` works across the two modules, so both use `internal/policylog`, which needs only the standard library and knows neither Envoy nor the proxy-wasm SDK (decided, Andreas, 2026-12-27). Decided with its name (Andreas, 2026-12-31; spec 019): the helpers become a third module, `github.com/andreaseri/gatewright/sdk`. Proposal: the other two require it with a `replace`, and an author outside the repository requires it by a version. `wasm/` then no longer needs the root module.
-- **Tool chain:** decided (Andreas, 2026-12-22): `go 1.26.0` in `go.mod`, the oldest Go release supported upstream in December 2026. Since spec 010 it is `go 1.27.0`, because the XSD library of open decision 10 requires it (documented, its `go.mod`). The module in `wasm/` follows, because it requires the root module. The exact tool chain is pinned in `.tool-versions` for local runs and CI. YAML is read with `go.yaml.in/yaml/v4`, because it reports the column of syntax errors; `go.yaml.in/yaml/v3`, the continuation of the archived `gopkg.in/yaml.v3`, receives security fixes only and is the fallback.
+- **Three Go modules.** `github.com/andreaseri/gatewright` holds everything except `sdk/` and `wasm/`. `wasm/` is the module `github.com/andreaseri/gatewright/wasm`, because it builds for a different target (`GOOS=wasip1`) and `gwr` must not depend on the proxy-wasm SDK (decided, Andreas, 2026-12-27). `sdk/` is the module `github.com/andreaseri/gatewright/sdk` with the helpers for custom policies (decided with its name, Andreas, 2026-12-31; spec 019). The other two require it with a `replace`, and an author outside the repository requires it by a version. `wasm/` does not need the root module.
+- **Tool chain:** decided (Andreas, 2026-12-22): `go 1.26.0` in `go.mod`, the oldest Go release supported upstream in December 2026. Since spec 010 it is `go 1.27.0`, because the XSD library of open decision 10 requires it (documented, its `go.mod`). The module in `wasm/` has the same line. `sdk/` keeps `go 1.26.0`, because the line binds every author who uses it (spec 019). The exact tool chain is pinned in `.tool-versions` for local runs and CI. YAML is read with `go.yaml.in/yaml/v4`, because it reports the column of syntax errors; `go.yaml.in/yaml/v3`, the continuation of the archived `gopkg.in/yaml.v3`, receives security fixes only and is the fallback.
 - **Changed copy of the JSON Schema library:** decided (Andreas, 2026-12-24). `third_party/jsonschema/` holds `github.com/santhosh-tekuri/jsonschema/v6` v6.0.3, the latest release, and `go.mod` replaces the module with it. The one change: the location of a `propertyNames` error, and of a `contentSchema` error, is a copy, as for every other error. In the release it is the validator's own slice, which validating later properties overwrites, so the error can name another map. `gwr` cannot rebuild the location from outside for every schema: with an `if`, `then` or `else` that tests the same key, or the same schema reached twice, a finding was lost, reported twice, or dropped below a credential. A fork was rejected because it lives outside the repository. An update of the library means copying the new release and applying the change again; a test fails if the change is missing. `third_party/README.md` describes the change. Because `go.mod` holds a `replace`, `go install github.com/andreaseri/gatewright/cmd/gwr@<version>` does not work; `gwr` is built from a checkout or taken from a release (spec 007).
 - **`internal/`** because there is no public Go API yet. The SDK becomes the only one (spec 019).
 - **`schemas/` at the top level:** editors and the non-Go parts reference the files directly, and `gwr schema export` writes the same files. A small package in `schemas/` embeds them, because `go:embed` cannot reach parent directories.
