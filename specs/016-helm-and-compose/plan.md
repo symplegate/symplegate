@@ -9,7 +9,7 @@ deploy/helm/gatewright/
   Chart.yaml               # version 0.0.0, kubeVersion; no appVersion
   values.yaml              # the options of the platform, and gatewright: {}
   values.schema.json
-  README.md, LICENSE
+  README.md, LICENSE, NOTICE
   templates/               # serviceaccount, deployment, service, networkpolicy,
                            # poddisruptionbudget, horizontalpodautoscaler, extra
 internal/workload/
@@ -21,7 +21,8 @@ cmd/gwr-agent/               # the option --probe
 internal/extproc/            # the same option for services (spec 010)
 scripts/release-image.sh     # the health check in the configuration of every image (spec 015)
 schemas/v1alpha1/            # compose in gateway.json and gatewayoverride.json
-scripts/release-chart.sh     # package and push, called by release.yml (spec 015)
+scripts/release-chart.sh     # the chart as an OCI artifact in a layout, called by release-artifact.sh (spec 015)
+scripts/helm.sh              # Helm 3 and Helm 4, pinned in scripts/helm-release.txt
 testdata/workload/           # <run>.compose.yaml beside the other formats; a case with an env store
 test/e2e/workload/           # the chart in the cluster tests
 test/e2e/compose/            # the Compose tests
@@ -59,8 +60,8 @@ No new Go dependency. `gwr` writes the Compose file with `internal/canonical`, l
 - **Every `toYaml` of a map or a list goes through one helper,** which fails if the result is empty.
 - **`extraObjects`** is written with `toYaml` and never passed to `tpl`, so `{{` in a manifest stays text.
 - **The schema** is draft-07, which Helm 3 and Helm 4 both read (tested). It checks the keys below `gatewright` and the options of the platform. Below `pod` it checks only `serviceAccountName`, and nothing below `initContainers`, `envoy` and `volumes`.
-- **Fixed dates.** `scripts/release-chart.sh` sets the modification time of every file of the chart to the date of the tagged commit, runs `helm package --version` with Helm 4, sets the time of the archive to the same date and pushes. It asks the registry for the tag first, as the other release scripts do (spec 015).
-- **Helm 4 is pinned already,** with its checksum, in `scripts/cluster-tools.txt`.
+- **The package.** `scripts/release-chart.sh` takes the chart from the commit with `git archive`, which gives every file the date of the commit, and runs `helm package --version` with Helm 4. `scripts/release json` turns the `Chart.yaml` of the package into the config, and `oras push` writes the artifact into a layout. `scripts/release-artifact.sh` then asks the registry for the tag and copies the artifact, as for a module (spec 015).
+- **Both Helm versions are pinned** in `scripts/helm-release.txt`, with a checksum for Linux and macOS on amd64 and arm64. So `make release-test` runs on the machine of a developer without further settings. `scripts/helm.sh` downloads them, for the cluster tests too.
 
 A prototype of the chart with these templates gave the results that the spec marks as tested.
 
