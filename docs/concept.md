@@ -886,7 +886,7 @@ spec:
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `gwr-jwt` after `gwr-client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`, where the policy allows a second instance. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `gwr-jwt` after `gwr-client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
