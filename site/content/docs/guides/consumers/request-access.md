@@ -22,7 +22,7 @@ The plans of an API stand in the `group.yaml` of its group. Each plan has a rate
 
 {{< example "request-access/groups/billing/group.yaml" >}}
 
-`invoices` offers `basic`, 10 requests per second, and `gold`, 100 per second. The gateway applies these limits on the routes that run `gwr-contract-rate-limit`. [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#define-the-plans) shows how it counts. If you are unsure which plan fits, ask the `owner` of the group, here `team-billing@example.com`.
+`invoices` offers `basic`, 10 requests per second, and `gold`, 100 per second. The gateway applies these limits on the routes that run [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#define-the-plans) shows how it counts. If you are unsure which plan fits, ask the `owner` of the group, here `team-billing@example.com`.
 
 ### Write the contract
 

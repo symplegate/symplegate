@@ -1,0 +1,31 @@
+name: gwr-access-log
+version: 1.0.0
+category: logging
+runs:
+- direction: response
+  phase: pre-client
+capabilities:
+- name: logs-metadata
+- name: logs-headers
+  when: config.includeHeaders
+carriedBy:
+  type: envoy
+  name: envoy.access_loggers.stdout
+settings:
+- path: ''
+  fields:
+  - name: includeHeaders
+    type:
+    - text: boolean
+    required: false
+    default: 'false'
+    merge: can change true to false
+    description: Whether the log line contains the request headers listed in headers.
+  - name: headers
+    type:
+    - text: list of string
+    required: false
+    merge: can remove items, not all
+    description: The names of the request headers to log, in lower case, at most 20. They are logged only if includeHeaders is true. Not accepted are host and names that contain authorization, cookie, secret, token, password or api-key. Do not list another header that holds a credential, because its value would stand in the log.
+versions:
+- 1.0.0

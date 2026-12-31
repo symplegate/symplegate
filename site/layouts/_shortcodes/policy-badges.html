@@ -1,0 +1,36 @@
+{{- /*
+  Shows the badges of a policy from the interface of its highest version:
+  its category, its directions and "can reject". A policy page starts with
+  them, before the paragraph that says what the policy does.
+
+    {{< policy-badges "gwr-cors" >}}
+
+  The argument names a file of data/policies without .yaml, which make
+  site-data writes from the catalog. A name without a file fails the
+  build.
+*/ -}}
+
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "policy-badges needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+{{- end -}}
+{{- $p := index (site.Data.policies | default dict) $name -}}
+{{- if not $p -}}
+  {{- errorf "policy-badges %q: there is no data/policies/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+
+{{- $canReject := false -}}
+{{- range $p.capabilities -}}
+  {{- if eq .name "can-reject" -}}
+    {{- $canReject = true -}}
+  {{- end -}}
+{{- end -}}
+<div class="gwr-badges">
+  {{- partial "shortcodes/badge.html" (dict "content" $p.category "color" "blue" "border" true) -}}
+  {{- range $p.runs -}}
+    {{- partial "shortcodes/badge.html" (dict "content" .direction "color" "gray" "border" true) -}}
+  {{- end -}}
+  {{- if $canReject -}}
+    {{- partial "shortcodes/badge.html" (dict "content" "can reject" "color" "amber" "border" true) -}}
+  {{- end -}}
+</div>

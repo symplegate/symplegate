@@ -1,0 +1,30 @@
+{{- /*
+  Shows the settings of a policy, the properties of the configSchema of its
+  highest version: a table of the settings at the top of config, then each
+  object of settings as a heading of level 3 with its path, such as
+  config.request. Each setting has its type, whether an entry must set it,
+  its default, what a lower level may do with a value that a higher level
+  wrote, and its description. A policy without settings gets one sentence.
+  A string with x-type shows its form as its type: duration or network.
+
+    {{% settings "gwr-cors" %}}
+
+  The argument names a file of data/policies without .yaml, which make
+  site-data writes from the catalog. A name without a file fails the
+  build. Call it with % so that the headings enter "On this page".
+*/ -}}
+
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "settings needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+{{- end -}}
+{{- $policy := index (site.Data.policies | default dict) $name -}}
+{{- if not $policy -}}
+  {{- errorf "settings %q: there is no data/policies/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+
+{{- if $policy.settings -}}
+  {{- partial "gwr-levels.html" (dict "levels" $policy.settings "top" "" "prefix" "config") -}}
+{{- else -}}
+  The policy takes no settings.
+{{- end -}}

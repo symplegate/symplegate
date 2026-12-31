@@ -9,8 +9,8 @@ Offer plans with a rate limit for each client, and set a limit for the whole API
 ## What you need
 
 - An API in your `group.yaml`, such as `invoices` of the group `billing`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
-- The definitions of `gwr-rate-limit` and `gwr-contract-rate-limit` on the platform. The platform team imports them from the [policy catalog](/docs/guides/platform/policy-catalog/).
-- The policy `gwr-client-contract` on every route of the API. It identifies the calling client and the plan of its contract. On these pages, a platform binding requires it for every API.
+- The definitions of [`gwr-rate-limit`](/policies/gwr-rate-limit/) and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on the platform. The platform team imports them from the [policy catalog](/docs/guides/platform/policy-catalog/).
+- The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API. It identifies the calling client and the plan of its contract. On these pages, a platform binding requires it for every API.
 - A contract for your API, such as that of `orders-app` with the plan `gold`. See [Approve and manage access](/docs/guides/api-teams/approve-access/).
 - gwr on your machine. See [Install gwr](/docs/get-started/install/).
 
@@ -110,7 +110,7 @@ The request does not reach the backend. [`retry-after`](/reference/error-respons
 
 The limit of `gwr-rate-limit` gives the same answer. Its `retry-after` is `per` divided by `requests`, rounded up: `30` for 2 requests per minute.
 
-If the API runs `gwr-access-log`, the line of such a request has the status `429` and the [details](/reference/log-formats/#details) `local_rate_limited`, for both limits:
+If the API runs [`gwr-access-log`](/policies/gwr-access-log/), the line of such a request has the status `429` and the [details](/reference/log-formats/#details) `local_rate_limited`, for both limits:
 
 ```json
 {"api":"billing:invoices","clientId":"orders-app","clientIp":"127.0.0.1","details":"local_rate_limited","durationMs":0,"environment":"test","event":"access","gateway":"main","group":"billing","level":"info","method":"GET","path":"/invoices","requestId":"fa13a22d-f166-4191-ac55-d7592856d69a","route":"billing:invoices default","status":429,"time":"2026-12-29T12:36:36.033Z"}

@@ -1,0 +1,23 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      policies:
+        - ref: gwr-access-log@1
+          config:
+            includeHeaders: true
+            headers: [x-correlation-id, accept]
+      routes:
+        - path: /health
+          methods: [GET]
+          policies:
+            - ref: gwr-access-log@1
+              config:
+                includeHeaders: false

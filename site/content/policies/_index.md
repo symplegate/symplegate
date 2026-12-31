@@ -1,7 +1,6 @@
 ---
 title: "Policies"
 weight: 2
-draft: true
 menu:
   main:
     weight: 2
