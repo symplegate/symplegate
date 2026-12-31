@@ -73,8 +73,8 @@ spec:
           description: "`reject` answers a violation with an error. `report` logs it and lets the request pass."
         basePath:
           type: string
-          pattern: "^/([^/]|$)"
-          description: "The path in front of the paths of the OpenAPI document. It starts with exactly one `/`."
+          pattern: "^/(?:$|(?:[^/?#%[:cntrl:]]|%[0-9A-Fa-f]{2})(?:[^?#%[:cntrl:]]|%[0-9A-Fa-f]{2})*$)"
+          description: "The path in front of the paths of the OpenAPI document. It starts with exactly one `/` and holds no `?`, `#` or control character. Each `%` begins an escape such as `%20`."
         rules:
           type: object
           additionalProperties: false
@@ -205,7 +205,7 @@ The image begins with the release prefix of the catalog, and a platform with a r
 | --- | --- |
 | `spec` | the document. Normally nobody sets it: it comes from the field `openapi` or `wsdl` of the API (spec 008) |
 | `mode` | `reject` answers a violation with an error, `report` logs it and lets the request pass (decided, open decision 7). Without a value `reject` applies, so a forgotten option does not switch the protection off |
-| `basePath` | path in front of the paths of the OpenAPI document, see Finding the operation. It starts with exactly one `/`: `//host/api` would be read as a host |
+| `basePath` | path in front of the paths of the OpenAPI document, see Finding the operation. It starts with exactly one `/`: `//host/api` would be read as a host. The validator also refuses a query, a fragment, a control character and a `%` that begins no escape. The pattern of the definition refuses them too, and every `#`, so `gwr validate` reports them |
 | `rules` | one switch for each strict rule that a team may turn off for its API, see `rules` below. A switch is `reject` or `allow`. `reject` keeps the rule, and `allow` turns off only that rule. Without a value `reject` applies, as with `mode` (decided, Andreas, 2026-12-28, for `alias`, `pathCase` and `methodOverride`, and 2026-12-29 for every switch). `undeclaredField` and `wsdlRequests` default to `allow`. A lower level can only tighten a value that a higher level sets, so a platform binding that relies on `reject` must set it, such as `rules.alias: reject` (spec 002, Unset values) |
 
 - **Phase `custom`:** the body is parsed only after authentication, contract and rate limit, so an unknown client cannot cause this work.

@@ -77,10 +77,10 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [x] `gwr render` stops at a document with an error: a finding of a load in a route chain of an API that it renders, and `DOCUMENT_VERSION` in a group that it can contain
 - [x] Golden cases of the four codes in `testdata/validate/`, the test of acceptance criterion 15, and `site/data/findings/codes.yaml` written again by `make site-data`
 - [x] The notices of `gwr` name `kin-openapi`, the XSD library and the W3C schemas of `internal/wsdl`, and `TestNoticesOf` has a row for `./cmd/gwr-oas-validation` (agreed with the spec 015 session); `test/release/image_test.go` builds and runs the image of `gwr-oas-validation`
-- [ ] Images for both validators, built by the scripts of spec 015, Images: first the candidates, under the tags `validators/<name>/v1.0.0-rc.1`, e.g. `validators/gwr-oas-validation/v1.0.0-rc.1`, each pushed on its own once the owner agrees; `v1.0.0` comes with the first release (spec 015, Candidates)
-- [ ] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
-- [ ] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
-- [ ] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
+- [x] Images for both validators, built by the scripts of spec 015, Images: first the candidates, under the tags `validators/<name>/v1.0.0-rc.1`, e.g. `validators/gwr-oas-validation/v1.0.0-rc.1`, each pushed on its own once the owner agrees; `v1.0.0` comes with the first release (spec 015, Candidates)
+- [x] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
+- [x] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
+- [x] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 
 ## The order of the paths and the work of a lookup
 
