@@ -4,12 +4,14 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 
 ## Trial
 
-Before any code. No model was called for the spec.
+Before any code.
 
-- [ ] Build by hand the first request of the three examples of the spec: the API from a sentence, the contract with the wrong plan, the policy chain
-- [ ] Send each to one hosted model and to one model on a laptop with Ollama, with and without a raised context length
-- [ ] Note for each: whether the answer has the JSON form, whether the file is unchanged outside the change, whether the result passes `gwr validate`, and the tokens
-- [ ] Bring what the trial shows into `spec.md`
+- [x] Build by hand the first request of the three examples of the spec: the API from a sentence, the contract with the wrong plan, the policy chain
+- [x] Send each to one model on a laptop with Ollama, with and without a raised context length
+- [ ] Send each to one hosted model
+- [x] Note for each: whether the answer has the JSON form, whether the file is unchanged outside the change, whether the result passes `gwr validate`, and the tokens
+- [x] Bring what the laptop shows into `spec.md`
+- [ ] Bring what the hosted model shows into `spec.md`
 - [ ] Settle open question 10 with the maintainer: plain HTTP or the official library
 
 ## Specs first
@@ -21,7 +23,7 @@ Before any code. No model was called for the spec.
 
 - [ ] `internal/ai/prompt`: the instructions and the schema of an answer, embedded
 - [ ] The files of the task for `new --group`, `new -o`, `fix` and `fix -f`, with the rule for a base and its overrides
-- [ ] Parts 2 to 4: schemas with those they refer to, policy definitions of the platform inputs, names
+- [ ] Parts 2 to 4: the schemas of the task, and of every other schema only what a `$ref` reaches; policy definitions of the platform inputs; names
 - [ ] Parts 5 and 6, `--from`, the path of the document, the reference date
 - [ ] The same input gives the same bytes
 - [ ] A literal secret in a file of the task, `--max-request`
@@ -42,6 +44,7 @@ Before any code. No model was called for the spec.
 - [ ] The shared rules of a connection, no redirect, the repeats, `--timeout`
 - [ ] The adapter for the Claude API
 - [ ] The adapter for OpenAI-compatible endpoints
+- [ ] Find out which name of the output limit `gemini` takes, and correct the table of `plan.md` if needed
 - [ ] `providertest`: fixed answers in both interfaces, reached through `net.Pipe`
 
 ## Command
@@ -64,7 +67,7 @@ Before any code. No model was called for the spec.
 - [ ] `test/ai/`: the harness and the thirteen tasks of the spec, three of them with a fact that the request does not hold
 - [ ] `make ai-eval MODEL=<provider>/<model>`
 - [ ] A first run against one hosted and one local model
-- [ ] Read every failed run and mark whether the model lacked context; the table and this count go to the maintainer, with open questions 5, 6 and 13
+- [ ] Read every failed run and mark whether the model lacked context; the table and this count go to the maintainer, with open questions 5, 6, 13 and 14
 
 ## Documentation
 
