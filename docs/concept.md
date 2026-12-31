@@ -1533,8 +1533,8 @@ gwr ai fix --print | <program>     # into a program that gwr does not reach
 ### Risks
 
 - **Content leaves the organization.** OpenAPI documents and internal host names go to the provider of the model. So `gwr ai` runs only when a user calls it and has named a model, and a model on the user's machine stays possible. Secrets are not in the repository in the first place.
-- **Small models.** Whether a small model on a laptop writes configurations well enough is not known. The task set (L-07) measures it.
-- Spec 017 lists further risks: text in a document that steers a model, a result that is valid and wrong, large files, and cost.
+- **Small models.** A first trial with one small model on a laptop went well for simple tasks, once the model did not think before it answered (spec 017, Trial). The task set (L-07) measures more tasks and models.
+- Spec 017 lists further risks: text in a document that steers a model, a result that is valid and wrong, slow machines, large files, and cost.
 
 ## Components and Repository Structure
 
