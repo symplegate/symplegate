@@ -1,0 +1,34 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      policies:
+        - ref: gwr-cors@1
+          config:
+            allowOrigins: [https://app.example.com]
+            allowMethods: [PUT, DELETE]
+            allowHeaders: [Authorization, Content-Type]
+            exposeHeaders: [X-Total-Count]
+            maxAge: 600
+        - ref: gwr-jwt@1
+          config:
+            issuer: https://login.example.com
+            jwksUri: https://login.example.com/keys
+            audiences: [invoices]
+        - ref: gwr-header-mutation@1
+          config:
+            request:
+              remove: x-debug
+              set:
+                x-tenant: billing
+            response:
+              remove: [x-powered-by]
+              set:
+                cache-control: no-store

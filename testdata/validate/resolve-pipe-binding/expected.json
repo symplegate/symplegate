@@ -6,7 +6,7 @@
       "file": "<stdin>",
       "line": 9,
       "column": 22,
-      "message": "require[0].config.per: sets another value than binding baseline on the same level on 2 routes (first: billing:invoices default) (in prod)"
+      "message": "require[0].config.per: sets another value than binding baseline on the same level on 2 routes (first: billing:invoices default) (in prod): An example"
     }
   ],
   "summary": {

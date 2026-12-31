@@ -1,0 +1,12 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: explain
+    args: ["explain", "billing:invoices", "POST", "/invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-imports
+    args: ["explain", "billing:invoices", "POST", "/imports", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: validate-raised
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: raised.yaml

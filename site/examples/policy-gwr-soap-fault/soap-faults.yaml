@@ -1,0 +1,10 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: soap-faults
+spec:
+  reason: SOAP clients cannot read errors in JSON
+  selector:
+    protocol: soap
+  require:
+    - ref: gwr-soap-fault@1

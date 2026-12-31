@@ -9,9 +9,9 @@ Give the API `invoices` another backend and a higher limit in `prod`. When you a
 ## What you need
 
 - An API with plans, such as `invoices` of `billing` with `basic` and `gold`. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
-- The definition of `gwr-rate-limit` on the platform. Without it, plans give `PLAN_NO_DEFINITION`.
-- The policy `gwr-client-contract` on every route of the API. Without it, plans give the warning `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy `gwr-contract-rate-limit` on every route, if the plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+- The definition of [`gwr-rate-limit`](/policies/gwr-rate-limit/) on the platform. Without it, plans give `PLAN_NO_DEFINITION`.
+- The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API. Without it, plans give the warning `RESOLVE_CONTRACTS_UNENFORCED`.
+- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on every route. Without it, a plan limits nothing, and gwr validate warns with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED). See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 - The environment, such as `prod`, on the platform.
 - For the check, a contract that names `gold`, such as that of `orders-app`. See [Approve and manage access](/docs/guides/api-teams/approve-access/).
 - gwr on your machine. See [Install gwr](/docs/get-started/install/).

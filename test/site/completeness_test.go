@@ -16,13 +16,14 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// TestCompleteness checks that every kind and every command has its
-// reference page (spec 012, Checks), and that a published one shows the
-// tables of its own kind or command: fields on a resource page, synopsis
-// and options on a command page. The page Findings is published and shows
-// the codes of the registry. It reads the sources, not a build; TestFindings
-// checks the row of each code in the build. Policies follow, once they have
-// data to check against.
+// TestCompleteness checks that every kind, every command and every policy
+// of the catalog has its page (spec 012, Checks), and that a published one
+// shows the tables of its own kind, command or policy: fields on a resource
+// page, synopsis and options on a command page, badges, summary, settings
+// and versions on a policy page. Every published policy page belongs to a
+// policy of the catalog. The page Findings is published and shows the codes of the
+// registry. It reads the sources, not a build; TestFindings checks the row
+// of each code in the build.
 func TestCompleteness(t *testing.T) {
 	files, err := schema.Files()
 	if err != nil {
@@ -63,6 +64,32 @@ func TestCompleteness(t *testing.T) {
 		}
 	}
 	hasPage(t, "the finding codes", findings, map[string]string{"findings": ""})
+
+	policies, _ := filepath.Glob(filepath.Join(siteDir, "data", "policies", "*.yaml"))
+	if len(policies) == 0 {
+		t.Fatal("the site has no data/policies/*.yaml: make site-data writes them")
+	}
+	known := map[string]bool{}
+	for _, p := range policies {
+		name := strings.TrimSuffix(filepath.Base(p), ".yaml")
+		known[name] = true
+		hasPage(t, "policy "+name, "policies/"+name+".md", map[string]string{"policy-badges": name, "policy-summary": name, "settings": name, "versions": name})
+	}
+	// The outline of a page may come before its definition, not the page.
+	pages, _ := filepath.Glob(filepath.Join(siteDir, "content", "policies", "*.md"))
+	for _, p := range pages {
+		name := strings.TrimSuffix(filepath.Base(p), ".md")
+		if name == "_index" || known[name] {
+			continue
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if draft, err := isDraft(data); err != nil || !draft {
+			t.Errorf("content/policies/%s.md is published, but the catalog has no such policy: data/policies/%s.yaml is missing (%v)", name, name, err)
+		}
+	}
 }
 
 // findingCode is a row of data/findings/codes.yaml.
@@ -110,13 +137,15 @@ func TestFindings(t *testing.T) {
 }
 
 // tableShortcode finds a shortcode that shows a generated table, with its
-// delimiter, its name and its argument, which is empty for findings.
-var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options|findings)\b(?:\s+"([^"]*)")?`)
+// delimiter, its name and its argument, which is empty for findings. A call
+// with another form of argument, unquoted or more than one, has the empty
+// argument too, so that hasPage reports it instead of missing it.
+var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options|findings|policy-badges|policy-summary|settings|versions)(?:\s+"([^"]*)"\s*[>%]\}\}|[\s>%])`)
 
 // tableDelimiter is the delimiter that each table shortcode needs. fields
-// returns Markdown, which Hugo renders only from {{% %}}; with {{< >}} the
-// page shows it as text. synopsis and options return HTML.
-var tableDelimiter = map[string]string{"fields": "%", "synopsis": "<", "options": "<", "findings": "<"}
+// and settings return Markdown, which Hugo renders only from {{% %}}; with
+// {{< >}} the page shows it as text. The others return HTML.
+var tableDelimiter = map[string]string{"fields": "%", "settings": "%", "synopsis": "<", "options": "<", "findings": "<", "policy-badges": "<", "policy-summary": "<", "versions": "<"}
 
 // tableCall writes the call of a table shortcode as a page needs it.
 // findings takes no argument.
@@ -128,6 +157,31 @@ func tableCall(name, arg string) string {
 		return fmt.Sprintf("{{%% %s %q %%}}", name, arg)
 	}
 	return fmt.Sprintf("{{< %s %q >}}", name, arg)
+}
+
+// TestTableShortcode checks that the pattern sees every call of a table
+// shortcode, also one that writes its argument without quotes.
+func TestTableShortcode(t *testing.T) {
+	for call, want := range map[string]string{
+		`{{% settings "gwr-cors" %}}`:    "% settings gwr-cors",
+		`{{< versions "gwr-jwt" >}}`:     "< versions gwr-jwt",
+		`{{< findings >}}`:               "< findings ",
+		`{{<findings>}}`:                 "< findings ",
+		`{{% settings gwr-jwt %}}`:       "% settings ",
+		"{{< versions `gwr-jwt` >}}":     "< versions ",
+		`{{% fields groupoverride %}}`:   "% fields ",
+		`{{% settings "a" "b" %}}`:       "% settings ",
+		`{{< settings-other "a" >}}`:     "",
+		`{{< policy-summary "gwr-x" >}}`: "< policy-summary gwr-x",
+	} {
+		got := ""
+		if m := tableShortcode.FindStringSubmatch(call); m != nil {
+			got = m[1] + " " + m[2] + " " + m[3]
+		}
+		if got != want {
+			t.Errorf("%s: got %q, want %q", call, got, want)
+		}
+	}
 }
 
 // TestTableDelimiters checks that every page, not only a reference page,

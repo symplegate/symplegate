@@ -360,7 +360,7 @@ func TestPushExitCode2(t *testing.T) {
 		{"no --to=", []string{"bundle", "--https://ci:s3cret@registry.internal/a"}, "gwr: unknown flag: ***@registry.internal/a"},
 		{"no value for --format", []string{"bundle", "--format", `--to=https://ci:s3"c/r@et@registry.internal/a`}, `gwr: invalid value "***@registry.internal/a" for --format: want text, json or junit`},
 		{"no login for --format", []string{"bundle", "--format", "--to=https://ci:s3cret%40registry.internal/a"}, `gwr: invalid value "***@registry.internal/a" for --format: want text, json or junit`},
-		{"--hold with a value", []string{"bundle", "--hold=https://ci:s3cret@registry.internal/a"}, `gwr: invalid argument "***@registry.internal/a" for "--hold" flag: strconv.ParseBool: parsing "***@registry.internal/a": invalid syntax`},
+		{"--hold with a value", []string{"bundle", "--hold=https://ci:s3cret@registry.internal/a"}, `gwr: invalid argument "***@registry.internal/a" for "--hold" flag: must be true or false`},
 		{"--format", []string{"nope", "--format", "xml", "--to", ""}, `gwr: invalid value "xml" for --format: want text, json or junit`},
 		{"no --to", []string{"nope"}, "gwr: --to is required: name the repository"},
 		{"no such layout", []string{"nope", "--to", pushTo}, "gwr: cannot read nope: no such file or directory"},

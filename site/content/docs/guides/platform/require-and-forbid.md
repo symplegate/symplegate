@@ -9,7 +9,7 @@ Write a binding to set a rule for many APIs at once. Here the binding `prod-base
 ## What you need
 
 - A configuration repository with the platform and the groups. These pages use `platform/` and `groups/`. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
-- The policy definition of each policy that the binding requires, among the platform inputs. Here it is `gwr-rate-limit`.
+- The policy definition of each policy that the binding requires, among the platform inputs. Here it is [`gwr-rate-limit`](/policies/gwr-rate-limit/).
 - A label that tells the APIs apart, here `exposure`. The API teams set it in their APIs. A label definition makes it required. See [Restrict labels](/docs/guides/platform/labels/).
 
 ## Steps
@@ -41,11 +41,11 @@ Write a resource of the kind `PolicyBinding` below `platform/`. A group can writ
 - `selector` chooses the APIs.
 - `require` lists policy entries, as an API does. `ref` names the definition and `config` its settings. Every selected API runs `gwr-rate-limit` with 1000 requests per second. Its team can tighten the limit but neither raise it nor remove the policy.
 - `forbid` lists capabilities, or definitions under `definitions`. No policy of a selected API may have them, not even one that another binding requires.
-- `reason` says why the binding exists. gwr explain shows it.
+- `reason` says why the binding exists. gwr explain shows it. A finding that names the binding by its name ends with it.
 
 gwr reads a platform binding only from `--platform`.
 
-The plans of an API limit clients only on routes that run `gwr-contract-rate-limit`. A binding that requires this policy makes the plans of every selected API count. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#apply-the-plans).
+The plans of an API limit clients only on routes that run [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). A binding that requires this policy makes the plans of every selected API count. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#apply-the-plans).
 
 To let the API team choose the policy, require a category. Every route of a selected API then needs one of the policies in `oneOf`. Each definition in `oneOf` must have the category. An excerpt:
 

@@ -1,0 +1,12 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: explain
+    args: ["explain", "billing:invoices", "POST", "/soap", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-invoices
+    args: ["explain", "billing:invoices", "GET", "/invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: validate-required
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      platform/policy-bindings/soap-faults.yaml: soap-faults.yaml

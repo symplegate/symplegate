@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 12,
       "column": 31,
-      "message": "policyBindings.limits.require[0].config.requests: binding sales/orders:limits sets a value that is not allowed below it on 2 routes (first: sales/orders:orders POST /orders) (in prod)"
+      "message": "policyBindings.limits.require[0].config.requests: binding sales/orders:limits sets a value that is not allowed below it on 2 routes (first: sales/orders:orders POST /orders) (in prod): An example"
     },
     {
       "code": "RESOLVE_LOOSENED",

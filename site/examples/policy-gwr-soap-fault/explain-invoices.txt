@@ -1,0 +1,9 @@
+billing:invoices in prod from 2027-01-01
+route GET /invoices
+request
+  none
+response
+  none
+dropped gwr-soap-fault ← route
+changes
+  none

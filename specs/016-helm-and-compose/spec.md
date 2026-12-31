@@ -1,6 +1,6 @@
 # 016 Helm chart and Docker Compose
 
-Status: draft
+Status: implemented
 
 `gwr workload render` writes the containers of a gateway, but a platform still has to build something around them before one runs. This spec adds the two shortest ways: a reference Helm chart that turns the values of `gwr` into a release, and an output format `compose` that runs the same containers with Docker Compose on one machine.
 
@@ -143,7 +143,7 @@ Each option gave the expected resource with both Helm versions (tested with `hel
 - **What lies below the other keys is not checked,** except that `labels` is not empty and that `pod.serviceAccountName` is a name, because the chart reads both. The rest is passed on, and the API server checks it.
 - **An option that is left empty fails.** Helm takes `networkPolicy: { create: }` for the wish to drop the default, and the policy would vanish without a word. Every option whose default is a switch, a number or a type therefore needs a value. `service.port` has no default, so `null` is allowed there.
 - **A value that Helm cannot write fails.** `toYaml` gives no text and no error for a string with a control character such as U+0091 (tested with Helm 3 and 4). The Deployment would lose all init containers. The chart stops and names the value, and `gwr` escapes these characters in the configuration of the agent (spec 011).
-- **`gwr` and the chart move in one pull request.** A pull request that moves the pipeline to a `gwr` with a new key moves it to the chart that knows the key. The release notes of a chart name the oldest `gwr` whose values it takes.
+- **`gwr` and the chart move in one pull request.** A pull request that moves the pipeline to a `gwr` with a new key moves it to the chart that knows the key. The README of the chart names the oldest `gwr` whose values it takes. The chart has no release on GitHub with notes, and `helm show readme` prints the README of each version.
 
 ### Version and release
 
@@ -156,10 +156,11 @@ The chart is a fourth artifact of a release (spec 015):
 - **A version of its own** (decided, Andreas, 2026-12-29), as the concept states. The chart changes only with a new key or a new option, `gwr` far more often.
 - **The same checks as every tag:** the commit lies on `main`, `ci` has passed, and a tag in the registry is never overwritten.
 - **The version comes from the tag.** `Chart.yaml` in the repository states `0.0.0`, and the workflow packages with `--version`. A chart copied from the repository thus shows that it is no release.
-- **Helm 4 builds the package.** Two runs of `helm package` over the same files gave two different archives with Helm 3.22 and the same archive with Helm 4.3. Helm 4 takes the dates from the files: with the files set to one date, packages built in two directories were the same file. `helm push` writes the date of the archive into the manifest, and with that date fixed two pushes gave the same digest (all tested). The workflow sets both to the date of the tagged commit.
-- **Helm 3 reads what Helm 4 pushed.** Both pulled the chart by version and by digest (`oci://…/gatewright@sha256:…`) and rendered the same (tested).
+- **Helm 4 builds the package.** Two runs of `helm package` over the same files gave two different archives with Helm 3.22 and the same archive with Helm 4.3. Helm 4 takes the dates from the files: with the files set to one date, packages built in two directories were the same file (all tested). The workflow sets them to the date of the tagged commit. The script refuses Helm 3.
+- **`oras` pushes it,** like every artifact of a release. `helm push` would move a tag that exists, and it tells the digest only afterwards. So `oras` writes the manifest into an image layout first, with the config and the layer of `helm push`, and the workflow compares its digest with the registry (spec 015). The annotations are those of the other artifacts: date, repository, version and commit.
+- **Helm 3 and Helm 4 read what `oras` pushed.** Both pulled the chart by version and by digest (`oci://…/gatewright@sha256:…`) and rendered the same (tested).
 - **Candidates.** Until the names are final, the chart gets candidates only, like every artifact (spec 015): the name of the project is the name of the chart and the start of every resource name. Helm takes a candidate only if the version is named: in a repository that held only `0.1.0-rc.1`, both Helm versions found nothing without `--version` (tested).
-- **Content of the package:** `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md` and `LICENSE`.
+- **Content of the package:** `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md`, `LICENSE` and `NOTICE` (spec 013).
 
 ## Docker Compose
 
@@ -290,7 +291,9 @@ A file of this form, written by hand from the output of `--format containers`, s
 Compose starts `gwr-volumes`, then the services, then the agent, then Envoy, and stops them in the opposite order (documented, [startup order](https://docs.docker.com/compose/how-tos/startup-order/); tested).
 
 - **Compose waits through the health check of a container** (`service_healthy`). A container without one stops the start: `up` failed after one second with "has no healthcheck configured" (tested).
-- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The Dockerfiles of the agent and the validators state `HEALTHCHECK` with this call. A service of a platform that does not use the library declares a check of its own.
+- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The images of a release state this call as their health check (spec 015, Images). A service of a platform that does not use the library declares a check of its own.
+- **Docker reads the check from an image that `oras` wrote.** The specification of OCI images reserves the field `Healthcheck` for it (documented, [image configuration](https://github.com/opencontainers/image-spec/blob/main/config.md)). Engine 28.0.4 with its classic image store and Engine 29.10.2 with that of containerd both read it after a pull (tested, 2026-12-31).
+- **A check needs little memory.** It is a second process in the container and counts against its limit. For the agent and for both validators it ran in a container with 8 MiB (tested, 2026-12-31).
 - **The file adds only the timing,** which keeps the check of the image (tested): every 2 seconds for up to 30 minutes at the start, as the startup probes of spec 011, then every 30 seconds.
 - **An image for two architectures keeps its health check** through a push and a pull (tested). Kubernetes does not run it (assessed), so the pod is unchanged.
 - **Without a bundle, `up` waits.** The agent is healthy only after its first apply. Its `/status` reported `AGENT_REGISTRY`, its log named the missing directory, and it became healthy 12 seconds after the bundle arrived. If `up` was interrupted in between, Envoy stayed created and not started, until `up` ran again. When `--wait-timeout` ran out, Compose 2.36 sometimes started Envoy all the same, and it restarted until the bundle was there (both tested). `up` then sometimes ended with success. The code of Compose 5.8.1 no longer does this, that of 2.38 and 5.1 still does (documented in source, `waitDependencies`). So a script asks `/envoy/ready` and does not rely on the result of `up`. The tutorial therefore builds the bundle first.
@@ -348,7 +351,9 @@ gwr bundle out --revision "$(git rev-parse HEAD)" -o bundles/main
 - **The file mounts the directory above the layout,** here `bundles`, at `/etc/gwr/bundle`, and the agent gets `bundle.layout: /etc/gwr/bundle/main`. The directory above must exist before `up`.
 - **Why not the layout itself.** `gwr bundle` wants `-o` empty or missing (spec 005), so a new bundle replaces the directory. With the layout itself mounted, the agent kept reading the directory that was removed and reported nothing. With the directory above mounted, it applied the new bundle within 6 seconds at a poll interval of 5 (both tested).
 - **With `bundles`,** the name of the bundle is appended to the path, as to the repository: `bundles/main/sales`.
-- **Wasm modules** come from the same layout (spec 004). `oras cp <image>@<digest> --to-oci-layout bundles/main` copies one in, after every `gwr bundle` (decided, Andreas, 2026-12-29).
+- **Wasm modules** come from the same layout (spec 004). `oras cp <image>@<digest> --to-oci-layout bundles/main` copies one in, after every `gwr bundle` that writes the layout (decided, Andreas, 2026-12-29).
+- **A new bundle can also be copied into the layout.** `gwr bundle` then writes into a directory of its own, and `oras cp --from-oci-layout bundle:local --to-oci-layout bundles/main:local` copies the bundle under the tag of its environment. The modules stay, so one copy of each is enough. The old bundles stay as well, until someone removes the layout.
+- **On Docker Desktop for Mac, copy.** Its file sharing sometimes hides the files of a directory that was removed and written again. Of three bundles that replaced the layout, the agent applied two within 27 seconds. For the third it still reported a missing `index.json` after 204 seconds, although the file was there. Of eight bundles copied into the layout, it applied each within 32 seconds, about one poll interval (both tested, 2026-12-31). So the tutorial copies.
 - **Without `compose.layout`** the agent follows `bundle.repository`, and `gwr push` delivers as in a cluster. A registry on the same machine must be reachable from the container under the name in `bundle.repository`.
 
 ### Secret stores
@@ -417,7 +422,7 @@ Compose:
 
 ## Changes needed in other specs
 
-The pull request of this spec changed the concept only. CLI sessions are working on specs 010 and 015, and spec 011 changes with the code: the four keys together with the chart, the rest together with the format `compose`.
+The pull request of this spec changed the concept only. The other specs change with the code.
 
 | Spec | Change | State |
 | --- | --- | --- |
@@ -425,18 +430,19 @@ The pull request of this spec changed the concept only. CLI sessions are working
 | 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | done |
 | 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | done |
 | 004 | Outside Kubernetes names this spec | done |
-| 004 | the option `--probe` | open: with `HEALTHCHECK` in the images |
-| 010 | the library gives a service the option `--probe` | open: a CLI session is changing the files of spec 010 |
-| 015 | `HEALTHCHECK` in both Dockerfiles; the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | open: a CLI session is building spec 015 |
+| 004 | the option `--probe` | done |
+| 010 | the library gives a service the option `--probe` | done |
+| 015 | the health check in the configuration of every image | done |
+| 015 | the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | done |
 | 007 | nothing: it lists the chart among the signed artifacts already (V1) | – |
-| 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | with the implementation |
+| 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | done |
 
 ## Open questions
 
 None. Decided as proposed (Andreas, 2026-12-29):
 
 1. **No draining at a stop under Compose in the MVP.** A `pre_stop` hook on Envoy that calls `/envoy/drain` works: with `drainTime: 8s` the stop took 8.7 seconds and every request in that time succeeded (tested). But the hook needs `bash` in the Envoy image, which has neither `curl` nor `wget` (tested), and a hook that fails stops nothing: all containers kept running (tested). One Envoy on one machine interrupts traffic at every restart anyway. The question returns with VMs (R-04), where several machines stand behind a load balancer.
-2. **Wasm modules in a local layout are copied in with `oras cp`.** `gwr bundle` wants an empty directory, so the copy follows every bundle. The policy for client ID and secret is a module, so the first gateway with a contract meets this, and the tutorial shows the line. Later `gwr bundle` could copy the modules from the layout that `gwr render --wasm-dir` reads, or `gwr run` (C-05) could do it.
+2. **Wasm modules in a local layout are copied in with `oras cp`.** `gwr bundle` wants an empty directory, so the copy follows every bundle. The policy for client ID and secret is a module, so the first gateway with a contract meets this, and the tutorial shows the line. There it runs once, because the tutorial copies each bundle into the layout. Later `gwr bundle` could copy the modules from the layout that `gwr render --wasm-dir` reads, or `gwr run` (C-05) could do it.
 3. **The listener is published on `127.0.0.1`.** A machine behind a load balancer opens it with a second Compose file, and the guide shows the two lines.
 4. **The options of the chart** are those of the table. The chart holds no resource of a monitoring system.
 5. **The chart has a version of its own,** and its schema refuses values it does not know. The alternative was the version of `gwr`: one number for the pipeline, but a new chart with every release.

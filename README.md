@@ -2,7 +2,7 @@
 
 A GitOps-driven API gateway built on Envoy. Teams describe APIs, clients, contracts and policies as YAML in Git. A pipeline validates and renders them into Envoy configuration, and an agent next to Envoy delivers it.
 
-Gatewright is in development. There is no release yet, and everything may still change.
+Gatewright is in development. The first release is not out yet. [`v0.1.0-rc.1`](https://github.com/andreaseri/gatewright/releases/tag/v0.1.0-rc.1) is a candidate for it, and everything may still change.
 
 - [docs/](docs/) explains the concept, decisions and runtime model.
 - [specs/](specs/) contains the specifications that implementation follows.

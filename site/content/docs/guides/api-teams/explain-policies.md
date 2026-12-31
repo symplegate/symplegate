@@ -31,9 +31,9 @@ The first line names the API, the environment and the day the output starts from
 
 Each route has two lists, `request` and `response`, with the policies in the order they run. A line holds the phase and the policy with its version. Behind `←` stand the entries it comes from: `platform binding`, `group binding`, `api` for the policies of the API, and `route` for those of the route.
 
-On `POST /invoices`, the API sets `gwr-rate-limit`, and the route tightens it. `requests narrowed from api` says that the route lowered the setting `requests`. A request that matches no route takes `route default`, which runs the policies of the bindings and of the API.
+On `POST /invoices`, the API sets [`gwr-rate-limit`](/policies/gwr-rate-limit/), and the route tightens it. `requests narrowed from api` says that the route lowered the setting `requests`. A request that matches no route takes `route default`, which runs the policies of the bindings and of the API.
 
-Below a route, `dropped` names a policy of the API that the route leaves out with `drop`. `skipped` names a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit`, and the exemption `invoices-health` of the platform removes `gwr-client-contract`. Until 2027-03-31, the route runs no policy.
+Below a route, `dropped` names a policy of the API that the route leaves out with `drop`. `skipped` names a policy that an exemption removes until it expires. On `GET /health`, the route drops `gwr-rate-limit` and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/), and the exemption `invoices-health` of the platform removes [`gwr-client-contract`](/policies/gwr-client-contract/). Until 2027-03-31, the route runs no policy.
 
 ### Show one route
 
@@ -65,4 +65,4 @@ gwr explain exits with 0 if no error concerns the API. Otherwise it prints the c
 
 ## Related pages
 
-{{< next-steps "docs/concepts/policies" "docs/concepts/policy-enforcement" "reference/cli/gwr-explain" >}}
+{{< next-steps "docs/concepts/policies" "docs/concepts/policy-enforcement" "docs/guides/api-teams/routes" "reference/cli/gwr-explain" >}}

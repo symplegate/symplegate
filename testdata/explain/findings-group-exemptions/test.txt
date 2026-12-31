@@ -21,7 +21,7 @@ findings
 groups/sales/group.yaml:20:16: error EXEMPTION_TOO_LONG exemptions.full.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
 groups/sales/group.yaml:26:14: error EXEMPTION_WILDCARD exemptions.wildcard.scope.api: no wildcard; an exemption names one api
 groups/sales/group.yaml:27:16: error EXEMPTION_TOO_LONG exemptions.wildcard.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
-groups/sales/group.yaml:37:12: error EXEMPTION_LEVEL exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform
+groups/sales/group.yaml:37:12: error EXEMPTION_LEVEL exemptions.test.ref: no binding of the group requires the policy, but binding baseline does; an exemption from it belongs on the platform: An example
 groups/sales/group.yaml:42:16: error EXEMPTION_TOO_LONG exemptions.test.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
 groups/sales/group.yaml:49:22: error REF_NOT_FOUND exemptions.misspelt.environments[0]: environment "prdo" does not exist
 groups/sales/group.yaml:50:16: error EXEMPTION_TOO_LONG exemptions.misspelt.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14

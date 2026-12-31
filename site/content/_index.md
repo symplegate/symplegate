@@ -66,9 +66,9 @@ The file names the host that clients call, the backend behind it and two plans.
 ## Where to start
 
 {{< hextra/feature-grid >}}
-  {{< hextra/feature-card title="I provide an API" subtitle="Approve access, set values per environment and see which policies apply." link="docs/guides/api-teams/" >}}
+  {{< hextra/feature-card title="I provide an API" subtitle="Publish an API, protect it and approve access." link="docs/guides/api-teams/" >}}
   {{< hextra/feature-card title="I call an API" subtitle="Register your client and request access to an API." link="docs/guides/consumers/" >}}
-  {{< hextra/feature-card title="I run the platform" subtitle="Set up the repository, require policies and restrict labels." link="docs/guides/platform/" >}}
+  {{< hextra/feature-card title="I run the platform" subtitle="Set up the repository, define environments and require policies." link="docs/guides/platform/" >}}
 {{< /hextra/feature-grid >}}
 
 </div>

@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 10,
       "column": 32,
-      "message": "policyBindings.no-bodies.forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on sales:orders default from 2027-10-01 (in prod)"
+      "message": "policyBindings.no-bodies.forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on sales:orders default from 2027-10-01 (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRED",
@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/no-bodies.yaml",
       "line": 7,
       "column": 28,
-      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on sales:orders default from 2027-10-01 (in prod)"
+      "message": "forbid.capabilities[0]: binding baseline requires the policy logs, which this forbids on sales:orders default from 2027-10-01 (in prod): An example"
     },
     {
       "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
@@ -30,7 +30,7 @@
       "file": "platform/policy-bindings/no-logs.yaml",
       "line": 7,
       "column": 27,
-      "message": "forbid.definitions[0]: binding baseline requires the policy logs, which this forbids on sales:orders default (in prod)"
+      "message": "forbid.definitions[0]: binding baseline requires the policy logs, which this forbids on sales:orders default (in prod): An example"
     }
   ],
   "summary": {

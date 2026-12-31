@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_PLANS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 17,
+      "message": "apis.invoices.plans: without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing on billing:invoices default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 7
+  }
+}

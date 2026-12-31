@@ -9,7 +9,7 @@ Find out what happened to one request, and what the agent did with the last bund
 ## What you need
 
 - The logs of the pod, for example with `kubectl logs`, or the system that collects them.
-- The policy `gwr-access-log` on the API, if you want a line for every request. Without it, you find only the lines of policies built as a Wasm module or a service.
+- The policy [`gwr-access-log`](/policies/gwr-access-log/) on the API, if you want a line for every request. Without it, you find only the lines of policies built as a Wasm module or a service.
 
 ## Steps
 
@@ -33,7 +33,7 @@ The policy `gwr-access-log` writes this line into the log of the container `envo
 {"api":"billing:invoices","clientIp":"127.0.0.1","details":"","durationMs":0,"environment":"prod","event":"access","gateway":"main","group":"billing","level":"info","method":"GET","path":"/","requestId":"25bd44e6-b66f-43fc-b640-deebc712e4ea","route":"billing:invoices default","status":401,"time":"2026-12-28T06:46:50.264Z"}
 ```
 
-[`details`](/reference/log-formats/#details) is Envoy's reason for the answer. `via_upstream` means that the answer came from the backend. A rejection by `gwr-jwt` or `gwr-ip-allow-list` has its reason only here. The field is empty if a Wasm policy rejected the request, as in this example. A request for an unknown host leaves no line. [Log formats](/reference/log-formats/#access-line) lists every field.
+[`details`](/reference/log-formats/#details) is Envoy's reason for the answer. `via_upstream` means that the answer came from the backend. A rejection by [`gwr-jwt`](/policies/gwr-jwt/) or [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) has its reason only here. The field is empty if a Wasm policy rejected the request, as in this example. A request for an unknown host leaves no line. [Log formats](/reference/log-formats/#access-line) lists every field.
 
 ### Find the lines of the policies
 
@@ -67,7 +67,7 @@ Every line with the level `warning` or `error` has a `code`. The [reference](/re
 
 ## Check that it works
 
-Send a request with a wrong secret to an API with `gwr-client-contract`:
+Send a request with a wrong secret to an API with [`gwr-client-contract`](/policies/gwr-client-contract/):
 
 ```sh
 curl -u orders-app:wrong https://invoices.example.com/

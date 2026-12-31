@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 50,
-      "message": "apis.invoices.policies[0].config.auth.<key>.<key>: must not change the value that binding baseline sets on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].config.auth.<key>.<key>: must not change the value that binding baseline sets on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_LOCKED",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 69,
-      "message": "apis.invoices.policies[0].config.auth.<key>: must not change the value that binding baseline sets on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].config.auth.<key>: must not change the value that binding baseline sets on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

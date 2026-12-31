@@ -92,11 +92,12 @@ One line per finding, `<file>:<line>:<column>: <severity> <code> <message>`, sor
 
 {{< output "gwr-validate/env" >}}
 
-The message of a finding can end with three additions, in this order:
+The message of a finding can end with four additions, in this order:
 
 - `on <api> <route>`, or `on <n> routes (first: <api> <route>)`: the routes whose policies have the problem.
 - `from <date>`: the problem occurs from this date on, in a later [time slice](/docs/overview/terms/#time-slice).
 - `(in prod, test)`: the environments in which the problem occurs, for a problem that gwr finds per environment.
+- `: <reason>`: the `reason` of each binding and exemption that the message names by its name, in their order, separated by `; `. An equal reason appears once.
 {{< /tab >}}
 
 {{< tab name="JSON" >}}

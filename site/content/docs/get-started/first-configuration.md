@@ -30,7 +30,7 @@ Each of your files holds one resource: `apiVersion`, `kind`, a name under `metad
 
 ### Add a policy definition
 
-A policy is a step that the gateway carries out for the requests of an API. Your API uses the policy `gwr-client-contract`, which identifies the calling client and checks its contract. gwr needs the policy's definition: what it is for, where it runs and which settings it takes. In your organization the platform team provides the definitions. Here you write this one into `platform/policy-definitions/gwr-client-contract/1.3.0.yaml`:
+A policy is a step that the gateway carries out for the requests of an API. Your API uses the policy [`gwr-client-contract`](/policies/gwr-client-contract/), which identifies the calling client and checks its contract. gwr needs the policy's definition: what it is for, where it runs and which settings it takes. In your organization the platform team provides the definitions. Here you write this one into `platform/policy-definitions/gwr-client-contract/1.3.0.yaml`:
 
 {{< example "first-configuration/platform/policy-definitions/gwr-client-contract/1.3.0.yaml" >}}
 
@@ -84,4 +84,4 @@ The first line names the API, the environment and the date from which the result
 
 ## Next steps
 
-{{< next-steps "docs/concepts/groups-apis-clients" "docs/concepts/policies" "docs/concepts/contracts-and-plans" >}}
+{{< next-steps "docs/get-started/local-gateway" "docs/guides/api-teams/publish-an-api" "docs/concepts/groups-apis-clients" "docs/concepts/policies" "docs/concepts/contracts-and-plans" >}}

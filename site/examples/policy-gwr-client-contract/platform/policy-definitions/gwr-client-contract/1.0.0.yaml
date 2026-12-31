@@ -1,0 +1,28 @@
+# A standard policy of Gatewright. To change it, copy it under a name of your own.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-client-contract
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase:
+      request: auth
+    capabilities: [can-reject, modifies-headers, reads-secrets]
+    provides: [client-identity]
+    configSchema:
+      type: object
+      additionalProperties: false
+      properties:
+        idHeader:
+          description: The header with the client ID. The secret stands in the header x-client-secret. A request with neither header can send ID and secret with HTTP Basic instead. Choose a header that nothing else uses, so not authorization.
+          type: string
+          minLength: 1
+          default: x-client-id
+  implementation:
+    type: wasm
+    image: ghcr.io/andreaseri/gatewright/policies/gwr-client-contract:1.0.0-rc.1
+    digest: sha256:0858dd5ae2e7a658417ac7c845a254edccf6c450994f29821e17c9fdc17a050e
+    needs: [contracts, credentialHashes]

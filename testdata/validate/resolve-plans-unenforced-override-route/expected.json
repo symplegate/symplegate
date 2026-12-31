@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_PLANS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.prod.yaml",
+      "line": 9,
+      "column": 41,
+      "message": "apis.invoices.plans: without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing on billing:invoices /open (in prod)"
+    },
+    {
+      "code": "RESOLVE_CONTRACTS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 11,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:invoices default (in prod, test)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 7
+  }
+}

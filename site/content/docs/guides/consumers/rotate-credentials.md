@@ -138,7 +138,7 @@ date: Tue, 29 Dec 2026 12:37:37 GMT
 {"code":"invalid_client","requestId":"3db872cf-34a9-4fa7-a24a-d0ec9f2cf351","status":401}
 ```
 
-The new secret still gets `200`. In the [log](/docs/guides/operations/logs/#find-the-lines-of-the-policies), the line of `gwr-client-contract` for the refused request says `wrong secret`.
+The new secret still gets `200`. In the [log](/docs/guides/operations/logs/#find-the-lines-of-the-policies), the line of [`gwr-client-contract`](/policies/gwr-client-contract/) for the refused request says `wrong secret`.
 
 ## Related pages
 

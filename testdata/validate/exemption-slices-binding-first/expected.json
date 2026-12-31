@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 12,
-      "message": "exemptions.mine.ref: no binding of the group forbids the policy, but binding a-capability does; an exemption from it belongs on the platform"
+      "message": "exemptions.mine.ref: no binding of the group forbids the policy, but binding a-capability does; an exemption from it belongs on the platform: An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 20,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: binding b-definition forbids the policy logs on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: binding b-definition forbids the policy logs on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -22,7 +22,7 @@
       "file": "platform/exemptions/replace.yaml",
       "line": 10,
       "column": 23,
-      "message": "replacement.ref: binding a-capability forbids the capability logs-body on billing:invoices default (in prod)"
+      "message": "replacement.ref: binding a-capability forbids the capability logs-body on billing:invoices default (in prod): An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -30,7 +30,7 @@
       "file": "platform/exemptions/replace.yaml",
       "line": 10,
       "column": 23,
-      "message": "replacement.ref: binding b-definition forbids the policy logs on billing:invoices default (in prod)"
+      "message": "replacement.ref: binding b-definition forbids the policy logs on billing:invoices default (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",

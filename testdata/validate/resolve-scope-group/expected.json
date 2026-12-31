@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: policy rate-limit: binding a-partner and binding b-all conflict in config.per on billing:invoices default (in prod)"
+      "message": "apis.invoices: policy rate-limit: binding a-partner and binding b-all conflict in config.per on billing:invoices default (in prod): An example"
     }
   ],
   "summary": {

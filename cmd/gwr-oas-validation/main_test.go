@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -13,7 +15,9 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
+	"go.yaml.in/yaml/v4"
 
+	"github.com/andreaseri/gatewright/catalog"
 	"github.com/andreaseri/gatewright/internal/extproc"
 	"github.com/andreaseri/gatewright/internal/extproc/proctest"
 	"github.com/andreaseri/gatewright/internal/oas"
@@ -249,6 +253,51 @@ func TestConfigure(t *testing.T) {
 		_, err := configure(&policylog.Document{Config: json.RawMessage(c.config)})
 		if err == nil || err.Error() != c.want {
 			t.Errorf("%s: %v, want %s", c.config, err, c.want)
+		}
+	}
+}
+
+// The pattern of basePath in the catalog's definition takes no base path
+// that configure refuses, so gwr validate reports each of them (spec 010,
+// Options).
+func TestBasePathPattern(t *testing.T) {
+	data, err := fs.ReadFile(catalog.Definitions, "gwr-oas-validation/1.0.0.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var def struct {
+		Spec struct {
+			Interface struct {
+				ConfigSchema struct {
+					Properties struct {
+						BasePath struct {
+							Pattern string `yaml:"pattern"`
+						} `yaml:"basePath"`
+					} `yaml:"properties"`
+				} `yaml:"configSchema"`
+			} `yaml:"interface"`
+		} `yaml:"spec"`
+	}
+	if err := yaml.Load(data, &def); err != nil {
+		t.Fatal(err)
+	}
+	pattern := regexp.MustCompile(def.Spec.Interface.ConfigSchema.Properties.BasePath.Pattern)
+	for _, c := range []struct {
+		base  string
+		taken bool
+	}{
+		{"/", true}, {"/v1", true}, {"/api/v1/", true}, {"/a%20b", true}, {"/%2Fx", true},
+		{"/a b", true}, {"/ä", true}, {"/a:b;c", true}, {"/a//b", true},
+		{"", false}, {"a", false}, {"//", false}, {"//host/api", false},
+		{"/?", false}, {"/a?", false}, {"/a?x", false}, {"/#", false}, {"/a#", false}, {"/a#x", false},
+		{"/%", false}, {"/a%2", false}, {"/%zz", false}, {"/a\tb", false}, {"/a\x7f", false},
+	} {
+		if pattern.MatchString(c.base) != c.taken {
+			t.Errorf("the pattern takes %q: %v, want %v", c.base, !c.taken, c.taken)
+		}
+		config, _ := json.Marshal(map[string]string{"spec": "s", "basePath": c.base})
+		if _, err := configure(&policylog.Document{Config: config}); c.taken && err != nil {
+			t.Errorf("the pattern takes %q, which configure refuses: %v", c.base, err)
 		}
 	}
 }

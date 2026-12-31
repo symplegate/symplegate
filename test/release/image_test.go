@@ -79,11 +79,26 @@ func unpack(t *testing.T, path string) (map[string]file, digest.Digest) {
 	}
 }
 
+// healthy waits until the health check of a container succeeds (spec 016,
+// criterion 14).
+func healthy(t *testing.T, r *repository, id string) {
+	t.Helper()
+	var health string
+	for range 50 {
+		if health = r.run("docker", "inspect", "--format", "{{json .State.Health}}", id); strings.Contains(health, `"Status":"healthy"`) {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	t.Errorf("the container is not healthy: %s", health)
+}
+
 // TestImages publishes the images of the agent and of both validators
 // (criterion 8), and runs them.
 func TestImages(t *testing.T) {
 	oras := os.Getenv("ORAS")
 	r, reg := clone(t), newRegistry(t)
+	reg.denials.Store(1) // of the two manifests of the first image, as ghcr.io did for a new package
 	arch := r.run("docker", "version", "--format", "{{.Server.Arch}}")
 	for _, tt := range []struct {
 		tag, name, path, version string
@@ -107,7 +122,7 @@ func TestImages(t *testing.T) {
 			}
 		}},
 		{"validators/gwr-oas-validation/v1.0.0", "gwr-oas-validation", "validators/gwr-oas-validation", "1.0.0", "github.com/getkin/kin-openapi", func(t *testing.T, image string) {
-			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777",
+			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777", "--health-interval", "1s",
 				"-e", "GWR_PROC_SERVICE=oas", "-e", "GWR_PROC_LISTEN=127.0.0.1:9000", "-e", "GWR_PROC_MEMORY_LIMIT=268435456", image)
 			t.Cleanup(func() { r.run("docker", "rm", "-f", id) })
 			var out string
@@ -120,9 +135,10 @@ func TestImages(t *testing.T) {
 			if !strings.Contains(out, `"version":"1.0.0"`) {
 				t.Errorf("the validator logs %s", out)
 			}
+			healthy(t, r, id)
 		}},
 		{"validators/gwr-wsdl-validation/v1.0.0", "gwr-wsdl-validation", "validators/gwr-wsdl-validation", "1.0.0", "internal/wsdl/envelope11.xsd", func(t *testing.T, image string) {
-			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777",
+			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777", "--health-interval", "1s",
 				"-e", "GWR_PROC_SERVICE=wsdl", "-e", "GWR_PROC_LISTEN=127.0.0.1:9000", "-e", "GWR_PROC_MEMORY_LIMIT=268435456", image)
 			t.Cleanup(func() { r.run("docker", "rm", "-f", id) })
 			var out string
@@ -135,6 +151,7 @@ func TestImages(t *testing.T) {
 			if !strings.Contains(out, `"version":"1.0.0"`) {
 				t.Errorf("the validator logs %s", out)
 			}
+			healthy(t, r, id)
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -172,6 +189,14 @@ func TestImages(t *testing.T) {
 				if config.Architecture != m.Platform.Architecture || config.OS != "linux" || !config.Created.Equal(r.committed()) ||
 					!reflect.DeepEqual(config.Config.Entrypoint, []string{"/" + tt.name}) || !reflect.DeepEqual(config.Config.Labels, names) {
 					t.Errorf("the image for %s has the configuration %+v", m.Platform.Architecture, config)
+				}
+				// Docker's addition to the configuration of an OCI image.
+				var docker struct {
+					Config struct{ Healthcheck struct{ Test []string } } `json:"config"`
+				}
+				fetch(t, layout, manifest.Config.Digest, &docker)
+				if got, want := docker.Config.Healthcheck.Test, []string{"CMD", "/" + tt.name, "--probe"}; !slices.Equal(got, want) {
+					t.Errorf("the image for %s has the health check %q, want %q", m.Platform.Architecture, got, want)
 				}
 				if len(manifest.Layers) != 1 {
 					t.Fatalf("the image for %s has %d layers", m.Platform.Architecture, len(manifest.Layers))

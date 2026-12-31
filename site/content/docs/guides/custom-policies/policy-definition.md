@@ -57,7 +57,9 @@ A Wasm module reads no files. gwr reports `x-type: file` in a `wasm` definition 
 
 ### Name the facts
 
-Skip this step if your policy neither needs nor provides a fact. A fact is a name for the result of a policy, such as `client-identity`, which `gwr-client-contract` provides. List the facts that your policy provides under `provides`, and those it needs under `requires`. gwr validate reports `RESOLVE_DEPENDENCY` if no earlier policy of the request provides a fact that a policy requires. It warns with `DEF_FACT_UNPROVIDED` about a fact that no definition provides, such as a misspelled one.
+Skip this step if your policy neither needs nor provides a fact. A fact is a name for the result of a policy, such as `client-identity`, which [`gwr-client-contract`](/policies/gwr-client-contract/) provides. List the facts that your policy provides under `provides`, and those it needs under `requires`. gwr validate reports `RESOLVE_DEPENDENCY` if no earlier policy of the request provides a fact that a policy requires. It warns with `DEF_FACT_UNPROVIDED` about a fact that no definition provides, such as a misspelled one.
+
+gwr itself looks for two facts. Provide `client-identity` only from a Wasm module that tells the gateway the client and its plan, as `gwr-client-contract` does. Behind any other policy with this fact, `gwr-contract-rate-limit` rejects every request. Provide `plan-limits` if it applies the limit of the client's plan in place of [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). Otherwise gwr validate warns that the plans of an API have no effect.
 
 ### Say how the gateway runs it
 

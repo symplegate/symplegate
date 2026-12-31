@@ -1,0 +1,30 @@
+{{- /*
+  Says which versions of a policy the catalog holds, the highest first.
+
+    {{< versions "gwr-cors" >}}
+
+  The argument names a file of data/policies without .yaml, which make
+  site-data writes from the catalog. A name without a file fails the
+  build.
+*/ -}}
+
+{{- $name := .Get 0 | default "" -}}
+{{- if not $name -}}
+  {{- errorf "versions needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+{{- end -}}
+{{- $policy := index (site.Data.policies | default dict) $name -}}
+{{- if not $policy -}}
+  {{- errorf "versions %q: there is no data/policies/%s.yaml; run make site-data (%s)" $name $name .Position -}}
+{{- end -}}
+
+{{- $versions := slice -}}
+{{- range $policy.versions -}}
+  {{- $versions = $versions | append (printf "`%s`" .) -}}
+{{- end -}}
+{{- $text := "" -}}
+{{- if eq (len $versions) 1 -}}
+  {{- $text = printf "The catalog holds one version of `%s`: %s." $name (index $versions 0) -}}
+{{- else -}}
+  {{- $text = printf "The catalog holds these versions of `%s`, the highest first: %s." $name (delimit $versions ", " " and ") -}}
+{{- end -}}
+<p>{{ $.Page.RenderString $text }}</p>

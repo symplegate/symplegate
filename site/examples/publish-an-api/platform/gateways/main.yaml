@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Gateway
+metadata:
+  name: main
+spec:
+  apis:
+    selector:
+      exposure: In [partner, external]
+  bundle:
+    repository: registry.example.com/gateway/bundles/main
+    allowedSources: [registry.example.com/gateway/policies/]
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    digest: sha256:8de97e6500000000000000000000000000000000000000000000000000000000
+  agent:
+    image: registry.example.com/gateway/agent:0.1.0
+    digest: sha256:77aa010000000000000000000000000000000000000000000000000000000000

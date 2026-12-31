@@ -9,8 +9,8 @@ Offer plans with a rate limit for each client, and set a limit for the whole API
 ## What you need
 
 - An API in your `group.yaml`, such as `invoices` of the group `billing`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
-- The definitions of `gwr-rate-limit` and `gwr-contract-rate-limit` on the platform. The platform team imports them from the [policy catalog](/docs/guides/platform/policy-catalog/).
-- The policy `gwr-client-contract` on every route of the API. It identifies the calling client and the plan of its contract. On these pages, a platform binding requires it for every API.
+- The definitions of [`gwr-rate-limit`](/policies/gwr-rate-limit/) and [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on the platform. The platform team imports them from the [policy catalog](/docs/guides/platform/policy-catalog/).
+- The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API. It identifies the calling client and the plan of its contract. On these pages, a platform binding requires it for every API.
 - A contract for your API, such as that of `orders-app` with the plan `gold`. See [Approve and manage access](/docs/guides/api-teams/approve-access/).
 - gwr on your machine. See [Install gwr](/docs/get-started/install/).
 
@@ -42,13 +42,13 @@ To give a plan other values in one environment, such as `prod`, see [Set values 
 
 ### Apply the plans
 
-A plan limits its clients only on routes that run `gwr-contract-rate-limit`. On every other route, the clients of the plan have no limit of their own. gwr validate does not warn about such a route.
+A plan limits its clients only on routes that run `gwr-contract-rate-limit`. On every other route, the clients of the plan have no limit of their own. gwr validate warns about such a route with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED).
 
-Add the policy under `policies` of the API, as in the file above. It then runs on every route of the API. A client's requests on all these routes count against one limit. A route that drops the policy has no limit per client.
+Add the policy under `policies` of the API, as in the file above. It then runs on every route of the API. A client's requests on all these routes count against one limit. A route that then names the policy in its `drop` has no limit per client, and gwr validate does not warn about it.
 
 `gwr-contract-rate-limit` needs `gwr-client-contract` in front of it, because that policy identifies the client. Without it, gwr validate reports `RESOLVE_DEPENDENCY`.
 
-The platform team can require `gwr-contract-rate-limit` for every API with a [binding](/docs/guides/platform/require-and-forbid/). You then need no entry of your own.
+The platform team can require `gwr-contract-rate-limit` for every API with a [binding](/docs/guides/platform/require-and-forbid/). You then need no entry of your own. A route cannot drop the policy then. That takes an [exemption](/docs/guides/platform/exemptions/).
 
 ### Give one client a limit of its own
 
@@ -110,7 +110,7 @@ The request does not reach the backend. [`retry-after`](/reference/error-respons
 
 The limit of `gwr-rate-limit` gives the same answer. Its `retry-after` is `per` divided by `requests`, rounded up: `30` for 2 requests per minute.
 
-If the API runs `gwr-access-log`, the line of such a request has the status `429` and the [details](/reference/log-formats/#details) `local_rate_limited`, for both limits:
+If the API runs [`gwr-access-log`](/policies/gwr-access-log/), the line of such a request has the status `429` and the [details](/reference/log-formats/#details) `local_rate_limited`, for both limits:
 
 ```json
 {"api":"billing:invoices","clientId":"orders-app","clientIp":"127.0.0.1","details":"local_rate_limited","durationMs":0,"environment":"test","event":"access","gateway":"main","group":"billing","level":"info","method":"GET","path":"/invoices","requestId":"fa13a22d-f166-4191-ac55-d7592856d69a","route":"billing:invoices default","status":429,"time":"2026-12-29T12:36:36.033Z"}

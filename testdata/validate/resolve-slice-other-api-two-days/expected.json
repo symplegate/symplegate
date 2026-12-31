@@ -6,7 +6,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.portal: policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default (in prod)"
+      "message": "apis.portal: policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
@@ -22,7 +22,7 @@
       "file": "platform/exemptions/filter.yaml",
       "line": 11,
       "column": 12,
-      "message": "expires: after this date, policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default from 2027-07-01 (in test)"
+      "message": "expires: after this date, policy filter: binding b forbids the policy filter, which binding a adds on sales/orders:portal default from 2027-07-01 (in test): An example"
     }
   ],
   "summary": {

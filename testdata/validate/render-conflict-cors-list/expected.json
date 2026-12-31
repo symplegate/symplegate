@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_DUPLICATE_IN_CHAIN",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 18,
+      "message": "apis.open.policies[1].ref: definition \"gwr-cors\" is also in apis.open.policies[0], and neither has an id"
+    },
+    {
+      "code": "RENDER_CONFLICT",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 22,
+      "column": 18,
+      "message": "apis.open.policies[1].ref: policy gwr-cors#2 and policy gwr-cors both set the CORS headers on billing:open default (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 1,
+    "files": 3
+  }
+}

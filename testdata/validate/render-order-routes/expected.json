@@ -4,14 +4,22 @@
       "code": "RENDER_ORDER",
       "severity": "error",
       "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 54,
+      "message": "apis.orders.routes[1].policies[0].ref: policy web runs only on the response, but its filter needs both directions on billing:orders /b (in prod)"
+    },
+    {
+      "code": "RENDER_ORDER",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
       "line": 15,
       "column": 18,
-      "message": "apis.orders.policies[0].ref: policy pages runs behind web in both directions, but Envoy reverses the order for the response and can split neither of them on 4 routes (first: billing:orders /a) (in prod)"
+      "message": "apis.orders.policies[0].ref: policy web runs only on the request, but its filter needs both directions on 3 routes (first: billing:orders /a) (in prod)"
     }
   ],
   "summary": {
-    "errors": 1,
+    "errors": 2,
     "warnings": 0,
-    "files": 5
+    "files": 3
   }
 }

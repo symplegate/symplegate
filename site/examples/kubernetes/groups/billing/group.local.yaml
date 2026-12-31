@@ -1,0 +1,9 @@
+apiVersion: gatewright.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: local
+spec:
+  apis:
+    invoices:
+      upstream: http://backend

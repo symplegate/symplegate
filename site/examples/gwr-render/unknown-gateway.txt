@@ -1,0 +1,1 @@
+gwr: unknown value "mian" for --gateway: the inputs hold the gateway main

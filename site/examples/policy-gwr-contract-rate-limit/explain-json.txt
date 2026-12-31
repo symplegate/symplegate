@@ -1,0 +1,108 @@
+{
+  "models": [
+    {
+      "environment": "prod",
+      "from": "2027-01-01T00:00:00Z",
+      "apis": [
+        {
+          "api": "billing:invoices",
+          "labels": {
+            "gatewright.org/api": "invoices",
+            "gatewright.org/group": "billing",
+            "gatewright.org/version": "v1"
+          },
+          "bindings": [
+            "contracts"
+          ],
+          "routes": [
+            {
+              "route": {
+                "default": true
+              },
+              "instances": [
+                {
+                  "id": "gwr-client-contract",
+                  "definition": "gwr-client-contract@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "auth"
+                  },
+                  "config": {
+                    "idHeader": "x-client-id"
+                  },
+                  "capabilities": [
+                    "can-reject",
+                    "modifies-headers",
+                    "reads-secrets"
+                  ],
+                  "provides": [
+                    "client-identity"
+                  ],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "contracts",
+                      "file": "platform/policy-bindings/contracts.yaml",
+                      "line": 9
+                    }
+                  ],
+                  "configSources": {
+                    "idHeader": "default"
+                  }
+                },
+                {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "platform",
+                      "resource": "contracts",
+                      "file": "platform/policy-bindings/contracts.yaml",
+                      "line": 10
+                    }
+                  ],
+                  "configSources": {}
+                }
+              ],
+              "request": [
+                "gwr-client-contract",
+                "gwr-contract-rate-limit"
+              ],
+              "response": []
+            }
+          ],
+          "contracts": [
+            {
+              "client": "sales/orders:orders-app",
+              "clientId": "orders-app",
+              "plan": "gold",
+              "status": "active",
+              "rateLimit": {
+                "burst": 200,
+                "per": "1s",
+                "requests": 250
+              },
+              "credential": {
+                "path": "sales/orders/orders-app"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "findings": []
+}

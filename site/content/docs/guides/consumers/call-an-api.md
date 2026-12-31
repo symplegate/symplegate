@@ -27,8 +27,8 @@ Run gwr explain from the root of the configuration repository, for the environme
 `--now` sets the [reference date](/docs/overview/terms/#reference-date). Without it, gwr takes today.
 
 - Under `contracts`, your client must have the status `active`.
-- `gwr-client-contract` checks the client ID and the secret.
-- `gwr-contract-rate-limit` limits your client to the rate limit of its plan. `overrides` in the contract can change it.
+- [`gwr-client-contract`](/policies/gwr-client-contract/) checks the client ID and the secret.
+- [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) limits your client to the rate limit of its plan. `overrides` in the contract can change it.
 
 ### Send the client ID and the secret
 
@@ -54,7 +54,7 @@ Use one of the two ways. The gateway reads HTTP Basic only if the request has ne
 
 ### Read the answer
 
-The body of an answer from the backend passes unchanged, also for an error, unless the route has `gwr-soap-fault`. When the gateway answers itself, the body has the type `application/problem+json`. A request without a client ID and secret gets this answer:
+The body of an answer from the backend passes unchanged, also for an error, unless the route has [`gwr-soap-fault`](/policies/gwr-soap-fault/). When the gateway answers itself, the body has the type `application/problem+json`. A request without a client ID and secret gets this answer:
 
 ```text
 HTTP/1.1 401 Unauthorized

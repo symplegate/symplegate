@@ -1,0 +1,3 @@
+groups/billing/group.yaml:19:21: error POLICY_CONFIG apis.invoices.policies[0].config.maxAge: must be a string
+groups/billing/group.yaml:28:23: error POLICY_CONFIG apis.invoices.policies[2].config.request.remove: must be a list
+2 errors, 0 warnings in 5 files

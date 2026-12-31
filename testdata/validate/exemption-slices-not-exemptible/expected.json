@@ -6,7 +6,7 @@
       "file": "platform/exemptions/allow.yaml",
       "line": 6,
       "column": 8,
-      "message": "ref: binding no allows no exemption (in prod)"
+      "message": "ref: binding no allows no exemption (in prod): An example"
     },
     {
       "code": "RESOLVE_FORBIDDEN",
@@ -14,7 +14,7 @@
       "file": "platform/exemptions/replace.yaml",
       "line": 10,
       "column": 23,
-      "message": "replacement.ref: binding no forbids the policy hmac on billing:invoices default (in prod)"
+      "message": "replacement.ref: binding no forbids the policy hmac on billing:invoices default (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",

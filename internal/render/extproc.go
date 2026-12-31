@@ -169,11 +169,10 @@ func ReadsRequests(i *resolve.Instance) bool {
 
 // DocumentTooLong reports whether Envoy would refuse the document that the
 // service of an instance gets on a route. It is false for a chain whose
-// filters cannot be put in order: one with RENDER_ORDER or with a policy whose
-// adapter is not known.
+// filters cannot be put in order: one with RENDER_ORDER, with two policies for
+// CORS or with a policy whose adapter is not known.
 func DocumentTooLong(m Model, a *resolve.API, c *resolve.Chain, i *resolve.Instance) bool {
-	if i.Definition.Implementation.V.Type.V != model.TypeExtProc || i.Config == nil || len(orderClashes(c)) > 0 ||
-		slices.ContainsFunc(c.Instances, func(x *resolve.Instance) bool { return x.Adapter == nil }) {
+	if i.Definition.Implementation.V.Type.V != model.TypeExtProc || i.Config == nil || !orderable(c) {
 		return false
 	}
 	b := newBuilder(m)

@@ -369,7 +369,7 @@ levels:
     type:
     - text: string
     required: true
-    description: Why the binding exists, in a sentence. gwr explain shows it with the binding.
+    description: Why the binding exists, in a sentence. gwr explain shows it with the binding. A finding that names the binding by its name ends with it.
 - path: spec.policyBindings.<name>.require[]
   fields:
   - name: ref
@@ -490,7 +490,7 @@ levels:
     type:
     - text: string
     required: true
-    description: Why the exemption is needed, in a sentence. gwr explain shows it with the exemption.
+    description: Why the exemption is needed, in a sentence. gwr explain shows it with the exemption. A finding that names the exemption by its name ends with it.
   - name: ticket
     type:
     - text: string

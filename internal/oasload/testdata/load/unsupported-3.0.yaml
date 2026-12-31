@@ -83,7 +83,21 @@ paths:
     servers:
       - url: /a--------------------------------------------------b # want DOCUMENT_UNSUPPORTED
       - url: https://example.com//v1 # want DOCUMENT_UNSUPPORTED
+      - url: /a/%2E%2E/v1 # want DOCUMENT_UNSUPPORTED
+      - url: /a//v1 # want DOCUMENT_UNSUPPORTED
     get:
+      responses: { "204": { description: done } }
+  /files/a%2Fb: # want DOCUMENT_UNSUPPORTED
+    get:
+      responses: { "204": { description: done } }
+  /files//b: # want DOCUMENT_UNSUPPORTED
+    get:
+      responses: { "204": { description: done } }
+  /blog/{name}{ext}: # want DOCUMENT_UNSUPPORTED
+    get:
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: ext, in: path, required: true, schema: { type: string } }
       responses: { "204": { description: done } }
   /copies:
     post:

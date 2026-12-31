@@ -21,6 +21,6 @@ changes
   2027-04-01  custom  filter#3 (filter@1.0.0) added  ← exemption skip expires
 
 findings
-groups/billing/group.yaml:24:16: error RESOLVE_AMBIGUOUS apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod)
+groups/billing/group.yaml:24:16: error RESOLVE_AMBIGUOUS apis.reports.policies[0].ref: could belong to several instances of its definition, see binding lost; an id solves this on billing:reports default from 2027-04-01 (in prod): An example
 platform/policy-bindings/lost.yaml:7:20: error REF_VERSION require[0].ref: definition "filter" has no version that matches filter@9
 platform/policy-bindings/lost.yaml:7:39: error REF_VERSION require[1].ref: definition "filter" has no version that matches filter@9

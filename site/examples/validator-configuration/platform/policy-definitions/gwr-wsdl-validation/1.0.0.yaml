@@ -1,4 +1,4 @@
-# A copy of the standard policy gwr-wsdl-validation 1.0.0, which the catalog does not hold.
+# The standard policy gwr-wsdl-validation 1.0.0, with the image of an example registry.
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:

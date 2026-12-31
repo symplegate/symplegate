@@ -4,7 +4,7 @@ description: "List the bundles of every gateway per environment."
 weight: 3
 ---
 
-gwr gateway list prints one line per gateway, environment and bundle. A pipeline can run gwr render once for each line, so a new bundle needs no change to the pipeline.
+gwr gateway list prints one line per gateway, environment and bundle. A pipeline can run [gwr render](/reference/cli/gwr-render/) once for each line, so a new bundle needs no change to the pipeline.
 
 A [bundle](/docs/overview/terms/#bundle) is the part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. With `bundles`, each entry is a bundle. It names the groups whose APIs it holds.
 

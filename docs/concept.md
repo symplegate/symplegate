@@ -174,7 +174,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
 | E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
-| E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP, because `catalog import` copies them (decided with C-17, spec 014) |
+| E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP, because `catalog import` copies them (decided with C-17, spec 014), and their pages with them (decided, Andreas, 2026-12-31) |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |
@@ -479,7 +479,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 
 ### Relationships
 
-- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. Further limits such as a daily quota get their own field later.
+- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. The limit applies only where a policy applies it, such as `gwr-contract-rate-limit`; `gwr validate` warns about an API whose plans limit nothing (decided, Andreas, 2026-12-31; [spec 002](../specs/002-policy-resolution/spec.md)). Further limits such as a daily quota get their own field later.
 - **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
 - **Client to API:** at most one contract per pair: a contract's identity is its `client` and `api`, so a second contract for the same pair is `LOAD_DUPLICATE` (spec 001). Environments are listed in the contract.
 - **Client to secret:** the secret hash is found at `<pathPrefix>/<group-path>/<client>` in the environment's secret store, with up to two hashes for rotation.
@@ -556,7 +556,7 @@ The consuming team requests access with `gwr access request`, which only writes 
 | Revoke | delete the contract file | permanently; history stays in Git, new access needs a new request |
 | Expire | `expires` | automatically at the end of that day (UTC), without a new push |
 
-Revoking and expiring remove the client from the document of `gwr-client-contract`; a suspended contract stays there with its status, so the client gets `403 contract_suspended` and not `403 no_contract` (decided, Andreas, 2026-12-27). For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so time passing never blocks unrelated pull requests.
+Revoking and expiring remove the client from the document of `gwr-client-contract`; a suspended contract stays there with its status, so the client gets `403 contract_suspended` and not `403 no_contract` (decided, Andreas, 2026-12-27). For urgent cases the agent can be triggered to apply the update immediately. Expiry is only a warning in `gwr validate`; the renderer leaves expired contracts out, so without `--strict` time passing never blocks unrelated pull requests.
 
 Expiry takes effect on the gateway without a pipeline run, so a failed pipeline cannot keep access open. Decided: the bundle carries, for every upcoming expiry, the files that change and the instant, and the agent replaces them at that instant. The agent needs no knowledge of contracts or policies, and every future state is validated in the pull request (spec 002, "Time slices"; bundle and agent in specs 005 and 004).
 
@@ -872,7 +872,7 @@ spec:
   reason: Baseline for APIs reachable from outside
 ```
 
-- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy, looked up from the binding's level up to the platform (spec 002). The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one. A route can leave out a policy of its own API with `drop`, e.g. `gwr-jwt` on a health check, but never a required one (spec 002).
+- **`require`** inserts policies into every matching API. An entry has the same form as in the API's `spec.policies`: `ref` to a definition with `config`, or `policy` with the name of a named policy, looked up from the binding's level up to the platform (spec 002). The owning team can neither remove nor reorder them. Decided: listing a required policy again creates no second policy and can only tighten fields marked with `x-merge`; with an `id`, a team adds its own instance of the same definition next to the required one, where the policy allows a second instance (spec 002, A second instance of a definition). A route can leave out a policy of its own API with `drop`, e.g. `gwr-jwt` on a health check, but never a required one (spec 002).
 - **`forbid`** prohibits capabilities or individual definitions. `gwr-message-logging` with `includeBody: false` stays allowed in prod, with `includeBody: true` it does not.
 - **Conflicts** between `require` and `forbid` fail the pipeline; the renderer never resolves them silently.
 - **Selectors** are written fail-closed, e.g. `exposure NotIn [internal]` instead of `In [external]`. Decided: labels are free, as in Kubernetes, and a selector can also be written as `team: payments`, like `matchLabels`. For labels that platform rules rely on, the platform can restrict the values and make the label required with a `LabelDefinition`, so typos fail validation instead of silently bypassing a binding (spec 002).
@@ -887,7 +887,7 @@ spec:
 | API | `spec.policies` | plans, own policies |
 | Route | `routes[].policies` | stricter limit for `POST /orders` |
 
-Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `gwr-jwt` after `gwr-client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
+Lower levels may only tighten. The definition sets how a field is merged with `x-merge`: `intersect` (list can only narrow), `min` or `max` (value can only decrease or shorten), `override` (freely changeable). Without it, a field is locked. Prohibitions apply to all levels below and cannot be lifted there; only an exemption approved by the level that issued them lifts them, for a limited time. A team can tighten a required policy by listing it again, or add its own instance of the same definition with an `id`, where the policy allows a second instance. A platform binding can move a policy to another phase for selected APIs with `place`, e.g. `gwr-jwt` after `gwr-client-contract` for one group. Same-level conflicts, ordering within a phase and the exact merge rules are in spec 002.
 
 ### Exemptions
 
@@ -1545,7 +1545,9 @@ gwr ai fix --print | <program>     # into a program that gwr does not reach
 
 Proposal. Gatewright consists of components that are built in this project, components that are only used and configured, and contracts between them. All code lives in one tool repository (this one, as a mono-repo); teams maintain their resources in separate configuration repositories.
 
-The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. `gwr` imports `internal/wsdl` and `internal/oasload`, the load of `internal/oas` without its router. `internal/oas` and `internal/oasload` build on one copy of `kin-openapi` without its HTTP reader, so `gwr` without `push` still opens no socket (decided, Andreas, 2026-12-30). The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
+The validators of spec 010 and their library live in this repository, in the root module next to `gwr` (decided, Andreas, 2026-12-27). `gwr validate` loads documents with the same packages as the validators, so one module gives both the same versions in every commit. `gwr` imports `internal/wsdl` and `internal/oasload`, the load of `internal/oas`, which builds the router but checks no request (decided, Andreas, 2026-12-30). `internal/oas` and `internal/oasload` build on one copy of `kin-openapi` without its HTTP reader, so `gwr` without `push` still opens no socket (decided, Andreas, 2026-12-30). The validators link neither `gwr` nor the agent nor the renderer, and they are released with images and tags of their own.
+
+The OpenAPI validator finds the operation with a router of its own instead of `gorilla/mux` (spec 010, Finding the operation; 2026-12-30). `gorilla/mux` ordered paths by their text, names of variables included, so `/reports/{reportId}` hid `/reports/{id}.pdf`, and it tried the pattern of each path on a request without a bound: one path of 200 variables took 3.7 s on a path of 60 KB. The own router ranks paths segment by segment, as ASP.NET Core does, and counts its work, so a costly request is `request_too_complex` on every machine. Where Spring, Jakarta REST or find-my-way could run another path, only the request is refused (`pathOrder`), not the document: a rule at the load would have refused 36 of the 1,170 documents of the APIs.guru directory that the validator loads. The lookup searches for such paths at request time and counts that work too, so the load compares no pair of paths. The load looks up one request for each operation with this router and refuses an operation that no request reaches.
 
 ### Components Built Here
 
@@ -1565,7 +1567,7 @@ The validators of spec 010 and their library live in this repository, in the roo
 | Local validators `gwr-oas-validation` and `gwr-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `gwr` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |
-| Reference Helm chart and Compose file | YAML, Go | chart as OCI artifact; the Compose file is an output of `gwr workload render` | R-03 | [016](../specs/016-helm-and-compose/spec.md), draft |
+| Reference Helm chart and Compose file | YAML, Go | chart as OCI artifact; the Compose file is an output of `gwr workload render` | R-03 | [016](../specs/016-helm-and-compose/spec.md) |
 | Help from a language model, `gwr ai` | Go | part of `gwr`; the model is the user's choice and no part of it | C-19, L-04 to L-07 | [017](../specs/017-ai-command/spec.md), draft; later |
 | Pipeline templates | YAML | GitHub Action, GitLab CI template | G-11 | open |
 | Example configuration repository | YAML | examples and test fixture | – | – |

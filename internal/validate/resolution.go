@@ -523,9 +523,10 @@ func (m *mover) finding(f chainProblem, masked func(finding.Finding) finding.Fin
 	}
 	o.places = m.places(f, ix, masked)
 	for _, x := range f.ended {
+		about := f.About(x.Group)
 		o.ended = append(o.ended, masked(finding.Finding{
 			Code: f.Code, Severity: f.Code.Severity(), Position: pos(x.Expires.Node), Units: x.Units,
-			Message: x.Expires.Path + ": after this date, " + f.About(x.Group),
+			Message: x.Expires.Path + ": after this date, " + about.Text, Reasons: about.Reasons,
 		}))
 	}
 	return o
@@ -539,7 +540,7 @@ func (m *mover) places(f chainProblem, ix *index.Index, masked func(finding.Find
 	}
 	var out []finding.Finding
 	for n, pl := range f.places() {
-		x := masked(finding.Finding{Code: f.Code, Severity: f.Code.Severity(), Position: pos(pl.Node), Message: pl.Text, Units: pl.Units})
+		x := masked(finding.Finding{Code: f.Code, Severity: f.Code.Severity(), Position: pos(pl.Node), Message: pl.Text, Reasons: pl.Reasons, Units: pl.Units})
 		if to, ok := m.to[placeKey(f.Code, pl)]; ok {
 			x.Position = to
 		}
@@ -752,5 +753,5 @@ func (r *reported) suffixed(chains map[chainKey]string, from, environments strin
 		f.Message += " from " + from
 	}
 	f.Message += " (in " + environments + ")"
-	return f
+	return f.WithReasons()
 }

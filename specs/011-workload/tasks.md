@@ -70,4 +70,4 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes, the two tutorials with a gateway
+- [x] Its pages on the documentation site (spec 012): `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes, the two tutorials with a gateway

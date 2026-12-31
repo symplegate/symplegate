@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info: { title: Ranges, version: 1.0.0 }
+paths:
+  /x/{id}:
+    get:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: one item } }
+  /x/{from}-{to}:
+    get:
+      parameters:
+        - { name: from, in: path, required: true, schema: { type: string } }
+        - { name: to, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: a range of items } }

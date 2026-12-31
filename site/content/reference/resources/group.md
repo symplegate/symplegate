@@ -53,7 +53,7 @@ gwr validate reports these codes for a group. Any resource can also get `SCHEMA`
 | `LABEL_VALUE` | error | A label has a value that its label definition does not list. |
 | `LABEL_RESERVED` | error | A label key starts with `gatewright.org/`, which belongs to the built-in labels. |
 | `LABEL_MISSING` | error | The API lacks a label that a label definition requires. |
-| `PLAN_RATE_LIMIT` | error | The `rateLimit` of a plan breaks the settings of the `gwr-rate-limit` definition with the highest version. |
+| `PLAN_RATE_LIMIT` | error | The `rateLimit` of a plan breaks the settings of the [`gwr-rate-limit`](/policies/gwr-rate-limit/) definition with the highest version. |
 | `PLAN_NO_DEFINITION` | error | The API has plans, but no `gwr-rate-limit` definition exists. |
 | `POLICY_FILE_NOT_FOUND` | error | `openapi`, `wsdl` or `upstreamTls.ca` names no file that exists. |
 | `FILE_LOCATION` | error | Such a path starts with `/`, holds `://` or a backslash, leads out of the input of the group, or goes through a symbolic link or a name that starts with `.`. |
@@ -96,10 +96,11 @@ gwr resolves the chain of every route in every environment, from the reference d
 | `RESOLVE_REQUIREMENT_UNMET` | error | A route has none of the policies that a binding requires for a category. |
 | `RESOLVE_DEPENDENCY` | error | A policy requires a fact that no earlier policy of the chain provides. |
 | `RESOLVE_CONTRACTS_UNENFORCED` | warning | The API has plans, but a route has no policy that provides `client-identity`, so contracts grant nothing and plans limit nothing. |
+| `RESOLVE_PLANS_UNENFORCED` | warning | The API has plans and a policy that identifies the client, but on a route no policy applies the limits of the plans. |
 | `RESOLVE_DROP_REQUIRED` | error | A route drops a policy that a binding requires. That takes an exemption. |
 | `RESOLVE_DROP_UNKNOWN` | error | A route drops an id that neither the API nor a binding has. |
-| `RENDER_ORDER` | error | Two policies of a route need an order on the request and the response that the gateway cannot give them, or a policy that must run in both directions runs in one. |
-| `RENDER_CONFLICT` | error | Two policies of a route set the same setting of the whole route, such as its timeout. |
+| `RENDER_ORDER` | error | A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route. |
+| `RENDER_CONFLICT` | error | Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers. |
 | `RENDER_SERVICE_ADDRESS` | error | A route uses a policy whose service has no `local` block, and gwr knows no address for the service. |
 
 ## Related kinds

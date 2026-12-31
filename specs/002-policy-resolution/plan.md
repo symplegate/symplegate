@@ -26,6 +26,7 @@ internal/resolve/
   merge.go               # x-merge engine, filling in
   verify.go              # full configSchema
   problem.go             # a finding with its places, before scope and suffixes
+  name.go                # how a text names a binding or an exemption, with its reason (Name, Said, Say)
   exemptions.go          # exemptions with what they cover and whether an error leaves them without effect
   uses.go                # what the exemptions of an API remove, allow and insert, and the findings about them
   prohibitions.go        # effective capabilities, forbid, allow
@@ -56,13 +57,13 @@ Resolution runs after the rules of spec 001, on one index per environment (`inde
 type Problem struct {
     Code     finding.Code
     Places   []Place                       // in the order of the spec, each with its message; the first one in scope is printed
-    About    func(g *model.Group) string   // the message at the key of the API, the last place, and at the expires of an exemption
+    About    func(g *model.Group) Said     // the message at the key of the API, the last place, and at the expires of an exemption, with the reasons of its names
     Parts    []*source.Node                // values that take part, for the move to the override
     Bindings []*Binding                    // the bindings that take part, whose selectors may read a label of the override
 }
 ```
 
-`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
+`internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes, then the reasons. A place and the text at the key of an API carry the reasons of the bindings and exemptions that their text names; `internal/resolve` collects them where it writes a name into a text, so a text and its reasons cannot differ. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
 
 `gwr explain` runs the same analysis as `gwr validate`, without a scope, and shows a part of its result, so both can never disagree about a chain. Its findings are chosen in two ways. Those of resolution carry the chain in which they occur, so the shown chains decide. All others only have a position: `places.go` finds the location in the document there, and `concerns.go` decides whether something that is shown was resolved from it, or would be without the error. A `SCHEMA` finding about a missing field states its location itself.
 
@@ -77,7 +78,7 @@ For each environment and each API in the context, in the order of the spec's ove
 1. **Labels:** the API's labels plus the built-in labels.
 2. **Bindings:** match every platform binding and every binding of each group on the group path whose `environments` include the environment. Selectors are parsed once per binding. `Under` compares path segments, not string prefixes. A binding that is left out marks the APIs in its reach as incomplete.
 3. **Entries:** one route chain per declared route plus the default route. Every entry gets its place in the cascade as a sort key (level, resource name, list position), and its id is given here, before `drop` and exemptions.
-4. **Exemptions:** match `skip` and `replace` once per API, against the entries of its bindings without any exemption, then remove per route what they cover. The instances without any exemption are built as well for a chain in which one removes something: for the position of a replacement, for `oneOf`, for `RESOLVE_CONTRACTS_UNENFORCED` and for the second place of `RESOLVE_DEPENDENCY`. The ids of replacements are given here too, over all routes and with expired exemptions, so that they stay the same on every route and in every slice. Then a route's `drop` leaves out what it names; its findings are judged as if every exemption were active.
+4. **Exemptions:** match `skip` and `replace` once per API, against the entries of its bindings without any exemption, then remove per route what they cover. The instances without any exemption are built as well for a chain in which one removes something: for the position of a replacement, for `oneOf`, for `RESOLVE_CONTRACTS_UNENFORCED` and `RESOLVE_PLANS_UNENFORCED`, and for the second place of `RESOLVE_DEPENDENCY`. The ids of replacements are given here too, over all routes and with expired exemptions, so that they stay the same on every route and in every slice. Then a route's `drop` leaves out what it names; its findings are judged as if every exemption were active.
 5. **Instances:** group, versions, directions, phases; fold the configuration level by level: compare each value of a level with the inherited one, then combine the values of the level; fill in `x-from` and defaults; check the full schema; insert replacements.
 6. **Prohibitions:** effective capabilities, `forbid`, `allow`. If an expired `allow` leaves out entries, build the instance again from the rest and check it again.
 7. **Order and checks:** sort key `(phase, level, name, position)` per direction, reversed within each response phase; then `oneOf` and dependencies.

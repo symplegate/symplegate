@@ -29,7 +29,7 @@ func TestReleaseWorkflow(t *testing.T) {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		t.Fatal(err)
 	}
-	if want := any(map[string]any{"push": map[string]any{"tags": []any{"v*", "wasm/**", "validators/**"}}}); !reflect.DeepEqual(workflow.On, want) {
+	if want := any(map[string]any{"push": map[string]any{"tags": []any{"v*", "wasm/**", "validators/**", "chart/**"}}}); !reflect.DeepEqual(workflow.On, want) {
 		t.Errorf("it starts on %v, want %v", workflow.On, want)
 	}
 	if workflow.Permissions == nil || len(workflow.Permissions) > 0 {

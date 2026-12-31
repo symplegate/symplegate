@@ -21,7 +21,7 @@ Teams use only the name and the settings of a policy. So the implementation can 
 
 ## Names and versions
 
-- **Standard policies** are those that Gatewright provides, such as `gwr-jwt` and `gwr-rate-limit`. The prefix `gwr-` is theirs. gwr validate reports it in any other name as `POLICY_NAME_RESERVED`. The platform team [imports their definitions](/docs/guides/platform/policy-catalog/).
+- **Standard policies** are those that Gatewright provides, such as [`gwr-jwt`](/policies/gwr-jwt/) and [`gwr-rate-limit`](/policies/gwr-rate-limit/). The prefix `gwr-` is theirs. gwr validate reports it in any other name as `POLICY_NAME_RESERVED`. The platform team [imports their definitions](/docs/guides/platform/policy-catalog/).
 - **Custom policies,** which your organization builds, take any other name, such as `message-log`.
 - **A name says what a policy does,** not how it is built, so the implementation can change under the same name. It holds no version.
 - **The version** stands in `metadata.version`, as `MAJOR.MINOR.PATCH`. A reference names a definition with a version. `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.0.0` exactly that one. With `@1`, a new version 1.x reaches every API that uses the policy. An incompatible change comes as version 2, which an API takes with `@2`.
@@ -64,7 +64,7 @@ gwr explain shows the chains of a route, with the phase of each policy and where
 
 {{< output "policies/explain-post" >}}
 
-`gwr-client-contract` and `gwr-jwt` share the phase `auth`. A platform binding requires `gwr-client-contract`, so it runs before the policy of the API. `audit-log` runs on both sides, because its definition has both directions.
+[`gwr-client-contract`](/policies/gwr-client-contract/) and `gwr-jwt` share the phase `auth`. A platform binding requires `gwr-client-contract`, so it runs before the policy of the API. `audit-log` runs on both sides, because its definition has both directions.
 
 On `GET /health`, the route drops `gwr-jwt`:
 
@@ -98,4 +98,4 @@ A capability can depend on a setting, with `when`. `message-log` has `logs-heade
 
 ## Related pages
 
-{{< next-steps "docs/concepts/policy-enforcement" "docs/guides/api-teams/explain-policies" "docs/guides/custom-policies/policy-definition" "reference/resources/policy-definition" "reference/resources/policy" >}}
+{{< next-steps "docs/concepts/policy-enforcement" "docs/guides/api-teams/routes" "docs/guides/api-teams/explain-policies" "docs/concepts/request-flow" "docs/guides/custom-policies/policy-definition" "reference/resources/policy-definition" "reference/resources/policy" >}}

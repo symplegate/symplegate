@@ -1,0 +1,22 @@
+name: gwr-size-limit
+version: 1.0.0
+category: traffic
+runs:
+- direction: request
+  phase: custom
+capabilities:
+- name: can-reject
+carriedBy:
+  type: envoy
+  name: envoy.filters.http.buffer
+settings:
+- path: ''
+  fields:
+  - name: maxRequestBytes
+    type:
+    - text: integer
+    required: true
+    merge: can lower it
+    description: The size of the longest request body in bytes, at most 104857600 (100 MiB). The gateway holds each body in memory until it is complete.
+versions:
+- 1.0.0

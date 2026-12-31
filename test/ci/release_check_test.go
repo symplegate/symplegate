@@ -89,6 +89,7 @@ func TestReleaseCheck(t *testing.T) {
 	write(definition, "a: 1\n")
 	docsFirst := commit("README.md", "0", "success", "skipped")
 	noBundle := commit("a.go", "1", "success", "success")
+	write("deploy/helm/gatewright/Chart.yaml", "")
 	good := commit("testdata/bundles/0.1.0/x", "", "success", "success")
 	docs := commit("README.md", "1", "success", "skipped")
 	moreDocs := commit("README.md", "2", "success", "skipped")
@@ -109,6 +110,8 @@ func TestReleaseCheck(t *testing.T) {
 		{"a module", wasm + "v1.0.0", good, ""},
 		{"a candidate of a module", wasm + "v1.0.0-rc.1", noBundle, ""},
 		{"a validator", validator + "v1.0.0", good, ""},
+		{"the chart", "chart/v0.1.1", good, ""}, // without a golden bundle of its version
+		{"a candidate of the chart", "chart/v0.1.0-rc.1", good, ""},
 		{"a commit that changes only documents", "v0.1.0", docs, ""},
 		{"another one after it", "v0.1.0", moreDocs, ""},
 
@@ -117,7 +120,10 @@ func TestReleaseCheck(t *testing.T) {
 		{"build metadata", "v0.1.0+x", good, "a tag has the form"},
 		{"a leading zero in a candidate", "v0.1.0-rc.01", good, "a tag has the form"},
 		{"an empty pre-release part", "v0.1.0-", good, "a tag has the form"},
-		{"another family", "chart/gatewright/v0.1.0", good, "a tag has the form"},
+		{"another family", "charts/v0.1.0", good, "a tag has the form"},
+		{"a name in the family of the chart", "chart/gatewright/v0.1.0", good, "a tag has the form"},
+		{"two numbers for the chart", "chart/v0.1", good, "a tag has the form"},
+		{"no chart yet", "chart/v0.1.0", noBundle, "there is no deploy/helm/gatewright"},
 		{"a policy without a version", "wasm/gwr-client-contract", good, "a tag has the form"},
 		{"no such tag", "v0.2.0", "", "there is no such tag"},
 		{"no such policy", "wasm/nope/v1.0.0", good, "there is no wasm/policies/nope"},

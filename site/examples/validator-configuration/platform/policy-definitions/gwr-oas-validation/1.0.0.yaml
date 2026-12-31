@@ -1,4 +1,4 @@
-# A copy of the standard policy gwr-oas-validation 1.0.0, which the catalog does not hold.
+# The standard policy gwr-oas-validation 1.0.0, with the image of an example registry.
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
@@ -28,8 +28,8 @@ spec:
           description: "`reject` answers a violation with an error. `report` logs it and lets the request pass."
         basePath:
           type: string
-          pattern: "^/([^/]|$)"
-          description: "The path in front of the paths of the OpenAPI document. It starts with exactly one `/`."
+          pattern: "^/(?:$|(?:[^/?#%[:cntrl:]]|%[0-9A-Fa-f]{2})(?:[^?#%[:cntrl:]]|%[0-9A-Fa-f]{2})*$)"
+          description: "The path in front of the paths of the OpenAPI document. It starts with exactly one `/` and holds no `?`, `#` or control character. Each `%` begins an escape such as `%20`."
         rules:
           type: object
           additionalProperties: false

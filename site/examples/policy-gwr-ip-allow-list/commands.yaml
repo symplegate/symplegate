@@ -1,0 +1,20 @@
+commands:
+  - name: validate
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+  - name: explain
+    args: ["explain", "billing:invoices", "POST", "/invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: explain-default
+    args: ["explain", "billing:invoices", "GET", "/invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+  - name: validate-loosened
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    exit: 1
+    change:
+      groups/billing/group.yaml: loosened.yaml
+  - name: validate-own
+    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    change:
+      groups/billing/group.yaml: own-instance.yaml
+  - name: explain-own
+    args: ["explain", "billing:invoices", "POST", "/invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    change:
+      groups/billing/group.yaml: own-instance.yaml

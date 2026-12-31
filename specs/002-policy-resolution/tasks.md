@@ -46,8 +46,10 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] Effective capabilities with `when` and `directions`; `forbid` by capability and definition
 - [x] `allow` for prohibitions; leave out entries after an expired `allow`
 - [x] Category requirements and dependencies
+- [x] Findings end with the reasons of the bindings and exemptions that they name (Reporting, Reasons)
 - [x] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
 - [x] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
+- [x] Finding `RESOLVE_PLANS_UNENFORCED`; the definition `gwr-contract-rate-limit` in the example repository, the fact `plan-limits` in the other test repositories whose expected output would change (spec 001 first)
 
 ## Contracts and time slices
 
@@ -76,6 +78,10 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] Performance: 3 environments, groups three levels deep, 10 platform and 20 group bindings, 5 exemptions and 50 contracts with different expiry dates on the spec 001 benchmark repository, under 2 seconds
 - [x] Every acceptance criterion names its test
 - [x] Set status in `spec.md` to "implemented"
+
+## A second instance of a definition
+
+- [x] Acceptance criterion 37 and its row in the table below; spec 003 builds the finding (One CORS policy per route chain)
 
 ## Acceptance criteria and their tests
 
@@ -117,6 +123,9 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 | 32 | `resolve-loosened-reference`, explain `merge-reference/tighter`; `def-merge` |
 | 33 | `resolve-scope-group`, `resolve-label-override-all` |
 | 34 | `resolve-incomplete-selector`; explain `left-out/elsewhere` |
+| 35 | `resolve-reasons` |
+| 36 | `resolve-plans-unenforced`, `resolve-plans-unenforced-override`, `resolve-plans-unenforced-override-route`, `resolve-slice-plans-unenforced-pipe`, `resolve-contracts-unenforced` |
+| 37 | `render-conflict-cors-id`, `render-conflict-cors-named`, `render-conflict-cors-list`; `cors-second/prod` in `testdata/render/`, run by `TestRenderGolden` |
 
 ## Documentation
 

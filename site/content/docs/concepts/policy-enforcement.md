@@ -16,7 +16,7 @@ A binding is a rule for every API that its selector matches. There are two kinds
 A binding does one or more of these things:
 
 - **`require`** inserts policies into every route of the APIs it matches. Its entries look like those of an API: a definition with `ref` and its settings, or a named policy with `policy`. The API team can neither remove a required policy nor change its order.
-- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [gwr-client-contract@1, gwr-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which.
+- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [gwr-client-contract@1, gwr-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which, as [Protect an API](/docs/guides/api-teams/protect-an-api/#check-what-the-platform-requires) shows.
 - **`forbid`** names capabilities or definitions that no API it matches may use. gwr judges a policy by the capabilities it has with its settings. [`message-log`](/docs/concepts/policies/#definition) logs headers only with `includeHeaders: true`. Only then does a binding that forbids `logs-headers` forbid it.
 - **`place`** moves a policy to another phase wherever an API uses it, without inserting it, as [Phases](#phases) explains.
 
@@ -24,7 +24,7 @@ A binding does one or more of these things:
 
 {{< example "policy-enforcement/platform/policy-bindings/prod-baseline.yaml" >}}
 
-It requires `gwr-rate-limit` with at most 1000 requests per second and forbids every policy that logs headers or bodies.
+It requires [`gwr-rate-limit`](/policies/gwr-rate-limit/) with at most 1000 requests per second and forbids every policy that logs headers or bodies.
 
 ## Selectors
 
@@ -68,7 +68,7 @@ The API's group and each group above it form levels of their own, from the top d
 | none | only repeat the value: the setting is locked |
 | `min` | set a value that is less or equal |
 | `max` | set a value that is greater or equal |
-| `intersect` | set a list that holds only values of the inherited list |
+| `intersect` | set a list that holds only values of the inherited list, not an empty one; for networks also smaller networks inside them |
 | `override` | set any value |
 
 The API `invoices` lists `gwr-rate-limit` again with 100 requests per second. That adds no second limit. It tightens the 1000 of `prod-baseline`, because `requests` has `x-merge: min`. The group `billing` requires its named policy `audit-log` for all its APIs:
@@ -85,14 +85,14 @@ In `prod`, the line of `gwr-rate-limit` says `requests narrowed from platform bi
 
 {{< output "policy-enforcement-mistakes/validate" >}}
 
-Both findings end with `(in prod)`, because `prod-baseline` applies only there. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. gwr never settles such a conflict. Validation fails until one of the bindings changes.
+Both findings occur only in `prod`, because `prod-baseline` applies only there. They end with its reason. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. gwr never settles such a conflict. Validation fails until one of the bindings changes.
 
 ## Phases
 
 The API team cannot choose the phase of a policy. A policy runs in the default phase of its definition. So the order of the policies stays as the platform team designed it. A limit per client, for example, runs after the policy that identifies the client. Only a platform binding sets another phase, in two ways:
 
 - `phase` in a `require` entry sets the phase of the policy that the entry inserts.
-- `place` moves a policy wherever an API uses it, such as `gwr-jwt` after `gwr-client-contract` for the APIs of `sales`.
+- `place` moves a policy wherever an API uses it, such as [`gwr-jwt`](/policies/gwr-jwt/) after [`gwr-client-contract`](/policies/gwr-client-contract/) for the APIs of `sales`.
 
 The phases decide the order of the policies on a route, as [Policies](/docs/concepts/policies/#order) explains. Two platform bindings that set different phases for one policy are `RESOLVE_CONFLICT`.
 

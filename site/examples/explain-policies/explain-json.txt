@@ -54,6 +54,30 @@
                   "configSources": {}
                 },
                 {
+                  "id": "gwr-contract-rate-limit",
+                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "directions": [
+                    "request"
+                  ],
+                  "phase": {
+                    "request": "post-auth"
+                  },
+                  "config": {},
+                  "capabilities": [
+                    "can-reject"
+                  ],
+                  "provides": [],
+                  "sources": [
+                    {
+                      "level": "api",
+                      "resource": "billing:invoices",
+                      "file": "groups/billing/group.yaml",
+                      "line": 24
+                    }
+                  ],
+                  "configSources": {}
+                },
+                {
                   "id": "gwr-rate-limit",
                   "definition": "gwr-rate-limit@1.0.0",
                   "directions": [
@@ -75,13 +99,13 @@
                       "level": "api",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 24
+                      "line": 25
                     },
                     {
                       "level": "route",
                       "resource": "billing:invoices",
                       "file": "groups/billing/group.yaml",
-                      "line": 35
+                      "line": 36
                     }
                   ],
                   "configSources": {
@@ -92,6 +116,7 @@
               ],
               "request": [
                 "gwr-client-contract",
+                "gwr-contract-rate-limit",
                 "gwr-rate-limit"
               ],
               "response": []

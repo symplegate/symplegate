@@ -6,7 +6,7 @@
       "file": "groups/sales/group.prod.yaml",
       "line": 9,
       "column": 23,
-      "message": "policyBindings.strict.require[0].config.requests: must be less than or equal to the value that binding baseline sets on 2 routes (first: sales:orders default) (in prod)"
+      "message": "policyBindings.strict.require[0].config.requests: must be less than or equal to the value that binding baseline sets on 2 routes (first: sales:orders default) (in prod): An example"
     }
   ],
   "summary": {

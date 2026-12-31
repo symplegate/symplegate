@@ -1,8 +1,9 @@
 billing:invoices in prod from 2027-01-01
 route POST /invoices
 request
-  auth    gwr-client-contract@1.3.0  ← platform binding client-contract
-  custom  gwr-rate-limit@1.0.0       ← route; requests narrowed from api
+  auth       gwr-client-contract@1.3.0      ← platform binding client-contract
+  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding client-contract
+  custom     gwr-rate-limit@1.0.0           ← route; requests narrowed from api
 response
   none
 changes

@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding blank forbids the policy logs on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding no-logs forbids the policy logs on billing:invoices default (in prod): Billing writes no logs of its own"
+    },
+    {
+      "code": "RESOLVE_FORBIDDEN",
+      "severity": "error",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 16,
+      "message": "apis.invoices.policies[0].ref: binding prod-baseline forbids the capability logs-body on billing:invoices default (in prod): Baseline for APIs reachable from outside"
+    },
+    {
+      "code": "RESOLVE_REQUIRE_FORBID_CONFLICT",
+      "severity": "error",
+      "file": "platform/policy-bindings/prod-baseline.yaml",
+      "line": 8,
+      "column": 28,
+      "message": "forbid.capabilities[0]: binding body-logs requires the policy logs, which this forbids on sales:orders default (in prod): Sales keeps the bodies for its audit"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 9
+  }
+}

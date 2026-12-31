@@ -138,35 +138,35 @@ func (e *Entry) sameList(o *Entry) bool { return e.rank == o.rank && e.Binding =
 
 // Name names the resource that holds the entry in the message of another
 // one.
-func (e *Entry) Name() string {
+func (e *Entry) Name() Name {
 	switch {
 	case e.Binding != nil:
-		return "binding " + e.Binding.FullName()
+		return e.Binding.Named()
 	case e.Exemption != nil:
-		return "exemption " + e.Exemption.FullName()
+		return e.Exemption.Named()
 	}
-	return "API " + e.Group.Path + ":" + e.API.Name
+	return unnamed("API " + e.Group.Path + ":" + e.API.Name)
 }
 
 // seenFrom names the entry in the message of a finding at another entry: by
 // its path in the same resource, otherwise by its resource. At an entry of a
 // binding, an API is not named, so several with the same cause are one
 // finding.
-func (e *Entry) seenFrom(o *Entry) string {
+func (e *Entry) seenFrom(o *Entry) Name {
 	if o.Binding != nil && e.Binding == nil && e.Exemption == nil {
-		return "an API"
+		return unnamed("an API")
 	}
 	if e.sameResource(o) {
-		return e.Path
+		return unnamed(e.Path)
 	}
 	return e.Name()
 }
 
 // seenIn names the entry in the message of a finding in a group, nil on the
 // platform: by its path if the group holds it, otherwise by its resource.
-func (e *Entry) seenIn(g *model.Group) string {
+func (e *Entry) seenIn(g *model.Group) Name {
 	if e.Group != nil && g != nil && e.Group.Path == g.Path {
-		return e.Path
+		return unnamed(e.Path)
 	}
 	return e.Name()
 }

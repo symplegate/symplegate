@@ -1,0 +1,8 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: partner-limits
+spec:
+  selector: { exposure: partner }
+  require: [{ ref: gwr-contract-rate-limit@1 }]
+  reason: An example

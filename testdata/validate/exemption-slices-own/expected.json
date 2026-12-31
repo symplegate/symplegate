@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 10,
       "column": 31,
-      "message": "policyBindings.own.forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on billing:invoices default from 2027-08-01 (in prod)"
+      "message": "policyBindings.own.forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on billing:invoices default from 2027-08-01 (in prod): An example"
     },
     {
       "code": "EXEMPTION_EXPIRING",
@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/no.yaml",
       "line": 7,
       "column": 27,
-      "message": "forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on billing:invoices default from 2027-08-01 (in prod)"
+      "message": "forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on billing:invoices default from 2027-08-01 (in prod): An example"
     }
   ],
   "summary": {

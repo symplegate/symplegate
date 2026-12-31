@@ -205,8 +205,8 @@ func (m *merger) intersect(r *schema.Rules, above *Value, kept []*Value) *Value 
 		both, removed, ok := intersection(common, elements(r, v))
 		if !ok {
 			p := m.conflict(v, kept[0], "leaves no element when it is combined with the lists before it on the same level, the first one in %s", "the list of %s on the same level leaves no element when it is combined with this one and those between them")
-			p.About = func(g *model.Group) string {
-				return fmt.Sprintf("policy %s: the list that %s sets in %s leaves no element when it is combined with the lists before it on the same level, the first one in %s", m.id, v.Entry.seenIn(g), v.name, kept[0].Entry.seenIn(g))
+			p.About = func(g *model.Group) Said {
+				return Say("policy %s: the list that %s sets in %s leaves no element when it is combined with the lists before it on the same level, the first one in %s", m.id, v.Entry.seenIn(g), v.name, kept[0].Entry.seenIn(g))
 			}
 			p.Bindings = bindingsOf(append(slices.Clip(entries), v.Entry)...)
 			conflict = true
@@ -244,12 +244,12 @@ func (m *merger) conflict(v, first *Value, text, other string) *Problem {
 			a.settingsPlace(v.at(), "%s: "+text, v.Path, b.seenFrom(a)),
 			b.settingsPlace(first.at(), "%s: "+other, first.Path, a.seenFrom(b)),
 		},
-		About: func(g *model.Group) string {
+		About: func(g *model.Group) Said {
 			x, y := b.seenIn(g), a.seenIn(g)
 			if x == y {
-				return fmt.Sprintf("policy %s: two entries of %s conflict in %s", m.id, x, v.name)
+				return Say("policy %s: two entries of %s conflict in %s", m.id, x, v.name)
 			}
-			return fmt.Sprintf("policy %s: %s and %s conflict in %s", m.id, x, y, v.name)
+			return Say("policy %s: %s and %s conflict in %s", m.id, x, y, v.name)
 		},
 		Bindings: bindingsOf(a, b),
 	}
@@ -266,8 +266,8 @@ func (m *merger) inherited(code finding.Code, v, above *Value, text string) {
 			a.settingsPlace(v.at(), "%s: %s that %s sets", v.Path, text, b.seenFrom(a)),
 			b.settingsPlace(above.at(), "%s: %s sets a value that is not allowed below it", above.Path, a.seenFrom(b)),
 		},
-		About: func(g *model.Group) string {
-			return fmt.Sprintf("policy %s: %s sets %s to a value that is not allowed below %s", m.id, a.seenIn(g), above.name, b.seenIn(g))
+		About: func(g *model.Group) Said {
+			return Say("policy %s: %s sets %s to a value that is not allowed below %s", m.id, a.seenIn(g), above.name, b.seenIn(g))
 		},
 		Parts:    []*source.Node{above.Node},
 		Bindings: bindingsOf(a, b),

@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      policies:
+        - ref: gwr-ip-allow-list@1
+          config:
+            allow: [10.20.0.0/16, 192.168.0.0/16]
+            deny: [10.20.99.0/24]
+      routes:
+        - path: /invoices
+          methods: [POST]
+          policies:
+            - ref: gwr-ip-allow-list@1
+              config:
+                deny: [10.20.98.0/24]
+                requireHeaders: [x-correlation-id]

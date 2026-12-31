@@ -311,7 +311,7 @@
   meaning: The document that a gateway passes to a policy that runs as a service is longer than 16 KiB, for example because of large settings or many contracts.
 - code: RENDER_CONFLICT
   severity: error
-  meaning: Two policies of a route set the same setting of the whole route, such as its timeout.
+  meaning: Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers.
 - code: RENDER_CREDENTIAL_TARGET
   severity: error
   meaning: A policy definition of type `extProc` marks a setting as a credential, but a policy of this type receives no credentials.
@@ -320,7 +320,7 @@
   meaning: The tag of a gateway's `envoy.image` is no version such as `v1.40.2`, or the version is older than 1.40.0.
 - code: RENDER_ORDER
   severity: error
-  meaning: Two policies of a route need an order on the request and the response that the gateway cannot give them, or a policy that needs both directions runs in one.
+  meaning: A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.
 - code: RENDER_SERVICE_ADDRESS
   severity: error
   meaning: A route uses a policy whose service has no `local` block, and gwr knows no address for that service.
@@ -363,6 +363,9 @@
 - code: RESOLVE_LOOSENED
   severity: error
   meaning: A lower level makes a setting less strict than a higher level set it.
+- code: RESOLVE_PLANS_UNENFORCED
+  severity: warning
+  meaning: An API offers plans, and a policy identifies the client, but on a route no policy applies the limits of the plans, so plans limit nothing.
 - code: RESOLVE_REQUIREMENT_UNMET
   severity: error
   meaning: A route has none of the policies that a binding requires for a category.

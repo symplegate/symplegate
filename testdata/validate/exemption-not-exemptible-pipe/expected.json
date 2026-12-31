@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/baseline.yaml",
       "line": 7,
       "column": 15,
-      "message": "exemptible: the binding allows no exemption, but filter is one from it (in prod, test)"
+      "message": "exemptible: the binding allows no exemption, but filter is one from it (in prod, test): An example"
     },
     {
       "code": "EXEMPTION_NOT_EXEMPTIBLE",
@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/baseline.yaml",
       "line": 7,
       "column": 15,
-      "message": "exemptible: the binding allows no exemption, but jwt-auth is one from it (in prod)"
+      "message": "exemptible: the binding allows no exemption, but jwt-auth is one from it (in prod): An example"
     }
   ],
   "summary": {

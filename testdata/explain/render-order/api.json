@@ -24,12 +24,10 @@
                   "id": "pages",
                   "definition": "pages@1.0.0",
                   "directions": [
-                    "request",
-                    "response"
+                    "request"
                   ],
                   "phase": {
-                    "request": "custom",
-                    "response": "pre-client"
+                    "request": "custom"
                   },
                   "config": {
                     "allowOrigins": [
@@ -86,8 +84,7 @@
                 "pages"
               ],
               "response": [
-                "web",
-                "pages"
+                "web"
               ]
             }
           ],

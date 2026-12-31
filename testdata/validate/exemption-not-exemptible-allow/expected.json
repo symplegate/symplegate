@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 16,
-      "message": "apis.invoices.policies[0].ref: binding baseline forbids the capability logs-body on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: binding baseline forbids the capability logs-body on billing:invoices default (in prod): An example"
     },
     {
       "code": "EXEMPTION_NOT_EXEMPTIBLE",
@@ -14,7 +14,7 @@
       "file": "platform/exemptions/logging.yaml",
       "line": 6,
       "column": 8,
-      "message": "ref: binding baseline allows no exemption (in prod)"
+      "message": "ref: binding baseline allows no exemption (in prod): An example"
     }
   ],
   "summary": {

@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 10,
       "column": 31,
-      "message": "policyBindings.no-filter.forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: sales/orders:orders /orders) from 2027-10-01 (in prod)"
+      "message": "policyBindings.no-filter.forbid.definitions[0]: binding baseline requires the policy filter, which this forbids on 2 routes (first: sales/orders:orders /orders) from 2027-10-01 (in prod): An example"
     }
   ],
   "summary": {

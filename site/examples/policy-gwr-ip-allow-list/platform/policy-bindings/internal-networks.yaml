@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: internal-networks
+spec:
+  reason: Only callers in the company network may reach the APIs
+  selector: {}
+  require:
+    - ref: gwr-ip-allow-list@1
+      config:
+        allow: [10.0.0.0/8]

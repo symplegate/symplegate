@@ -11,7 +11,7 @@ Here the pipeline signs the bundles of the gateway `main` in `prod` as the [sign
 ## What you need
 
 - cosign 3 in the pipeline. gwr is tested with cosign 3.1.7. The options of cosign differ between releases.
-- A pipeline that delivers with gwr render, gwr bundle and gwr push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
+- A pipeline that delivers with [gwr render](/reference/cli/gwr-render/), gwr bundle and gwr push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
 - A login that may push to the repository of the gateway's bundles, here `registry.example.com/gateway/bundles/main`. cosign needs it too, because it stores the signature in that repository.
 - A way to roll out the pods of the gateway, such as [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
 - Access to port 8081 of the pods.
@@ -93,7 +93,7 @@ Then cosign signs the [digest](/docs/overview/terms/#digest) that gwr push print
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:2882c74219efef935b1b2c145ae116e8d13f54779a457390520cf97a188c34e2
+  registry.example.com/gateway/bundles/main@sha256:1a2e8921b31ba16215f06b4b199915d73ded69688a2d5e93d4f5631ac328b77f
 ```
 
 - `$KEY` is `cosign.key`, or the URI of the key in the KMS.
@@ -248,7 +248,7 @@ The finding names the digest. Sign it with the key of a signer that `prod` lists
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:aa5f5b96a19d1f3b6dad354401801189fe2b576dd84562b3a371b2e89312b230
+  registry.example.com/gateway/bundles/main@sha256:149ab9dd1edde0190db14f3a105c9fce44294d7dac05a999bcae5f75db3aacc9
 ```
 
 The signature does not change the bundle, so its digest and its immutable tag stay. Run the same command again:

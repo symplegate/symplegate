@@ -17,7 +17,7 @@ Available Commands:
   workload    Build what a cluster or Docker Compose needs to run a gateway
 
 Flags:
-  -h, --help      help for gwr
-      --version   print the version of gwr
+  -h, --help[=true|false]      help for gwr
+      --version[=true|false]   print the version of gwr
 
 Use "gwr [command] --help" for more information about a command.
