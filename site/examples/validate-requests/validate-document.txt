@@ -1,0 +1,4 @@
+groups/billing/files/api-specs/invoices/openapi.yaml:4:12: error DOCUMENT_VERSION info.version: "1.5" is no semantic version, such as 1.0.0
+groups/billing/files/api-specs/invoices/openapi.yaml:33:1: error DOCUMENT_UNSUPPORTED The pattern "^(?=.*[0-9]).{8,}$" uses a look-ahead, which Go's regular expressions lack: they take linear time and so cannot run for minutes; write the condition with minLength, allOf, not or a simpler pattern.
+groups/billing/files/api-specs/invoices/openapi.yaml:35:1: warning DOCUMENT_UNCHECKED The schema of the request body of POST /invoices has no effect for application/xml: the validator checks only that the media type is declared.
+2 errors, 1 warning in 9 files

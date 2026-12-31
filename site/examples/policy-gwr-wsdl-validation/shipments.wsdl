@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://schemas.xmlsoap.org/wsdl/"
+             xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+             xmlns:xs="http://www.w3.org/2001/XMLSchema"
+             xmlns:tns="urn:example:shipments"
+             targetNamespace="urn:example:shipments" name="Shipments">
+  <types>
+    <xs:schema>
+      <xs:import namespace="urn:example:shipments" schemaLocation="shipments.xsd"/>
+    </xs:schema>
+  </types>
+  <message name="trackRequest"><part name="body" element="tns:track"/></message>
+  <message name="trackResponse"><part name="body" element="tns:trackResponse"/></message>
+  <message name="cancelRequest"><part name="body" element="tns:cancel"/></message>
+  <message name="cancelResponse"><part name="body" element="tns:cancelResponse"/></message>
+  <portType name="ShipmentsPort">
+    <operation name="track">
+      <input message="tns:trackRequest"/>
+      <output message="tns:trackResponse"/>
+    </operation>
+    <operation name="cancel">
+      <input message="tns:cancelRequest"/>
+      <output message="tns:cancelResponse"/>
+    </operation>
+  </portType>
+  <binding name="ShipmentsSoap" type="tns:ShipmentsPort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <operation name="track">
+      <soap:operation soapAction="urn:example:shipments:track"/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+    <operation name="cancel">
+      <soap:operation soapAction="urn:example:shipments:cancel"/>
+      <input><soap:body use="literal"/></input>
+      <output><soap:body use="literal"/></output>
+    </operation>
+  </binding>
+  <service name="Shipments">
+    <port name="ShipmentsSoap" binding="tns:ShipmentsSoap">
+      <soap:address location="https://shipments.backend.example.com/soap"/>
+    </port>
+  </service>
+</definitions>

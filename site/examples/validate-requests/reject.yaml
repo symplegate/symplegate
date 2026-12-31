@@ -1,0 +1,24 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      openapi: files/api-specs/invoices/openapi.yaml
+      policies:
+        - ref: gwr-oas-validation@1
+          config:
+            mode: reject
+      routes:
+        - path: /invoices
+          methods: [GET]
+          policies:
+            - ref: gwr-oas-validation@1
+              config:
+                rules:
+                  repeated: allow

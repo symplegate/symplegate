@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="urn:example:shipments"
+           targetNamespace="urn:example:shipments"
+           elementFormDefault="qualified">
+  <xs:simpleType name="ShipmentId">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="S-[0-9]{6}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="track">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="id" type="tns:ShipmentId"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="trackResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="status" type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="cancel">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="id" type="tns:ShipmentId"/>
+        <xs:element name="reason" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="cancelResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="cancelled" type="xs:boolean"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -26,10 +26,26 @@
 
 {{- /* Plain text for a table cell, shown as it stands in the schema: every
   ASCII punctuation character is escaped, so Markdown makes no link, quote,
-  dash or HTML of it, and a line break becomes a space. */ -}}
+  dash or HTML of it, and a line break becomes a space. Text between two
+  backticks stays a code span, such as `reject` in the description of a
+  policy setting; with an odd number of backticks, every one is escaped. */ -}}
 {{- define "_partials/inline/gwr-fields-text.html" -}}
   {{- $text := replaceRE `[\r\n]+` " " . -}}
-  {{- replaceRE "([!-/:-@\\[-`{-~])" `\${1}` $text | safeHTML -}}
+  {{- $parts := split $text "`" -}}
+  {{- if eq (mod (len $parts) 2) 0 -}}
+    {{- $parts = slice $text -}}
+  {{- end -}}
+  {{- $out := slice -}}
+  {{- range $i, $part := $parts -}}
+    {{- if eq (mod $i 2) 0 -}}
+      {{- $out = $out | append (replaceRE "([!-/:-@\\[-`{-~])" `\${1}` $part) -}}
+    {{- else if $part -}}
+      {{- $out = $out | append (printf "`%s`" (replace $part "|" `\|`)) -}}
+    {{- else -}}
+      {{- $out = $out | append "\\`\\`" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- delimit $out "" | safeHTML -}}
 {{- end -}}
 
 {{- $levels := .levels -}}
