@@ -391,7 +391,8 @@ If a request fails after a usable answer, one more line says why the run ended e
 Standard output holds the explanation and nothing else. The line `<n> tokens in, <n> out` goes to standard error.
 
 ```text
-billing:invoices runs one policy in prod: gwr-client-contract. No team set it. It comes from the platform binding
+billing:invoices runs two policies in prod: gwr-client-contract identifies the calling client, and
+gwr-contract-rate-limit applies the limit of its plan. No team set them. Both come from the platform binding
 client-contract, because plans and contracts need to know the calling client.
 One contract is active: orders-app of sales/orders, with the plan gold.
 ```

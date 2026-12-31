@@ -77,7 +77,7 @@ The implementation starts with the text of the trial in [plan.md](plan.md). The 
 | `gwr validate` does not say whether the configuration does what was asked. | It passes an API without the JWT check that the task asked for (tested) |
 | `gwr explain` shows only the environments that `--env` names. | A rule for `prod` stays invisible in `test` (tested) |
 | What `Group`, `GroupOverride`, `Contract`, `PolicyDefinition` and `PolicyBinding` hold, and how to read the fields of every kind with `gwr schema export`. | Nothing in a repository shows that an API has a list `policies` until one uses it |
-| A plan limits nothing unless `gwr-contract-rate-limit` runs, and that policy needs one that identifies the client, usually `gwr-client-contract`. | `gwr validate` does not warn if only the client is identified. Told only that `gwr` exists, the small model wrote three of three APIs without a limit and did not say so (tested) |
+| A plan limits nothing unless `gwr-contract-rate-limit` runs, and that policy needs one that identifies the client, usually `gwr-client-contract`. | Told only that `gwr` exists, the small model wrote three of three APIs without a limit and did not say so (tested). `gwr validate` did not warn about it then. Now it does (`RESOLVE_PLANS_UNENFORCED`, spec 002), but the guide keeps a coding agent from making the mistake |
 | Write every policy that was asked for. Guess a missing value and name the guess. | With the task alone, the small model left out the JWT check in three of three runs. It did not know where a policy goes, and it did not want to guess the audience (tested) |
 | If a finding has more than one fix, take the one that changes least and name the others. Leave a finding that neither the change caused nor the task names, and report it. | A contract with a plan that does not exist can take another plan, or the API can get the plan. `--strict` also fails for a warning that was there before |
 | Files hold the path of a secret, never the secret. Copies of standard policies stay as they are. | S-01. A changed copy no longer matches the catalog (`CATALOG_MODIFIED`, spec 014) |
@@ -94,6 +94,7 @@ Rules for the text:
 
 Claude Code 2.1.352 got three tasks in the sample configuration of the documentation site with the ten definitions of the catalog: add an API from a sentence, repair a contract with a plan that does not exist, and explain the policies of an API. These are the examples of spec 017. The models were Claude Opus 5.6 and the small Claude Haiku 5.5. Everything in this section is tested.
 
+- **The sample required only `gwr-client-contract` then.** Since 2026-12-31 it also requires `gwr-contract-rate-limit`, and `gwr validate` warns if a plan limits nothing. Both make the task of the new API easier today than it was in the trial (assessed).
 - **Each run had a fresh copy** with `gwr` installed, without a network and without anything else about Gatewright.
 - **Nobody could approve a command.** Claude Code refused each one that it would have asked about.
 - **`gwr guide` was a script** that printed the text. The runs with the guide had the `AGENTS.md` above.
@@ -158,7 +159,7 @@ Limits:
 ## Open questions
 
 1. **The name.** `gwr guide` is short, but the documentation site calls its instructions guides too. Proposal: `guide`.
-2. **A plan without effect.** `gwr validate` warns with `RESOLVE_CONTRACTS_UNENFORCED` if no policy identifies the client (spec 002). It does not warn if one does and `gwr-contract-rate-limit` is missing. Then a client needs a contract, but the limit of its plan does not apply. Of the 39 sample configurations of the site that hold a contract, 36 are in this state (tested). Proposal: spec 002 gets a second warning, which `gwr explain` shows too, and the samples get the policy.
+2. **A plan without effect.** Decided (Andreas, 2026-12-31): `gwr validate` warns with `RESOLVE_PLANS_UNENFORCED` if a policy identifies the client but none applies the limit of its plan (spec 002). Before that, it said nothing, and 36 of the 39 sample configurations of the site that hold a contract were in this state (tested). The samples now limit their clients.
 3. **A schema on standard output.** 13 of the 36 runs without the guide exported all schemas into a directory to read a few of them. Eight of these read the schema of an adapter. Proposal: `gwr schema show <name>` in spec 001. It prints the schema of one kind or adapter with the parts of others that it refers to.
 4. **`-o` for `gwr schema export`.** Five runs passed the directory with `-o`, as `gwr render` and `gwr bundle` take it. Proposal: `-o <dir>` instead of the argument, before the first release.
 5. **A better usage error.** `gwr: --platform is required` names no way out, while other messages do, such as `--env is required: name the environment to render`. Proposal: `--platform is required: name the files or directories of the platform`, and an example in the help of `validate` and `explain`.
