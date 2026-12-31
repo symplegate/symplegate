@@ -103,7 +103,8 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Documentation
 
-- [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation` and `gwr-wsdl-validation`, each with its options, the switches of `rules`, an example and the error codes, and the page of `gwr-wsdl-validation` recommends that a route to an Axis2 backend names the exact path of the endpoint; Validate requests against OpenAPI or WSDL; Build a policy as a service
+- [ ] Its pages on the documentation site (spec 012): `gwr-oas-validation` and `gwr-wsdl-validation`, each with its options, the switches of `rules`, an example and the error codes, and the page of `gwr-wsdl-validation` states that a name by which Axis2 takes the operation from the path, and which the document does not hold, passes, and that a route cannot stop it; Validate requests against OpenAPI or WSDL
+- [ ] Its page Build a policy as a service (spec 012), once a service can use the helpers of `internal/extproc` outside the repository
 
 ## Later, when a client needs it
 
