@@ -21,7 +21,7 @@ Requested by Andreas on 2026-12-27: use GitHub Pages in this repository for user
 | D-07 | Documentation per release | Versions | V1 |
 | D-08 | Prose follows the principles of *On Writing Well* | Writing rules | MVP (decided, Andreas, 2026-12-27) |
 | G-02 | JSON Schemas for editor autocompletion | the site serves the schemas at fixed addresses | MVP |
-| E-03 | Policy catalog with version, schema, description and examples | one page per policy | V1 in the concept; the pages of the MVP policies with the MVP (proposal) |
+| E-03 | Policy catalog with version, schema, description and examples | one page per policy | V1 in the concept; the pages of the MVP policies with the MVP (decided, Andreas, 2026-12-31) |
 
 ## Scope
 
@@ -336,7 +336,9 @@ A reference page consists of text written by hand and of tables generated from t
 | Commands | the commands of `gwr` (cobra) | synopsis, options with defaults |
 | Resources | `schemas/v1alpha1/<kind>.json` | fields with type, required, default and description |
 | Findings | the registry of codes in `internal/finding` | code, severity, meaning |
-| Policies | `catalog/policy-definitions/<name>/<version>.yaml` | summary from `interface`, settings from `configSchema`, versions |
+| Policies | `catalog/policy-definitions/<name>/<version>.yaml` | badges and summary from `interface`, settings from `configSchema` with what a lower level may do, versions |
+
+**A policy page names what carries the policy out:** the filter of Envoy, or the image of a Wasm module or a local service. A filter whose name starts with `gwr.` is no filter of Envoy, so the page names the part of Envoy that gwr renders for it: `envoy.filters.http.local_ratelimit` for `gwr.contract_rate_limit`, `envoy.filters.http.custom_response` for `gwr.soap_fault`, and the access log `envoy.access_loggers.stdout` for `gwr.access_log`. The summary and the settings come from the highest version.
 
 **The site serves the JSON Schemas** (G-02). The build serves the files of `schemas/` at `/schemas/v1alpha1/`, the kinds and below them `adapters/`, so an editor can load `<site>/schemas/v1alpha1/group.json`. These are the files that `gwr schema export` writes, byte for byte, and a check compares them with its output. The schemas refer to each other with relative `$ref`, so they work from that address as they are.
 
@@ -400,7 +402,7 @@ What the preview showed:
 2. **Links.** Every internal link of the built site leads to a file of the site. In the preview all 21,297 did (tested with a script).
 3. **Generated data.** `make site-data` changes no file.
 4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `gwr push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `gwr push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28).
-5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page.
+5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page. A published policy page shows the badges, the summary, the settings and the versions of its own policy. The outline of a policy page may come before its definition, the published page may not.
 6. **No other host.** No script, style, font or image of the built site comes from another host.
 
 ## Publishing
@@ -437,6 +439,6 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 1. **When to publish.** With the open-source release, as proposed, or earlier from the private repository, which needs GitHub Pro? (open decision 30)
 2. **Address.** `andreaseri.github.io/gatewright`, or a domain of its own? The addresses of the JSON Schemas depend on it and should not change later.
 3. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
-4. **Policy pages in the MVP.** E-03 is V1 in the concept. Proposal: the pages of the MVP policies belong to the MVP, because a policy without a page cannot be used.
+4. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
 5. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
 6. **Logo.** The preview uses a placeholder.

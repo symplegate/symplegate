@@ -173,7 +173,7 @@ Rules of the platform for how APIs are defined, documented, changed and retired.
 | --- | --- | --- |
 | E-01 | Custom policies as Wasm modules | MVP |
 | E-02 | Custom policies as external services (`ext_proc`, `ext_authz`) | MVP for local `ext_proc` services (E-11), V1 for `ext_authz` and services outside the pod |
-| E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP, because `catalog import` copies them (decided with C-17, spec 014) |
+| E-03 | Policy catalog with version, schema, description and examples | V1; the definitions of the MVP policies with the MVP, because `catalog import` copies them (decided with C-17, spec 014), and their pages with them (decided, Andreas, 2026-12-31) |
 | E-04 | Load artifacts: Wasm, OAS, WSDL, XSD, CA bundles | MVP for Wasm, OAS, WSDL and XSD, V1 for CA bundles |
 | E-05 | Sources: OCI registry and local OCI image layout (narrowed, decided) | MVP |
 | E-06 | Checksum is mandatory, a lockfile pins resolved versions | MVP |

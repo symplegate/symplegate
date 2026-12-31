@@ -12,13 +12,14 @@ site/content/                  # pages; outlines carry draft: true
 site/examples/<name>/          # one sample configuration each, its commands.yaml and the output of its commands
 site/data/cli/<command>.yaml   # generated, e.g. gwr-validate.yaml
 site/data/kinds/<kind>.yaml    # generated, e.g. group.yaml
-site/layouts/_shortcodes/      # children, synopsis, options, fields, findings, example, output, written, change, next-steps, site-url
-site/layouts/_partials/        # favicons.html: the logo as the only icon; components/pager.html and area-pages.html: previous and next page in the order of the sidebar
+site/data/policies/<name>.yaml # generated, e.g. gwr-cors.yaml
+site/layouts/_shortcodes/      # children, synopsis, options, fields, findings, policy-badges, policy-summary, settings, versions, example, output, written, change, next-steps, site-url
+site/layouts/_partials/        # gwr-levels.html: the tables of fields and settings; favicons.html: the logo as the only icon; components/pager.html and area-pages.html: previous and next page in the order of the sidebar
 site/assets/css/custom.css     # the home page below the cards, the shortcodes
 site/assets/js/vendor/         # flexsearch.bundle.min.js, mermaid.min.js, with their versions in a README
 site/licenses/                 # the licenses of the theme and the scripts
 site/static/images/            # the logo, a placeholder
-internal/sitedata/             # turns the command tree and the schemas into the data files
+internal/sitedata/             # turns the command tree, the schemas and the catalog into the data files
 cmd/gwr/sitedata_test.go       # writes or compares site/data/cli
 cmd/gwr/examples_test.go       # runs the commands of site/examples
 test/site/                     # builds the site with Hugo and checks the result
@@ -50,6 +51,8 @@ The data is written by tests, as golden files are: `go test` compares, `GWR_UPDA
 - `TestSiteDataCommands` in `cmd/gwr` gives the command tree of `newRootCommand` to `internal/sitedata`. The tree lives in package `main`, so no other package can build it. It writes one file per command that runs, not for `help` and the parent commands `gateway` and `schema`: name, use line, short text, and every option but `--help` with its type, default, usage and whether it repeats. An option of a list type repeats, unless gwr marks it with the annotation `gatewright.org/once`: `--changed-files`, and `--env` of `gwr render`, are lists only so that gwr can refuse a second value.
 - `TestSiteDataKinds` in `internal/sitedata` reads the schemas of `internal/schema`. Per kind it writes the levels of fields, from the top through `properties`, `items`, `additionalProperties`, `patternProperties`, `$ref`, also into other files, and `allOf`, whose schemas apply to the same value and merge into one level: Group, GroupOverride, Gateway and GatewayOverride hold their `spec` there. Conditions (`if`, `then`, `else`, `anyOf`, `oneOf`, `not`) only restrict and are not followed. A level reached a second time is named, not repeated. Each field has its name, type, whether it is required, its default and its description.
 
+- `TestSiteDataPolicies` in `internal/sitedata` reads the definitions of `catalog`. Per policy it writes the interface of the highest version: category, directions with their default phases, capabilities, the facts it provides and requires, and what carries it out. The settings are the levels of its `configSchema`, walked as the schemas of the kinds, and each setting also says what a lower level may do with a value that a higher level wrote: `x-merge` read for the type of the setting, `min` on a duration as "can shorten it", on a boolean as "can change true to false". The versions follow, the highest first. It fails for a setting without a description.
+
 YAML is written with keys and lists in a fixed order, so a run without changes gives the same bytes.
 
 Every field of the kinds' schemas has a `description` for users: what the field is for, in one or two sentences, by the writing rules of the spec. Notes for developers, such as the finding code that checks a field, go to `$comment`. `TestSiteDataKinds` fails for a field without a description, so the walk that finds the fields is the one that writes the pages.
@@ -77,7 +80,7 @@ The date: a command whose arguments name no `--now` is run twice, with `--now 20
 
 `test/site` builds the site once into a temporary directory with the Hugo binary named by `HUGO`, without network (`HUGO_MODULE_PROXY=off`, `GOPROXY=off`) and with `--panicOnWarning`, then checks the result: no draft and no file of the examples, every internal link leads to a file, no id twice on a page, no script, style, font or image from another host, and the schemas equal the output of `gwr schema export`. An address of the site in the text of a page, such as one that the shortcode `site-url` prints into a code block, counts as a link; one that ends in `/` and has no fragment may name a directory. It builds a second time with `--buildDrafts` and counts the 99 pages. Without `HUGO` these tests are skipped, as `test/e2e` is without `ENVOY`; `make site-check` sets it, and the test fails if the version differs from `.tool-versions`. Hugo runs in the root of the repository, so that a version manager such as asdf finds `.tool-versions`.
 
-The completeness test needs no Hugo and always runs: every kind of `internal/schema` has a page below `content/reference/resources/`, and every file below `site/data/cli/` a page below `content/reference/cli/`. A published resource page shows the fields of its own kind, and a published command page the synopsis and options of its own command, and no others. Every page calls `fields` with `{{% %}}`, because it returns Markdown, and `synopsis` and `options` with `{{< >}}`. `params.description` in `hugo.yaml` equals the description of the home page. Finding codes and policies follow with their pages.
+The completeness test needs no Hugo and always runs: every kind of `internal/schema` has a page below `content/reference/resources/`, and every file below `site/data/cli/` a page below `content/reference/cli/`. A published resource page shows the fields of its own kind, and a published command page the synopsis and options of its own command, and no others. Every page calls `fields` with `{{% %}}`, because it returns Markdown, and `synopsis` and `options` with `{{< >}}`. Every policy of `site/data/policies/` has a page below `content/policies/`, and a published one shows `policy-badges`, `policy-summary`, `settings` and `versions` of its own policy. A published policy page without a policy in the catalog fails; an outline may wait for its definition. `settings` is called with `{{% %}}`, the other three with `{{< >}}`. `params.description` in `hugo.yaml` equals the description of the home page.
 
 ## Workflow
 
