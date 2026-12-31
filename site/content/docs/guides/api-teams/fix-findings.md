@@ -46,7 +46,7 @@ Open the file at the line and column, and correct the value. Here the contract n
 - `CONTRACT_PLAN`: write a plan that the API offers, here `basic` or `gold`, or add the plan in `group.yaml`.
 - `SCHEMA`: `expire` stands for `expires`. [Contract](/reference/resources/contract/) lists the fields. A misspelled required field gives two findings, one unknown and one missing.
 
-The override for `prod` gives `per` a value that `gwr-rate-limit` does not accept:
+The override for `prod` gives `per` a value that [`gwr-rate-limit`](/policies/gwr-rate-limit/) does not accept:
 
 {{< example "fix-findings/groups/billing/group.prod.yaml" >}}
 

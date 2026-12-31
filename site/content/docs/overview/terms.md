@@ -96,7 +96,7 @@ Where a policy runs: on the request, on the response, or on both. A policy defin
 
 ## Drop
 
-Leaving out a policy of an API on one route, with the field `drop` of the route, such as `gwr-jwt` on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
+Leaving out a policy of an API on one route, with the field `drop` of the route, such as [`gwr-jwt`](/policies/gwr-jwt/) on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
 
 ## Environment
 
@@ -208,7 +208,7 @@ The team that runs the platform. It writes environments, policy definitions, bin
 
 ## Policy
 
-A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with `gwr-rate-limit`. A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
+A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with [`gwr-rate-limit`](/policies/gwr-rate-limit/). A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
 
 ## Policy catalog
 
@@ -232,7 +232,7 @@ A bundle that gwr render writes for part of the configuration, with `--group`, `
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy `gwr-contract-rate-limit` applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Receipt
 

@@ -53,7 +53,7 @@ gwr validate reports these codes for a group. Any resource can also get `SCHEMA`
 | `LABEL_VALUE` | error | A label has a value that its label definition does not list. |
 | `LABEL_RESERVED` | error | A label key starts with `gatewright.org/`, which belongs to the built-in labels. |
 | `LABEL_MISSING` | error | The API lacks a label that a label definition requires. |
-| `PLAN_RATE_LIMIT` | error | The `rateLimit` of a plan breaks the settings of the `gwr-rate-limit` definition with the highest version. |
+| `PLAN_RATE_LIMIT` | error | The `rateLimit` of a plan breaks the settings of the [`gwr-rate-limit`](/policies/gwr-rate-limit/) definition with the highest version. |
 | `PLAN_NO_DEFINITION` | error | The API has plans, but no `gwr-rate-limit` definition exists. |
 | `POLICY_FILE_NOT_FOUND` | error | `openapi`, `wsdl` or `upstreamTls.ca` names no file that exists. |
 | `FILE_LOCATION` | error | Such a path starts with `/`, holds `://` or a backslash, leads out of the input of the group, or goes through a symbolic link or a name that starts with `.`. |

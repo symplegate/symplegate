@@ -32,7 +32,7 @@ flowchart LR
 
 ## Built-in filter
 
-The gateway has its own filters, such as for tokens, rate limits, CORS and headers. Standard policies such as `gwr-rate-limit` use them. To offer such a policy with other defaults or limits, write a definition with a name of your own and the same implementation.
+The gateway has its own filters, such as for tokens, rate limits, CORS and headers. Standard policies such as [`gwr-rate-limit`](/policies/gwr-rate-limit/) use them. To offer such a policy with other defaults or limits, write a definition with a name of your own and the same implementation.
 
 You build nothing, but you get only what the filter offers. gwr knows a fixed set of filters. It checks that the `configSchema` of a definition fits what its filter accepts. gwr reports a setting that the filter does not know as `DEF_ADAPTER_SCHEMA`, and a filter that it does not know as `DEF_ADAPTER_UNKNOWN`. [gwr schema export](/reference/cli/gwr-schema-export/) writes the settings of every filter that gwr knows.
 

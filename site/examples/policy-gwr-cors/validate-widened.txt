@@ -1,0 +1,3 @@
+groups/billing/group.yaml:24:53: error RESOLVE_LOOSENED apis.invoices.policies[0].config.allowOrigins[1]: must be in the list that policyBindings.browser-pages.require[0] sets on 2 routes (first: billing:invoices GET,POST,PUT,DELETE /invoices) (in prod)
+groups/billing/group.yaml:29:31: error RESOLVE_LOOSENED apis.invoices.policies[0].config.allowCredentials: must be less than or equal to the value that policyBindings.browser-pages.require[0] sets on 2 routes (first: billing:invoices GET,POST,PUT,DELETE /invoices) (in prod)
+2 errors, 0 warnings in 4 files

@@ -44,16 +44,16 @@ gwr render renders these standard policies:
 
 | Policy | What it does |
 | --- | --- |
-| `gwr-client-contract` | Identifies the calling client by its ID and secret and checks its contract. |
-| `gwr-jwt` | Checks a JSON Web Token: signature, issuer, audience and expiry. |
-| `gwr-ip-allow-list` | Lets only callers from the listed networks in. |
-| `gwr-rate-limit` | Limits the requests per time for an API or a route. |
-| `gwr-contract-rate-limit` | Applies the limit of the plan that the client's contract names. |
-| `gwr-size-limit` | Rejects requests whose body is too large. |
-| `gwr-cors` | Answers the cross-origin requests of browsers. |
-| `gwr-header-mutation` | Sets, changes and removes headers. |
-| `gwr-access-log` | Writes one log line per request, with selected headers. |
-| `gwr-soap-fault` | Turns every error response into a valid SOAP fault. |
+| [`gwr-client-contract`](/policies/gwr-client-contract/) | Identifies the calling client by its ID and secret and checks its contract. |
+| [`gwr-jwt`](/policies/gwr-jwt/) | Checks a JSON Web Token: signature, issuer, audience and expiry. |
+| [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) | Lets only callers from the listed networks in. |
+| [`gwr-rate-limit`](/policies/gwr-rate-limit/) | Limits the requests per time for an API or a route. |
+| [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) | Applies the limit of the plan that the client's contract names. |
+| [`gwr-size-limit`](/policies/gwr-size-limit/) | Rejects requests whose body is too large. |
+| [`gwr-cors`](/policies/gwr-cors/) | Answers the cross-origin requests of browsers. |
+| [`gwr-header-mutation`](/policies/gwr-header-mutation/) | Sets, changes and removes headers. |
+| [`gwr-access-log`](/policies/gwr-access-log/) | Writes one log line per request, with selected headers. |
+| [`gwr-soap-fault`](/policies/gwr-soap-fault/) | Turns every error response into a valid SOAP fault. |
 
 gwr carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definition of `gwr-client-contract` names a candidate of its Wasm module, `1.0.0-rc.1`. The module is not public yet, so a gateway needs a login for its registry. The first release changes this definition under the same version. Delete your copy then and import again.
 
@@ -63,7 +63,6 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 - **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
-- **A page for each standard policy.**
 - **A first release** of gwr.
 
 ## Planned

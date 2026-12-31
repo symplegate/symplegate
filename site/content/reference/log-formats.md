@@ -10,7 +10,7 @@ The access line, `policy_failed` and the lines of the policies and of the agent 
 
 | Line | `event` | Written by | Log |
 | --- | --- | --- | --- |
-| [Access line](#access-line) | `access` | Envoy, for the policy `gwr-access-log` | standard output of the container `envoy` |
+| [Access line](#access-line) | `access` | Envoy, for the policy [`gwr-access-log`](/policies/gwr-access-log/) | standard output of the container `envoy` |
 | [Line of a policy](#lines-of-policies) | `policy`, `policy_step` and the [events](#events) of the life cycle | a Wasm module | standard error of `envoy`, behind a [prefix](#lines-of-a-wasm-module) |
 | | | a local service | standard output of its container `service-<service>` |
 | [`policy_failed`](#when-a-policy-cannot-run) | `policy_failed` | Envoy | standard output of `envoy` |
@@ -47,7 +47,7 @@ A call of `/invoices/export` in the environment `test`, with the header `accept:
 | `details` | string | Envoy's reason for the answer, see [Details](#details). |
 | `durationMs` | number | How long the request took, in whole milliseconds. |
 | `clientIp` | string | The address of the client. The gateway takes it from `X-Forwarded-For`, as `listener.trustedProxies` of the [gateway](/reference/resources/gateway/) says. |
-| `clientId` | string | The [client ID](/docs/overview/terms/#client-id), once a policy such as `gwr-client-contract` has identified the client. |
+| `clientId` | string | The [client ID](/docs/overview/terms/#client-id), once a policy such as [`gwr-client-contract`](/policies/gwr-client-contract/) has identified the client. |
 | `requestId` | string | The ID of the request. The [error answer](/reference/error-responses/#request-id) of the gateway, the lines of the policies and the header `x-request-id` to the backend carry the same ID. |
 | `headers` | object | The request headers that the setting `headers` of `gwr-access-log` lists, by name, if `includeHeaders` is `true`. |
 
@@ -60,13 +60,13 @@ A value in `headers` is the one at the end of the request, after other policies 
 | `via_upstream` | The backend answered. |
 | empty | A Wasm policy answered, such as `gwr-client-contract` with `401`. |
 | `gwr.<code>` | A local service answered with this code. |
-| `jwt_authn_access_denied{<reason>}` | `gwr-jwt` rejected the request, for example with the reason `Jwt_is_missing`. |
-| `rbac_access_denied_matched_policy…` | `gwr-ip-allow-list` rejected the request. |
-| `local_rate_limited` | `gwr-rate-limit` or `gwr-contract-rate-limit` rejected the request. |
-| `request_payload_too_large` | The body was larger than `gwr-size-limit` allows. |
+| `jwt_authn_access_denied{<reason>}` | [`gwr-jwt`](/policies/gwr-jwt/) rejected the request, for example with the reason `Jwt_is_missing`. |
+| `rbac_access_denied_matched_policy…` | [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) rejected the request. |
+| `local_rate_limited` | [`gwr-rate-limit`](/policies/gwr-rate-limit/) or [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) rejected the request. |
+| `request_payload_too_large` | The body was larger than [`gwr-size-limit`](/policies/gwr-size-limit/) allows. |
 | `upstream_reset_before_response_started{<reason>}` | The gateway could not reach the backend. |
 | `response_timeout` | The backend did not answer within the timeout of the route. |
-| `upstream_error_4xx`, `upstream_error_5xx` | `gwr-soap-fault` replaced an error of the backend by a fault. |
+| `upstream_error_4xx`, `upstream_error_5xx` | [`gwr-soap-fault`](/policies/gwr-soap-fault/) replaced an error of the backend by a fault. |
 | `wasm_fail_stream`, `ext_proc_error…` | A policy built as a Wasm module or a local service could not run. Envoy also writes [`policy_failed`](#when-a-policy-cannot-run). |
 
 The text in braces has no limit and can hold values of the request.

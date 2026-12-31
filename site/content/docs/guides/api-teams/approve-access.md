@@ -9,8 +9,8 @@ Approve a client's access to your API, and change, suspend, end or revoke it lat
 ## What you need
 
 - An API with plans in your `group.yaml`, such as `invoices` with `basic` and `gold`.
-- The policy `gwr-client-contract` on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, gwr validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy `gwr-contract-rate-limit` on every route, if your plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn. A platform binding can require it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+- The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, gwr validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
+- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on every route, if your plans are to limit clients. Without it, a plan limits nothing. gwr validate does not warn. A platform binding can require it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 - A pull request from the client team that adds a contract. See [Request access to an API](/docs/guides/consumers/request-access/).
 
 ## Steps
@@ -46,7 +46,7 @@ A contract belongs to the group of its API, so your team approves it. The platfo
 
 Change `plan` in the contract to another plan of your API.
 
-To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of `gwr-rate-limit`. Any other key gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs. See [Give one client a limit of its own](/docs/guides/api-teams/plans-and-rate-limits/#give-one-client-a-limit-of-its-own).
+To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of [`gwr-rate-limit`](/policies/gwr-rate-limit/). Any other key gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs. See [Give one client a limit of its own](/docs/guides/api-teams/plans-and-rate-limits/#give-one-client-a-limit-of-its-own).
 
 ### Suspend access
 

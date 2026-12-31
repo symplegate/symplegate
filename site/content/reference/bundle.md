@@ -109,7 +109,7 @@ ${gwr:credential:<id>}
 
 The agent puts the value from the [secret store](/docs/overview/terms/#secret-store) in its place before it writes the file for Envoy. [Secrets and credentials](/docs/concepts/credentials/) explains what the store holds.
 
-A placeholder is a whole value: a whole string in YAML, or a whole string in the JSON settings of a Wasm policy. It is never part of a longer text and never a key. Placeholders stand only in the settings of Wasm policies and in the files below `envoy/sds/`. Here the routes of `billing` hold `${gwr:credential:sales.orders.orders-app}` where the policy `gwr-client-contract` needs the hash of the secret of `orders-app`.
+A placeholder is a whole value: a whole string in YAML, or a whole string in the JSON settings of a Wasm policy. It is never part of a longer text and never a key. Placeholders stand only in the settings of Wasm policies and in the files below `envoy/sds/`. Here the routes of `billing` hold `${gwr:credential:sales.orders.orders-app}` where the policy [`gwr-client-contract`](/policies/gwr-client-contract/) needs the hash of the secret of `orders-app`.
 
 `credentials` in the manifest has one entry for each id, sorted by `id`:
 

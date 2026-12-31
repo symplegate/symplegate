@@ -24,7 +24,7 @@ A binding does one or more of these things:
 
 {{< example "policy-enforcement/platform/policy-bindings/prod-baseline.yaml" >}}
 
-It requires `gwr-rate-limit` with at most 1000 requests per second and forbids every policy that logs headers or bodies.
+It requires [`gwr-rate-limit`](/policies/gwr-rate-limit/) with at most 1000 requests per second and forbids every policy that logs headers or bodies.
 
 ## Selectors
 
@@ -68,7 +68,7 @@ The API's group and each group above it form levels of their own, from the top d
 | none | only repeat the value: the setting is locked |
 | `min` | set a value that is less or equal |
 | `max` | set a value that is greater or equal |
-| `intersect` | set a list that holds only values of the inherited list |
+| `intersect` | set a list that holds only values of the inherited list, not an empty one; for networks also smaller networks inside them |
 | `override` | set any value |
 
 The API `invoices` lists `gwr-rate-limit` again with 100 requests per second. That adds no second limit. It tightens the 1000 of `prod-baseline`, because `requests` has `x-merge: min`. The group `billing` requires its named policy `audit-log` for all its APIs:
@@ -92,7 +92,7 @@ Both findings occur only in `prod`, because `prod-baseline` applies only there. 
 The API team cannot choose the phase of a policy. A policy runs in the default phase of its definition. So the order of the policies stays as the platform team designed it. A limit per client, for example, runs after the policy that identifies the client. Only a platform binding sets another phase, in two ways:
 
 - `phase` in a `require` entry sets the phase of the policy that the entry inserts.
-- `place` moves a policy wherever an API uses it, such as `gwr-jwt` after `gwr-client-contract` for the APIs of `sales`.
+- `place` moves a policy wherever an API uses it, such as [`gwr-jwt`](/policies/gwr-jwt/) after [`gwr-client-contract`](/policies/gwr-client-contract/) for the APIs of `sales`.
 
 The phases decide the order of the policies on a route, as [Policies](/docs/concepts/policies/#order) explains. Two platform bindings that set different phases for one policy are `RESOLVE_CONFLICT`.
 

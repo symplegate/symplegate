@@ -4,7 +4,7 @@ description: "One version of a policy: what it offers to teams and how the gatew
 weight: 5
 ---
 
-A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as `gwr-client-contract@1`. [Policies](/docs/concepts/policies/) explains how APIs use policies. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own.
+A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as [`gwr-client-contract@1`](/policies/gwr-client-contract/). [Policies](/docs/concepts/policies/) explains how APIs use policies. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own.
 
 | Property | Value |
 | --- | --- |

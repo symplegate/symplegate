@@ -16,7 +16,7 @@ A `PolicyBinding` sets rules for every API that its selector matches. It can req
 
 ## Example
 
-In `prod`, the binding `partner-baseline` matches every API whose label `exposure` is not `internal`, including an API without the label. It adds `gwr-rate-limit` with 1000 requests per second, requires `gwr-client-contract` for authentication, and forbids every policy that logs bodies:
+In `prod`, the binding `partner-baseline` matches every API whose label `exposure` is not `internal`, including an API without the label. It adds [`gwr-rate-limit`](/policies/gwr-rate-limit/) with 1000 requests per second, requires [`gwr-client-contract`](/policies/gwr-client-contract/) for authentication, and forbids every policy that logs bodies:
 
 {{< example "resource-policy-binding/platform/policy-bindings/partner-baseline.yaml" >}}
 
