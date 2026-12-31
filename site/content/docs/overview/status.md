@@ -50,8 +50,8 @@ gwr render renders these standard policies:
 | [`gwr-rate-limit`](/policies/gwr-rate-limit/) | Limits the requests per time for an API or a route. |
 | [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) | Applies the limit of the plan that the client's contract names. |
 | [`gwr-size-limit`](/policies/gwr-size-limit/) | Rejects requests whose body is too large. |
-| `gwr-oas-validation` | Checks requests against the OpenAPI document of the API. |
-| `gwr-wsdl-validation` | Checks SOAP messages against the WSDL of the API, also those with MTOM attachments. |
+| [`gwr-oas-validation`](/policies/gwr-oas-validation/) | Checks requests against the OpenAPI document of the API. |
+| [`gwr-wsdl-validation`](/policies/gwr-wsdl-validation/) | Checks SOAP messages against the WSDL of the API, also those with MTOM attachments. |
 | [`gwr-cors`](/policies/gwr-cors/) | Answers the cross-origin requests of browsers. |
 | [`gwr-header-mutation`](/policies/gwr-header-mutation/) | Sets, changes and removes headers. |
 | [`gwr-access-log`](/policies/gwr-access-log/) | Writes one log line per request, with selected headers. |

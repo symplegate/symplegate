@@ -36,7 +36,7 @@ Exempt one API from the rule of a binding until a date. Here the payment provide
 | `replace` | a policy that a binding requires | runs another policy in its place, in the same phase |
 | `allow` | a policy that a binding forbids | allows the policy |
 
-Prefer `replace` to `skip`: the route stays protected. A binding that requires a category adds no policy, so no exemption lifts it. Change the selector of the binding instead.
+Prefer `replace` to `skip`: the route stays protected. [`gwr-oas-validation`](/policies/gwr-oas-validation/#how-settings-of-several-levels-merge) shows a replacement for one route where two platform bindings require the same policy. A binding that requires a category adds no policy, so no exemption lifts it. Change the selector of the binding instead.
 
 ### Write the exemption
 

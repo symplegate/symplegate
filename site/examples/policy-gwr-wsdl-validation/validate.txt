@@ -1,0 +1,2 @@
+platform/policy-bindings/soap-requests.yaml:7:3: warning BINDING_NO_MATCH selector: matches no API in any environment of the binding
+0 errors, 1 warning in 5 files

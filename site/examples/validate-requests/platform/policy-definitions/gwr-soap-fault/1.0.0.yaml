@@ -1,0 +1,19 @@
+# A standard policy of Gatewright. To change it, copy it under a name of your own.
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: gwr-soap-fault
+  version: 1.0.0
+spec:
+  interface:
+    category: transformation
+    directions: [response]
+    defaultPhase:
+      response: pre-client
+    capabilities: [modifies-headers, modifies-body]
+    configSchema:
+      type: object
+      additionalProperties: false
+  implementation:
+    type: envoy
+    filter: gwr.soap_fault
