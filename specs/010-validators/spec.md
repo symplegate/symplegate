@@ -674,6 +674,7 @@ Agreed with the workload spec (011). It applies to every local service, not only
 
 - **Start:** the service removes a socket file that an earlier container left behind, opens the socket and then answers `/ready` with 200. Services start before the agent, because the agent checks the sockets before it applies a bundle (spec 004), so there are no documents yet at the first start.
 - **Endpoints:** `/ready` for the startup probe, `/healthz` for the liveness probe, `/metrics`. There is no readiness probe, because it would take the whole pod out of service if one document cannot be loaded.
+- **Health check:** Docker Compose needs one in the image of every local service ([spec 016](../016-helm-and-compose/spec.md)). A service built with the library has the argument `--probe` for it. The program then starts no service, but asks the one in the same container for `/ready`, at the address in `GWR_PROC_LISTEN`. It ends with 0 after an answer 200, otherwise with 1. Any other argument ends it with 2. A service without the library declares a check of its own.
 - **Stop:** on `SIGTERM` the service accepts no new streams, finishes running checks and exits. It waits at most 10 seconds, because Kubernetes stops Envoy first (spec 011).
 
 ### Releases
@@ -795,7 +796,7 @@ Requests go through a running Envoy unless stated otherwise.
 | concept | a candidate leaves the pre-release part out of its service name; `gwr` imports the loaders of the validators, on a copy of `kin-openapi` without its HTTP reader | in this pull request |
 | 013 | Copies in the tree names `third_party/kin-openapi/`, MIT, with its `LICENSE`; Repository settings: Dependabot ignores `github.com/getkin/kin-openapi`, as it ignores `jsonschema` | agreed with the spec 013 session; in this pull request, once it holds #118 |
 | 015 | the service name of a candidate leaves out the pre-release part (its open question 3) | decided, Andreas, 2026-12-30; in spec 015 (#120) |
-| 016 | the library gives every service the option `--probe`, which the health check of its image calls; the candidates `1.0.0-rc.1` have neither | open, with spec 016 |
+| 016 | the library gives every service the option `--probe`, which the health check of its image calls | done, with spec 016 |
 | concept, plan of 001 | `go 1.27.0` in `go.mod` instead of `1.26.0`, because `github.com/jacoelho/xsd` requires it (documented, its `go.mod`). Go 1.26 is supported until 1.28 appears, planned for February 2027 (assessed) | with the implementation of this spec |
 | 011 | the contract with the pod, order of the containers, Envoy's memory limit including a quarter of every local service | agreed, in spec 011 |
 | 009 | `DOCUMENT_VERSION` is built with this spec, for the MVP | decided, Andreas, 2026-12-27; adopted in spec 009 |
