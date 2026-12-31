@@ -29,7 +29,9 @@ Name the policies that you want with `--policy`, and the directory for them with
 
 {{< output "policy-catalog/import" >}}
 
-Without `--policy`, gwr imports every policy of the catalog.
+Without `--policy`, gwr imports every policy of the catalog. Two of them run as [local services](/docs/overview/terms/#local-service): [`gwr-oas-validation`](/policies/gwr-oas-validation/) and [`gwr-wsdl-validation`](/policies/gwr-wsdl-validation/). With their definitions on the platform, every pod of every gateway runs both, whether an API uses them or not. In each pod, `gwr-oas-validation` takes 1 CPU and 512 MiB of memory, and `gwr-wsdl-validation` 1 CPU and 1 GiB. Envoy needs a quarter of their memory on top. See [Memory and CPU](/docs/guides/platform/deploy-kubernetes/#memory-and-cpu).
+
+If you have no SOAP API, leave out `gwr-wsdl-validation`: name the policies that you want with `--policy`, in every run. Or list in [`policyContainers`](/reference/resources/gateway/#spec) of each gateway the other policies that run as a local service, such as `gwr-oas-validation`. The pods then run only their services.
 
 [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) needs the client that [`gwr-client-contract`](/policies/gwr-client-contract/) identifies, so import both. Otherwise gwr validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
 
@@ -37,13 +39,15 @@ Without `--policy`, gwr imports every policy of the catalog.
 
 If your gateways pull images only from your own registry, add `--mirror` with its name. gwr then writes your registry into each definition that names an image, and `bundle.allowedSources` needs that name too. A policy that uses a built-in filter names none. See [gwr catalog import](/reference/cli/gwr-catalog-import/#options).
 
+Kubernetes pulls the images of the two validators when it starts a pod. If their registry or your mirror needs a login, name a Secret of type `kubernetes.io/dockerconfigjson` in [`kubernetes.registrySecret`](/reference/resources/gateway/#spec-kubernetes) of the gateway. See [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/#give-the-agent-its-secrets). With Docker Compose, Docker pulls them with the login of the machine.
+
 ### Check the configuration
 
 {{< output "policy-catalog/validate" >}}
 
 ### Commit the files
 
-Open a pull request with the new files. Teams can use the policies once you merge it.
+Open a pull request with the new files. Teams can use the policies once you merge it. Before a team uses a validator, roll out the new workload, as [Install new local services first](#install-new-local-services-first) explains.
 
 Do not edit an imported file. The next version from the catalog would not have your change.
 

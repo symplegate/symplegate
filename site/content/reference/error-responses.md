@@ -54,6 +54,8 @@ A field without a value is missing. Apart from `detail`, the reason behind a cod
 | `upstream_timeout` | 504 | The backend did not answer within the timeout of the route: 15 seconds from the end of the request, unless a policy sets another time. |
 | `upstream_unavailable` | 503 or 502 | The gateway could not connect to the backend, or the connection broke before the answer began. A failed TLS handshake counts too. `502` if the backend broke the protocol. |
 
+[`gwr-oas-validation`](/policies/gwr-oas-validation/#answers-a-caller-can-get) and [`gwr-wsdl-validation`](/policies/gwr-wsdl-validation/#answers-a-caller-can-get) answer with codes of their own: `action_mismatch`, `attachment_invalid`, `media_type_unsupported`, `method_not_allowed`, `operation_not_found`, `request_invalid` and `request_too_complex`. Their pages say when each one comes.
+
 A [custom policy](/docs/overview/terms/#custom-policy) can send a code of its own, with a status from 400 to 599. Its answer has the same form. [Custom policy contract](/reference/custom-policy-contract/#rejections) gives the rules for such a code.
 
 ## Headers

@@ -1,4 +1,4 @@
-# The standard policy gwr-wsdl-validation 1.0.0, with the image of an example registry.
+# A standard policy of Gatewright. To change it, copy it under a name of your own.
 apiVersion: gatewright.org/v1alpha1
 kind: PolicyDefinition
 metadata:
@@ -66,8 +66,8 @@ spec:
     type: extProc
     service: gwr-wsdl-validation-1-0-0
     local:
-      image: registry.example.com/gatewright/validators/gwr-wsdl-validation:1.0.0
-      digest: sha256:0a51000000000000000000000000000000000000000000000000000000000002
+      image: ghcr.io/andreaseri/gatewright/validators/gwr-wsdl-validation:1.0.0-rc.1
+      digest: sha256:aabfab18d5617f65172462d3858613bd1dccc007b0597b79cb011e3356fbdd4e
       resources: { cpu: "1", memory: 1Gi }
     needs: [requestHeaders, requestBody]
     timeout: 5s

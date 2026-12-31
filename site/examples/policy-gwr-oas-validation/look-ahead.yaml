@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Invoices
+  version: 1.4.2
+paths:
+  /invoices:
+    get:
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, paid] }
+      responses:
+        "200": { description: The invoices }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [number, customer, amount]
+              properties:
+                number: { type: string, pattern: "^(?!0)[0-9]{6}$" }
+                customer: { type: string }
+                amount: { type: number, minimum: 0 }
+      responses:
+        "201": { description: The invoice }

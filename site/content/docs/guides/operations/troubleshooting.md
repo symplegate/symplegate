@@ -68,6 +68,7 @@ If the client has just changed its secret, check that the store holds [both hash
 
 | Code | Status | Cause |
 | --- | --- | --- |
+| `request_invalid` | 400 | The request breaks the OpenAPI or WSDL document of the API, or a strict rule of its validator. `detail` names the place and the rule, such as `body /amount: required`. [`gwr-oas-validation`](/policies/gwr-oas-validation/#answers-a-caller-can-get) and [`gwr-wsdl-validation`](/policies/gwr-wsdl-validation/#answers-a-caller-can-get) list their other codes. |
 | `unknown_host` | 404 | No API of this gateway has the host of the request. Check the spelling of the host, and whether the change that adds the API has arrived. |
 | `api_sunset` | 410 | The API has `afterSunset: gone`, and its last day has passed. |
 | `request_too_large` | 413 | The body is larger than [`gwr-size-limit`](/policies/gwr-size-limit/) allows, or than a policy that reads the body takes. |

@@ -47,7 +47,7 @@ The definition names the module by its image in an OCI registry, with `image` an
 
 ## Service
 
-A service runs in its own container, next to the gateway. The gateway calls it for each message. It suits checks and changes of bodies, such as checking a request against its OpenAPI document, and logic that needs large libraries.
+A service runs in its own container, next to the gateway. The gateway calls it for each message. It suits checks and changes of bodies, such as checking a request against its OpenAPI document, and logic that needs large libraries. [`gwr-oas-validation`](/policies/gwr-oas-validation/) runs this way.
 
 - **It gets** its settings and what `needs` lists: `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody`, `contracts`. It gets no credentials. gwr reports a setting with `x-type: credential` as `RENDER_CREDENTIAL_TARGET`.
 - **A flaw stays in the service.** A parser that fails on a malformed body cannot harm the gateway or other APIs. Bodies from clients therefore go to a service, not to a module.

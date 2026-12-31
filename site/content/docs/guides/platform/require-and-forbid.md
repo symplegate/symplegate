@@ -43,6 +43,8 @@ Write a resource of the kind `PolicyBinding` below `platform/`. A group can writ
 - `forbid` lists capabilities, or definitions under `definitions`. No policy of a selected API may have them, not even one that another binding requires.
 - `reason` says why the binding exists. gwr explain shows it. A finding that names the binding by its name ends with it.
 
+A binding limits only the settings that it writes. A default limits nothing. [`gwr-oas-validation`](/policies/gwr-oas-validation/#how-settings-of-several-levels-merge) shows a binding that writes switches with their default values, so that no lower level can turn them off.
+
 gwr reads a platform binding only from `--platform`.
 
 The plans of an API limit clients only on routes that run [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). A binding that requires this policy makes the plans of every selected API count. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#apply-the-plans).
