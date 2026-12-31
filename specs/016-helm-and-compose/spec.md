@@ -290,7 +290,9 @@ A file of this form, written by hand from the output of `--format containers`, s
 Compose starts `gwr-volumes`, then the services, then the agent, then Envoy, and stops them in the opposite order (documented, [startup order](https://docs.docker.com/compose/how-tos/startup-order/); tested).
 
 - **Compose waits through the health check of a container** (`service_healthy`). A container without one stops the start: `up` failed after one second with "has no healthcheck configured" (tested).
-- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The Dockerfiles of the agent and the validators state `HEALTHCHECK` with this call. A service of a platform that does not use the library declares a check of its own.
+- **Every image declares its health check itself.** Docker runs a check inside the container, and the images of a release hold no shell and no `curl` (spec 015). So the binary checks itself, with an option named `--probe` (decided, Andreas, 2026-12-29): `gwr-agent --probe` asks `/ready` on the port of its configuration and ends with 0 after an answer 200, otherwise with 1. The library of spec 010 gives every service built with it the same option, which reads `GWR_PROC_LISTEN`. The images of a release state this call as their health check (spec 015, Images). A service of a platform that does not use the library declares a check of its own.
+- **Docker reads the check from an image that `oras` wrote.** The specification of OCI images reserves the field `Healthcheck` for it (documented, [image configuration](https://github.com/opencontainers/image-spec/blob/main/config.md)). Engine 28.0.4 with its classic image store and Engine 29.10.2 with that of containerd both read it after a pull (tested, 2026-12-31).
+- **A check needs little memory.** It is a second process in the container and counts against its limit. For the agent and for both validators it ran in a container with 8 MiB (tested, 2026-12-31).
 - **The file adds only the timing,** which keeps the check of the image (tested): every 2 seconds for up to 30 minutes at the start, as the startup probes of spec 011, then every 30 seconds.
 - **An image for two architectures keeps its health check** through a push and a pull (tested). Kubernetes does not run it (assessed), so the pod is unchanged.
 - **Without a bundle, `up` waits.** The agent is healthy only after its first apply. Its `/status` reported `AGENT_REGISTRY`, its log named the missing directory, and it became healthy 12 seconds after the bundle arrived. If `up` was interrupted in between, Envoy stayed created and not started, until `up` ran again. When `--wait-timeout` ran out, Compose 2.36 sometimes started Envoy all the same, and it restarted until the bundle was there (both tested). `up` then sometimes ended with success. The code of Compose 5.8.1 no longer does this, that of 2.38 and 5.1 still does (documented in source, `waitDependencies`). So a script asks `/envoy/ready` and does not rely on the result of `up`. The tutorial therefore builds the bundle first.
@@ -417,7 +419,7 @@ Compose:
 
 ## Changes needed in other specs
 
-The pull request of this spec changed the concept only. CLI sessions are working on specs 010 and 015, and spec 011 changes with the code: the four keys together with the chart, the rest together with the format `compose`.
+The pull request of this spec changed the concept only. The other specs change with the code.
 
 | Spec | Change | State |
 | --- | --- | --- |
@@ -425,9 +427,10 @@ The pull request of this spec changed the concept only. CLI sessions are working
 | 011 | `helm-values` and `containers` get `name`, `labels`, `service.port` and `networkPolicy.ingress`; the format `compose` in the command line and the table of formats; `Gateway.spec.compose` in the table of fields, in Forms and in the list of fields that cause no rollout of pods; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the two lines under Out of scope | done |
 | 001 | schema: `Gateway.spec.compose`, also in a `GatewayOverride` | done |
 | 004 | Outside Kubernetes names this spec | done |
-| 004 | the option `--probe` | open: with `HEALTHCHECK` in the images |
-| 010 | the library gives a service the option `--probe` | open: a CLI session is changing the files of spec 010 |
-| 015 | `HEALTHCHECK` in both Dockerfiles; the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | open: a CLI session is building spec 015 |
+| 004 | the option `--probe` | done |
+| 010 | the library gives a service the option `--probe` | done |
+| 015 | the health check in the configuration of every image | done |
+| 015 | the tag family `chart/v…` in the workflow, its checks and the ruleset; open question 4 is answered: the chart is part of the MVP | open: with the release of the chart |
 | 007 | nothing: it lists the chart among the signed artifacts already (V1) | – |
 | 012 | Run a gateway locally uses the format `compose`; Deploy a first gateway to Kubernetes and Deploy to Kubernetes use the chart; a reference page for the options of the chart | with the implementation |
 

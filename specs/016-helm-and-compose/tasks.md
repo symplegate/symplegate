@@ -7,9 +7,10 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 - [x] Spec 011: the four keys in `helm-values` and `containers`; the format `compose`; `Gateway.spec.compose` with its forms; the rule of `WORKLOAD_SECRET_STORE`; the row R-03 and the lines under Out of scope
 - [x] Spec 001: `compose` in the schema of `Gateway` and `GatewayOverride`
 - [x] Spec 004: Outside Kubernetes points here
-- [ ] Spec 004: the option `--probe`
-- [ ] Spec 010: `--probe` in the library
-- [ ] Spec 015: `HEALTHCHECK` in the Dockerfiles; the tag family `chart/v…`; its open question 4
+- [x] Spec 004: the option `--probe`
+- [x] Spec 010: `--probe` in the library
+- [x] Spec 015: the health check in the configuration of an image
+- [ ] Spec 015: the tag family `chart/v…`; its open question 4
 
 ## Values
 
@@ -33,9 +34,9 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 
 ## Probe
 
-- [ ] `gwr-agent --probe` (criterion 14)
-- [ ] `--probe` in the library of spec 010, and in the helper of the workload tests
-- [ ] `HEALTHCHECK` in `build/gwr-agent/Dockerfile` and `build/validator/Dockerfile`
+- [x] `gwr-agent --probe` (criterion 14)
+- [x] `--probe` in the library of spec 010, and in the helper of the workload tests
+- [x] The health check in `scripts/release-image.sh`; `make compose` runs the images as a release builds them, without a stand-in
 
 ## The format `compose`
 

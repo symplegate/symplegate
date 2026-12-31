@@ -115,7 +115,7 @@ docker compose -f compose.yaml up -d --wait
 ```
 
 - **Paths.** Compose reads a relative path from the directory of the Compose file. gwr reads none of the files. Compose itself reads `credentialsEnvFile`, so only you need access to it. The agent, user 10001 in group 101, must be able to read the others.
-- **Images.** The agent and every local service need an image with a `HEALTHCHECK`. Compose starts the agent only when the services are healthy, and Envoy only when the agent is.
+- **Images.** The image of the agent and of every local service needs a `HEALTHCHECK`. If you build the image of the agent yourself, add `HEALTHCHECK CMD ["/gwr-agent", "--probe"]`, with the path of the binary in your image. Compose starts the agent only when the services are healthy, and Envoy only when the agent is.
 - **Without a bundle** the agent does not become healthy, and `up` waits. If the directory above the layout is missing too, `up` stops and names it.
 - **Wasm modules** are not in the layout that gwr bundle writes. After every run, copy each one with `oras cp <image>@<digest> --to-oci-layout <layout>`, here into `bundles/main/finance`. See [the settings of the agent](/reference/agent/#settings).
 - **Ports.** The listener and port 8081 of the agent answer on `127.0.0.1` only. `http://127.0.0.1:8081/envoy/ready` answers 200 once Envoy serves, about a second after `up` returns.

@@ -85,7 +85,7 @@ On `listen`:
 | --- | --- | --- |
 | `/status` | GET | What the gateway runs, as JSON. [Check status and health](/docs/guides/operations/status-and-health/) explains it. |
 | `/sync` | POST | `202`: the agent looks at the registry and the secret store now. `429` within 5 seconds of the last call. |
-| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. |
+| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. The health check of the image calls it with `gwr-agent --probe`. |
 | `/healthz` | GET | `200` as long as the agent runs. For the liveness probe of the agent. |
 | `/envoy/ready` | GET | `200` if Envoy serves requests with a confirmed bundle and does not drain. For the readiness probe of Envoy. |
 | `/metrics` | GET | The metrics of the agent. |

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"syscall"
@@ -25,6 +26,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/andreaseri/gatewright/internal/policylog"
+	"github.com/andreaseri/gatewright/internal/probe"
 )
 
 // SocketDir holds the sockets of the local services (spec 010, Contract with
@@ -107,7 +109,20 @@ var listenSocket = listen
 
 // Main runs a service as the pod starts it: it reads the variables, sets
 // Go's soft memory limit and serves until SIGTERM. It returns the exit code.
+// With the argument --probe it starts nothing and asks the service that runs
+// in the same container whether it is ready: 0 if it is, otherwise 1.
 func Main(version string, configure Configure, loader Loader) int {
+	switch args := os.Args[1:]; {
+	case slices.Equal(args, []string{"--probe"}):
+		if err := probe.Ready(os.Getenv("GWR_PROC_LISTEN")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	case len(args) > 0:
+		fmt.Fprintf(os.Stderr, "the only argument is --probe, got %q\n", args)
+		return 2
+	}
 	o, err := mainOptions(version, loader)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

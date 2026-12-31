@@ -2,11 +2,11 @@
 // of spec 011 and the Compose tests of spec 016. Without arguments it is a
 // local service; "backend" is the upstream of the APIs; "client" runs one
 // check from another pod or container and prints its result as one line of
-// JSON; "probe" is the health check of an image.
+// JSON; "--probe" is the health check of its image, as in every image of a
+// release.
 package main
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +27,8 @@ import (
 
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/grpc"
+
+	"github.com/andreaseri/gatewright/internal/probe"
 )
 
 func main() {
@@ -37,8 +39,10 @@ func main() {
 	switch os.Args[1] {
 	case "backend":
 		backend()
-	case "probe":
-		probe()
+	case "--probe":
+		if err := probe.Ready(os.Getenv("GWR_PROC_LISTEN")); err != nil {
+			fatal(err)
+		}
 	case "client":
 		out, err := client(os.Args[2:])
 		if err != nil {
@@ -48,20 +52,6 @@ func main() {
 	default:
 		fmt.Fprintf(os.Stderr, "helper: unknown mode %q\n", os.Args[1])
 		os.Exit(2)
-	}
-}
-
-// probe ends with 0 if /ready answers 200 on the port of the container, which
-// for the agent is 8081. It stands in for the option --probe (spec 016, Start
-// order and health checks).
-func probe() {
-	_, port, _ := strings.Cut(cmp.Or(os.Getenv("GWR_PROC_LISTEN"), ":8081"), ":")
-	r, err := (&http.Client{Timeout: 2 * time.Second}).Get("http://127.0.0.1:" + port + "/ready")
-	if err != nil {
-		fatal(err)
-	}
-	if r.StatusCode != http.StatusOK {
-		fatal(errors.New(r.Status))
 	}
 }
 

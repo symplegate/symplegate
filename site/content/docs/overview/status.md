@@ -64,7 +64,6 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 - **Signatures without a key,** made with the identity of your pipeline.
 - **Request validation.** `gwr-oas-validation` checks requests against the OpenAPI document of an API. `gwr-wsdl-validation` checks SOAP messages against the WSDL of an API, also those with MTOM attachments. Each runs as a service next to Envoy.
 - **A page for each standard policy.**
-- **Health checks in the images.** Docker Compose needs an image that checks its own health. Until the images of Gatewright do, the Compose file runs only with images that you build with a `HEALTHCHECK`.
 - **A first release** of gwr.
 
 ## Planned
