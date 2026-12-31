@@ -38,7 +38,7 @@
     },
     {
       "path": "envoy/rds/billing.yaml",
-      "sha256": "02181324313f61504309db963dfd26fb2365a6272aa8f4a70ef1caa1b15ff93a",
+      "sha256": "a39012d6cea6577df1f956fdda14f6f435da8f19ed9cf3779af860610a60ff6f",
       "type": "rds"
     },
     {
@@ -60,7 +60,7 @@
       "files": [
         {
           "path": "schedule/1/envoy/rds/billing.yaml",
-          "sha256": "013c5eae924d49479baf37f3e19b829d4f55684a7846174e7d8fa2db95eb480b",
+          "sha256": "8c9a507cf46f68b021d3caab8dfa334e543063ff4621c0226e246105d2896204",
           "type": "rds"
         }
       ],

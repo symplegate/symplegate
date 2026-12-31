@@ -38,7 +38,7 @@ func TestWithoutGit(t *testing.T) {
 	t.Chdir(dir)
 	var stdout, stderr bytes.Buffer
 	exit := run([]string{"validate", "--platform", "platform/", "--source", "groups/", "--now", goldenNow}, strings.NewReader(""), &stdout, &stderr)
-	if want := "0 errors, 0 warnings in 13 files\n"; exit != 0 || stdout.String() != want || stderr.Len() > 0 {
+	if want := "0 errors, 0 warnings in 14 files\n"; exit != 0 || stdout.String() != want || stderr.Len() > 0 {
 		t.Errorf("exit %d, stdout %q, stderr %q; want 0, %q, nothing", exit, stdout.String(), stderr.String(), want)
 	}
 	stdout.Reset()

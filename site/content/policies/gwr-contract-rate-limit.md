@@ -41,7 +41,7 @@ The limits stand in the [plans](/docs/concepts/contracts-and-plans/#plans) of th
 
 - Two clients with the same plan do not share their limit. Each client whose contract names `gold` without `overrides` may send 100 requests per second.
 - Every route of the API with the policy adds to the same counter of a client. Only a route on which the policy has another `id` or another version of its definition counts on its own.
-- A route without the policy has no limit per client, and gwr validate does not warn about it. A binding that requires the policy puts it on every route, and the API team cannot remove it.
+- A route without the policy has no limit per client. gwr validate warns about it with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED), unless the route drops the policy or an exemption removes it. A binding that requires the policy puts it on every route, and the API team cannot remove it.
 - The policy runs after `gwr-client-contract`. So nobody can use up the limit of a client without its secret. A request that another policy in front of it rejects, such as [`gwr-jwt`](/policies/gwr-jwt/), does not count either.
 - Without a policy in front of it that provides `client-identity`, gwr validate reports `RESOLVE_DEPENDENCY`.
 - Each replica of the gateway counts on its own. With two replicas, a client can send up to twice its limit.

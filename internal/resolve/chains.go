@@ -383,6 +383,7 @@ func (c *chains) chain(r *routeEntries) *Chain {
 	slices.SortStableFunc(out.Response, func(a, b *Instance) int { return byPhase(a, b, model.Response) })
 	problems = append(problems, c.dependencies(out, before)...)
 	problems = append(problems, c.unenforced(out, before)...)
+	problems = append(problems, c.unlimited(out, before)...)
 	out.Problems = slices.DeleteFunc(problems, func(p *Problem) bool { return !p.in(!out.Incomplete) })
 	return out
 }

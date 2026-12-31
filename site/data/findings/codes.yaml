@@ -363,6 +363,9 @@
 - code: RESOLVE_LOOSENED
   severity: error
   meaning: A lower level makes a setting less strict than a higher level set it.
+- code: RESOLVE_PLANS_UNENFORCED
+  severity: warning
+  meaning: An API offers plans, and a policy identifies the client, but on a route no policy applies the limits of the plans, so plans limit nothing.
 - code: RESOLVE_REQUIREMENT_UNMET
   severity: error
   meaning: A route has none of the policies that a binding requires for a category.

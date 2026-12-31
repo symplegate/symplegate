@@ -1,2 +1,2 @@
 groups/billing/group.yaml:24:23: error RESOLVE_LOCKED apis.invoices.policies[0].config.idHeader: must not change the value that binding client-contract sets on billing:invoices default (in prod): Clients send their ID in the same header to every API
-1 error, 0 warnings in 8 files
+1 error, 0 warnings in 9 files

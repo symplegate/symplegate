@@ -1,0 +1,11 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Exemption
+metadata:
+  name: plans
+spec:
+  ref: gwr-rate-limit
+  mode: replace
+  replacement: { ref: gwr-contract-rate-limit@1 }
+  scope: { api: billing:invoices }
+  expires: 2027-09-30
+  reason: An example

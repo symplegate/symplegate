@@ -96,6 +96,7 @@ gwr resolves the chain of every route in every environment, from the reference d
 | `RESOLVE_REQUIREMENT_UNMET` | error | A route has none of the policies that a binding requires for a category. |
 | `RESOLVE_DEPENDENCY` | error | A policy requires a fact that no earlier policy of the chain provides. |
 | `RESOLVE_CONTRACTS_UNENFORCED` | warning | The API has plans, but a route has no policy that provides `client-identity`, so contracts grant nothing and plans limit nothing. |
+| `RESOLVE_PLANS_UNENFORCED` | warning | The API has plans and a policy that identifies the client, but on a route no policy applies the limits of the plans. |
 | `RESOLVE_DROP_REQUIRED` | error | A route drops a policy that a binding requires. That takes an exemption. |
 | `RESOLVE_DROP_UNKNOWN` | error | A route drops an id that neither the API nor a binding has. |
 | `RENDER_ORDER` | error | A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route. |

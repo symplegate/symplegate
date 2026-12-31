@@ -59,6 +59,8 @@ A Wasm module reads no files. gwr reports `x-type: file` in a `wasm` definition 
 
 Skip this step if your policy neither needs nor provides a fact. A fact is a name for the result of a policy, such as `client-identity`, which [`gwr-client-contract`](/policies/gwr-client-contract/) provides. List the facts that your policy provides under `provides`, and those it needs under `requires`. gwr validate reports `RESOLVE_DEPENDENCY` if no earlier policy of the request provides a fact that a policy requires. It warns with `DEF_FACT_UNPROVIDED` about a fact that no definition provides, such as a misspelled one.
 
+gwr itself looks for two facts. Provide `client-identity` only from a Wasm module that tells the gateway the client and its plan, as `gwr-client-contract` does. Behind any other policy with this fact, `gwr-contract-rate-limit` rejects every request. Provide `plan-limits` if it applies the limit of the client's plan in place of [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). Otherwise gwr validate warns that the plans of an API have no effect.
+
 ### Say how the gateway runs it
 
 `implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or gwr reports `DEF_ADAPTER_SCHEMA`. [gwr schema export](/reference/cli/gwr-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure`, the parts of the message in `needs`, and its image under `local`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).

@@ -478,7 +478,7 @@ groups/<path>/                                 # nested, e.g. groups/sales/order
 
 ### Relationships
 
-- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. Further limits such as a daily quota get their own field later.
+- **Contract to plan:** exactly one plan per contract, one plan in many contracts. A plan is the configuration of a rate limit per client: the `rateLimit` field is validated against the `configSchema` of the `gwr-rate-limit` definition. The limit applies only where a policy applies it, such as `gwr-contract-rate-limit`; `gwr validate` warns about an API whose plans limit nothing (decided, Andreas, 2026-12-31; [spec 002](../specs/002-policy-resolution/spec.md)). Further limits such as a daily quota get their own field later.
 - **Plan to API:** a plan always belongs to one API. `gold` at Orders and `gold` at Invoices are different plans.
 - **Client to API:** at most one contract per pair: a contract's identity is its `client` and `api`, so a second contract for the same pair is `LOAD_DUPLICATE` (spec 001). Environments are listed in the contract.
 - **Client to secret:** the secret hash is found at `<pathPrefix>/<group-path>/<client>` in the environment's secret store, with up to two hashes for rotation.

@@ -26,6 +26,7 @@ var (
 	codeRequirementUnmet = finding.Define("RESOLVE_REQUIREMENT_UNMET", finding.Error, "A route has none of the policies that a binding requires for a category.")
 	codeDependency       = finding.Define("RESOLVE_DEPENDENCY", finding.Error, "A policy requires a fact that no earlier policy on the request provides.")
 	codeUnenforced       = finding.Define("RESOLVE_CONTRACTS_UNENFORCED", finding.Warning, "An API offers plans, but on a route no policy provides `client-identity`, so contracts grant nothing and plans limit nothing.")
+	codeUnlimited        = finding.Define("RESOLVE_PLANS_UNENFORCED", finding.Warning, "An API offers plans, and a policy identifies the client, but on a route no policy applies the limits of the plans, so plans limit nothing.")
 )
 
 // Problem is a finding of resolution in one route chain, before the scope

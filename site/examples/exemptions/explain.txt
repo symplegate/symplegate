@@ -4,5 +4,6 @@ request
   auth  webhook-signature@1.0.0  ← exemption payment-notifications, replaces gwr-client-contract (until 2027-03-31)
 response
   none
+dropped gwr-contract-rate-limit ← route
 changes
   2027-04-01  auth  gwr-client-contract@1.3.0 replaces webhook-signature@1.0.0  ← exemption payment-notifications expires

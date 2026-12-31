@@ -12,7 +12,7 @@ weight: 1
 
 ## Example
 
-A platform binding requires the policy for every API:
+A platform binding requires the policy for every API, together with `gwr-contract-rate-limit`, which applies the limits of the plans:
 
 {{< example "policy-gwr-client-contract/platform/policy-bindings/client-contract.yaml" >}}
 
