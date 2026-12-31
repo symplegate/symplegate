@@ -78,6 +78,10 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] Every acceptance criterion names its test
 - [x] Set status in `spec.md` to "implemented"
 
+## A second instance of a definition
+
+- [ ] Acceptance criterion 36 and its row in the table below; spec 003 builds the finding (One CORS policy per route chain)
+
 ## Acceptance criteria and their tests
 
 Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "explain" those of `testdata/explain/` with their run, run by `TestExplainGolden`; the other names are Go tests or CI jobs.

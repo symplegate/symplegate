@@ -73,6 +73,14 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Benchmark of acceptance criterion 19
 - [x] Set status in `spec.md` to "implemented"
 
+## One CORS policy per route chain
+
+- [ ] `RENDER_CONFLICT` for two instances with the filter `cors` in one chain, with the field `the CORS headers`
+- [ ] `RENDER_ORDER` only for a filter that runs in one direction, one finding per instance, also in a chain whose phases are not certain
+- [ ] Golden cases: those of `RENDER_ORDER` with two `cors` policies become cases of `RENDER_CONFLICT` or go; one case each for a second `gwr-cors` next to a required one through an `id`, a named policy, a second entry in one list and a replacement
+- [ ] The property test of acceptance criterion 4 without pairs of filters that cannot be split
+- [ ] The page of `gwr-cors` and the texts of both codes on the documentation site (spec 012)
+
 ## Documentation
 
 - [ ] Its pages on the documentation site (spec 012): the policy pages, Gateway error responses, Log formats, Custom policy contract, `gwr render`, How a request passes the gateway, the guides that use policies

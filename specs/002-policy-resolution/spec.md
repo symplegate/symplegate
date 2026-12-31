@@ -363,7 +363,7 @@ Each API has one route chain per declared route and one for the default route. A
    The phases that platform bindings set for one instance are compared per direction and by value. Only the directions in which the instance runs are compared; a phase for another direction has no effect and is no finding. Equal phases agree, also if one comes from `phase` and the other from `place`, or one is a string and the other a map. Different phases for the same direction are `RESOLVE_CONFLICT`, whatever the levels of the bindings, also within one binding, and also between a `place` for `name` and one for `name@major`; there is no order of precedence. Every phase that differs from the first one in the order of the cascade (within a binding, `require` before `place`) is one finding, and the first one is used (decided, Andreas, 2026-12-26).
 7. **Sources:** every contributing entry is recorded with its level, resource, file and line, the line on which the entry starts. For a `policy` entry this is the place where the policy is referenced, not the `Policy` itself.
 
-Decided: both are possible. Listing a required policy again without `id` in a group binding, an API or a route creates no second instance: a `ref` entry tightens the required instance, a `policy` entry changes nothing. With an `id`, the entry adds an instance of its own, which runs in addition to the required one and can never weaken it.
+Decided: both are possible. Listing a required policy again without `id` in a group binding, an API or a route creates no second instance: a `ref` entry tightens the required instance, a `policy` entry changes nothing. With an `id`, the entry adds an instance of its own, which runs in addition to the required one and cannot change its settings. What the two do to one request depends on the policy (see A second instance of a definition).
 
 ```yaml
 apis:
@@ -377,6 +377,15 @@ apis:
 ```
 
 Route chains do not inherit from each other. The chain of `/invoices/export` consists of the API's entries and its own, not those of the route `/invoices`.
+
+### A second instance of a definition
+
+A chain holds a definition in two instances if an entry has an `id`, if a named policy stands next to a `ref` entry, or if one list names the definition twice. No such instance changes the settings of a required one, because its entries do not merge with it. What the two do to one request depends on the policy (proposal):
+
+- **Policies that only reject.** Each instance checks on its own, and a request must pass both, so the second one can only reject more. This holds for `gwr-client-contract`, `gwr-jwt`, `gwr-ip-allow-list`, `gwr-rate-limit`, `gwr-contract-rate-limit` and `gwr-size-limit`. Next to a second instance with a higher limit, the required limit of `gwr-rate-limit` and of `gwr-size-limit` still rejects (tested with Envoy 1.40.2; assessed for the others).
+- **Policies that set one thing for the whole route.** A chain holds one instance of `gwr-cors`, of `gwr-access-log` and of `gwr-soap-fault`. A second one is `RENDER_CONFLICT` (spec 003, Route features), whatever it sets. Otherwise the gateway would do what either instance allows: a second `gwr-cors` with `allowCredentials: true` would let pages read answers with cookies where a binding requires `false` (tested, spec 003, `cors`).
+- **`gwr-header-mutation`.** Its instances change the headers one after the other. On the response the required instance runs last, so its changes stay. On the request it runs first, so a later instance can set a header that it removes (tested with Envoy 1.40.2). A lower level can do the same inside the required instance, because the policy removes before it sets (spec 003, `header_mutation`). A binding therefore cannot keep a header away from the backend with this policy.
+- **Custom policies.** `gwr` does not know what a policy of the type `wasm`, `extProc` or `extAuthz` does, and has no rule for a second instance of it (see Open questions).
 
 ### Ids
 
@@ -1092,6 +1101,7 @@ The places are those of Reporting, in their order; the key of the API is the las
 33. Two platform bindings that conflict only for an API of `billing` because of its label: `gwr validate --group billing` reports one `RESOLVE_CONFLICT` at the key of the API, naming both bindings, and exits with code 1; without a scope option it points to the later binding (decided, Andreas, 2026-12-26).
 34. A platform binding with `exposure: NotIn [internal` produces `SELECTOR_SYNTAX`. An API in its reach that loosens a value of another binding still gets `RESOLVE_LOOSENED`, but no `RESOLVE_REQUIREMENT_UNMET`, and `gwr explain` for it lists the `SELECTOR_SYNTAX` and exits with code 1 (decided, Andreas, 2026-12-26).
 35. Three platform bindings forbid the same entry of `billing:invoices`. One has a `reason` that spans lines and has tabs, and one a reason of only spaces. Each `RESOLVE_FORBIDDEN` ends with the reason of its own binding, with single spaces; that of the binding with only spaces ends without one. A `RESOLVE_REQUIRE_FORBID_CONFLICT` at the item of `forbid` ends with the reason of the binding that requires the policy (decided, Andreas, 2026-12-29).
+36. A group binding requires `gwr-cors@1` with `allowCredentials: false`. An API that adds `gwr-cors@1` with an `id` and `allowCredentials: true` gets `RENDER_CONFLICT` (spec 003) from `gwr validate`, and `gwr render` writes nothing. The same holds if the API uses a named policy with this definition instead, and for an API outside the binding whose list names `gwr-cors@1` twice. The same entry without `id` produces `RESOLVE_LOOSENED` (proposal).
 
 ## Changes needed in other specs
 
@@ -1110,6 +1120,7 @@ The places are those of Reporting, in their order; the key of the API is the las
 | 001 | Messages and secrets: a value below a property marked `x-type: credential` never appears in a finding or another message; the resolved model that `gwr explain` prints shows a reference `{ credential: <path> }` as it is and any other value there as `<credential>` | adopted |
 | 003 | Command: an error of resolution stops `render` only if it occurs in a route chain of an API that this run renders (see Rendering), also without `--bundle`; so far every error of this spec stops it | adopted, with a wider rule |
 | 003 | the bucket of a plan uses the plan's `rateLimit` with the same defaults as the contracts in the resolved model; the order of routes is that of the resolved model | adopted in spec 003 |
+| 003 | a route chain holds at most one instance with the filter `cors`; a second one is `RENDER_CONFLICT`, and `RENDER_ORDER` reports only a filter that runs in one direction | adopted in spec 003 |
 | 005 | `BUNDLE_SCHEDULE` no longer rejects an entry with neither `files` nor `remove`, because a boundary of the environment may change nothing on one gateway | adopted |
 | 008 | the tasks for `gatewright.org/version` and for the sunset as a boundary with `gone` are done with this spec | adopted |
 | 008 | a `Ruleset` whose selector names a group that does not exist gets the same warning as a binding (`RULESET_NO_MATCH`) | adopted in spec 008 |
@@ -1118,4 +1129,4 @@ The places are those of Reporting, in their order; the key of the API is the las
 
 ## Open questions
 
-None at the moment.
+- **One instance of a custom policy.** Should a `PolicyDefinition` be able to state that a route chain holds at most one instance of it? The built-in filters have this rule where they need it (see A second instance of a definition). A custom policy that sets one thing for the whole route cannot state it.
