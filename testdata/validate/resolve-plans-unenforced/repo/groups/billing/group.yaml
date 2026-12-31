@@ -1,0 +1,71 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    # reported
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+    reports:
+      host: reports.example.com
+      upstream: https://reports.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+      routes:
+        - path: /limited
+          policies: [{ ref: gwr-contract-rate-limit@1 }]
+        - path: /open
+    # not reported
+    limited:
+      host: limited.example.com
+      upstream: https://limited.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+        - ref: gwr-contract-rate-limit@1
+    copied:
+      host: copied.example.com
+      upstream: https://copied.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+        - ref: team-rate-limit@1
+    custom:
+      host: custom.example.com
+      upstream: https://custom.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+        - ref: own-plan-limit@1
+    dropped:
+      host: dropped.example.com
+      upstream: https://dropped.internal
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+        - ref: gwr-contract-rate-limit@1
+      routes:
+        - path: /health
+          drop: [gwr-contract-rate-limit]
+    exempt:
+      host: exempt.example.com
+      upstream: https://exempt.internal
+      labels: { exposure: partner }
+      plans: { basic: { rateLimit: { requests: 10, per: 1s } } }
+      policies:
+        - ref: gwr-client-contract@1
+      routes:
+        - path: /batch
+    empty:
+      host: empty.example.com
+      upstream: https://empty.internal
+      plans: {}
+      policies:
+        - ref: gwr-client-contract@1

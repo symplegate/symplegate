@@ -105,6 +105,17 @@ const (
 	requestLimit  = "envoy.filters.http.local_ratelimit"
 )
 
+// LimitsPlans reports whether a definition names the adapter that limits every
+// client by its plan or contract, or may name it: an error keeps gwr from
+// knowing how the policy runs.
+func LimitsPlans(d *model.PolicyDefinition) bool {
+	im := d.Implementation.V
+	if !d.Implementation.Set() || !im.Type.Set() || im.Type.V == model.TypeEnvoy && !im.Filter.Set() {
+		return true
+	}
+	return im.Type.V == model.TypeEnvoy && im.Filter.V == contractLimit
+}
+
 // limitAdapter returns the definition that describes the limits of plans and
 // contracts and the name of its adapter, or nil if either is not known.
 func (ix *Index) limitAdapter() (*model.PolicyDefinition, string) {

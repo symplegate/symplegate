@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RESOLVE_PLANS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 12,
+      "column": 7,
+      "message": "apis.invoices.plans: without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing on billing:invoices default (in prod)"
+    },
+    {
+      "code": "RESOLVE_PLANS_UNENFORCED",
+      "severity": "warning",
+      "file": "groups/billing/group.yaml",
+      "line": 18,
+      "column": 7,
+      "message": "apis.reports.plans: without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing on 2 routes (first: billing:reports /open) (in prod)"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 2,
+    "files": 9
+  }
+}

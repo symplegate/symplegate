@@ -9,7 +9,7 @@ spec:
     directions: [request]
     capabilities: [can-reject]
     defaultPhase: { request: auth }
-    provides: [client-identity]
+    provides: [client-identity, plan-limits]
     configSchema:
       type: object
   implementation:

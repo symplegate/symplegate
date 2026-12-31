@@ -5,14 +5,19 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
-// clientIdentity is the fact that the plans and contracts of an API need
-// (spec 002, Dependencies between policies).
-const clientIdentity = "client-identity"
+// The facts that the plans and contracts of an API need (spec 002,
+// Dependencies between policies): which client calls, and that a custom policy
+// applies the limit of its plan.
+const (
+	clientIdentity = "client-identity"
+	planLimits     = "plan-limits"
+)
 
 // requirement is an entry { category, oneOf } in the require of a binding.
 type requirement struct {
@@ -239,16 +244,51 @@ func (c *chains) unenforced(chain *Chain, before []*Instance) []*Problem {
 	if len(c.api.Plans.V) == 0 || chain.Incomplete || slices.ContainsFunc(chain.Instances, provides) || slices.ContainsFunc(before, provides) {
 		return nil
 	}
-	return []*Problem{{
-		Code: codeUnenforced,
-		About: func(*model.Group) Said {
-			return Say("no policy provides %s, so contracts grant nothing and plans limit nothing", clientIdentity)
-		},
+	return []*Problem{c.aboutPlans(codeUnenforced, chain.Route,
+		"no policy provides "+clientIdentity+", so contracts grant nothing and plans limit nothing",
+		"without a policy that provides "+clientIdentity+", contracts grant nothing and plans limit nothing")}
+}
+
+// unlimited warns about an API with plans if a policy of a route chain tells
+// which client calls, but none applies the limit of its plan. It passes over a
+// chain that lacks one because of an active exemption, like unenforced, and
+// one whose route drops it.
+func (c *chains) unlimited(chain *Chain, before []*Instance) []*Problem {
+	identifies := func(i *Instance) bool { return i.provides(clientIdentity) }
+	if len(c.api.Plans.V) == 0 || chain.Incomplete || !slices.ContainsFunc(chain.Instances, identifies) ||
+		slices.ContainsFunc(chain.Instances, (*Instance).limitsPlans) || slices.ContainsFunc(before, (*Instance).limitsPlans) || c.dropsLimits(chain.Route) {
+		return nil
+	}
+	return []*Problem{c.aboutPlans(codeUnlimited, chain.Route,
+		"no policy applies the limits of the plans, such as gwr-contract-rate-limit, so plans limit nothing",
+		"without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing")}
+}
+
+// limitsPlans reports whether the instance limits each client by its plan.
+func (i *Instance) limitsPlans() bool {
+	return i.provides(planLimits) || slices.Contains(i.Directions, model.Request) && index.LimitsPlans(i.Definition)
+}
+
+// dropsLimits reports whether the route drops an instance that limits each
+// client by its plan.
+func (c *chains) dropsLimits(route *model.Route) bool {
+	if route == nil || len(route.Drop.V) == 0 {
+		return false
+	}
+	instances, _ := group(c.entries, c.lost, nil)
+	return slices.ContainsFunc(instances, func(i *Instance) bool {
+		return slices.ContainsFunc(route.Drop.V, func(id model.Value[string]) bool { return id.V == i.ID }) && c.build(i).limitsPlans()
+	})
+}
+
+// aboutPlans returns a warning at the plans of the API: what it says there, and
+// what it says in another resource.
+func (c *chains) aboutPlans(code finding.Code, route *model.Route, elsewhere, text string) *Problem {
+	return &Problem{
+		Code:   code,
+		About:  func(*model.Group) Said { return Say("%s", elsewhere) },
 		Placed: true,
-		Places: []Place{{
-			Node: c.api.Plans.Key, Text: c.api.Plans.Path + ": without a policy that provides " + clientIdentity + ", contracts grant nothing and plans limit nothing",
-			Units: c.group.Units, Group: c.group,
-		}},
-		Parts: c.policies(chain.Route),
-	}}
+		Places: []Place{{Node: c.api.Plans.Key, Text: c.api.Plans.Path + ": " + text, Units: c.group.Units, Group: c.group}},
+		Parts:  c.policies(route),
+	}
 }

@@ -165,7 +165,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -343,7 +344,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -461,7 +463,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -625,7 +628,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -743,7 +747,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -892,7 +897,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -1029,7 +1035,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -1196,7 +1203,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -1329,7 +1337,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -1495,7 +1504,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
@@ -1614,7 +1624,8 @@
                     "can-reject"
                   ],
                   "provides": [
-                    "client-identity"
+                    "client-identity",
+                    "plan-limits"
                   ],
                   "sources": [
                     {
