@@ -13,6 +13,6 @@ Hugo must have the version in `.tool-versions`. Take it from the [releases of Hu
 
 - `content/` holds the pages. A page whose feature does not exist yet is an outline with `draft: true`.
 - `examples/` holds the sample configurations that pages show. `go test ./cmd/gwr` runs their commands and compares the output.
-- `data/` is generated from the commands of `gwr` and the JSON Schemas. Do not edit it by hand.
+- `data/` is generated from the commands of `gwr`, the JSON Schemas, the registry of finding codes and the policy catalog. Do not edit it by hand.
 - `_vendor/` holds the theme, written by `hugo mod vendor`. Hugo and Hextra are updated together, in one pull request.
 - `licenses/` holds the licenses of the theme and of the scripts in `assets/js/vendor/`.

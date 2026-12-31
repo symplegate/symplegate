@@ -137,8 +137,10 @@ func TestFindings(t *testing.T) {
 }
 
 // tableShortcode finds a shortcode that shows a generated table, with its
-// delimiter, its name and its argument, which is empty for findings.
-var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options|findings|policy-badges|policy-summary|settings|versions)(?:\s+"([^"]*)")?\s*[>%]\}\}`)
+// delimiter, its name and its argument, which is empty for findings. A call
+// with another form of argument, unquoted or more than one, has the empty
+// argument too, so that hasPage reports it instead of missing it.
+var tableShortcode = regexp.MustCompile(`\{\{([<%])\s*(fields|synopsis|options|findings|policy-badges|policy-summary|settings|versions)(?:\s+"([^"]*)"\s*[>%]\}\}|[\s>%])`)
 
 // tableDelimiter is the delimiter that each table shortcode needs. fields
 // and settings return Markdown, which Hugo renders only from {{% %}}; with
@@ -155,6 +157,31 @@ func tableCall(name, arg string) string {
 		return fmt.Sprintf("{{%% %s %q %%}}", name, arg)
 	}
 	return fmt.Sprintf("{{< %s %q >}}", name, arg)
+}
+
+// TestTableShortcode checks that the pattern sees every call of a table
+// shortcode, also one that writes its argument without quotes.
+func TestTableShortcode(t *testing.T) {
+	for call, want := range map[string]string{
+		`{{% settings "gwr-cors" %}}`:    "% settings gwr-cors",
+		`{{< versions "gwr-jwt" >}}`:     "< versions gwr-jwt",
+		`{{< findings >}}`:               "< findings ",
+		`{{<findings>}}`:                 "< findings ",
+		`{{% settings gwr-jwt %}}`:       "% settings ",
+		"{{< versions `gwr-jwt` >}}":     "< versions ",
+		`{{% fields groupoverride %}}`:   "% fields ",
+		`{{% settings "a" "b" %}}`:       "% settings ",
+		`{{< settings-other "a" >}}`:     "",
+		`{{< policy-summary "gwr-x" >}}`: "< policy-summary gwr-x",
+	} {
+		got := ""
+		if m := tableShortcode.FindStringSubmatch(call); m != nil {
+			got = m[1] + " " + m[2] + " " + m[3]
+		}
+		if got != want {
+			t.Errorf("%s: got %q, want %q", call, got, want)
+		}
+	}
 }
 
 // TestTableDelimiters checks that every page, not only a reference page,

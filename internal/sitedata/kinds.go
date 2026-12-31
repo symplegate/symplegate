@@ -124,7 +124,8 @@ type walker struct {
 	seen    map[string]string // the levelKey of every placed level: its path
 	missing []Missing
 	err     error
-	merge   bool // whether the fields get their Merge: settings of a policy
+	merge   bool            // whether the fields get their Merge: settings of a policy
+	whole   map[string]bool // the paths of levels inside a value merged as a whole
 }
 
 func (w *walker) fail(err error) {
@@ -184,7 +185,17 @@ func (w *walker) level(at string, s set) {
 			f.Default = encodeJSON(d)
 		}
 		if w.merge {
-			f.Merge = merge(fs, types)
+			// A list or an override is merged as a whole, and so is
+			// everything below it (spec 002, Where the keywords are found).
+			whole := w.whole[at] || strings.Contains(at, "[")
+			if !whole {
+				f.Merge = w.mergeText(fs, types)
+			}
+			if whole || textOf(fs, "x-merge") == "override" || textOf(fs, "x-type") == "credential" {
+				for _, ch := range c {
+					w.whole[ch.path] = true
+				}
+			}
 		}
 		if f.Description == "" {
 			w.missing = append(w.missing, Missing{Schema: roots[0].key(), Kind: w.kind, Path: p})

@@ -188,7 +188,7 @@ func readPolicy(file string, data []byte) (*policy, []Missing, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	w := &walker{docs: map[string]any{file: schema}, kind: file, seen: map[string]string{}, merge: true}
+	w := &walker{docs: map[string]any{file: schema}, kind: file, seen: map[string]string{}, merge: true, whole: map[string]bool{}}
 	root := w.expand([]node{{file: file, v: schema}})
 	w.seen[root.levelKey()] = ""
 	w.level("", root)
@@ -235,6 +235,10 @@ func fromYAML(n *yaml.Node) (any, error) {
 		}
 		return l, nil
 	}
+	// Like gwr (internal/source), a date keeps its text.
+	if tag := n.ShortTag(); tag == "!!str" || tag == "!!timestamp" {
+		return n.Value, nil
+	}
 	var v any
 	if err := n.Decode(&v); err != nil {
 		return nil, err
@@ -256,62 +260,98 @@ func fromYAML(n *yaml.Node) (any, error) {
 // with x-type: a duration such as 30s, a network such as 10.0.0.0/8.
 var xTypes = map[string]string{"duration": "duration", "cidr": "network"}
 
-// merge says what a lower level may do with a setting that a higher level
-// wrote, as the column Lower levels of a policy page shows it (spec 002,
-// Merging configuration). types are the types that the walker found.
-func merge(s set, types []*alt) string {
-	m, _ := s.first("x-merge")
-	rule, _ := m.(string)
-	kind := ""
-	switch {
-	case s.has("enum"):
-		kind = "enum"
-	case textOf(s, "x-type") == "duration":
-		kind = "duration"
-	case slices.ContainsFunc(types, func(a *alt) bool { return a.Text == "boolean" }):
-		kind = "boolean"
-	}
-	switch rule {
+// mergeText says what a lower level may do with a setting that a higher
+// level wrote, as the column Lower levels of a policy page shows it (spec
+// 002, Merging configuration). types are the types that the walker found.
+func (w *walker) mergeText(s set, types []*alt) string {
+	switch rule := textOf(s, "x-merge"); rule {
 	case "":
 		for _, a := range types {
-			switch {
-			case a.Text == "object" && a.Level != nil:
+			if a.Text == "object" && a.Level != nil {
 				return "can change its fields as they allow"
-			case strings.HasPrefix(a.Text, "map of"):
-				return "can add keys, not change one"
 			}
 		}
-		return "cannot change it"
+		if !slices.ContainsFunc(types, func(a *alt) bool {
+			return a.Text == "object" || strings.HasPrefix(a.Text, "map of")
+		}) {
+			return "cannot change it"
+		}
+		// A map merges key by key. Its keys take the x-merge of
+		// additionalProperties; those that patternProperties match are
+		// locked.
+		var values []node
+		for _, n := range s.post {
+			if ap, ok := n.get("additionalProperties"); ok {
+				if _, ok := ap.(*object); ok {
+					values = append(values, n.child(ap, "additionalProperties"))
+				}
+			}
+		}
+		if v := w.expand(values); len(values) > 0 && textOf(v, "x-merge") != "" {
+			return "can add keys; for a key it inherits: " + w.mergeText(v, nil)
+		}
+		return "can add keys, not change one"
 	case "override":
 		return "can set any value"
-	case "min":
-		switch kind {
-		case "enum":
-			return "can pick an earlier value"
+	case "min", "max":
+		lower := rule == "min"
+		switch orderedKind(s) {
 		case "duration":
-			return "can shorten it"
-		case "boolean":
-			return "can change true to false"
-		}
-		return "can lower it"
-	case "max":
-		switch kind {
+			return pick(lower, "can shorten it", "can lengthen it")
 		case "enum":
-			return "can pick a later value"
-		case "duration":
-			return "can lengthen it"
+			return pick(lower, "can pick an earlier value", "can pick a later value")
 		case "boolean":
-			return "can change false to true"
+			return pick(lower, "can change true to false", "can change false to true")
 		}
-		return "can raise it"
+		return pick(lower, "can lower it", "can raise it")
 	case "intersect":
-		items, _ := s.first("items")
-		if o, ok := items.(*object); ok && o.vals["x-type"] == "cidr" {
+		if slices.ContainsFunc(types, func(a *alt) bool { return a.Text == "list of network" }) {
 			return "can remove networks or narrow them, not all"
 		}
 		return "can remove items, not all"
+	default:
+		return rule
 	}
-	return rule
+}
+
+// orderedKind tells how min and max order a value of s: a duration by its
+// length, a string of an enum by its position, a number and a boolean by
+// its value, false before true (spec 002, Ordered types).
+func orderedKind(s set) string {
+	if textOf(s, "x-type") == "duration" {
+		return "duration"
+	}
+	if v, ok := s.first("enum"); ok {
+		l, _ := v.([]any)
+		kinds := map[string]bool{}
+		for _, e := range l {
+			switch e.(type) {
+			case string:
+				kinds["enum"] = true
+			case bool:
+				kinds["boolean"] = true
+			default:
+				kinds["number"] = true
+			}
+		}
+		if len(kinds) != 1 {
+			return "" // mixed values allow only override
+		}
+		for k := range kinds {
+			return k
+		}
+	}
+	if slices.Equal(s.types(), []string{"boolean"}) {
+		return "boolean"
+	}
+	return "number"
+}
+
+func pick(first bool, a, b string) string {
+	if first {
+		return a
+	}
+	return b
 }
 
 // textOf returns the first string of a keyword in s.

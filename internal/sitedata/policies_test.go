@@ -168,6 +168,27 @@ func TestPoliciesMerge(t *testing.T) {
           type: object
           properties:
             inner: {description: d, type: integer, x-merge: min}
+        durEnum: {description: d, type: string, x-type: duration, enum: [10s, 1s], x-merge: min}
+        numEnum: {description: d, enum: [3, 1, 2], x-merge: min}
+        boolEnum: {description: d, enum: [true, false], x-merge: min}
+        free: {description: d, type: object}
+        freeTrue: {description: d, type: object, additionalProperties: true}
+        limits: {description: d, type: object, additionalProperties: {type: integer, x-merge: min}}
+        refNets: {description: d, type: array, items: {$ref: "#/$defs/net"}, x-merge: intersect}
+        rules:
+          description: d
+          type: array
+          x-merge: override
+          items: {type: object, properties: {name: {description: d, type: string}}}
+        whole:
+          description: d
+          type: object
+          x-merge: override
+          properties:
+            inner: {description: d, type: integer}
+        since: {description: d, type: string, default: 2026-01-01}
+      $defs:
+        net: {type: string, x-type: cidr}
   implementation:
     type: envoy
     filter: envoy.filters.http.buffer
@@ -188,6 +209,12 @@ func TestPoliciesMerge(t *testing.T) {
 	if types["duration"] != "duration" || types["networks"] != "list of network" || types["locked"] != "string" {
 		t.Errorf("types: %v", types)
 	}
+	// A date keeps its text, as gwr reads it.
+	for _, f := range p.Settings[0].Fields {
+		if f.Name == "since" && f.Default != `"2026-01-01"` {
+			t.Errorf("the default of since is %q", f.Default)
+		}
+	}
 	for name, want := range map[string]string{
 		"locked":       "cannot change it",
 		"any":          "can set any value",
@@ -201,6 +228,17 @@ func TestPoliciesMerge(t *testing.T) {
 		"headers":      "can add keys, not change one",
 		"nested":       "can change its fields as they allow",
 		"nested.inner": "can lower it",
+		"durEnum":      "can shorten it",
+		"numEnum":      "can lower it",
+		"boolEnum":     "can change true to false",
+		"free":         "can add keys, not change one",
+		"freeTrue":     "can add keys, not change one",
+		"limits":       "can add keys; for a key it inherits: can lower it",
+		"refNets":      "can remove networks or narrow them, not all",
+		"rules":        "can set any value",
+		"rules[].name": "",
+		"whole":        "can set any value",
+		"whole.inner":  "",
 	} {
 		if got[name] != want {
 			t.Errorf("%s: %q, want %q", name, got[name], want)

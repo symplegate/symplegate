@@ -56,7 +56,7 @@ Contributors are not readers of this site yet. The README and the specs serve th
 
 ## Structure
 
-The top bar names three areas. Each has a sidebar of its own. An area without a published page is left out of the top bar, as Policies is until its first page is published.
+The top bar names three areas. Each has a sidebar of its own. An area without a published page is left out of the top bar.
 
 ```text
 Home
@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 99 pages. 38 are written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings follows once the registry holds the severity and meaning of every code (spec 001, Validation rules). `gwr-jwt` describes a feature that exists but waits for its tables, which `make site-data` does not write from `catalog/` yet. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 99 pages. 38 were written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -336,7 +336,7 @@ A reference page consists of text written by hand and of tables generated from t
 | Commands | the commands of `gwr` (cobra) | synopsis, options with defaults |
 | Resources | `schemas/v1alpha1/<kind>.json` | fields with type, required, default and description |
 | Findings | the registry of codes in `internal/finding` | code, severity, meaning |
-| Policies | `catalog/policy-definitions/<name>/<version>.yaml` | badges and summary from `interface`, settings from `configSchema` with what a lower level may do, versions |
+| Policies | `catalog/policy-definitions/<name>/<version>.yaml` | badges and summary from `interface` and `implementation`, settings from `configSchema` with what a lower level may do, versions |
 
 **A policy page names what carries the policy out:** the filter of Envoy, or the image of a Wasm module or a local service. A filter whose name starts with `gwr.` is no filter of Envoy, so the page names the part of Envoy that gwr renders for it: `envoy.filters.http.local_ratelimit` for `gwr.contract_rate_limit`, `envoy.filters.http.custom_response` for `gwr.soap_fault`, and the access log `envoy.access_loggers.stdout` for `gwr.access_log`. The summary and the settings come from the highest version.
 
