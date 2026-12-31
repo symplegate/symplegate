@@ -15,7 +15,7 @@ draft: true
 
 `rules` merges switch by switch. A level that sets one switch leaves the others as they are. Only a value that a level writes limits the levels below it. A default limits nothing. A binding that relies on `reject` must write it, even where `reject` is the default.
 
-The example has three REST APIs. `sales/orders:orders` and `billing:payments` have `exposure: external`, and `billing:invoices` has `exposure: partner`. The policy catalog lacks the definitions of the two validators, so the example keeps a copy of each in `platform/policy-definitions/`. gwr validate accepts the configuration:
+The example has three REST APIs. `sales/orders:orders` and `billing:payments` have `exposure: external`, and `billing:invoices` has `exposure: partner`. The example keeps a copy of each definition in `platform/policy-definitions/`. gwr validate accepts the configuration:
 
 {{< output "validator-configuration/validate" >}}
 
