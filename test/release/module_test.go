@@ -5,6 +5,8 @@ package release_test
 import (
 	"encoding/binary"
 	"encoding/json"
+	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
@@ -30,6 +32,8 @@ type registry struct {
 	writes atomic.Int32
 	// closed refuses every request.
 	closed atomic.Bool
+	// denials is the number of manifests that it still denies.
+	denials atomic.Int32
 }
 
 func newRegistry(t *testing.T) *registry {
@@ -47,6 +51,11 @@ func newRegistry(t *testing.T) *registry {
 		}
 		if q.Method != http.MethodGet && q.Method != http.MethodHead {
 			r.writes.Add(1)
+		}
+		if q.Method == http.MethodPut && strings.Contains(q.URL.Path, "/manifests/") && r.denials.Add(-1) >= 0 {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `{"errors":[{"code":"DENIED","message":"requested access to the resource is denied"}]}`)
+			return
 		}
 		proxy.ServeHTTP(w, q)
 	}))
@@ -214,6 +223,34 @@ func TestModule(t *testing.T) {
 		reg.closed.Store(true)
 		defer reg.closed.Store(false)
 		if _, d, err := r.release("wasm/gwr-client-contract/v1.0.2", reg.host); err == nil || !strings.Contains(err.Error(), "does not say") {
+			t.Errorf("the script gives %s, %v", d, err)
+		}
+	})
+
+	// The script does not wait here before it pushes again.
+	hasty := *r
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "sleep"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hasty.env = []string{"PATH=" + bin + ":" + os.Getenv("PATH")}
+	t.Run("a manifest that is denied at first", func(t *testing.T) {
+		r.git("tag", "wasm/gwr-client-contract/v1.0.3")
+		reg.denials.Store(1)
+		defer reg.denials.Store(0)
+		image, d, err := hasty.release("wasm/gwr-client-contract/v1.0.3", reg.host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := r.run(oras, "resolve", image); got != d {
+			t.Errorf("the registry has %s under the tag, and the script prints %s", got, d)
+		}
+	})
+	t.Run("a push that is denied for good", func(t *testing.T) {
+		r.git("tag", "wasm/gwr-client-contract/v1.0.4")
+		reg.denials.Store(math.MaxInt32)
+		defer reg.denials.Store(0)
+		if _, d, err := hasty.release("wasm/gwr-client-contract/v1.0.4", reg.host); err == nil || strings.Count(err.Error(), "denied: requested") != 4 {
 			t.Errorf("the script gives %s, %v", d, err)
 		}
 	})

@@ -60,7 +60,16 @@ if found=$("$ORAS" resolve "$image" 2>"$dir/reason"); then
 	[ "$found" = "$digest" ] || { echo "$image exists with the digest $found, and this build has $digest" >&2; exit 1; }
 	echo "$image exists already with this digest" >&2
 elif grep -q ': not found$' "$dir/reason"; then
-	"$ORAS" cp --no-tty --from-oci-layout "$dir/layout:$version" "$image" >&2
+	# ghcr.io can deny a manifest of a package that is only just being created
+	# (spec 015, The workflow). A copy skips what is there already.
+	for wait in 5 10 15 0; do
+		if "$ORAS" cp --no-tty --from-oci-layout "$dir/layout:$version" "$image" >&2; then
+			break
+		fi
+		[ "$wait" != 0 ] || { echo "$image is not published" >&2; exit 1; }
+		echo "copying again in $wait seconds" >&2
+		sleep "$wait"
+	done
 else
 	cat "$dir/reason" >&2
 	echo "the registry does not say whether $image exists" >&2
