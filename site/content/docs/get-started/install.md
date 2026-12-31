@@ -1,62 +1,73 @@
 ---
 title: "Install gwr"
-description: "Build the gwr binary from source for your machine or your pipeline."
+description: "Get the gwr binary for your machine or your pipeline."
 weight: 1
 ---
 
-You build gwr from source into one binary. It runs the same on your machine and in a pipeline.
+gwr is one binary. It runs the same on your machine and in a pipeline.
 
 ## What you need
 
-- Git and make
-- Go in the version that the repository's file `.tool-versions` names, or [asdf](https://asdf-vm.com) to install it
+- Linux or macOS, on amd64 or arm64
+- [gh](https://cli.github.com), the command line of GitHub, logged in with an account that can read the [repository](https://github.com/andreaseri/gatewright). The repository is private, so every download needs a login.
 
 ## Steps
 
 {{% steps %}}
 
-### Get the source
+### Download gwr
 
+`v0.1.0-rc.1` is a [candidate](/docs/overview/status/#candidates) for the first release.
+
+{{< tabs >}}
+{{< tab name="Linux" >}}
 ```sh
-git clone https://github.com/andreaseri/gatewright.git
-cd gatewright
+gh release download v0.1.0-rc.1 --repo andreaseri/gatewright \
+  --pattern 'gwr_*_linux_amd64.tar.gz' --pattern checksums.txt
 ```
 
-### Install Go with asdf
-
-Skip this step if you have the version of Go that `.tool-versions` names.
-
+On arm64, write `arm64` in place of `amd64`.
+{{< /tab >}}
+{{< tab name="macOS" >}}
 ```sh
-asdf plugin add golang
-asdf install golang
+gh release download v0.1.0-rc.1 --repo andreaseri/gatewright \
+  --pattern 'gwr_*_darwin_arm64.tar.gz' --pattern checksums.txt
 ```
 
-### Build gwr
+On a Mac with an Intel processor, write `amd64` in place of `arm64`.
+{{< /tab >}}
+{{< /tabs >}}
 
+### Check the download
+
+{{< tabs >}}
+{{< tab name="Linux" >}}
 ```sh
-make build
+sha256sum --ignore-missing -c checksums.txt
 ```
+{{< /tab >}}
+{{< tab name="macOS" >}}
+```sh
+shasum -a 256 --ignore-missing -c checksums.txt
+```
+{{< /tab >}}
+{{< /tabs >}}
 
-make checks the version of Go. With another version it stops and names the version it needs. Otherwise it downloads the Go modules that gwr uses and writes the binary `bin/gwr`. It also writes `bin/gwr-agent`, the [agent](/reference/agent/) that runs next to Envoy.
+The command prints the name of the archive and `OK`. If it prints `FAILED`, delete the archive and download it again.
 
 ### Put gwr where you run it
 
 {{< tabs >}}
 {{< tab name="Your machine" >}}
-Copy the binary into a directory on your `PATH`, such as `/usr/local/bin`:
+Unpack the binary and move it into a directory on your `PATH`, such as `/usr/local/bin`:
 
 ```sh
-sudo cp bin/gwr /usr/local/bin/
+tar -xzf gwr_*.tar.gz gwr
+sudo mv gwr /usr/local/bin/
 ```
 {{< /tab >}}
 {{< tab name="A pipeline" >}}
-Build gwr in the job with the steps above, or build it once and put it into the image that your jobs use.
-
-To build for the system of your runners, set `GOOS` and `GOARCH`:
-
-```sh
-GOOS=linux GOARCH=amd64 make build
-```
+Download gwr in the job with the steps above, or put the binary into the image that your jobs use. In a job, gh takes the login from the variable `GH_TOKEN`: a token that can read the repository.
 
 To check and render, a job needs only the binary and the files of your configuration: no network, no Git, no other program.
 {{< /tab >}}
@@ -66,9 +77,21 @@ To check and render, a job needs only the binary and the files of your configura
 
 ## Check that it works
 
-Run gwr with `--help`. It lists its commands:
+`gwr --version` prints the version that you downloaded, such as `gwr v0.1.0-rc.1`. With `--help`, gwr lists its commands:
 
 {{< output "install/help" >}}
+
+## Build gwr from source
+
+Build gwr yourself to use a change that is in no release yet. You need Git, make and Go in the version that the repository's file `.tool-versions` names.
+
+```sh
+git clone https://github.com/andreaseri/gatewright.git
+cd gatewright
+make build
+```
+
+make stops if you have another version of Go, and names the one it needs. Otherwise it downloads the Go modules that gwr uses and writes `bin/gwr` and `bin/gwr-agent`, the [agent](/reference/agent/). To build for another system, set `GOOS` and `GOARCH`, such as `GOOS=linux GOARCH=amd64 make build`.
 
 ## Related pages
 
