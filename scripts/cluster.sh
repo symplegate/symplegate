@@ -2,10 +2,10 @@
 # Checks the reference Helm chart (spec 016) and runs what gwr workload render
 # writes in a kind cluster, installed with the chart (spec 011, Cluster
 # tests), with the image of the agent as a release builds it (spec 015). It
-# needs Docker, and oras from $ORAS or from its pinned release. kind, kubectl,
-# Helm 3 and Helm 4 come from $KIND, $KUBECTL, $HELM3 and $HELM4, or without
-# them as the releases pinned in scripts/cluster-tools.txt, which it downloads
-# for Linux on amd64. The cluster has a kubeconfig of its own, so the current
+# needs Docker, and oras, Helm 3 and Helm 4 from $ORAS, $HELM3 and $HELM4 or from
+# their pinned releases. kind and kubectl come from $KIND and $KUBECTL, or
+# without them as the releases pinned in scripts/cluster-tools.txt, which it
+# downloads for Linux on amd64. The cluster has a kubeconfig of its own, so the current
 # context of kubectl stays as it is. With GWR_KEEP=1 the cluster stays after
 # the run.
 set -eu
@@ -31,16 +31,10 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
 
 pinned() { awk -v n="$1" '$1 == n { print $2, $3 }' scripts/cluster-tools.txt; }
-download() { # <variable> <url> <sum> <file in a tar archive, or nothing>
+download() { # <variable> <url> <sum>
 	[ "$(uname -sm)" = "Linux x86_64" ] || { echo "cluster: the pinned releases are for Linux on amd64, so set $1 to a binary for this system"; exit 1; }
-	curl -fsSL --retry 3 -o "$dir/download" "$2"
-	echo "$3  $dir/download" | sha256sum -c - >/dev/null
-	if [ -n "${4:-}" ]; then
-		tar -xzf "$dir/download" -C "$dir" "$4"
-		mv "$dir/$4" "$dir/$1"
-	else
-		mv "$dir/download" "$dir/$1"
-	fi
+	curl -fsSL --retry 3 -o "$dir/$1" "$2"
+	echo "$3  $dir/$1" | sha256sum -c - >/dev/null
 	chmod +x "$dir/$1"
 	eval "$1=\$dir/\$1"
 }
@@ -52,13 +46,9 @@ if [ -z "${KUBECTL:-}" ]; then
 	set -- $(pinned kubectl)
 	download KUBECTL "https://dl.k8s.io/release/$1/bin/linux/amd64/kubectl" "$2"
 fi
-for major in 3 4; do
-	if eval "[ -z \"\${HELM$major:-}\" ]"; then
-		set -- $(pinned helm$major)
-		download HELM$major "https://get.helm.sh/helm-$1-linux-amd64.tar.gz" "$2" linux-amd64/helm
-	fi
-done
-for tool in KIND KUBECTL HELM3 HELM4; do
+HELM3=$(sh scripts/helm.sh 3 "$dir")
+HELM4=$(sh scripts/helm.sh 4 "$dir")
+for tool in KIND KUBECTL; do
 	eval "case \$$tool in /*) ;; *) $tool=\$PWD/\$$tool ;; esac" # go test runs in its own directory
 done
 export KUBECTL HELM3 HELM4
