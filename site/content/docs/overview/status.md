@@ -71,7 +71,7 @@ gwr render also renders custom policies, built as a Wasm module or as a service 
 
 - **More policies:** API keys; access by the scopes, roles and claims of a token; access by client certificate; decisions of an external service such as OPA; rate limits shared by all replicas of a gateway; message logs with bodies (`gwr-message-logging`); HMAC signatures, such as those of webhooks (`gwr-hmac-signature`).
 - **Rules for API definitions.** The platform team sets rules for how APIs are defined, documented, changed and retired. gwr report shows which API meets which rule.
-- **More commands.** gwr diff compares two versions of a gateway's configuration. gwr run starts a gateway on your machine. gwr test sends sample requests to an API. gwr access request writes the contract file for a request. gwr ai helps you write a configuration with a language model that you choose.
+- **More commands.** gwr diff compares two versions of a gateway's configuration. gwr run starts a gateway on your machine. gwr test sends sample requests to an API. gwr access request writes the contract file for a request.
 - **Operations:** a check that the running gateway matches Git; signatures of Wasm modules; rules for the order of environments, such as `prod` only after `test`; pipeline templates for GitHub Actions and GitLab CI.
 - **Documentation per release.**
 
