@@ -69,10 +69,10 @@ var loaders = map[string]func(dir fs.FS, name string) ([]loadFinding, error){
 	"api.wsdl":    loadWSDL,
 }
 
-// loadOpenAPI loads a document with the load of gwr-oas-validation without
-// its router: internal/oas adds the router, which needs net/http, and
-// oasload refuses what the router cannot build (spec 010, The same check in
-// the pipeline).
+// loadOpenAPI loads a document with the load of gwr-oas-validation, which
+// builds the router but checks no request: internal/oas checks requests,
+// which needs net/http, and oasload refuses an operation that no request
+// reaches (spec 010, The same check in the pipeline).
 func loadOpenAPI(dir fs.FS, name string) ([]loadFinding, error) {
 	d, err := oasload.Load(dir, name)
 	var found []oasload.Finding

@@ -477,13 +477,12 @@ paths:
 }
 
 // A template variable matches whole bytes of the path in the form of the
-// routes and never ends inside an escape (spec 010, Finding the operation;
-// third_party/README.md, the third change of kin-openapi). gorilla/mux gave
-// each variable [^/]+, so with /one/{name}A9 the request /one/%C3%A9 gave
-// name %C3%, a 400 syntax. Next to /two/{a}, the folded router matched the
-// other path, a 404 pathCase; /low/%c2%a9 met it only there, because the
-// folded path is in upper case. The servers of a path and a base path come
-// before the variables in the same template.
+// routes and never ends inside an escape (spec 010, Finding the operation).
+// gorilla/mux gave each variable [^/]+, so with /one/{name}A9 the request
+// /one/%C3%A9 gave name %C3%, a 400 syntax. Next to /two/{a}, the folded
+// router matched the other path, a 404 pathCase; /low/%c2%a9 met it only
+// there, because the folded path is in upper case. The servers of a path
+// and a base path come before the variables in the same template.
 func TestCheckPathEscapes(t *testing.T) {
 	doc := `openapi: %s
 info: { title: t, version: "1" }
@@ -503,7 +502,7 @@ paths:
   /low/{name}a9:
     parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
     get: { responses: { "204": { description: done } } }
-  /pair/{a}{b}:
+  /pair/{a}-{b}:
     parameters:
       - { name: a, in: path, required: true, schema: { type: string } }
       - { name: b, in: path, required: true, schema: { type: string } }
@@ -538,8 +537,10 @@ paths:
 				{prefix + "/two/%C3%A9A9", "GET /two/{name}A9", "pass", map[string]string{"name": "é"}},
 				{prefix + "/low/%c2%a9", "GET /low/{a}", "pass", map[string]string{"a": "©"}},
 				{prefix + "/low/%C2%A9a9", "GET /low/{name}a9", "pass", map[string]string{"name": "©"}},
-				{prefix + "/pair/a%20", "GET /pair/{a}{b}", "pass", map[string]string{"a": "a", "b": " "}},
-				{prefix + "/pair/%C3%A9", "GET /pair/{a}{b}", "pass", map[string]string{"a": "\xc3", "b": "\xa9"}},
+				{prefix + "/pair/a%20-%C3%A9", "GET /pair/{a}-{b}", "pass", map[string]string{"a": "a ", "b": "é"}},
+				{prefix + "/pair/%C3%A9-%C3%A9", "GET /pair/{a}-{b}", "pass", map[string]string{"a": "é", "b": "é"}},
+				{prefix + "/pair/a-b-c", "GET /pair/{a}-{b}", "pass", map[string]string{"a": "a-b", "b": "c"}},
+				{prefix + "/pair/a--", "GET /pair/{a}-{b}", "pass", map[string]string{"a": "a", "b": "-"}},
 				{own + "/%C3%A9", "GET /{a}", "pass", map[string]string{"a": "é"}},
 				{own + "/%C3%A9A9", "GET /{name}A9", "pass", map[string]string{"name": "é"}},
 			} {

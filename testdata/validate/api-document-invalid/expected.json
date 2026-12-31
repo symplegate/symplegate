@@ -6,7 +6,7 @@
       "file": "groups/rest/specs/digits.yaml",
       "line": 4,
       "column": 1,
-      "message": "The path \"/orders/{id:[0-9]+}\" holds the template variable \"{id:[0-9]+}\" with a colon, which the router reads as the start of a pattern: name the parameter without a colon, and give its schema a pattern instead."
+      "message": "The path \"/orders/{id:[0-9]+}\" holds the template variable \"{id:[0-9]+}\" with a colon, which Spring, Jakarta REST and ASP.NET Core read as the start of a pattern or a constraint: name the parameter without a colon, and give its schema a pattern instead."
     },
     {
       "code": "API_DOCUMENT_INVALID",
@@ -14,7 +14,7 @@
       "file": "groups/rest/specs/empty.yaml",
       "line": 4,
       "column": 1,
-      "message": "The path \"/orders/{}\" holds a template variable without a name, and the router cannot build its route: name the variable."
+      "message": "The path \"/orders/{}\" holds a template variable without a name, which no parameter can name: name the variable."
     },
     {
       "code": "API_DOCUMENT_INVALID",
@@ -22,7 +22,7 @@
       "file": "groups/rest/specs/paren.yaml",
       "line": 7,
       "column": 1,
-      "message": "The path \"/orders/{id:(}\" holds the template variable \"{id:(}\" with a colon, which the router reads as the start of a pattern: name the parameter without a colon, and give its schema a pattern instead."
+      "message": "The path \"/orders/{id:(}\" holds the template variable \"{id:(}\" with a colon, which Spring, Jakarta REST and ASP.NET Core read as the start of a pattern or a constraint: name the parameter without a colon, and give its schema a pattern instead."
     },
     {
       "code": "API_DOCUMENT_INVALID",

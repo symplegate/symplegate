@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"maps"
 	"mime"
 	"net/http"
 	"net/url"
@@ -64,7 +63,17 @@ const (
 	// RulePathSemicolon is a path that leads to another operation once
 	// cut at each ;.
 	RulePathSemicolon = "pathSemicolon"
+	// RulePathOrder is a path that a backend with another order of paths
+	// could lead to another path with the method.
+	RulePathOrder = "pathOrder"
+	// RuleComplexSegment is a path with a segment of fixed text and
+	// variables that ASP.NET Core reads to another operation.
+	RuleComplexSegment = "complexSegment"
 )
+
+// RuleRouting is a request whose lookups of the path would do more work
+// than their bound (spec 010, Memory, Finding the operation).
+const RuleRouting = "routing"
 
 // Violation is what a check found: the code and status of the answer, and
 // the place and rule for its detail. In is the part of the request, At a
@@ -234,7 +243,7 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	if v != nil {
 		return f, v, nil
 	}
-	route, vars, cut, v, err := c.find(r.Method, u, sent)
+	route, vars, others, v, err := c.find(r.Method, u, sent)
 	if v != nil || err != nil {
 		return f, v, err
 	}
@@ -250,8 +259,8 @@ func (c *Checker) prepare(r *Request) (found, *Violation, error) {
 	if v, err := c.parameters(route, vars, u, header, false); v != nil || err != nil {
 		return f, v, err
 	}
-	if cut != nil {
-		if v, err := c.parameters(route, cut, u, header, true); v != nil || err != nil {
+	for _, other := range others {
+		if v, err := c.parameters(route, other, u, header, true); v != nil || err != nil {
 			return f, v, err
 		}
 	}
@@ -332,126 +341,45 @@ var (
 	dotPath      = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RuleDotSegment}
 	slashPath    = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RuleEncodedSlash}
 	semicolonCut = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathSemicolon}
+	orderPath    = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RulePathOrder}
+	aspnetPath   = &Violation{Code: CodeNotFound, Status: 404, In: InPath, Rule: RuleComplexSegment}
+	routeWork    = &Violation{Code: CodeTooComplex, Status: 400, In: InPath, Rule: RuleRouting}
 )
 
+// verdicts gives the violation of each refusal of oasload.Find.
+var verdicts = map[oasload.Verdict]*Violation{
+	oasload.NotFound:       notFound,
+	oasload.MethodMissing:  methodMissing,
+	oasload.PathCase:       otherCase,
+	oasload.DotSegment:     dotPath,
+	oasload.EncodedSlash:   slashPath,
+	oasload.PathSemicolon:  semicolonCut,
+	oasload.PathOrder:      orderPath,
+	oasload.ComplexSegment: aspnetPath,
+	oasload.RouteWork:      routeWork,
+}
+
 // find gives the operation of the decoded path, as the backend reads it
-// (spec 010, Finding the operation). The path as sent must lead to the same
-// operation; it differs from the decoded one only where the client encoded
-// a slash, which a backend may read as either. sent is the path as sent,
-// from target. The path values are decoded. cut holds them as Tomcat and
-// Spring bind them, if that differs.
-func (c *Checker) find(method string, u *url.URL, sent string) (route *routers.Route, values, cut map[string]string, v *Violation, err error) {
-	// The public listener has removed the dot segments that the client
-	// wrote; one that it encoded, as %2e%2e, Tomcat removes after it decodes
-	// the path, while the router reads it as a value. Tomcat also cuts the
-	// path at each ; first, so /api/..;/admin reaches /admin there. Both
-	// count before the lookup, whatever the path leads to.
-	plain, semicolon := cutPath(sent)
-	if dotSegment(u.Path) || semicolon && dotSegment(plain) {
-		return nil, nil, nil, dotPath, nil
-	}
-	decoded := routePath(u.Path)
-	route, vars, err := lookup(c.router, method, u.Path, decoded)
-	switch {
-	case errors.Is(err, routers.ErrPathNotFound):
-		return nil, nil, nil, notFound, nil
-	case errors.Is(err, routers.ErrMethodNotAllowed):
-		return nil, nil, nil, methodMissing, nil
-	case err != nil:
+// (spec 010, Finding the operation): oasload.Find, whose lookups share one
+// bound of work. The path as sent must lead to the same operation; it
+// differs from the decoded one only where the client encoded a slash,
+// which a backend may read as either. sent is the path as sent, from
+// target. The path values are decoded. others holds them as other readings
+// of the path bind them, where they differ: the lazy reading of a segment
+// with several variables, ASP.NET Core's reading, and Tomcat and Spring,
+// which cut the path at each ;.
+func (c *Checker) find(method string, u *url.URL, sent string) (route *routers.Route, values map[string]string, others []map[string]string, v *Violation, err error) {
+	f := oasload.Find(c.routers, method, u.Path, sent, c.options.AllowPathCase, &oasload.Meter{Left: oasload.MaxRouteWork()})
+	switch f.Verdict {
+	case oasload.Pass:
+	case oasload.Failed:
 		return nil, nil, nil, nil, errors.New("oas: the router failed")
+	default:
+		return nil, nil, nil, verdicts[f.Verdict], nil
 	}
-	if raw := oasload.CanonicalPath(sent); raw != decoded {
-		other, _, err := lookup(c.router, method, u.Path, raw)
-		if err != nil || other.Path != route.Path || other.Operation != route.Operation {
-			return nil, nil, nil, slashPath, nil
-		}
-	}
-	// ASP.NET Core routes without regard to case. A path that leads to
-	// another operation in another case is not found.
-	if !c.options.AllowPathCase {
-		folded := oasload.FoldCase(u.Path)
-		other, _, err := lookup(c.folded, method, folded, routePath(folded))
-		if err == nil && oasload.VariableRE.ReplaceAllString(other.Path, "{}") != c.foldOf[route.Path] {
-			return nil, nil, nil, otherCase, nil
-		}
-	}
-	values, v = pathValues(vars)
-	if v != nil {
-		return nil, nil, nil, v, nil
-	}
-	// Tomcat and Spring drop the text from a ; to the end of each segment
-	// before they map a request and bind its values. The path without it
-	// must not lead to another operation; a path that leads to none keeps
-	// its operation, so that a value with a ; still works. If it leads to
-	// the same one, its values are checked too.
-	if semicolon {
-		other, vars, err := lookup(c.router, method, plain, routePath(plain))
-		if err == nil && (other.Path != route.Path || other.Operation != route.Operation) {
-			return nil, nil, nil, semicolonCut, nil
-		}
-		if err == nil {
-			var bound map[string]string
-			if bound, v = pathValues(vars); v != nil {
-				return nil, nil, nil, v, nil
-			}
-			if !maps.Equal(bound, values) {
-				return route, values, bound, nil, nil
-			}
-		}
-	}
-	return route, values, nil, nil, nil
-}
-
-// cutPath gives a path as sent without the text from a ; to the end of
-// each segment, decoded, as Tomcat and Spring read it; cut is false for a
-// path without a ;, or one whose cut form does not decode.
-func cutPath(escaped string) (plain string, cut bool) {
-	if !strings.Contains(escaped, ";") {
-		return "", false
-	}
-	segments := strings.Split(escaped, "/")
-	for i, s := range segments {
-		segments[i], _, _ = strings.Cut(s, ";")
-	}
-	plain, err := url.PathUnescape(strings.Join(segments, "/"))
-	return plain, err == nil
-}
-
-// dotSegment reports whether a decoded path has a segment . or .. (RFC
-// 3986, section 3.3).
-func dotSegment(path string) bool {
-	for s := range strings.SplitSeq(path, "/") {
-		if s == "." || s == ".." {
-			return true
-		}
-	}
-	return false
-}
-
-// pathValues decodes the values of the path. The router hands them over
-// in the form of the routes, in which every escape is valid.
-func pathValues(vars map[string]string) (map[string]string, *Violation) {
-	values := make(map[string]string, len(vars))
-	for name, raw := range vars {
-		value, err := url.PathUnescape(raw)
-		if err != nil {
-			return nil, &Violation{Code: CodeInvalid, Status: 400, In: InPath, At: name, Rule: RuleSyntax}
-		}
-		values[name] = value
-	}
-	return values, nil
-}
-
-// lookup finds the route of a path in the form of the routes. A HEAD
-// request without an operation of its own is checked as GET.
-func lookup(router routers.Router, method, path, raw string) (*routers.Route, map[string]string, error) {
-	req := &http.Request{Method: method, URL: &url.URL{Path: path, RawPath: raw}, Header: http.Header{}}
-	route, vars, err := router.FindRoute(req)
-	if method == http.MethodHead && errors.Is(err, routers.ErrMethodNotAllowed) {
-		req.Method = http.MethodGet
-		route, vars, err = router.FindRoute(req)
-	}
-	return route, vars, err
+	e := f.Entry
+	route = &routers.Route{Spec: c.doc, Server: e.Server, Path: e.Key, PathItem: e.Item, Method: f.Method, Operation: e.Item.GetOperation(f.Method)}
+	return route, f.Values, f.Others, nil, nil
 }
 
 // ---- the media type ----

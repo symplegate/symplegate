@@ -189,8 +189,8 @@ func smallDoc(n int) []byte {
 }
 
 // hexDoc makes a document of n paths whose variable a hexadecimal digit
-// follows, so that the router gives it the pattern of whole escapes (plan
-// 010, Whole escapes).
+// follows: a segment of fixed text and a variable, which gorilla/mux gave a
+// pattern of whole escapes of its own.
 func hexDoc(n int) []byte {
 	var sb strings.Builder
 	sb.WriteString("openapi: 3.1.0\ninfo: { title: t, version: \"1\" }\nservers: [ { url: https://api.example.com/v1 } ]\npaths:\n")
@@ -214,7 +214,7 @@ func baseDoc(data []byte, n int) []byte {
 }
 
 // Bytes is within a third of the heap that a loaded document holds with
-// its router; the constants of estimate come from this measurement.
+// its routers; the constants of estimate come from this measurement.
 func TestLoadMemory(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures memory")
@@ -247,10 +247,7 @@ func TestLoadMemory(t *testing.T) {
 		doc{"3.0.3 tree 25, 256 base paths", baseDoc(bigDoc("3.0.3", "tree", 25), 256)},
 		doc{"3.1.0 tree 250, 16 base paths", baseDoc(bigDoc("3.1.0", "tree", 250), 16)},
 		doc{"small 500, 64 base paths", baseDoc([]byte(strings.Replace(string(smallDoc(500)), "paths:", "servers: [ { url: https://api.example.com/v1 } ]\npaths:", 1)), 64)},
-		// A variable that a hexadecimal digit follows counts twice in every
-		// route: once only, the estimate was 0.71 of the heap, and with one
-		// base path 0.748, where the first route of each path counted it
-		// once.
+		// Segments of fixed text and a variable.
 		doc{"hex 250, 2 base paths", baseDoc(hexDoc(250), 2)},
 		doc{"hex 1000", hexDoc(1000)},
 		doc{"small 10", smallDoc(10)},

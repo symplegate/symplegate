@@ -7,7 +7,6 @@ import (
 	"github.com/andreaseri/gatewright/internal/oasload"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/getkin/kin-openapi/routers"
 )
 
 // The codes of a finding about a document (spec 010, The same check in the
@@ -56,8 +55,8 @@ func Is(dir fs.FS, name string) bool { return oasload.Is(dir, name) }
 // @<digest> directory and nothing else, as oasload.Load does. A document
 // that cannot be used gives a *LoadError.
 //
-// It then builds the router for the servers of the document: most
-// configurations use it, and its errors belong to the load.
+// It then builds the checker for the servers of the document, which most
+// configurations use.
 func Load(dir fs.FS, name string) (*Document, error) {
 	loaded, err := oasload.Load(dir, name)
 	if err != nil {
@@ -65,8 +64,7 @@ func Load(dir fs.FS, name string) (*Document, error) {
 	}
 	d := &Document{Document: loaded}
 	if _, err := d.Checker(""); err != nil {
-		findings := []Finding{{Code: CodeDocumentInvalid, File: name, Message: oasload.Sentence("The paths of the document cannot be routed: " + err.Error())}}
-		return nil, &LoadError{Findings: append(findings, loaded.Warnings()...)}
+		return nil, err
 	}
 	return d, nil
 }
@@ -76,10 +74,8 @@ func Load(dir fs.FS, name string) (*Document, error) {
 // Checker checks requests against a document with one base path. It is
 // safe for concurrent use.
 type Checker struct {
-	doc      *openapi3.T // the copy that the router reads
-	router   routers.Router
-	folded   routers.Router    // the routes in the case of FoldCase
-	foldOf   map[string]string // the folded route of each route, its variables unnamed
+	doc      *openapi3.T     // of the routes, for the check of the parameters
+	routers  oasload.Routers // of the paths, and of the paths folded by case
 	bodies   *bodies
 	patterns oasload.Patterns  // of the parameters, compiled at the load
 	names    map[string]string // the path as the document writes it, by its route where they differ

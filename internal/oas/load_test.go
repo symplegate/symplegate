@@ -483,7 +483,7 @@ func route(t *testing.T, c *Checker, method, target string) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return lookupIn(c, method, u, routePath(u.Path))
+	return lookupIn(c, method, u, oasload.RoutePath(u.Path))
 }
 
 // routeSent finds the operation of the path as sent.
@@ -497,13 +497,23 @@ func routeSent(t *testing.T, c *Checker, method, target string) (string, error) 
 	return lookupIn(c, method, u, oasload.CanonicalPath(sent))
 }
 
-func lookupIn(c *Checker, method string, u *url.URL, raw string) (string, error) {
-	u.RawPath = raw
-	r, _, err := c.router.FindRoute(&http.Request{Method: method, URL: u, Header: http.Header{}})
-	if err != nil {
+// lookupIn looks a path in the form of the routes up in the router of the
+// checker, without the other lookups of the check. Its errors are those of
+// the router of the library, for the tests that it ran before.
+func lookupIn(c *Checker, method string, _ *url.URL, raw string) (string, error) {
+	e, _, err := c.routers.Main.Lookup(raw, method, nil)
+	switch {
+	case err != nil:
 		return "", err
+	case e == nil:
+		return "", routers.ErrPathNotFound
+	case !oasload.HasMethod(e.Item, method):
+		return "", routers.ErrMethodNotAllowed
 	}
-	return r.Method + " " + c.documentPath(r.Path), nil
+	if method == http.MethodHead && e.Item.GetOperation(method) == nil {
+		method = http.MethodGet
+	}
+	return method + " " + c.documentPath(e.Key), nil
 }
 
 // Spec 010, acceptance criterion 5: the path of the servers counts, and a
@@ -691,15 +701,17 @@ func TestRoutePath(t *testing.T) {
 		"/a b?#":        "/a%20b%3F%23",
 		"/(1)!*';=:@[]": "/(1)!*';=:@[]",
 	} {
-		if got := routePath(in); got != want {
-			t.Errorf("routePath(%q) = %q, want %q", in, got, want)
+		if got := oasload.RoutePath(in); got != want {
+			t.Errorf("RoutePath(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
 
 // Fixed paths win over paths with parameters, also for a method that only
 // the path with parameters has, and a trailing slash is significant (spec
-// 010, Finding the operation).
+// 010, Finding the operation). Of /a/{x}/c and /a/b/{y}, the second ranks
+// first, but both have as much fixed text, so Spring and Jakarta REST could
+// choose the first.
 func TestCheckerFixedPaths(t *testing.T) {
 	doc := `openapi: 3.0.3
 info: { title: t, version: "1.0.0" }
@@ -729,7 +741,8 @@ paths:
 		{"GET", "/invoices/7", "GET /invoices/{id}", nil},
 		{"DELETE", "/invoices/7", "DELETE /invoices/{id}", nil},
 		{"DELETE", "/invoices/latest", "", routers.ErrMethodNotAllowed},
-		{"GET", "/a/b/c", "GET /a/b/{y}", nil},
+		{"GET", "/a/b/c", "", oasload.ErrPathOrder},
+		{"GET", "/a/b/d", "GET /a/b/{y}", nil},
 		{"GET", "/a/z/c", "GET /a/{x}/c", nil},
 		{"GET", "/invoices/", "", routers.ErrPathNotFound},
 	} {

@@ -690,7 +690,7 @@ servers:
     variables:
       base: { default: "https://example.com/r%C3%A4ume" }
   - url: //host/x/../y
-  - url: /{stage}//{stage}
+  - url: /{stage}/x/{stage}
     variables:
       stage: { default: a, enum: [a, b] }
   - url: https://{zone}.example.com/{zone}
@@ -713,7 +713,7 @@ components:
 	for _, s := range d.doc.Servers {
 		servers = append(servers, s.URL)
 	}
-	if want := []string{"/v1", "/v2", "/api", "/r%C3%A4ume", "/y", "/a//a", "/b//b", "/z1", "/z2"}; !slices.Equal(servers, want) {
+	if want := []string{"/v1", "/v2", "/api", "/r%C3%A4ume", "/y", "/a/x/a", "/b/x/b", "/z1", "/z2"}; !slices.Equal(servers, want) {
 		t.Errorf("servers = %v, want %v", servers, want)
 	}
 	item := d.doc.Paths.Value("/a")
@@ -799,15 +799,18 @@ paths:`, list, list), 1)
 	}
 }
 
-// The router of kin-openapi parses each base path again as a URL: it takes
-// a run of 50 hyphens or underscores for a brace, the text after a leading
-// // for a host and the text before :// for a scheme, also where a slash is
-// written %2F. Such a base path is unsupported, at the server that gives it
-// (spec 010, DOCUMENT_UNSUPPORTED).
+// The router of kin-openapi takes a run of 50 hyphens or underscores in a
+// base path for a brace, and the text before the first :// of a server URL
+// for its scheme. The public listener merges // into /, so no request has
+// an empty segment, also not after a scheme, and the check looks up the
+// decoded path, so none has %2F. Such a server is unsupported, at the
+// server (spec 010, DOCUMENT_UNSUPPORTED).
 func TestLoadServerMisread(t *testing.T) {
 	const (
-		run    = "which the router takes for a brace: shorten the run."
-		host   = "which the router reads as a host or a scheme: remove the empty segment or the ://."
+		run    = "which the router of kin-openapi takes for a brace: shorten the run."
+		scheme = "the router of kin-openapi takes the text before it for the scheme, so it routes no request there: remove the ://."
+		empty  = "so no request reaches it: remove the empty segment."
+		slash  = "so no request reaches it: write the path as the client sends it, decoded."
 		loads  = ""
 		prefix = "https://api.example.com/{basePath}"
 	)
@@ -823,23 +826,25 @@ func TestLoadServerMisread(t *testing.T) {
 		{"/a%2D" + dashes[1:], "", run},
 		{"/a" + dashes[1:] + "x" + underscores[1:], "", loads},
 		{"https://" + dashes + ".example.com/v1", "", loads},
-		{"https://example.com//api:v1/x", "", host},
-		{"https://example.com//v1", "", host},
-		{"https://example.com//a%20b/v1", "", host},
-		{"https://example.com//[x/v1", "", host},
-		{"https://example.com///v1", "", host},
-		{"/%2Fapi:x/v1", "", host},
-		{"/%2fv1", "", host},
-		{"/proxy/http://backend/v1", "", host},
-		{"/a://b", "", host},
-		{"/a%3A//b", "", host},
-		{"/a:%2F/b", "", host},
-		{prefix, "{ basePath: { default: /v2 } }", host},
-		{prefix, "{ basePath: { default: v2, enum: [v2, /v3] } }", host},
-		{"https://{host}#", "{ host: { default: \"//a:b\" } }", host},
+		{"https://example.com//api:v1/x", "", empty},
+		{"https://example.com//v1", "", empty},
+		{"https://example.com//a%20b/v1", "", empty},
+		{"https://example.com//[x/v1", "", empty},
+		{"https://example.com///v1", "", empty},
+		{"/%2Fapi:x/v1", "", slash},
+		{"/%2fv1", "", slash},
+		{"/proxy/http://backend/v1", "", scheme},
+		{"https://example.com/proxy/http://backend/v1", "", empty},
+		{"/a://b", "", scheme},
+		{"/a%3A//b", "", empty},
+		{"/a:%2F/b", "", slash},
+		{prefix, "{ basePath: { default: /v2 } }", empty},
+		{prefix, "{ basePath: { default: v2, enum: [v2, /v3] } }", empty},
+		{"https://{host}#", "{ host: { default: \"//a:b\" } }", empty},
 		{"https://{host}/v1", "{ host: { default: \"/a:b\" } }", loads},
 		{"//cdn.example.com/v1", "", loads},
-		{"https://example.com/a//b", "", loads},
+		{"https://example.com/a//b", "", empty},
+		{prefix + "/b", "{ basePath: { default: v2, enum: [v2, \"v3/\"] } }", empty},
 		{"https://example.com/a//", "", loads},
 		{"https://example.com//", "", loads},
 		{"https://example.com/a:b/v1", "", loads},
@@ -969,9 +974,10 @@ func TestLoadUnreachable(t *testing.T) {
 
 // A template variable that the library and the router read differently
 // makes the document invalid, at the line of its path (spec 010,
-// API_DOCUMENT_INVALID): a colon, which gorilla/mux reads as the start of a
-// pattern, a brace inside the variable, and a final asterisk, which the
-// library drops from the name of the parameter.
+// API_DOCUMENT_INVALID): a colon, which Spring, Jakarta REST and ASP.NET
+// Core read as the start of a pattern or a constraint, a brace inside the
+// variable, and a final asterisk, which the library drops from the name of
+// the parameter.
 func TestLoadMisreadVariables(t *testing.T) {
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		for _, c := range []struct {
@@ -1080,9 +1086,8 @@ func TestLoadRepeatedVariable(t *testing.T) {
 
 // A template variable without a name makes the document invalid, at the
 // line of its path, also in a path without operations, which kin-openapi
-// accepts: the build of gorilla/mux fails on its route (spec 010,
-// API_DOCUMENT_INVALID). In a path with operations kin-openapi refuses it
-// itself.
+// accepts: no parameter can name it (spec 010, API_DOCUMENT_INVALID). In a
+// path with operations kin-openapi refuses it itself.
 func TestLoadEmptyVariable(t *testing.T) {
 	for _, version := range []string{"3.0.3", "3.1.0"} {
 		for _, c := range []struct {
@@ -1098,7 +1103,7 @@ func TestLoadEmptyVariable(t *testing.T) {
 		} {
 			doc := fmt.Sprintf("openapi: %s\ninfo: { title: t, version: \"1.0.0\" }\npaths:\n  %q: %s\n", version, c.path, c.item)
 			findings := loadFindings(t, files("openapi.yaml", doc), "openapi.yaml")
-			want := "The path " + Quote(c.path) + " holds a template variable without a name, and the router cannot build its route: name the variable."
+			want := "The path " + Quote(c.path) + " holds a template variable without a name, which no parameter can name: name the variable."
 			if got := places(findings); !slices.Equal(got, []string{"openapi.yaml:4 API_DOCUMENT_INVALID"}) {
 				t.Errorf("%s %s: findings %v", version, c.path, got)
 			} else if m := findings[0].Message; m != want {

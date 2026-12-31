@@ -47,11 +47,27 @@ spec:
     host-path:
       host: host-path.rest.example.com
       upstream: https://host-path.internal
-      openapi: specs/host-path.yaml  # servers whose paths the router reads as a host or a scheme
+      openapi: specs/host-path.yaml  # a server with an empty segment, and one without a scheme that holds ://
     unreachable:
       host: unreachable.rest.example.com
       upstream: https://unreachable.internal
       openapi: specs/unreachable.yaml  # a path and a server that no request reaches
+    empty-segment:
+      host: empty-segment.rest.example.com
+      upstream: https://empty-segment.internal
+      openapi: specs/empty-segment.yaml  # a path and a server with an empty segment
+    adjacent:
+      host: adjacent.rest.example.com
+      upstream: https://adjacent.internal
+      openapi: specs/adjacent.yaml  # two template variables next to each other
+    order:
+      host: order.rest.example.com
+      upstream: https://order.internal
+      openapi: specs/order.yaml  # an operation whose requests backends rank otherwise
+    same-route:
+      host: same-route.rest.example.com
+      upstream: https://same-route.internal
+      openapi: specs/same-route.yaml  # two paths that give the same route under their servers
     read-only:
       host: read-only.rest.example.com
       upstream: https://read-only.internal

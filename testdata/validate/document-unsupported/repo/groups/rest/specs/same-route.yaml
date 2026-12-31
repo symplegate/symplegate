@@ -1,0 +1,10 @@
+openapi: 3.0.3
+info: { title: Shop, version: 1.0.0 }
+paths:
+  /b:
+    servers: [ { url: https://api.example.com/a } ]
+    get:
+      responses: { "200": { description: the b of a } }
+  /a/b:
+    get:
+      responses: { "200": { description: the b under a } }

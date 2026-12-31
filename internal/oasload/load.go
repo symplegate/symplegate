@@ -94,7 +94,8 @@ const maxVersion = 256
 func (d *Document) Version() string { return d.version }
 
 // Bytes estimates the memory that the document holds: the parsed document,
-// its compiled bodies and one router, which internal/oas builds.
+// its compiled bodies and the routers of its servers, which internal/oas
+// builds.
 func (d *Document) Bytes() int64 { return d.size }
 
 // OpenAPI gives the parsed document, for the checker of internal/oas. The
@@ -225,9 +226,18 @@ func load(dir fs.FS, name string, origins bool) (*Document, []Finding, error) {
 	}
 	f.errors = r.unsupported(doc)
 	f.warnings = r.unchecked(doc)
-	f.errors = append(f.errors, r.rewrite(doc)...)
+	serverProblems := r.rewrite(doc)
+	f.errors = append(f.errors, serverProblems...)
 	routes, names, problems := r.routePaths(doc)
 	f.errors = append(f.errors, problems...)
+	// The order needs every path and server: one left out could make
+	// another path seem to reach no request.
+	var routing int64
+	if len(serverProblems) == 0 && len(problems) == 0 {
+		order, size := r.routeOrder(doc, routes, names)
+		f.errors = append(f.errors, order...)
+		routing = size
+	}
 	// NewBodies runs even after findings, so that one load reports them
 	// all; unsupported has cleared the patterns that it reported.
 	b, bodyFindings, err := NewBodies(doc, len(r.schemas))
@@ -258,7 +268,7 @@ func load(dir fs.FS, name string, origins bool) (*Document, []Finding, error) {
 	if origins {
 		d.size = d.size * originsPercent / 100
 	}
-	d.size += extraRoutes(doc) + foldedRoutes(doc) + escapeRoutes(doc)
+	d.size += routing
 	return d, f.sorted(), nil
 }
 
@@ -289,25 +299,16 @@ func (f *findings) sorted() []Finding {
 }
 
 // The terms of estimate, fitted to the heap that TestLoadMemory of
-// internal/oas measured: a loaded document with its compiled bodies and one
-// router. The bytes of the files alone gave 20 to 96 bytes per byte; the
-// schemas are most of it, about 2.8 KB each. The estimate came within 0.77
-// to 1.29 times the measure for generated documents of 0.3 KB to 1.8 MB,
-// YAML and JSON, with shared and inline schemas. Bytes counts the router of
-// the document's own servers: one route per path is in the terms above, and
-// each further base path adds a route per path, of 2.3 KB and 1.7 KB more
-// per variable of the path (measured 2.3 KB for /p1, 3.5 to 4.1 KB for
-// /r1/{id}). A variable that a hexadecimal digit or another variable
-// follows counts 1.7 KB more again in every route, the first of each path
-// too, for its pattern of whole escapes (measured 2 KB more per route for
-// /p1/{id}A; routeVariables and escapeRoutes). The router in another case
-// (foldedRouter, in internal/oas) holds a route per path and server again.
+// internal/oas measured: a loaded document with its compiled bodies. The
+// bytes of the files alone gave 20 to 96 bytes per byte; the schemas are
+// most of it, about 2.8 KB each. The estimate came within 0.77 to 1.29
+// times the measure for generated documents of 0.3 KB to 1.8 MB, YAML and
+// JSON, with shared and inline schemas. Bytes adds the routers of the
+// document's own servers, which routeOrder estimates (plan.bytes).
 const (
-	bytesPerByte     = 6
-	bytesPerSchema   = 2800
-	bytesPerRoute    = 2300
-	bytesPerVariable = 1700
-	bytesFixed       = 8 << 10
+	bytesPerByte   = 6
+	bytesPerSchema = 2800
+	bytesFixed     = 8 << 10
 	// A 3.1 document with const: null keeps the lines of its elements,
 	// which took 1.37 to 1.40 times the memory.
 	originsPercent = 140
