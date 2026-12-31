@@ -10,7 +10,7 @@ sdk/                             # a Go module of its own: <repository>/sdk
   policylog/, policylog/logtest/ # from internal/policylog
   wasmpolicy/, wasmpolicy/policytest/   # from wasm/policy
   extproc/, extproc/proctest/    # from internal/extproc; GWR_PROC_ADDRESS and GWR_PROC_TLS_*
-  internal/                      # the line writer; probe/, a copy of internal/probe, which the agent keeps
+  internal/                      # logline/, the line writer; answer/, the names of the 503 answer; probe/, a copy of internal/probe, which the agent keeps
   NOTICE                         # a copy of the root's
 go.mod                           # require <repository>/sdk v0.0.0, replace => ./sdk
 wasm/go.mod                      # requires only the SDK, replace => ../sdk
@@ -52,16 +52,16 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 ## The move
 
-- `git mv`, so that the history of each file stays. The packages `policy` and `policytest` take the name of their directory, `wasmpolicy`.
-- The line writer of `policylog` (`Log`, `Line`, `Crash`, the two functions for the IDs and the names of the 503 answer) moves to a package below `sdk/internal/`. `sdk/policylog` keeps the types of the document and the verdicts, and gains `Report`.
+- `git mv`, so that the history of each file stays. The package `policy` takes the name of its new directory, `wasmpolicy`; `policytest` keeps its name.
+- The line writer of `policylog` (`Log`, `Line`, `Crash` and the two functions for the IDs) moves to `sdk/internal/logline`. The names of the 503 answer move to `sdk/internal/answer`: the verdicts and the writer both need them, and the writer imports the verdicts. `sdk/policylog` keeps the types of the document, the verdicts and the request of the log test, and gains `Report`.
 - `internal/render/document_test.go` decodes every rendered document into `sdk/policylog.Document` and refuses unknown fields. So the renderer and the SDK stay in step, and a new field of the contract changes both in one pull request.
 - `sdk/go.mod` has the line `go 1.26.0`. A test holds it.
 - `sdk/NOTICE` is a copy of the root's, and `scripts/check-licenses.sh` compares the two.
-- `sdk/go.mod` names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. A test compares the versions of the two files: the own builds use those of the root module, and an author gets those of `sdk/go.mod`.
+- `sdk/go.mod` names each library in the version of the root module, and the proxy-wasm SDK in that of `wasm/go.mod`. `scripts/consumer` compares the three files, indirect lines included: the own builds use the versions of the other two, and an author gets those of `sdk/go.mod`. After an update in the root module, the check names the `go get` that `sdk/` needs.
 - The root module gets the requirement with version `v0.0.0` and the `replace`. Release builds work as before: `scripts/build.sh` builds inside the repository.
-- `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module.
-- A test runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes.
-- `make wasm` and `make check` enter `sdk/` as they enter `wasm/`: vet, staticcheck, tests.
+- `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module. Its two rules about raw system calls and about programs that a file starts read `sdk/` as well, or the move would take the service library out of them.
+- A test in `cmd/gwr-agent` runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes. It also compares the two files byte by byte.
+- `make sdk`, a part of `make check`, enters `sdk/` as `make wasm` enters `wasm/`: vet, staticcheck, tests. The CI job without a network runs the tests of the root module alone. Those of `sdk/` leave it, but the tests of both validators stay and call the library there.
 - The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests in the same step as before.
 
 ## A service of its own
@@ -75,7 +75,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 ## Examples, trial and demo
 
 - Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
-- `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). It does not call `go list -m all`, which fetches more than a build does (tested by the documentation session).
+- `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). `GOFLAGS=-mod=mod` lets `go` complete `go.mod` and `go.sum`, and the check compares the hashes with `sdk/go.sum`. It does not call `go mod tidy` or `go list -m all`, which fetch more than a build does (tested).
 - `StartWasm` and `CheckWasm` start one VM per host. The documentation session measured 1.5 s per case, because the runtime compiles the module each time; a cache of the compiled module is worth a try. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
 - The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
 - The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.

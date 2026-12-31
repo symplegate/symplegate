@@ -16,9 +16,9 @@ internal/workload/
   compose.go               # the Compose file as own types, from the same Pod value as the other formats
   format.go                # the four keys in containers and helm-values; the format compose
 internal/validate/workload.go    # WORKLOAD_SECRET_STORE by format
-internal/probe/              # the request of --probe, for the agent and the services
+internal/probe/              # the request of --probe, for the agent; sdk/internal/probe is its copy for the services
 cmd/gwr-agent/               # the option --probe
-internal/extproc/            # the same option for services (spec 010)
+sdk/extproc/                 # the same option for services (spec 010)
 scripts/release-image.sh     # the health check in the configuration of every image (spec 015)
 schemas/v1alpha1/            # compose in gateway.json and gatewayoverride.json
 scripts/release-chart.sh     # the chart as an OCI artifact in a layout, called by release-artifact.sh (spec 015)

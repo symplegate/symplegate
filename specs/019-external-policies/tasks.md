@@ -5,26 +5,28 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 ## Specs first
 
 - [x] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
-- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
-- [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
+- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02
+- [x] Spec 003: How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
+- [x] Spec 010: the library is `sdk/extproc`, also in the plan and the tasks
+- [ ] Spec 010: the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`
 - [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
-- [ ] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
+- [x] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
 - [ ] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
 
 ## A: the SDK
 
-- [ ] Move `internal/policylog`, `internal/extproc` and `wasm/policy` into `sdk/`, with their tests; `sdk/go.mod` without a `replace`
-- [ ] The line writer moves to a package below `sdk/internal/`; `policylog.Report`; `policytest.Host.Started`
-- [ ] `sdk/internal/probe`; the agent keeps `internal/probe`; a test compares the exit codes of the two
-- [ ] `sdk/go.mod` has `go 1.26.0`, and a test holds the line
-- [ ] `sdk/NOTICE`, compared with the root's by `make licenses` (criterion 20)
+- [x] Move `internal/policylog`, `internal/extproc` and `wasm/policy` into `sdk/`, with their tests; `sdk/go.mod` without a `replace`
+- [x] The line writer moves to a package below `sdk/internal/`; `policylog.Report`; `policytest.Host.Started`
+- [x] `sdk/internal/probe`; the agent keeps `internal/probe`; a test compares the exit codes of the two
+- [x] `sdk/go.mod` has `go 1.26.0`, and a test holds the line
+- [x] `sdk/NOTICE`, compared with the root's by `make licenses` (criterion 20)
 - [ ] `policytest.StartWasm` and `CheckWasm`, with a test on three built files (criterion 19)
-- [ ] Root module: the requirement and the `replace`; `wasm/go.mod` requires only the SDK
-- [ ] `gwr-client-contract`, the probe module and both validators import the SDK (criterion 4)
-- [ ] `scripts/guard-imports.sh`: no proxy-wasm module in `go.mod`, `go.sum` and the binaries of the root module, nothing of the root module below `sdk/` (criteria 3 and 5)
-- [ ] Test: the versions of the shared libraries in `go.mod` and `sdk/go.mod` are equal
-- [ ] `make check` enters `sdk/`; Dependabot reads `/sdk`
-- [ ] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
+- [x] Root module: the requirement and the `replace`; `wasm/go.mod` requires only the SDK
+- [x] `gwr-client-contract`, the probe module and both validators import the SDK (criterion 4)
+- [x] `scripts/guard-imports.sh`: no proxy-wasm module in `go.mod`, `go.sum` and the binaries of the root module, nothing of the root module below `sdk/` (criteria 3 and 5)
+- [x] Test: the versions of the shared libraries in `go.mod` and `sdk/go.mod` are equal
+- [x] `make check` enters `sdk/`; Dependabot reads `/sdk`
+- [x] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
 - [ ] Release: `scripts/release-check.sh` knows the tag family `sdk/v…`; one script checks a tag in the clone before it is pushed; `make release-test` fetches the SDK by a tag (criterion 6)
 - [ ] `release.yml`: `sdk/**` starts it; a job for the SDK with `contents: read` and `actions: read`; the job `artifact` leaves these tags out
 - [ ] New candidates of `gwr-client-contract` and both validators, and their digests in the catalog (criterion 16)

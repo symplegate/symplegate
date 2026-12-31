@@ -22,7 +22,7 @@ internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with gwr)
 internal/bundle/sign        # signature verification (spec 005, shared with gwr)
 internal/canonical/         # canonical YAML (spec 005, shared with gwr)
 internal/imageref/          # names of images, and which allowedSources cover them (spec 011, shared with gwr)
-internal/probe/             # the request of --probe (spec 016, shared with the local services)
+internal/probe/             # the request of --probe (spec 016); the SDK holds a copy for the local services (spec 019)
 internal/registry/          # registry client (spec 005, shared with gwr)
 internal/secrets/           # store interface; file, env, vault
 internal/trust/             # certificates, keys and signers (shared with gwr)

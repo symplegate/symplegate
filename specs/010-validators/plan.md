@@ -23,9 +23,9 @@ How the validators and the library for local `ext_proc` services are built. The 
 ## Module layout
 
 ```text
-cmd/gwr-oas-validation/main.go       # wires internal/oas into internal/extproc
+cmd/gwr-oas-validation/main.go       # wires internal/oas into sdk/extproc
 cmd/gwr-wsdl-validation/main.go
-internal/extproc/
+sdk/extproc/       # in the module of the SDK (spec 019)
   policy.go        # what a policy implements; violations, detail, verdict
   server.go        # Main, Run: gRPC on the Unix socket, start and stop, HTTP endpoints, budget metrics
   stream.go        # one request: collect, hold, verdict, return, pass on in report mode
@@ -35,7 +35,7 @@ internal/extproc/
   documents.go     # cache by path, polling, one load per document
   log.go           # the buffer of 1 MiB and the lines of a service and its instances
   metrics.go       # the metrics per request
-internal/extproc/proctest/   # the sender of the log test (spec 003) for services on this library; Do for one request with its whole answer
+sdk/extproc/proctest/   # the sender of the log test (spec 003) for services on this library; Do for one request with its whole answer
 internal/oasload/  # the load, the router and Find, which gwr links; each file keeps the name it had in internal/oas
   load.go          # Is, Load, Document, Finding, LoadError, the codes; reading files, versions, Bytes, Warnings
   cutrefs.go       # the references cut while the library checks the document
@@ -108,7 +108,7 @@ Each image holds one static binary and is built by `scripts/release-image.sh`, w
 ## Interfaces
 
 ```go
-// internal/extproc
+// sdk/extproc
 type Configure func(*policylog.Document) (Instance, error) // once per document
 
 type Instance interface {
@@ -199,7 +199,7 @@ The interface `Schemas` is the narrow internal interface of open decision 10.
 
 ## Notes on the implementation
 
-**Stream (`internal/extproc`)**
+**Stream (`sdk/extproc`)**
 
 - Per request a small state machine: `collecting`, `checking`, `returning`, `passing` (report mode above the limit), `done`. In `passing`, the answer to the headers and the collected pieces are sent first, then every piece as it arrives.
 - Reading from the gRPC stream pauses while no body budget is free. This holds the client back (spec 003).

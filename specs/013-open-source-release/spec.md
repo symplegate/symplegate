@@ -83,6 +83,7 @@ Proposal.
 
 - `LICENSE`: the unchanged text of the Apache License 2.0.
 - `NOTICE`: the name of the project and the line `Copyright 2026 The Gatewright Authors`. Git records who the authors are. Whoever redistributes Gatewright must pass the file on (documented, section 4).
+- `sdk/NOTICE`: a copy of `NOTICE`. The SDK is a Go module in a subdirectory, and Go puts the `LICENSE` of the root into its archive, but not `NOTICE` (documented, [LICENSE files](https://go.dev/ref/mod#vcs-license); spec 019). `make licenses` fails when the two files differ.
 - No header in each file. The license does not require one (assessed), and almost 12,000 test files would each need it. A release archive and every image contain `LICENSE` and `NOTICE`.
 - `CODE_OF_CONDUCT.md` is not ours: its text is under CC BY-SA 4.0, as its last section says (see Code of conduct).
 - `README.md` names the license and says that Envoy is a trademark of The Linux Foundation. Its guidelines ask third parties not to make a mark part of a product name, to prefer forms such as "for Envoy", and to acknowledge the owner (documented, [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage)). "Built on Envoy" in running text describes a fact and stays (assessed). The Envoy logo is not used.
@@ -98,7 +99,7 @@ Tested with `go list -deps` on commit `26112195`:
 | `github.com/spf13/pflag`, `golang.org/x/mod`, `golang.org/x/text`, `google.golang.org/protobuf` | BSD | `gwr` |
 | `google.golang.org/grpc` | Apache 2.0 | tests |
 | `golang.org/x/net`, `golang.org/x/sys` | BSD | tests |
-| `github.com/proxy-wasm/proxy-wasm-go-sdk` | Apache 2.0 | Wasm modules |
+| `github.com/proxy-wasm/proxy-wasm-go-sdk` | Apache 2.0 | Wasm modules, the SDK |
 | `github.com/tetratelabs/wazero` | Apache 2.0 | tests of the Wasm modules |
 
 Planned by other specs, read from the latest release of each module:
@@ -332,7 +333,7 @@ Set by the owner; not code. Proposal:
 - **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
 - **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
 - **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
-- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); the root certificates of the agent, which come with each release (spec 015); and the theme of the site, which goes with Hugo (spec 012).
+- **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules in `/`, `/sdk` and `/wasm`, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); the root certificates of the agent, which come with each release (spec 015); and the theme of the site, which goes with Hugo (spec 012).
 - **GitHub Pages** as in spec 012.
 
 ## Order of the steps
