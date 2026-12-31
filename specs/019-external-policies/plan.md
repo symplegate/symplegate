@@ -40,7 +40,7 @@ Four parts. The first two do not depend on each other.
 
 | Part | Holds | Needs |
 | --- | --- | --- |
-| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…`, the new candidates of the module and the validators | – |
+| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow, the new candidates of the module and the validators | – |
 | B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
 | C | the five examples, the trial, the demo | A and B |
 | D | the pages and the checks that hold them to the examples | C |
@@ -82,7 +82,30 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 ## Release
 
-A Go module needs no artifact: the tag is the release. For a tag `sdk/v…` the workflow runs the checks of spec 015 that fit (the commit is on `main`, `ci` is green, the tag is new), then the consumer check against that tag, fetched by `go` from the repository. It publishes nothing else.
+A Go module needs no artifact: the tag is the release. So the checks run before the tag is pushed. A workflow that fails after the push takes nothing back, and once the repository is public Go's module mirror keeps the version (spec, Versions).
+
+1. A maintainer creates the tag `sdk/v…` in a clone and does not push it.
+2. `scripts/release-check.sh` runs for that tag: the commit is on `main`, and `ci` is green. The script reads the tag from the clone (its source), so it needs only to learn the form `sdk/v…`.
+3. The consumer check runs against that tag, fetched by `go` from the clone.
+4. The maintainer pushes the tag, on its own (spec 015, Order of a release).
+
+One script runs steps 2 and 3, so that nobody forgets one.
+
+**The workflow repeats both checks and publishes nothing.** `release.yml` needs three changes for that (read from its source at `main`, a6f19af2):
+
+- `sdk/**` joins the tags that start it.
+- The SDK gets a job of its own, with `contents: read` and `actions: read` and no right to write packages.
+- The job `artifact` leaves these tags out. It runs for every tag with a slash, and `scripts/release-artifact.sh` would stop with "names no artifact".
+
+**The order of the candidates** after the build:
+
+1. `sdk/v0.1.0-rc.1`.
+2. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
+3. A pull request with their digests in the catalog.
+4. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
+5. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
+
+The session that builds part A changes spec 015 and the scripts of the release with it. The release session has offered to review that pull request.
 
 ## Testing
 

@@ -8,7 +8,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`
 - [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
 - [ ] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
-- [ ] Spec 015: the tag family `sdk/v…` and its checks
+- [ ] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
 
 ## A: the SDK
 
@@ -21,9 +21,11 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] `make check` enters `sdk/`; Dependabot reads `/sdk`
 - [ ] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
 - [ ] `sdk/policylog` writes the version of the SDK into `config_loaded`
-- [ ] Release: the tag family `sdk/v…`; `make release-test` fetches the SDK by a tag (criterion 6)
+- [ ] Release: `scripts/release-check.sh` knows the tag family `sdk/v…`; one script checks a tag in the clone before it is pushed; `make release-test` fetches the SDK by a tag (criterion 6)
+- [ ] `release.yml`: `sdk/**` starts it; a job for the SDK with `contents: read` and `actions: read`; the job `artifact` leaves these tags out
 - [ ] New candidates of `gwr-client-contract` and both validators, and their digests in the catalog (criterion 16)
-- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`
+- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`, checked in the clone before the push
+- [ ] Owner: the tags of the new candidates, each pushed on its own
 
 ## B: a service of its own
 
@@ -48,6 +50,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
 - [ ] Write the results of the demo into the spec, marked as tested
+- [ ] Owner: a further candidate of `gwr`, `v0.1.0-rc.2` as things stand, once parts A and B and the digests of the new candidates are on `main`; `v0.1.0` follows it
 
 ## D: the pages
 

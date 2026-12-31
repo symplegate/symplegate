@@ -17,6 +17,7 @@ Decided (Andreas, 2026-12-31):
 7. An `ext_proc` service may run in a pod of its own. The platform team may put it into the pod of the gateway, and need not. This moves services outside the pod from V1 (2026-12-23) to the MVP.
 8. The documentation says how to run each type, with several examples: what the digest, the signature and the definition need, what a policy is handed, how a Wasm module is packed for the registry, and how a service is added to the pod of the gateway.
 9. The documentation tests itself against the examples.
+10. `v0.1.0` waits for this spec.
 
 Everything else in this spec is a proposal.
 
@@ -280,6 +281,8 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 | Private repository | while the tool repository is private, an author needs access to it and `GOPRIVATE` (documented, [private modules](https://go.dev/ref/mod#private-modules)); tested with a local Git repository |
 | A tag never moves | once the repository is public, Go's module mirror keeps a version for good (documented, [module proxy](https://go.dev/ref/mod#module-proxy)) |
 
+- **Releases around this spec.** `v0.1.0` waits for it (point 10). The tags of rc.1 do not wait, because nothing changes for a gateway that runs. That is a proposal; the release session reports on pull request #137 that Andreas agreed. The build then needs candidates of its own. The move changes the bytes of the module (tested) and of both validators (assessed: a Go binary holds the paths of its packages). So each gets a new candidate, and the catalog gets their digests. `gwr` carries the catalog and gains the schema and the clusters of a service of its own, so a further candidate of `gwr` follows them, `v0.1.0-rc.2` as things stand. `v0.1.0` comes after it.
+- **A tag of the SDK is checked before it is pushed.** For a module of Go the tag is the release. A check that fails after the push takes nothing back, and once the repository is public the mirror keeps the version (see the table). The plan names the steps.
 - **Semantic versions.** A patch version changes no exported name. Before `v1.0.0`, a minor version may change one, and the release notes say which.
 - **Proposal: the contract only grows.** A policy ignores fields of the document that it does not know (decided, spec 003). From `v0.1.0` of `gwr` on, a release adds to the contract and removes or renames nothing. The release notes of `gwr` name each change to the contract under a heading of its own.
 - **Proposal: a policy states its SDK.** `sdk/policylog` writes the version of the SDK into the line `config_loaded`, read from the build information of the binary. A platform then sees in its logs what a policy was built with.
@@ -436,14 +439,13 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail` | with the implementation; pull request #135 changes spec 003 now |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
 | 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/` | open: the documentation session holds changes to spec 012 that are not pushed |
-| 015 | the tag family `sdk/v…`, its checks, and the new candidates of the module and the validators | with the implementation |
+| 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `gwr`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation, by the session that builds part A, which also changes the scripts of the release |
 | 002, 004, 005, 011, 014, 016 | none | – |
 
 ## Open questions
 
-1. **Does a candidate of `gwr` wait for this?** Proposal: no. Nothing changes for a running gateway, and the SDK is published as a candidate of its own. `v0.1.0` waits, because this is MVP.
-2. **The names** `sdk`, `wasmpolicy`, `extproc`, `Environment.spec.services.<name>.tls` and the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`, and whether the two proposals under Versions hold.
-3. **Five examples.** The two without the SDK prove that the helpers are optional. Without them the examples shrink by two, and that claim stays tested only by the throwaway programs of specs 003, 010 and this one.
-4. **A public copy of the examples.** Once the project is public, a template repository could mirror `examples/policies/`. Proposal: later; the pages show the files either way.
-5. **Another language.** An example in Rust would prove that the contract needs no Go. Proposal: after the MVP, with the test for finished modules (E-10).
-6. **Plain `http` to a service of its own.** Proposal: allowed without a finding, as for a backend. A warning in an environment named in a list of the platform would need a new field.
+1. **The names** `sdk`, `wasmpolicy`, `extproc`, `Environment.spec.services.<name>.tls` and the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`, and whether the two proposals under Versions hold.
+2. **Five examples.** The two without the SDK prove that the helpers are optional. Without them the examples shrink by two, and that claim stays tested only by the throwaway programs of specs 003, 010 and this one.
+3. **A public copy of the examples.** Once the project is public, a template repository could mirror `examples/policies/`. Proposal: later; the pages show the files either way.
+4. **Another language.** An example in Rust would prove that the contract needs no Go. Proposal: after the MVP, with the test for finished modules (E-10).
+5. **Plain `http` to a service of its own.** Proposal: allowed without a finding, as for a backend. A warning in an environment named in a list of the platform would need a new field.
