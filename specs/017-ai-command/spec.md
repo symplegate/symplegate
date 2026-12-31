@@ -2,11 +2,13 @@
 
 Status: draft
 
+**Put off** (decided, Andreas, 2026-12-31, open decision 31). `gwr ai` moves from V1 to Later, and nothing of this spec is built for now. The agent skill (L-03) stays in V1 and comes first. An agent with a shell reads the files itself, runs `gwr validate` and corrects its answer (assessed). `gwr ai` would build a smaller agent of that kind into `gwr`.
+
 `gwr ai` asks a language model to write or repair resource files, and checks every answer with `gwr validate` before it shows the result. This spec defines the three tasks of the command, what it sends, how it checks an answer, what it prints and writes, and how a user chooses the model.
 
 Background: [docs/concept.md](../../docs/concept.md), chapter "Writing Configurations with a Language Model", and open decision 31. `gwr validate` and its options are in [spec 001](../001-resource-model/spec.md), `gwr explain` in [spec 002](../002-policy-resolution/spec.md), the network rules of `gwr push` in [spec 005](../005-bundle-format/spec.md).
 
-Three things are decided (Andreas, open decision 31). `gwr ai` is a command of `gwr`, in the same code base and the same binary; it sends to a model the user chooses, and no model is built into `gwr` (2026-12-27). A result that still has errors after the last round is not dropped: `--write` leaves the files as they are and keeps it as `<file>.invalid`, which `-f` reads again (2026-12-27). The first version sends the context with the request, and the model can look nothing up. The task set measures how often a model lacks context, and only then is it decided whether the model gets tools or `gwr ai` starts an agent (2026-12-31). Everything else in this spec is a proposal.
+Three more things are decided (Andreas, open decision 31). `gwr ai` is a command of `gwr`, in the same code base and the same binary; it sends to a model the user chooses, and no model is built into `gwr` (2026-12-27). A result that still has errors after the last round is not dropped: `--write` leaves the files as they are and keeps it as `<file>.invalid`, which `-f` reads again (2026-12-27). The first version sends the context with the request, and the model can look nothing up. The task set measures how often a model lacks context, and only then is it decided whether the model gets tools or `gwr ai` starts an agent (2026-12-31). Everything else in this spec is a proposal.
 
 Statements are marked. **Tested** means tried on 2026-12-30 or 2026-12-31, with a `gwr` built from `main` on the sample configuration of the documentation site or with the model of the trial (see Trial). **Documented** refers to the documentation of a provider, read on one of these days. **Assessed** is neither.
 
@@ -16,11 +18,11 @@ One model on a laptop has answered the requests of the examples, and no hosted m
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| C-19 | `ai` | the command with `new`, `fix` and `explain` | V1 |
-| L-04 | Write an API entry, fix findings, explain a finding or a policy chain; every answer passes `validate`, and the result is a diff | Tasks, The check, Output | V1 |
-| L-05 | A model the user chooses, also one on the user's machine; no model in `gwr` (decided) | Choosing a model | V1 |
-| L-06 | Print what `gwr ai` would send | Printing instead of sending | V1 |
-| L-07 | A set of tasks that measures whether a model writes valid configurations | The task set | V1 |
+| C-19 | `ai` | the command with `new`, `fix` and `explain` | Later |
+| L-04 | Write an API entry, fix findings, explain a finding or a policy chain; every answer passes `validate`, and the result is a diff | Tasks, The check, Output | Later |
+| L-05 | A model the user chooses, also one on the user's machine; no model in `gwr` (decided) | Choosing a model | Later |
+| L-06 | Print what `gwr ai` would send | Printing instead of sending | Later |
+| L-07 | A set of tasks that measures whether a model writes valid configurations | The task set | Later |
 | C-08 | Output as JSON, stable exit codes | `--format`, Exit codes | with the command |
 | C-16 | Explicit inputs | `--platform` and `--source` | with the command |
 | S-06 | No secrets in logs, diffs and error messages | What is never sent, The key | with the command |
@@ -639,6 +641,7 @@ The tests use an endpoint of their own that returns fixed answers. No test calls
 | --- | --- | --- |
 | docs/concept.md | C-19, the feature list and open decision 31 name this spec. The loop names the policy definitions of the platform inputs instead of those of the catalog. The default of `--rounds` is three. The key belongs to one endpoint | applied in the same pull request |
 | docs/concept.md | Layout of the Tool Repository: `internal/ai/` | applied in the same pull request |
+| docs/concept.md | C-19 and L-04 to L-07 move from V1 to Later, and open decision 31 gives the reason. The risks name the trial | applied with the results of the trial |
 | [001](../001-resource-model/plan.md) | plan, CI: the build of `make guard-imports` without `push` leaves out `ai` as well, and the client of `gwr ai` joins the packages that may import `net/http` | with the implementation |
 | [005](../005-bundle-format/plan.md) | plan, Network: the client of `gwr ai` is the second package that opens a socket, and both share the rules of a connection | with the implementation |
 | [012](../012-documentation-site/spec.md) | a guide "Write a configuration with a language model", the reference page of `gwr ai`, and `*.invalid` in the `.gitignore` of the examples | with the implementation |

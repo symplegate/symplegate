@@ -1,5 +1,7 @@
 # 017 Tasks
 
+Put off (spec, Status). When `gwr ai` is taken up again, start with the open tasks of the trial.
+
 Work through in order, after the tasks of specs 001 and 002. Tick off each task when its tests pass.
 
 ## Trial

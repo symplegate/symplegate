@@ -1,6 +1,6 @@
 # 017 Plan
 
-How `gwr ai` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How `gwr ai` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec. The command is put off (spec, Status), so nothing here is built yet.
 
 ## Packages
 
