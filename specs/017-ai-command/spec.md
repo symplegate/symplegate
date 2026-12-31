@@ -2,7 +2,7 @@
 
 Status: draft
 
-**Put off** (decided, Andreas, 2026-12-31, open decision 31). `gwr ai` moves from V1 to Later, and nothing of this spec is built for now. The agent skill (L-03) stays in V1 and comes first. An agent with a shell reads the files itself, runs `gwr validate` and corrects its answer (assessed). `gwr ai` would build a smaller agent of that kind into `gwr`.
+**Put off** (decided, Andreas, 2026-12-31, open decision 31). `gwr ai` moves from V1 to Later, and nothing of this spec is built for now. The agent skill (L-03) stays in V1 and comes first. An agent with a shell reads the files itself, runs `gwr validate` and corrects its answer. `gwr ai` would build a smaller agent of that kind into `gwr`. Tested on 2026-12-31: Claude Code solved the examples of the trial in every run that could use `gwr`. Without `gwr`, it got the API from a sentence right in none of 3 runs and the policy chain in none of 4.
 
 `gwr ai` asks a language model to write or repair resource files, and checks every answer with `gwr validate` before it shows the result. This spec defines the three tasks of the command, what it sends, how it checks an answer, what it prints and writes, and how a user chooses the model.
 
