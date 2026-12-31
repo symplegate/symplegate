@@ -17,7 +17,7 @@ func TestNoticesOf(t *testing.T) {
 	t.Chdir("../..")
 	// go test repeats a result until something changes that the test itself has read.
 	// It does not see what go list reads.
-	for _, name := range []string{"go.mod", "go.sum", "cmd", "internal", "catalog", "schemas", "third_party"} {
+	for _, name := range []string{"go.mod", "go.sum", "cmd", "internal", "sdk", "catalog", "schemas", "third_party"} {
 		if err := filepath.WalkDir(name, func(path string, d fs.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
 				_, err = os.Stat(path)

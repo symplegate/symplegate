@@ -15,11 +15,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
-	"github.com/andreaseri/gatewright/internal/extproc/proctest"
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
 	"github.com/andreaseri/gatewright/internal/wsdl"
+	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/andreaseri/gatewright/sdk/extproc/proctest"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
 )
 
 // digest is the @<digest> directory of the documents in the tests, other

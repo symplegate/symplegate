@@ -7,7 +7,8 @@
 # the packages of gwr and at the registry client, and with rules of its own at
 # the agent. gwr links the loaders of the validators of spec 010, internal/wsdl
 # and internal/oasload, on the copy of kin-openapi in third_party/kin-openapi,
-# which has no HTTP reader. The validators' own binaries are not checked.
+# which has no HTTP reader. Of the validators' own binaries only the last rule
+# reads something.
 # - No package depends on one that starts a program, os/exec, plugin,
 #   golang.org/x/sys and golang.org/x/net, and gwr without push also not on one
 #   that opens a socket, net/http and crypto/tls;
@@ -22,10 +23,10 @@
 #   library may import unsafe, which they need for their descriptors, but not
 #   syscall; internal/value of the XSD library may import unsafe for
 #   unsafe.Sizeof alone, under that name and without go:linkname;
-# - the one raw system call in the non-test Go files below cmd and internal is
-#   getattrlist on macOS;
-# - no non-test Go file below cmd and internal names a function that starts a
-#   program;
+# - the one raw system call in the non-test Go files below cmd, internal and sdk
+#   is getattrlist on macOS;
+# - no non-test Go file below cmd, internal and sdk imports os/exec or names
+#   another function that starts a program;
 # - no binary links a function that starts a program, and the one without push
 #   none that opens a socket, also not as go install builds them on this
 #   machine;
@@ -38,7 +39,11 @@
 #   oras-go, and gwr does not depend on the latter (spec 005, plan);
 # - the agent starts no program, needs no cgo in its image, and depends on nothing that reads
 #   resources or renders: it holds the tokens and the secrets of a pod (spec 004,
-#   plan). Its metrics library needs assembly and golang.org/x/sys.
+#   plan). Its metrics library needs assembly and golang.org/x/sys;
+# - go.mod, go.sum and the binaries of the root module name no module of the
+#   proxy-wasm SDK, which the SDK of Gatewright brings for Wasm policies, and no
+#   file of the SDK imports a package of another module of this repository (spec
+#   019, The SDK).
 set -eu
 
 packages='./cmd/gwr ./internal/registry/...'
@@ -111,8 +116,8 @@ for os in linux darwin windows; do
 	done
 done
 binaries "this machine, as go install builds it,"
-report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
-report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec' cmd internal | grep -v '_test\.go:' || true)"
+report "gwr makes a raw system call:" "$(grep -rn --include='*.go' -E 'Syscall' cmd internal sdk | grep -v '_test\.go:' | grep -v 'syscall\.Syscall6(syscall\.SYS_GETATTRLIST, ' || true)"
+report "a program is started in:" "$(grep -rn --include='*.go' -E 'StartProcess|ForkExec|syscall\.Exec|"os/exec"' cmd internal sdk | grep -v '_test\.go:' || true)"
 # The non-test files of the package, also those that the build constraints of
 # this machine leave out.
 xsdvalue=$(go list -f '{{range .GoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}{{range .IgnoredGoFiles}}{{$.Dir}}/{{.}}{{"\n"}}{{end}}' github.com/jacoelho/xsd/internal/value | grep -v '_test\.go$')
@@ -131,4 +136,11 @@ done
 report "for Linux only a build with cgo compiles, for the agent, files of:" "$(GOOS=linux CGO_ENABLED=1 go list -deps -f '{{if and (not .Standard) .CgoFiles}}{{.ImportPath}}{{end}}' ./cmd/gwr-agent | grep -v '^$' || true)"
 report "the agent depends on a package for tests:" "$(go list -deps ./cmd/gwr-agent | grep -E "^$own/.*test$" || true)"
 report "gwr depends on a package for tests:" "$(go list -deps ./cmd/gwr | grep -E "^$own/internal/(registry/registrytest|bundle/sign/signtest)$" || true)"
+# go mod graph is no measure: it lists the requirements of every module.
+proxywasm='github\.com/(proxy-wasm|tetratelabs)/'
+report "the root module names the proxy-wasm SDK in:" "$(grep -n -E "$proxywasm" go.mod go.sum || true)"
+mkdir -p bin/guard/all
+go build -o bin/guard/all/ ./cmd/...
+report "a binary of the root module links the proxy-wasm SDK:" "$(go version -m bin/guard/all/* | grep -E "^bin/|$proxywasm" | grep -B 1 -E "$proxywasm" || true)"
+report "the SDK imports a package of another module of this repository in:" "$(grep -rn --include='*.go' "\"$own[/\"]" sdk | grep -v "\"$own/sdk[/\"]" || true)"
 exit "$fail"

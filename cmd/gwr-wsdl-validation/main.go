@@ -1,7 +1,7 @@
 // Command gwr-wsdl-validation checks SOAP requests against a WSDL document
 // and its XSD schemas before they reach the backend (spec 010, Checking SOAP
 // requests). It runs as a local ext_proc service in the gateway pod and
-// wires internal/wsdl into internal/extproc.
+// wires internal/wsdl into sdk/extproc.
 package main
 
 import (
@@ -12,9 +12,9 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
-	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/wsdl"
+	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/andreaseri/gatewright/sdk/policylog"
 )
 
 // version is the version of the image, set with -ldflags "-X main.version=…".

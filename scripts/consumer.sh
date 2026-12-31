@@ -1,0 +1,57 @@
+#!/bin/sh
+# Builds two policies outside the clone against a version of the SDK, as an author
+# does (spec 019, The consumer check). The version is made from the working tree
+# and lies in a directory in the form of a module proxy. scripts/consumer checks
+# sdk/go.mod and the exported names before it packs them.
+#
+# Every run starts with an empty module cache, because an earlier run has packed the
+# same version from another tree. The other modules come from the download cache of
+# this machine, and from the proxies of Go only if it lacks one. There is no go mod
+# tidy: it fetches the modules of the tests of every library, which no other check
+# needs, so only a machine with a network could run this one.
+set -eu
+
+version=v0.1.0-consumer
+own=github.com/andreaseri/gatewright
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
+fail() {
+	echo "$policy: $*" >&2
+	exit 1
+}
+
+# A version manager chooses Go by the directory, and there is none outside the clone.
+PATH=$(go env GOROOT)/bin:$PATH
+go run ./scripts/consumer "$dir/proxy" "$version"
+cp -R test/consumer "$dir/policies"
+hashes=$PWD/sdk/go.sum
+
+GOPROXY="file://$dir/proxy,file://$(go env GOMODCACHE)/cache/download,$(go env GOPROXY)"
+export GOPROXY GOMODCACHE="$dir/cache" GOFLAGS="-mod=mod -modcacherw -trimpath" GOPRIVATE= GONOPROXY=none GOSUMDB=off GOWORK=off
+
+# The files of a policy, with the module that no other kind of policy may need.
+author() {
+	policy=$1 other=$2
+	cd "$dir/policies/$policy"
+	line=$(grep '^go ' go.mod)
+	go mod edit -require "$own/sdk@$version"
+	go vet ./...
+	go test ./...
+	grep -q -x "$line" go.mod || fail "the SDK has changed the line $line of go.mod"
+	! grep -E "$other" go.sum || fail "go.sum names a module that this policy does not need"
+	# Without the checksum database, the hashes of the libraries count.
+	! grep -v "^$own/sdk " go.sum | grep -v -x -F -f "$hashes" || fail "sdk/go.sum does not hold these hashes"
+	go mod graph >"$dir/graph"
+	! grep -E "(^| )$own(/wasm)?(@| |\$)" "$dir/graph" || fail "it requires another module of Gatewright"
+}
+
+author country-check '^google\.golang\.org/grpc '
+GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o policy.wasm .
+
+author word-check '^github\.com/(proxy-wasm|tetratelabs)/'
+go build -o service .
+code=0
+GWR_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
+[ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"
+echo "two policies outside the clone build and pass their tests against the SDK"

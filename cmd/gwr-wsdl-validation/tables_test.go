@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
 	"github.com/andreaseri/gatewright/internal/tabletest"
+	"github.com/andreaseri/gatewright/sdk/extproc"
 )
 
 // The tables of internal/wsdl: every directory below tables holds a document

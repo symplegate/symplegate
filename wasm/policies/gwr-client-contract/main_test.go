@@ -7,11 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/types"
-
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
-	"github.com/andreaseri/gatewright/wasm/policy/policytest"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/andreaseri/gatewright/sdk/wasmpolicy/policytest"
 )
 
 // The hashes are those of "secret-1", "secret-2", "s:1" and "".
@@ -153,17 +151,17 @@ func TestClientInLine(t *testing.T) {
 // The module starts with every document that its configSchema allows, also
 // without a contract.
 func TestStart(t *testing.T) {
-	for document, want := range map[string]types.OnPluginStartStatus{
-		`{"config":{},"contracts":[],"context":{"directions":["request"],"logLevel":"error"}}`:                 types.OnPluginStartStatusOK,
-		`{"config":{},"context":{"directions":["request"],"logLevel":"error"}}`:                                types.OnPluginStartStatusOK,
-		`{"config":{"idHeader":"x-key","secret-1":1},"context":{"directions":["request"],"logLevel":"error"}}`: types.OnPluginStartStatusOK,
-		`{"config":{"idHeader":7},"contracts":[],"context":{"directions":["request"],"logLevel":"error"}}`:     types.OnPluginStartStatusFailed,
-		`{"config":{},"contracts":[],"context":{"directions":["request","response"],"logLevel":"error"}}`:      types.OnPluginStartStatusFailed,
-		`{"config":{},"contracts":[{"clientId":7}],"context":{"directions":["request"],"logLevel":"error"}}`:   types.OnPluginStartStatusFailed,
+	for document, want := range map[string]bool{
+		`{"config":{},"contracts":[],"context":{"directions":["request"],"logLevel":"error"}}`:                 true,
+		`{"config":{},"context":{"directions":["request"],"logLevel":"error"}}`:                                true,
+		`{"config":{"idHeader":"x-key","secret-1":1},"context":{"directions":["request"],"logLevel":"error"}}`: true,
+		`{"config":{"idHeader":7},"contracts":[],"context":{"directions":["request"],"logLevel":"error"}}`:     false,
+		`{"config":{},"contracts":[],"context":{"directions":["request","response"],"logLevel":"error"}}`:      false,
+		`{"config":{},"contracts":[{"clientId":7}],"context":{"directions":["request"],"logLevel":"error"}}`:   false,
 	} {
 		host := policytest.Start(configure, []byte(document), policylog.Request{})
-		if host.Status != want {
-			t.Errorf("%s: %v, want %v\n%s", document, host.Status, want, host.Lines())
+		if host.Started() != want {
+			t.Errorf("%s: started %v, want %v\n%s", document, host.Started(), want, host.Lines())
 		}
 		host.Close()
 	}

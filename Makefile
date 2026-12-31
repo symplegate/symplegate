@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports licenses envoy-validate e2e e2e-validators fuzz cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint sdk consumer wasm guard-imports licenses envoy-validate e2e e2e-validators fuzz cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -34,9 +34,20 @@ lint: go-version
 	go vet ./...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 
-# The Wasm policies are a module of their own, which the targets above do not
-# reach. Its tests run natively, on the emulator of the SDK; every policy is
-# then built once as Envoy loads it (spec 003, plan).
+# The SDK and the Wasm policies are modules of their own, which the targets above
+# do not reach (spec 019, The SDK).
+sdk: go-version
+	cd sdk && go vet ./...
+	cd sdk && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+	cd sdk && go test ./...
+
+# Uses the SDK as an author does: two policies in modules outside the clone build
+# and pass the log test against a version of it (spec 019, The consumer check).
+consumer: go-version
+	@sh scripts/consumer.sh
+
+# The tests of the Wasm policies run natively, on the emulator of the proxy-wasm
+# SDK; every policy is then built once as Envoy loads it (spec 003, plan).
 wasm: go-version
 	cd wasm && go vet ./...
 	cd wasm && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
@@ -118,7 +129,7 @@ golden-update: go-version
 xsd-suite: go-version
 	GWR_XSD_SUITE=1 go test -count=1 -run '^TestW3CSuite$$' ./internal/wsdl
 
-check: lint test wasm guard-imports licenses
+check: lint test sdk consumer wasm guard-imports licenses
 
 hugo-version:
 	@v="$$($(HUGO_BIN) version 2>/dev/null)"; case "$$v" in "hugo v$(HUGO_VERSION)-"*) ;; *) echo "need hugo $(HUGO_VERSION) from .tool-versions, have: $${v:-none}"; exit 1;; esac

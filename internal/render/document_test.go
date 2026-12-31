@@ -18,8 +18,8 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/policylog"
 	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/andreaseri/gatewright/sdk/policylog"
 )
 
 // documentOf returns the document of a policy on the API g:a.

@@ -3,6 +3,7 @@ module github.com/andreaseri/gatewright
 go 1.27.0
 
 require (
+	github.com/andreaseri/gatewright/sdk v0.0.0
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2
 	github.com/envoyproxy/go-control-plane/envoy v1.40.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -42,6 +43,9 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20260720211330-0afa2a65878a // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260720211330-0afa2a65878a // indirect
 )
+
+// The SDK is a module of its own (spec 019).
+replace github.com/andreaseri/gatewright/sdk => ./sdk
 
 // A copy with eight changes: see third_party/README.md.
 replace github.com/santhosh-tekuri/jsonschema/v6 => ./third_party/jsonschema

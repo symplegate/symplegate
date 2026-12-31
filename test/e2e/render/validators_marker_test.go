@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
 )
 
 // The forms of the marker of TestValidatorMarker: as logtest has it, without

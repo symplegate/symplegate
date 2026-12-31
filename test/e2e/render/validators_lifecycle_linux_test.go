@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
+	"github.com/andreaseri/gatewright/sdk/extproc"
 )
 
 // TestValidatorLifecycle stops and starts the validators (spec 010,

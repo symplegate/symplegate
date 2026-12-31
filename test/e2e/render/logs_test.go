@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
 )
 
 const traced = "4bf92f3577b34da6a3ce929d0e0e4736"
