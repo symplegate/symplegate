@@ -2,7 +2,7 @@
 
 A GitOps-driven API gateway built on Envoy. Teams describe APIs, clients, contracts and policies as YAML in Git. A pipeline validates and renders them into Envoy configuration, and an agent next to Envoy delivers it.
 
-Symplegate is in development. The first release is not out yet. [`v0.1.0-rc.2`](https://github.com/symplegate/symplegate/releases/tag/v0.1.0-rc.2) is a candidate for it. Everything may still change.
+Symplegate is in development. The page [Releases](https://github.com/symplegate/symplegate/releases) lists the versions of `spg` and its candidates, each with notes.
 
 - [symplegate.org](https://symplegate.org/) is the documentation for users: install `spg`, run a gateway, look up policies and commands.
 - [docs/](docs/) explains the concept, decisions and runtime model.
