@@ -77,7 +77,7 @@ These parts are published as candidates for the first release. Until then, their
 | Image of `spg-wsdl-validation` | `1.0.0-rc.1` | `ghcr.io/symplegate/validators/spg-wsdl-validation` |
 | SDK | `v0.1.0-rc.1` | the Go module `github.com/symplegate/symplegate/sdk`; see [SDK](/reference/sdk/) |
 
-Anyone can load them, without a login. Each part counts its own versions, so the numbers differ. spg names the module and both images of the policies with their digests, and so do the notes of the release, which name the agent as well.
+Anyone can load them, without a login. spg and the agent share one version. Every other part counts its own, so the numbers differ. spg names the module and both images of the policies with their digests, and so do the notes of the release, which name the agent as well.
 
 ## Being built
 

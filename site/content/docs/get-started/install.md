@@ -9,7 +9,7 @@ spg is one binary. It runs the same on your machine and in a pipeline.
 ## What you need
 
 - Linux or macOS, on amd64 or arm64
-- [gh](https://cli.github.com), the command line of GitHub. The download needs no login.
+- [gh](https://cli.github.com) 2.96 or newer, the command line of GitHub. The download needs no login. Linux distributions often ship an older gh, which asks for one: `gh --version` prints yours.
 
 ## Steps
 

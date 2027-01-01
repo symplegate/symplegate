@@ -60,12 +60,12 @@ case $SPG_DEMO_SPG in
 esac
 if [ -z "$SPG_DEMO_SPG" ]; then
 	archive=spg_${release#v}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz
-	gh release download "$release" --pattern "$archive" --dir "$dir"
+	gh release download "$release" --repo symplegate/symplegate --pattern "$archive" --dir "$dir"
 	tar -xzf "$dir/$archive" -C "$dir" spg
 	SPG_DEMO_SPG=$dir/spg
 fi
 if [ -z "$SPG_DEMO_AGENT" ]; then
-	gh release view "$release" --json body --jq .body >"$dir/notes"
+	gh release view "$release" --repo symplegate/symplegate --json body --jq .body >"$dir/notes"
 	SPG_DEMO_AGENT=$(grep -o -E '[^` ]+/spg-agent:[^` ]+@sha256:[0-9a-f]{64}' "$dir/notes" | head -1)
 	[ -n "$SPG_DEMO_AGENT" ] || { echo "demo: the notes of $release name no spg-agent"; exit 1; }
 	docker pull --quiet "$SPG_DEMO_AGENT" >/dev/null

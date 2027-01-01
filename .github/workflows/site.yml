@@ -80,11 +80,11 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
       # Spec 012, Legal pages: name and address are a secret, because a public
-      # log shows a variable. Only main gets them, so the artifact of a pull
-      # request shows a placeholder.
+      # log shows a variable. Only a build that goes online gets them, because
+      # anyone can download the artifact of every other one.
       - name: make site
         env:
-          HUGO_PARAMS_PROVIDER: ${{ github.ref == 'refs/heads/main' && secrets.SITE_PROVIDER || '' }}
+          HUGO_PARAMS_PROVIDER: ${{ github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true' && secrets.SITE_PROVIDER || '' }}
           DEPLOY: ${{ github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true' }}
         run: |
           if [ "$DEPLOY" = true ] && [ -z "$HUGO_PARAMS_PROVIDER" ]; then
