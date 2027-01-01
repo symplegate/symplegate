@@ -12,7 +12,7 @@ useDefault = true
 description = "Keys made for the tests, and the golden files that hold one"
 targetRules = ["private-key"]
 paths = [
-  '''^(b/)?cmd/gwr/testdata/examples-signing-key\.pem$''',
+  '''^(b/)?cmd/[a-z]+/testdata/examples-signing-key\.pem$''',
   '''^(b/)?internal/render/test-key\.pem$''',
   '''^(b/)?internal/trust/certificates_test\.go$''',
   '''^(b/)?testdata/bundles/''',

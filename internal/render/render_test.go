@@ -206,7 +206,7 @@ func TestTestCertificate(t *testing.T) {
 	if len(pair.Certificate) != 1 || c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) != nil {
 		t.Error("the test certificate is not one self-signed certificate")
 	}
-	if c.Subject.String() != "CN=gwr-test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
+	if c.Subject.String() != "CN=test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
 		t.Errorf("%s from %s to %s", c.Subject, c.NotBefore, c.NotAfter)
 	}
 }
