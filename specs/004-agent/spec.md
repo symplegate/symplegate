@@ -325,7 +325,7 @@ The agent writes in stages, so that a resource exists before anything references
   - An API moves to a group whose slot count changes in the same change: for up to `drainTime`, on connections that still lead to the old listener. A wait before `rds/gwr---ingress.yaml` would avoid that and make the second case as long.
 
   A team that wants to avoid them makes the two changes one after the other.
-- **A changed `upstream`.** If its host, port or path changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). The new backend should accept them during the change (decided, Andreas, 2026-12-27).
+- **A changed `upstream`.** If its host, port or path changes, requests reach the new backend with the path and the `Host` of the old one from the moment Envoy takes over `cds.yaml` until the route file is confirmed (tested). The new backend should accept them during the change (decided, Andreas, 2026-12-27). The same holds for a policy service outside the pod whose `url` in the `Environment` changes: calls reach the new address with the `authority` of the old one (spec 019).
 - **Writing a file:** write to the temporary file `.tmp` at the top of the same volume, `fsync`, then rename it over the target. A crash thus leaves at most one such file, and the agent removes it at its start. Parts of a bundle arrive while the agent writes its state, so `blobs/` in `/var/lib/gwr/` counts as a volume of its own (decided, Andreas, 2026-12-28). Without `watched_directory`, Envoy watches the path of each file for moves onto it (documented in the source, [filesystem_subscription_impl.cc](https://github.com/envoyproxy/envoy/blob/v1.36.2/source/extensions/config_subscription/filesystem/filesystem_subscription_impl.cc)). Files are never edited in place.
 
 **Two kinds of change** (decided, Andreas, 2026-12-28):
@@ -502,7 +502,7 @@ Two ways, per credential (decided, Andreas, 2026-12-21): a client either pins it
 
 ### Certificates towards backends
 
-Decided (S-07, Andreas, 2026-12-27). A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003).
+Decided (S-07, Andreas, 2026-12-27). A client certificate that Envoy presents to an `https` backend (mTLS) is a credential like any other: the API references it in the resource model (`upstreamTls.clientCertificate`, spec 001), the secret store holds certificate and key, and the agent inserts them into the SDS file that the cluster uses (spec 003). A policy service outside the pod can have such a certificate as well. The `Environment` references it (`services.<name>.tls.clientCertificate`, spec 019).
 
 ```json
 { "certificate": "-----BEGIN CERTIFICATE-----\n...", "privateKey": "-----BEGIN PRIVATE KEY-----\n..." }

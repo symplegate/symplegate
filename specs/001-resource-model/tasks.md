@@ -111,7 +111,7 @@ Work through in order, one pull request per section. Tick off each task when its
 ## Report and acceptance
 
 - [x] JUnit writer and `--format junit`, added to the leak tests; scope and environments in the text summary (`TestWriteJUnit`, `TestWriteJUnitEscapesEveryValue`, `TestScopeInTheSummary`, `scope-summary-no-environment`, `scope-summary-left-out-environment`, `scope-pipe-left-out-environments`, `TestScopeSummaryOfPipedInputs`, `expected.txt` of `scope-pipe-written-dir`, `expected.xml` in `valid-examples`, `contract-plan`, `contract-expired`, `context-platform`, `load-yaml-syntax`, `scope-pipe-contract`, `policy-credential-literal-masked`; `expected.txt` in the scope cases)
-- [x] The meta test also fails when one of the 57 codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
+- [x] The meta test also fails when one of the codes of `spec.md` is not defined (`TestSpecCodesAreDefined`)
 - [x] Cases for clauses that had no case holding only their code (`load-name-entry-keys`, `policy-duplicate-in-chain-lists`, `override-structure-key-name`), for criterion 28 in files and directories named freely (`names-arranged`), and the scope checks of criteria 14, 17 and 20 (`TestContextPlatformWithoutStrict`; an unrelated contract in `changed-override` and `changed-deleted-bound`; an override for prod in `scope-group-env`)
 - [x] Performance test (50 groups, 200 clients, 100 APIs, 500 contracts) under 2 seconds (`TestPerformance`)
 - [x] Run without Git, outside a Git repository (`TestWithoutGit`, CI job `smoke`)

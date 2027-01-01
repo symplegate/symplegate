@@ -42,7 +42,7 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 - [x] Row 2 of the error table with the answers that Envoy refuses
 - [x] The `policy_failed` line in every group's HCM
 - [x] `internal/policylog` with the log test for all custom policies; log helper for Wasm modules with the catch for crashes; `wasm/` in `make check` and CI
-- [ ] `ext_authz` adapter; external services with an address in the `Environment` (V1)
+- [ ] `ext_authz` adapter (V1); external services with an address in the `Environment` are part of spec 019
 
 ## Credentials and TLS
 
