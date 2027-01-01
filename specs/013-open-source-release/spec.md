@@ -6,7 +6,7 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release, and the short name `spg` replaces `gwr`. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked with the tool named, on 2026-12-27 unless another date stands there. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -194,11 +194,29 @@ The check of a name is a search for the exact word. Before a mark is registered,
 
 ### The short name
 
-Open. `gwr` abbreviates the old name. The command, the prefix `gwr-` of the shipped policies (decision 29), the variables `GWR_*` and the names of the binaries, such as `gwr-agent`, no longer match the project.
+Decided (Andreas, 2027-01-01): the short name becomes `spg`. The command is `spg`, the shipped policies carry the prefix `spg-` (decision 29), and the variables begin with `SPG_`.
 
-Proposal: `sym`, with the prefix `sym-` and the variables `SYM_*`. Homebrew's core tap has no formula `sym`, and no package of Ubuntu 24.04 contains a file of that name (tested, 2027-01-01). npm and PyPI each have a package `sym`. "Symple" alone is no option: npm and PyPI have packages of that name, and `symple.com` is registered since 1996.
+`spg` takes one letter from each syllable of Sym-ple-gate, as `gwr` took them from Gatewright. The rename replaces `gwr` wherever it stands, in the same commit as the long name. The binaries follow, such as `spg-agent`, and so do the names that Envoy and the metrics show, such as `spg.route` and `spg_agent_in_sync`.
 
-The rename replaces the short name in the same commit as the long one, so the short name is decided before it.
+Tested on 2027-01-01:
+
+| Where | Result |
+| --- | --- |
+| Homebrew | no formula and no cask `spg` |
+| Ubuntu 24.04 | no package contains a file named `spg` |
+| npm | a package `spg`, a static page generator that installs a command of that name, last changed in 2022 |
+| crates.io | a crate `spg`, a password generator that installs a command of that name, last changed in July 2026, 1,682 downloads |
+| PyPI, RubyGems, Hex | a library `spg` each |
+| This repository | no text file contains `spg` (`git grep -I -i` on `63eeeda2`) |
+
+The two small commands are the kind of neighbor that `gwr` has today (see the check of the old name). Andreas learned of the crate after his choice.
+
+Rejected:
+
+- `sym`, the first proposal. Andreas doubted it: the word sounds like one that a project should not occupy. Three packages install a command `sym`: one on npm that creates symbolic links, a crate that runs processes, and a gem for symmetric encryption with 720,000 downloads. Each reads the word differently, and a policy `sym-jwt` would sound like a symmetric JWT. In this repository 391 words in 71 files begin with "sym", most of them "symbol" and "symlink", and a search for the short name would find them all.
+- `syg`. No package carries the name except a placeholder on npm. It is the Danish word for sick.
+- `gwr`. It abbreviates a name that the project no longer has.
+- "Symple" alone. npm and PyPI have packages of that name, and `symple.com` is registered since 1996.
 
 ### Other candidates
 
@@ -218,7 +236,7 @@ Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken
 - The API group becomes `symplegate.org/v1alpha1`, and the error types move to `https://symplegate.org/error/...`. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
 - The repository, the Go module path, the image names, the JSON Schema addresses, the project instructions and the project memory follow.
 - The address for reports about the code of conduct becomes `conduct@symplegate.org`. The alias exists before the rename.
-- The short name changes in the same commit, if it changes (see The short name).
+- The short name changes in the same commit: `gwr` becomes `spg` in the command, in the prefix of the shipped policies, in the variables and in every other name built from it (see The short name).
 - `gatewright.org` stays registered (proposal). The candidates published so far name it in their error types, and nobody else should answer there.
 
 ## Home of the project
@@ -315,7 +333,7 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license (done), the sign-off (done), the name (done), the short name, the owner and whether the history stays.
+1. Decide the license (done), the sign-off (done), the name (done), the short name (done), the owner and whether the history stays.
 2. Confirm the rights to the code (done).
 3. Register the domain (done), create the organization (done), rename in one commit.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
@@ -334,8 +352,8 @@ They follow the decisions and are not part of this pull request.
 
 - **Spec 007:** the release identity in the examples names the final owner and repository.
 - **Spec 012:** the address of the site and of the schemas (open question 2); pages for contributors; the license in the footer.
-- **Spec 001 and all test data:** the API group and the module path, with the rename. The command and the prefix of the policies too, if the short name changes.
-- **Concept:** open decisions 8 and 30, the layout of the tool repository, and decision 29 if the prefix changes.
+- **Spec 001 and all test data:** the API group and the module path, with the rename. The command, the prefix of the policies and the variables too: they become `spg`, `spg-` and `SPG_*`.
+- **Concept:** open decisions 8 and 30, the layout of the tool repository, and decision 29, whose prefix becomes `spg-`.
 
 ## Acceptance criteria
 
@@ -347,12 +365,11 @@ They follow the decisions and are not part of this pull request.
 6. `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in the root, and GitHub's community profile lists them.
 7. The Security tab offers "Report a vulnerability".
 8. A new issue offers the forms and no blank issue.
-9. After a rename or a transfer, no file names the old name, owner, module path or domain. A test searches for them.
+9. After a rename or a transfer, no file names the old name, short name, owner, module path or domain. A test searches for them.
 10. A direct push to `main` is refused.
 
 ## Open questions
 
-1. **Short name.** Do the command `gwr`, the prefix `gwr-` and the variables `GWR_*` become `sym`, `sym-` and `SYM_*`, as proposed? The name itself is decided: Symplegate (Andreas, 2027-01-01).
-2. **Owner.** An organization, as proposed, or the user account? Andreas created the organization `symplegate` to hold the name (2027-01-01).
-3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
-4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
+1. **Owner.** An organization, as proposed, or the user account? Andreas created the organization `symplegate` to hold the name (2027-01-01).
+2. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
+3. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.

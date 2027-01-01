@@ -45,15 +45,14 @@ No check has a job of its own, because GitHub rounds every job up to a full minu
 
 ## Renaming
 
-The name becomes Symplegate (spec, Name).
+The name becomes Symplegate and the short name `spg` (spec, Name). The domains are registered, and the organization exists.
 
-1. Decide the short name. The domains are registered, and the organization exists.
-2. Merge or close every open pull request.
-3. Run one script in the CLI. It replaces the API group, the error type addresses, the module path, the word in prose and the short name, in that order, and regenerates the golden files with `make golden-update`.
-4. `make check`, `make envoy-validate` and `make e2e` pass.
-5. Rename the repository. Update the project instructions and the project memory.
+1. Merge or close every open pull request.
+2. Run one script in the CLI. It replaces the API group, the error type addresses, the module path, the word in prose and the short name, in that order, and regenerates the golden files with `make golden-update`.
+3. `make check`, `make envoy-validate` and `make e2e` pass.
+4. Rename the repository. Update the project instructions and the project memory.
 
-A test then searches the tree for the old name, owner and domain (acceptance criterion 9).
+A test then searches the tree for the old name, short name, owner and domain (acceptance criterion 9).
 
 ## Settings
 

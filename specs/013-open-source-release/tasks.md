@@ -6,7 +6,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 - [x] (owner) License: Apache License 2.0 (2026-12-27)
 - [x] (owner) Name: Symplegate (2027-01-01)
-- [ ] (owner) Short name: keep `gwr`, or `sym` as proposed
+- [x] (owner) Short name: `spg`, with the prefix `spg-` and the variables `SPG_*` (2027-01-01)
 - [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
 - [ ] (owner) Owner of the repository: organization or user account
 - [ ] (owner) History: keep it, or start a new repository
@@ -20,8 +20,8 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Create the GitHub organization `symplegate` (2027-01-01)
 - [ ] (owner) Decide whether to register `simplegate.org` and `simplegate.dev`, the spoken form, and forward them
 - [ ] (owner) Set up `conduct@` at the new domain
-- [ ] Rename in one commit: API group, error type addresses, module path, prose, the short name if it changes, golden files
-- [ ] Test that the tree no longer holds the old name, owner or domain
+- [ ] Rename in one commit: API group, error type addresses, module path, prose, the short name, golden files
+- [ ] Test that the tree no longer holds the old name, short name, owner or domain
 - [ ] Update specs 001, 007 and 012 where they name the owner, the module path or an address
 
 ## Files
