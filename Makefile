@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint sdk consumer wasm guard-imports licenses envoy-validate e2e e2e-validators fuzz cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint sdk consumer wasm guard-imports licenses envoy-validate e2e e2e-validators fuzz cosign pod cluster compose demo release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -115,6 +115,12 @@ release-test: go-version
 # 18080 and 18081.
 compose: go-version
 	@sh scripts/compose.sh
+
+# The demo of spec 019: the example policies as their author publishes them, in a
+# gateway with the published spg, agent and SDK. It needs Docker with Compose, the
+# ports 5003, 8081 and 18080, and logins that scripts/demo.sh names.
+demo: go-version
+	@sh scripts/demo.sh
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version

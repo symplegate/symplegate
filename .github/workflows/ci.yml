@@ -153,6 +153,9 @@ jobs:
     needs: smoke
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read # the image of the agent, for the demo
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,6 +168,13 @@ jobs:
       # Spec 011, Cluster tests, in this job, which already has Docker and the
       # module cache.
       - run: make cluster
+      # Spec 019, The demo: the published spg, agent and SDK. While the repository is
+      # private, each of them needs the token.
+      - run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          make demo
+        env:
+          GH_TOKEN: ${{ github.token }}
       # Spec 016, Docker Compose. It restarts Docker, so it comes last.
       - run: make compose
         env:

@@ -318,6 +318,14 @@ metadata: { name: `+monitoring+` }
 apiVersion: v1
 kind: Namespace
 metadata: { name: `+other+` }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: policies # of word-filter
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
 `)
 }
 
@@ -530,6 +538,12 @@ func (c *cluster) dryRun(t *testing.T, manifests string) {
 	t.Helper()
 	dry := exec.Command(c.kubectl, "--kubeconfig", c.kubeconfig, "apply", "--dry-run=server", "--validate=strict", "-n", gateways, "-f", "-")
 	dry.Stdin = strings.NewReader(manifests)
+	accepted(t, dry)
+}
+
+// accepted runs a dry run, which must pass without a warning.
+func accepted(t *testing.T, dry *exec.Cmd) {
+	t.Helper()
 	// kubectl writes the warnings of the server, among them those of the
 	// Pod Security Standard, to standard error.
 	if out, err := dry.CombinedOutput(); err != nil {
@@ -541,11 +555,13 @@ func (c *cluster) dryRun(t *testing.T, manifests string) {
 
 // Spec 019, The examples: the deployment of a service of its own.
 func (c *cluster) wordFilter(t *testing.T) {
-	data, err := os.ReadFile("../../../examples/policies/word-filter/deploy/kubernetes.yaml")
-	if err != nil {
+	bin := t.TempDir()
+	if err := os.Symlink(c.kubectl, filepath.Join(bin, "kubectl")); err != nil {
 		t.Fatal(err)
 	}
-	c.dryRun(t, string(data))
+	dry := exec.Command("sh", "../../../examples/policies/word-filter/deploy/apply.sh", "--dry-run=server", "--validate=strict")
+	dry.Env = append(os.Environ(), "KUBECONFIG="+c.kubeconfig, "PATH="+bin+":"+os.Getenv("PATH"))
+	accepted(t, dry)
 }
 
 // podOf returns the pod template of the Deployment in a stream of manifests.

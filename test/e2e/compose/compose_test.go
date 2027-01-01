@@ -1,7 +1,7 @@
 // Package compose_test runs what spg workload render --format compose writes
 // with Docker Compose (spec 016, Docker Compose). scripts/compose.sh builds
 // the images and names them in the environment; without it the tests are
-// skipped.
+// skipped. TestDemo is the demo of spec 019, which scripts/demo.sh runs.
 package compose_test
 
 import (
@@ -157,6 +157,12 @@ func (m *machine) up() {
 	if out, err := m.compose("up", "-d", "--wait", "--wait-timeout", "120"); err != nil {
 		m.Fatalf("docker compose up: %v\n%s", err, out)
 	}
+	m.ready(begin)
+}
+
+// ready waits for Envoy after an up that has begun at a time.
+func (m *machine) ready(begin time.Time) {
+	m.Helper()
 	after := time.Since(begin)
 	m.eventually("Envoy is ready", 30*time.Second, func() bool {
 		r, err := http.Get(agentURL + "/envoy/ready")

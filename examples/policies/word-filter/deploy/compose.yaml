@@ -1,10 +1,7 @@
-# The service word-filter next to a gateway on Docker Compose. Start it together with the
-# file that spg workload render has written:
+# The service word-filter next to a gateway on Docker Compose. up.sh starts both.
 #
-#   docker compose -f gateway.yaml -f compose.yaml up -d
-#
-# tls/ lies next to the first file and holds the certificate for the alias and its key. User
-# 10101 must be able to read both.
+# tls/ lies next to this file and holds the certificate for the alias and its key. User 10101
+# must be able to read both.
 services:
   word-filter:
     image: registry.example.com/gateway/services/word-filter:1.0.0@sha256:64f898478c55d4b1b0d5b2978694ea45ab30ea3540b8dd1199850da39368df85
@@ -22,6 +19,8 @@ services:
       SPG_PROC_ADDRESS: :8443
       SPG_PROC_TLS_CERT: /etc/word-filter/tls/tls.crt
       SPG_PROC_TLS_KEY: /etc/word-filter/tls/tls.key
+    # The image says what to ask. Docker asks every 2 seconds in the first 30, then less often.
+    healthcheck: { interval: 30s, timeout: 5s, retries: 3, start_period: 30s, start_interval: 2s }
     networks:
       default:
         aliases: [word-filter.policies.svc.cluster.local]
