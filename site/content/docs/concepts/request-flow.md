@@ -90,6 +90,14 @@ An answer of the backend passes the response chain and goes back through both li
 - **A policy that reads the body** runs as a [service](/docs/guides/custom-policies/choose/#service). Envoy sends it the body in pieces. The service collects the body, checks it, and gives it back in pieces. It answers the headers of the request only with its verdict, so the backend gets nothing of a request that the service rejects.
 - **A policy that reads the body of the answer** holds the answer back until it has checked all of it. The client gets the first byte only after the check. Such a policy does not suit event streams or large downloads.
 
+## Calls to a service
+
+A slot that holds a service calls it for the messages that its definition needs. A [local service](/docs/overview/terms/#local-service) listens on a Unix socket in the pod. A [service outside the pods](/docs/overview/terms/#service-outside-the-pods) listens at the address that the [environment](/reference/resources/environment/#fields) names under `services`.
+
+- **Over HTTP/2.** The gateway calls a service outside the pods over HTTP/2, with TLS for an `https` address. It checks the certificate of the service against the host, and sends the host with the call, so that a proxy in front of the service can route it.
+- **A silent connection.** If nothing has arrived on the connection to a service outside the pods for 10 seconds, the gateway asks with an HTTP/2 ping before its next call. Without an answer within 5 seconds, it gives the connection up.
+- **The code does not count.** The gateway gives every custom policy one JSON document and knows only its definition. A policy of another author, or one built without the SDK, runs like one of your own.
+
 ## Answers of the gateway
 
 When the gateway answers itself, both listeners give the answer the same form: a JSON object with `status`, `code` and `requestId`. They turn what Envoy reports into a code, so no text of Envoy reaches the client. The access line holds Envoy's own details. [Gateway error responses](/reference/error-responses/) lists the codes. On a route with [`spg-soap-fault`](/policies/spg-soap-fault/), the answers are SOAP faults.

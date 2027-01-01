@@ -9,6 +9,7 @@ Describe a custom policy in a policy definition, so that teams can use it in the
 ## What you need
 
 - The module or the service that carries out the policy, as an image in your registry, with its digest. A built-in filter needs neither. A service outside the pods needs an address that the gateways reach instead. To choose, see [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+- For a policy from another repository, the definition that its author publishes. Copy it into your platform inputs, as [Adopt a policy from another repository](/docs/guides/platform/adopt-a-policy/) shows.
 - Write access to the platform inputs. spg reads policy definitions only from `--platform`.
 
 ## Steps
@@ -17,9 +18,9 @@ Describe a custom policy in a policy definition, so that teams can use it in the
 
 ### Name the policy and its version
 
-Write the definition as a resource of the kind `PolicyDefinition` below `platform/`, one file per version:
+Write the definition as a resource of the kind `PolicyDefinition` in your platform inputs, one file per version. This is the definition of the example policy `country-allow-list`, which its author keeps next to the code:
 
-{{< example "policy-definition/platform/policy-definitions/country-allow-list/1.0.0.yaml" >}}
+{{< example "policies/country-allow-list/definition/country-allow-list/1.0.0.yaml" >}}
 
 - `metadata.name` says what the policy does, not how it is built. The prefix `spg-` belongs to the standard policies. spg validate reports it in any other name as `POLICY_NAME_RESERVED`. See [Names and versions](/docs/concepts/policies/#names-and-versions).
 - `metadata.version` has the form `MAJOR.MINOR.PATCH`. Entries name the definition with the major version, as `country-allow-list@1`. They get the highest version 1.x. A change that breaks the entries of teams needs version 2.0.0.
@@ -63,7 +64,9 @@ spg itself looks for two facts. Provide `client-identity` only from a Wasm modul
 
 ### Say how the gateway runs it
 
-`implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or spg reports `DEF_ADAPTER_SCHEMA`. [spg schema export](/reference/cli/spg-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure` and the parts of the message in `needs`. The definition of a [local service](/docs/overview/terms/#local-service) also names its image and digest under `local`. Without `local`, the service runs outside the pods. Each [environment](/reference/resources/environment/#fields) that uses the policy names the address of the service under `services`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+`implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or spg reports `DEF_ADAPTER_SCHEMA`. [spg schema export](/reference/cli/spg-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure` and the parts of the message in `needs`. `service` carries the version of the image, such as `json-depth-limit-1-0-0`, so that a new image runs next to the old one. The definition of a [local service](/docs/overview/terms/#local-service) also names its image and digest under `local`. Without `local`, the service runs outside the pods. Each [environment](/reference/resources/environment/#fields) that uses the policy names the address of the service under `services`.
+
+The platform team decides where a service runs. It keeps `local`, or removes it from every version with that `service`. spg reports two definitions with the same `service`, one with `local` and one without, as [`DEF_SERVICE_IMAGE_CONFLICT`](/reference/findings/#DEF_SERVICE_IMAGE_CONFLICT). The definition does not say how the code is built: with the SDK, without it, or in another language. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
 
 ### Check the definition
 
