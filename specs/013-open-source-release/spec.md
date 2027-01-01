@@ -6,7 +6,7 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release, and the short name `spg` replaces `gwr`. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release, the short name `spg` replaces `gwr`, and the repository moves to the GitHub organization `symplegate`. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked with the tool named, on 2026-12-27 unless another date stands there. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -22,7 +22,7 @@ Statements are marked. **Tested** means checked with the tool named, on 2026-12-
 | F-06 | A code of conduct | Code of conduct | MVP (contact decided, Andreas, 2026-12-30) |
 | F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
 | F-08 | The tree and the history hold no secret; CI scans every pull request | What becomes public | MVP |
-| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP (name decided, Andreas, 2027-01-01) |
+| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP (name and owner decided, Andreas, 2027-01-01) |
 | F-10 | A statement of who decides and how someone becomes a maintainer | Contributions | Later |
 
 ## Scope
@@ -234,20 +234,24 @@ Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken
 
 - "gatewright" appears 51,761 times in 10,848 files, and `gwr` as a word or as the start of one 15,522 times in 2,977 files (tested on `63eeeda2` with `git grep -i -o`). Nearly half of the first are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...`, most of them in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
 - The API group becomes `symplegate.org/v1alpha1`, and the error types move to `https://symplegate.org/error/...`. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
-- The repository, the Go module path, the image names, the JSON Schema addresses, the project instructions and the project memory follow.
+- The owner changes in the same commit: `andreaseri/gatewright` becomes `symplegate/symplegate` in the Go module path, in the release prefix of the images and in every link to the repository (see Home of the project). The JSON Schema addresses, the project instructions and the project memory follow.
 - The address for reports about the code of conduct becomes `conduct@symplegate.org`. The alias exists before the rename.
 - The short name changes in the same commit: `gwr` becomes `spg` in the command, in the prefix of the shipped policies, in the variables and in every other name built from it (see The short name).
 - `gatewright.org` stays registered (proposal). The candidates published so far name it in their error types, and nobody else should answer there.
 
 ## Home of the project
 
-Proposal. A name that appears in what users configure must not change after the first release.
+A name that appears in what users configure must not change after the first release. The owner is decided. The address of the site and of the schemas is a proposal.
 
-- **Owner:** a GitHub organization named like the project, `symplegate`, with the repository transferred to it. A user account in the path ties the project to one person in every address below. Andreas created the organization on 2027-01-01, to hold the name. The repository has not moved.
-- **Go module:** `github.com/<organization>/<name>`. The path is written in `go.mod` and in every import, so it changes with the owner.
-- **Images and charts:** `ghcr.io/<organization>/...`. The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
+- **Owner:** decided (Andreas, 2027-01-01): the GitHub organization `symplegate`. The repository moves there as `symplegate/symplegate`. A user account in the path would tie the project to one person in every address below. Andreas created the organization on 2027-01-01 and transfers the repository himself, right after the rename. Until then it is `andreaseri/gatewright`.
+- **Go module:** `github.com/symplegate/symplegate`. The path is written in `go.mod` and in every import, so it changes with the owner. A vanity import path stays open until the first version that is no candidate (spec 019, open question 3).
+- **Images and charts:** `ghcr.io/symplegate/symplegate/...`, the release prefix of the catalog (specs 014 and 015). The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
 - **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
 - **Site and schemas:** `symplegate.org`, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
+
+The transfer keeps the issues, the pull requests, the releases and the settings. GitHub redirects links and Git operations from the old address until a repository of the old name exists there again. An owner of the target organization can give the repository its new name in the same step (documented, [GitHub Docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)). The page does not say that the installation of a GitHub App moves, so the Claude GitHub App is installed on the organization before the transfer (assessed).
+
+The transfer does not settle the history. If the public repository is to start without it, the transferred one stays private under another name (assessed).
 
 ## What becomes public
 
@@ -333,16 +337,16 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license (done), the sign-off (done), the name (done), the short name (done), the owner and whether the history stays.
+1. Decide the license (done), the sign-off (done), the name (done), the short name (done), the owner (done) and whether the history stays.
 2. Confirm the rights to the code (done).
-3. Register the domain (done), create the organization (done), rename in one commit.
+3. Register the domain (done), create the organization (done), rename in one commit, and transfer the repository to the organization right after it.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
 5. Reach the first runnable version with policies (open decision 8).
-6. Transfer the repository. Set the settings. Repeat the scan for secrets.
+6. Set the settings. Repeat the scan for secrets.
 7. Switch the repository to public. Set the ruleset.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
 
-Before step 8, `gwr`, the Wasm modules, the validators and the Helm chart get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them.
+Before step 8, `gwr`, the Wasm modules, the validators and the Helm chart get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the transfer (spec 015).
 
 Steps 1 to 4 can happen now. The documentation site goes online with step 8, so its address depends on step 1.
 
@@ -370,6 +374,5 @@ They follow the decisions and are not part of this pull request.
 
 ## Open questions
 
-1. **Owner.** An organization, as proposed, or the user account? Andreas created the organization `symplegate` to hold the name (2027-01-01).
-2. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
-3. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
+1. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
+2. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.

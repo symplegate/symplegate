@@ -8,7 +8,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Name: Symplegate (2027-01-01)
 - [x] (owner) Short name: `spg`, with the prefix `spg-` and the variables `SPG_*` (2027-01-01)
 - [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
-- [ ] (owner) Owner of the repository: organization or user account
+- [x] (owner) Owner of the repository: the organization `symplegate` (2027-01-01)
 - [ ] (owner) History: keep it, or start a new repository
 - [x] (owner) Sign-off on every commit: required (2026-12-29)
 - [x] (owner) Contact for the code of conduct: `conduct@gatewright.org` (2026-12-30)
@@ -20,7 +20,9 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Create the GitHub organization `symplegate` (2027-01-01)
 - [ ] (owner) Decide whether to register `simplegate.org` and `simplegate.dev`, the spoken form, and forward them
 - [ ] (owner) Set up `conduct@` at the new domain
-- [ ] Rename in one commit: API group, error type addresses, module path, prose, the short name, golden files
+- [ ] Rename in one commit: owner, API group, error type addresses, module path, prose, the short name, golden files (plan, Renaming)
+- [ ] (owner) Install the Claude GitHub App on the organization; transfer the repository as `symplegate/symplegate`, right after the rename
+- [ ] Publish new candidates under the new names (spec 015)
 - [ ] Test that the tree no longer holds the old name, short name, owner or domain
 - [ ] Update specs 001, 007 and 012 where they name the owner, the module path or an address
 
@@ -45,7 +47,6 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 ## Release
 
-- [ ] (owner) Transfer the repository to the organization
 - [ ] (owner) Settings before the switch: private vulnerability reporting, secret scanning with push protection, Dependabot, Discussions, description and topics
 - [ ] Repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`
 - [ ] (owner) Switch the repository to public
