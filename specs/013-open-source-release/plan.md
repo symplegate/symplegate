@@ -113,6 +113,7 @@ In the order of the spec. The owner sets them in the web interface; `gh api` can
 - `repos/{owner}/{repo}`: `visibility`, `has_discussions`, `has_wiki`, `security_and_analysis`.
 - `repos/{owner}/{repo}/private-vulnerability-reporting`.
 - `repos/{owner}/{repo}/rulesets`.
+- `repos/{owner}/{repo}/immutable-releases`.
 - `repos/{owner}/{repo}/community/profile`: lists the license, the code of conduct, the contributing and security files.
 
 ## Order

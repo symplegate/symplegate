@@ -239,8 +239,8 @@ Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken
 - The owner changes in the same pull request: `andreaseri/gatewright` becomes `symplegate/symplegate` in the Go module path and in every link to the repository. The release prefix of the images becomes `ghcr.io/symplegate`, and the site moves to `https://symplegate.org/` (see Home of the project). The JSON Schema addresses, the project instructions and the project memory follow.
 - The address for reports about the code of conduct becomes `conduct@symplegate.org`. The alias exists before the rename.
 - The short name changes in the same pull request: `gwr` becomes `spg` in the command, in the prefix of the shipped policies, in the variables and in every other name built from it (see The short name).
-- The candidates published so far keep their names. They do not work with the renamed `spg`: the chart refuses the new key in its values, and the validators read `x-gwr-config` (tested with the chart, read from the source of the validators, 2027-01-01). Every artifact gets a new candidate.
-- `gatewright.org` stays registered (proposal). The candidates published so far name it in their SOAP faults, and nobody else should answer there.
+- The candidates published before the rename do not work with the renamed `spg`: the chart refuses the new key in its values, and the validators read `x-gwr-config` (tested with the chart, read from the source of the validators, 2027-01-01). Every artifact gets a new candidate, and the old ones are deleted (Order of the steps).
+- `gatewright.org` stays registered (proposal). The Git history names it in the API group and in the SOAP faults, and nobody else should answer there.
 
 ## Home of the project
 
@@ -329,10 +329,13 @@ Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org
 
 ## Repository settings
 
-Set by the owner; not code. Proposal:
+Set by the owner; not code. Proposal, except where a decision is named:
 
-- **Before the switch:** private vulnerability reporting, secret scanning with push protection, Dependabot alerts and security updates, Discussions on; the wiki off. A description, topics and the address of the site.
-- **After the switch:** a ruleset for `main`: changes only by pull request, the CI jobs required, no force push. Push rulesets are disabled by the switch (documented, same page as above), so the rules are checked again.
+- **Before the switch:** Dependabot alerts and Discussions on; the wiki off. A description, topics and the address of the site. The organization verifies the domain (spec 012) and allows public packages.
+- **Right after the switch:** private vulnerability reporting, because `SECURITY.md` sends reporters there; secret scanning with push protection; the rulesets; the approval for workflows from forks. In the Free plan, GitHub has these only for a public repository (documented; its API refused the first and the rulesets, 2027-01-01). Dependabot security updates wait as well: each opens a pull request, and until the switch each pull request costs paid minutes of CI.
+- **A ruleset for `main`:** changes only by pull request, no force push, no deletion. It requires no approval, because there is one maintainer, and nobody can approve their own pull request. It requires the jobs of `ci`: `smoke`, `check`, `e2e`, `pod` and `test-offline`. A job that `ci` skips counts as passed. `site` and `xsd-suite` are not required: they start only for some paths, and a required check that never starts blocks the merge (documented, [GitHub Docs](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)).
+- **Two rulesets for the tags** of spec 015. The first restricts who creates one, and maintainers bypass it. The second lets nobody move or delete one, without a bypass. One ruleset cannot do both, because a bypass holds for all its rules (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)).
+- **Immutable releases** from `v0.1.0` on (decided, Andreas, 2027-01-01). GitHub then locks the tag and the files of a release once it is published, and the name of the tag cannot be used again, even after the release is deleted (documented, [GitHub Docs](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)). The workflow fits: it fills a draft and publishes it last (spec 015).
 - **Workflows from forks** run only after a maintainer approves them; a setting of the repository says for whom (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)). No workflow uses `pull_request_target`. Actions are pinned by commit, and Dependabot updates them.
 - **Dependabot** proposes updates once a month, in one pull request for the actions and one for the Go modules in `/`, `/sdk` and `/wasm`, because each pull request costs a run of CI. It leaves out what a person updates: the types of Envoy, which go with the pinned Envoy; grpc, whose new versions can require newer types; the JSON Schema library and kin-openapi, of which `third_party/` holds changed copies; the XSD library, which must pass the W3C suite first (spec 010); the root certificates of the agent, which come with each release (spec 015); and the theme of the site, which goes with Hugo (spec 012).
 - **GitHub Pages** as in spec 012.
@@ -344,9 +347,13 @@ Set by the owner; not code. Proposal:
 3. Register the domain (done), create the organization (done), transfer the repository to it, and rename in one pull request right after the transfer. Both follow spec 010 and the parts A and B of spec 019.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the public repository.
 5. Reach the first runnable version with policies (open decision 8).
-6. Set the settings. Repeat the scan for secrets.
-7. Switch the repository to public. Set the ruleset.
+6. Once `v0.1.0-rc.2`, the demo and the pages of spec 019 are done: set the settings that a private repository has. Delete what still has the old name: one release, five tags and five packages. Delete the merged branches. Repeat the scan for secrets.
+7. Switch the repository to public. On the same day, set the other settings and make the packages of spec 015 public.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
+
+Decided (Andreas, 2027-01-01): the repository becomes public before the tags of the first release. So the rulesets protect these tags from the start, and everyone can try an installation without a login while the names can still change. The drawback: for a short time strangers see a project without a release. Rejected: the switch after `v0.1.0`.
+
+Three things cannot be taken back. A fork stays public even if the repository becomes private again (documented, [GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)). A public package stays public (spec 015). Go's module mirror can keep every version it has served (spec 015). This is why the old candidates go before the switch (decided, Andreas, 2027-01-01): the old `v0.1.0-rc.1` names the old module path. `sdk/v0.1.0-rc.1` stays, because the examples require it. The branches hide nothing when they go: their commits stay in the pull requests.
 
 Before step 8, `spg`, the Wasm modules, the validators, the Helm chart and the SDK get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the rename, in the order of spec 019 (plan, Release). Each tag needs the word of the owner.
 
@@ -370,7 +377,7 @@ The rename makes them, but for two points of spec 012: the pages for contributor
 7. The Security tab offers "Report a vulnerability".
 8. A new issue offers the forms and no blank issue.
 9. After the rename, no file and no path names the old name, short name, owner, module path or domain, except where a text tells their history (plan, Renaming). A test searches for them.
-10. A direct push to `main` is refused.
+10. A direct push to `main` is refused, and so is a push that moves or deletes the tag of a release.
 
 ## Open questions
 
