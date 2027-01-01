@@ -20,8 +20,8 @@ github.com/prometheus/common v0.75.0 h1:/FWdsMz1MVI71I8M/jLcu4KHngggJ7GXwzk2sKkT
 github.com/prometheus/common v0.75.0/go.mod h1:liOdVrUrEDOZg1cpMeZBalIxQhsnRDRKSJcjc1oG1mI=
 github.com/prometheus/procfs v0.22.0 h1:6q9+/JL9IKAPbCmBrv9n5O5Ty3NKnciV5X7YGw0oics=
 github.com/prometheus/procfs v0.22.0/go.mod h1:CvmFr/GVhIjIvWJZW3tgkODBQMRIf0EyWMQLHCHab58=
-github.com/symplegate/symplegate/sdk v0.1.0-rc.1 h1:2UkxgAWdZymh7H3mzBn7jdrVKA8msV+vP/XXui0eZ6w=
-github.com/symplegate/symplegate/sdk v0.1.0-rc.1/go.mod h1:l0rxdC1IA4Ziga2c5iQmMNbsXVAegquvWipSGlC8I1Y=
+github.com/symplegate/symplegate/sdk v0.1.0 h1:aZodmjpX1voWQr6/JFQO5zXdVuty2mKdmLx9FjLbi1I=
+github.com/symplegate/symplegate/sdk v0.1.0/go.mod h1:l0rxdC1IA4Ziga2c5iQmMNbsXVAegquvWipSGlC8I1Y=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=
 golang.org/x/net v0.65.0/go.mod h1:ZX1VKpGHFtZWlJzoohc4zR6CQMLvEsAdDFWxAOLWRwQ=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
