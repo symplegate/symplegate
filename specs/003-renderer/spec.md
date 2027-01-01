@@ -503,7 +503,7 @@ Not accepted are names whose change breaks the message or bypasses the gateway: 
 
 **Ground rule for every custom policy** (E-14; decided, Andreas, 2026-12-23): it logs who it is, for which request it ran, whether it could be applied, what it decided and why, and if it could not be applied, what the error was. This holds for `wasm`, `extProc` and `extAuthz`, for the standard catalog and for policies of the organization. A policy that does not do this is not finished. The format and the rest of this section are proposals, except where they say decided.
 
-Policies do not write lines themselves. They hand result and reason to the helper code (the packages `extproc` and `wasmpolicy` of the SDK, spec 019), which adds everything else.
+A policy on the SDK writes no line itself. It hands result and reason to the helper code (the packages `extproc` and `wasmpolicy`, spec 019), which adds everything else. A policy without the SDK writes the same lines by its own code (spec 019, The contract is the only requirement).
 
 ```json
 { "time": "2026-12-23T15:05:11.482Z", "level": "warning", "event": "policy", "result": "rejected",
