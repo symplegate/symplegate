@@ -36,7 +36,7 @@ func TestAdapterSchemas(t *testing.T) {
 		if err != nil || cs == nil {
 			t.Fatalf("%s: %v %v", name, problems, err)
 		}
-		if vs := append(cs.MergeProblems(n, n, "s", nil, CodeDefMerge), a.Misfits(cs, n, n, "s", nil)...); len(vs) > 0 {
+		if vs := append(cs.MergeProblems(n, n, "s", nil, CodeDefMerge), a.Misfits(cs, false, n, n, "s", nil)...); len(vs) > 0 {
 			t.Errorf("%s does not fit itself: %v", name, lines(vs))
 		}
 	}

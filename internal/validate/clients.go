@@ -5,6 +5,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/finding"
 	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/source"
 )
 
@@ -85,7 +86,7 @@ func credentialVersion(ix *index.Index, _ *index.RuleContext) []finding.Finding 
 // credentialVersionStore reports a credential version of 1 or more in an
 // environment whose secret store has no versions.
 func credentialVersionStore(ix *index.Index, _ *index.RuleContext) []finding.Finding {
-	if !versionless(ix) {
+	if !versionless(ix.Environment) {
 		return nil
 	}
 	var out []finding.Finding
@@ -102,10 +103,9 @@ func credentialVersionStore(ix *index.Index, _ *index.RuleContext) []finding.Fin
 	return out
 }
 
-// versionless reports whether the secret store of the variant's environment
-// is known and not vault, the only store with versions.
-func versionless(ix *index.Index) bool {
-	e := ix.Environment
+// versionless reports whether the secret store of an environment is known and
+// not vault, the only store with versions.
+func versionless(e *model.Environment) bool {
 	if e == nil || !e.SecretStore.Set() {
 		return false
 	}

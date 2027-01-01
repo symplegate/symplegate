@@ -53,6 +53,11 @@ func Decode(s Source) any {
 			Header:      h,
 			SecretStore: object(spec.field("secretStore"), secretStore),
 			Trust:       object(spec.field("trust"), trust),
+			Services: named(spec.field("services"), func(c cursor) Value[*Service] {
+				return object(c, func(c cursor) *Service {
+					return &Service{URL: str(c.field("url")), TLS: object(c.field("tls"), upstreamTLS)}
+				})
+			}),
 		}
 	case KindPolicyDefinition:
 		return &PolicyDefinition{
@@ -143,18 +148,11 @@ func api(c cursor) *API {
 				AfterSunset: str(c.field("afterSunset")),
 			}
 		}),
-		Host:       str(c.field("host")),
-		Upstream:   str(c.field("upstream")),
-		HostHeader: str(c.field("hostHeader")),
-		UpstreamTLS: object(c.field("upstreamTls"), func(c cursor) *UpstreamTLS {
-			return &UpstreamTLS{
-				ClientCertificate: object(c.field("clientCertificate"), func(c cursor) *ClientCertificate {
-					return &ClientCertificate{Credential: str(c.field("credential")), Version: integer(c.field("version"))}
-				}),
-				CA: str(c.field("ca")),
-			}
-		}),
-		Labels: named(c.field("labels"), str),
+		Host:        str(c.field("host")),
+		Upstream:    str(c.field("upstream")),
+		HostHeader:  str(c.field("hostHeader")),
+		UpstreamTLS: object(c.field("upstreamTls"), upstreamTLS),
+		Labels:      named(c.field("labels"), str),
 		Plans: named(c.field("plans"), func(c cursor) *Plan {
 			return &Plan{Part: c.part(), RateLimit: raw(c.field("rateLimit"))}
 		}),
@@ -168,6 +166,15 @@ func api(c cursor) *API {
 				Drop:      strs(c.field("drop")),
 			}
 		}),
+	}
+}
+
+func upstreamTLS(c cursor) *UpstreamTLS {
+	return &UpstreamTLS{
+		ClientCertificate: object(c.field("clientCertificate"), func(c cursor) *ClientCertificate {
+			return &ClientCertificate{Credential: str(c.field("credential")), Version: integer(c.field("version"))}
+		}),
+		CA: str(c.field("ca")),
 	}
 }
 

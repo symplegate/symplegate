@@ -28,7 +28,8 @@ func LoadEnvironments(inputs []load.Input) (*Environments, error) {
 // it. It is nil if one of them is an error. No other resource counts, so that a
 // mistake in one of them does not stop gwr push --existing. A file that is left
 // out by LOAD_YAML does: it can hold the Environment, and then a copy without
-// signers in another file would count.
+// signers in another file would count. ENV_SERVICE_UNUSED is left out, because
+// it depends on the definitions (spec 005).
 func (e *Environments) Get(name string) (*model.Environment, []finding.Finding, error) {
 	var unread []finding.Finding
 	for _, f := range e.loaded.Findings {
@@ -60,7 +61,7 @@ func (e *Environments) Get(name string) (*model.Environment, []finding.Finding, 
 	}
 	var found []finding.Finding
 	for _, s := range a.found {
-		if slices.Contains(s.Units, unit) {
+		if slices.Contains(s.Units, unit) && s.Code != codeEnvServiceUnused {
 			found = append(found, s.Finding)
 		}
 	}

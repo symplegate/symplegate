@@ -1,0 +1,153 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "services: key \"Acme\" must be a name of lower-case letters, digits and hyphens, at most 63 characters"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 13,
+      "column": 18,
+      "message": "services.path.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 19,
+      "message": "services.slash.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 15,
+      "column": 19,
+      "message": "services.query.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 16,
+      "column": 18,
+      "message": "services.user.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 17,
+      "column": 20,
+      "message": "services.scheme.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 18,
+      "column": 5,
+      "message": "services.missing: url is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 22,
+      "column": 9,
+      "message": "services.certificate.tls.clientCertificate: credential is missing"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 23,
+      "column": 49,
+      "message": "services.field.timeout: unknown field"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 24,
+      "column": 11,
+      "message": "services.text: must be a map"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 25,
+      "column": 22,
+      "message": "services.fragment.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 26,
+      "column": 18,
+      "message": "services.port.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 27,
+      "column": 18,
+      "message": "services.host.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 28,
+      "column": 18,
+      "message": "services.long.url: must be an http or https URL with a host of at most 253 characters and an optional port, without a path"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 29,
+      "column": 91,
+      "message": "services.leaves.tls.clientCertificate.credential: must be segments joined by /, none of them empty, . or .., of printable ASCII characters without a backslash, at most 1024 characters in all"
+    },
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 30,
+      "column": 50,
+      "message": "services.tls.tls: must be a map"
+    },
+    {
+      "code": "ENV_SERVICE_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 31,
+      "column": 5,
+      "message": "services: \"plain\" is the service of no definition without a local block"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 31,
+      "column": 48,
+      "message": "services.plain.tls: needs an https url"
+    }
+  ],
+  "summary": {
+    "errors": 17,
+    "warnings": 1,
+    "files": 3
+  }
+}

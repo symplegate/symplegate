@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "RENDER_CREDENTIAL_TARGET",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 12,
+      "column": 38,
+      "message": "interface.configSchema.properties.key.x-type: a policy of type extProc receives no credentials"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 13,
+      "column": 40,
+      "message": "interface.configSchema.properties.rules.x-type: a service without a local block reads no files of the gateway"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 3
+  }
+}

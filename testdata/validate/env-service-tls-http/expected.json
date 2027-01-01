@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 7,
+      "message": "services.acme.tls: needs an https url"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 17,
+      "column": 7,
+      "message": "services.word-filter.tls: needs an https url"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

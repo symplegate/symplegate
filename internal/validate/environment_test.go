@@ -13,8 +13,8 @@ import (
 )
 
 // For every Environment of the golden cases, Get reports what a whole run
-// reports for it, and returns it only without an error. If a file is no valid
-// YAML, it reports that instead.
+// reports for it but ENV_SERVICE_UNUSED, and returns it only without an error. If
+// a file is no valid YAML, it reports that instead.
 func TestEnvironments(t *testing.T) {
 	root, err := filepath.Abs("../../testdata/validate")
 	if err != nil {
@@ -49,7 +49,7 @@ func TestEnvironments(t *testing.T) {
 			key := (model.Identity{Kind: model.KindEnvironment, Name: name}).String()
 			var want []finding.Finding
 			for _, s := range a.found {
-				if slices.ContainsFunc(s.Units, func(u finding.Unit) bool { return u.Key == key }) {
+				if slices.ContainsFunc(s.Units, func(u finding.Unit) bool { return u.Key == key }) && s.Code != codeEnvServiceUnused {
 					want = append(want, s.Finding)
 				}
 			}

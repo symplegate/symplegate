@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  services:
+    acme:
+      url: https://acme.policies.svc
+      tls:
+        clientCertificate: { credential: gateway/acme-client, version: 0 }

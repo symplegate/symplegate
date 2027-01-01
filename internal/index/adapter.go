@@ -87,7 +87,7 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 	if len(cs.MergeProblems(c.Node, c.Key, c.Path, nil, schema.CodeDefMerge)) > 0 {
 		return a, out
 	}
-	for _, p := range a.Misfits(cs, c.Node, c.Key, c.Path, d.Units) {
+	for _, p := range a.Misfits(cs, d.WithoutLocal(), c.Node, c.Key, c.Path, d.Units) {
 		out = append(out, p.Finding)
 	}
 	return a, out

@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/gateway"
 	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/render"
 	"github.com/andreaseri/gatewright/internal/resolve"
@@ -20,7 +19,7 @@ var (
 
 // renderProblems returns what keeps the route chains of the APIs from being
 // rendered, for each slice in which it occurs first.
-func renderProblems(visits []visit) []chainProblem {
+func renderProblems(env *model.Environment, visits []visit) []chainProblem {
 	var out []chainProblem
 	var add func(chainProblem)
 	for _, v := range visits {
@@ -32,7 +31,7 @@ func renderProblems(visits []visit) []chainProblem {
 		}
 		for _, c := range v.api.Chains {
 			for _, i := range c.Instances {
-				if p := addressProblem(i); p != nil {
+				if p := addressProblem(env, i); p != nil {
 					add(chainProblem{Problem: p, group: v.group, api: v.api.API, chain: c, from: v.from, ended: v.ended(c)})
 				}
 			}
@@ -79,14 +78,25 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 	}
 }
 
-// addressProblem reports a policy whose service runs outside the pods: no
-// environment can state the address of one yet.
-func addressProblem(i *resolve.Instance) *resolve.Problem {
-	d := i.Definition.Implementation
-	if d.V.Type.V != model.TypeExtProc || gateway.LocalUnknown(i.Definition) || d.V.Local.Node != nil || !d.V.Service.Set() {
+// addressProblem reports a policy whose service runs outside the pods and has
+// no address in the environment. An address that a SCHEMA finding leaves out
+// is there.
+//
+// The renderer cannot build the cluster of such a service yet (spec 019, tasks,
+// B), so a service with an address is reported as well.
+func addressProblem(env *model.Environment, i *resolve.Instance) *resolve.Problem {
+	d := i.Definition.Implementation.V
+	if d.Type.V != model.TypeExtProc || !i.Definition.WithoutLocal() || !d.Service.Set() || env == nil || env.Services.Unknown {
 		return nil
 	}
-	text := "policy " + i.ID + " calls the service " + quote(d.V.Service.V) + ", which has no local block and no address in the environment"
+	missing := " and no address in the environment"
+	if s, ok := env.Services.V[d.Service.V]; ok {
+		if s.Unknown {
+			return nil
+		}
+		missing = ", and this version of gwr cannot render its address"
+	}
+	text := "policy " + i.ID + " calls the service " + quote(d.Service.V) + ", which has no local block" + missing
 	return &resolve.Problem{
 		Code: codeRenderServiceAddress, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
 		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },

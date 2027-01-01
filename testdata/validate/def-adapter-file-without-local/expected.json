@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 12,
+      "column": 40,
+      "message": "interface.configSchema.properties.rules.x-type: a service without a local block reads no files of the gateway"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 13,
+      "column": 49,
+      "message": "interface.configSchema.properties.more.anyOf[0].x-type: a service without a local block reads no files of the gateway"
+    },
+    {
+      "code": "DEF_ADAPTER_SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 14,
+      "column": 43,
+      "message": "interface.configSchema.properties.document.x-type: a service without a local block reads no files of the gateway"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 4
+  }
+}

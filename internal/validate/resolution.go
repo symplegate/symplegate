@@ -125,7 +125,7 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, base inde
 		ctx.Environment = ix.Env
 		found, uses, visits := problems(ix, r, now)
 		out.documents.add(files, ix.Env, visits)
-		rendering := append(renderProblems(visits), gatewayProblems(ix, &ctx, visits, files.packed)...)
+		rendering := append(renderProblems(ix.Environment, visits), gatewayProblems(ix, &ctx, visits, files.packed)...)
 		for _, u := range uses {
 			k := useKey{pos(u.Ref.Node), ix.Env}
 			out.uses[k] = append(out.uses[k], u)
@@ -135,7 +135,7 @@ func resolveAll(b *index.Built, files *files, unread []resolve.Region, base inde
 		if all := slices.Concat(found, rendering); slices.ContainsFunc(all, func(f chainProblem) bool { return overridden(ix, f.group.Path) }) {
 			unmerged := ix.Unmerged(b.Base)
 			before, _, visits := problems(unmerged, resolve.New(unmerged, know, cache, unread), now)
-			m.compare(slices.Concat(before, renderProblems(visits), gatewayProblems(unmerged, &ctx, visits, files.packed)))
+			m.compare(slices.Concat(before, renderProblems(unmerged.Environment, visits), gatewayProblems(unmerged, &ctx, visits, files.packed)))
 			m.targets(all)
 		}
 		if slices.ContainsFunc(rendering, func(f chainProblem) bool { return f.gateway != nil }) {

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 13,
+      "column": 5,
+      "message": "services: \"acmee\" is the service of no definition without a local block"
+    },
+    {
+      "code": "ENV_SERVICE_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 5,
+      "message": "services: \"inside\" is the service of no definition without a local block"
+    },
+    {
+      "code": "ENV_SERVICE_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/test.yaml",
+      "line": 10,
+      "column": 5,
+      "message": "services: \"inside\" is the service of no definition without a local block"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 3,
+    "files": 7
+  }
+}

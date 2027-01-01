@@ -133,6 +133,12 @@
 - code: DOCUMENT_VERSION
   severity: error
   meaning: '`info.version` of an OpenAPI document or `wsdlVersion` is no semantic version, or an API with `wsdl` has no `wsdlVersion`.'
+- code: ENV_SERVICE_TLS
+  severity: error
+  meaning: A service of an environment sets `tls` although its `url` uses `http`, gives its client certificate a version that the secret store cannot have, or names a file in `ca` that is no file of CA certificates.
+- code: ENV_SERVICE_UNUSED
+  severity: warning
+  meaning: An environment gives an address to a service that no policy definition without a `local` block names, so the address has no effect.
 - code: EXEMPTION_DIRECTION
   severity: error
   meaning: The replacement in an exemption lacks a direction of the policy it replaces.

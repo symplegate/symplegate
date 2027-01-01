@@ -98,14 +98,15 @@ type Lifecycle struct {
 	AfterSunset Value[string]
 }
 
-// UpstreamTLS is how Envoy connects to an https backend (spec 004).
+// UpstreamTLS is how Envoy connects to an https backend (spec 004) or policy
+// service (spec 019).
 type UpstreamTLS struct {
 	ClientCertificate Value[*ClientCertificate]
 	CA                Value[string]
 }
 
 // ClientCertificate locates the certificate and key Envoy presents to the
-// backend.
+// backend or service.
 type ClientCertificate struct {
 	Credential Value[string]
 	Version    Value[int64]
@@ -245,6 +246,15 @@ type Environment struct {
 	Header
 	SecretStore Value[*SecretStore]
 	Trust       Value[*Trust]
+	// Services are the policy services outside the pods, by the service of
+	// their definition.
+	Services Value[map[string]Value[*Service]]
+}
+
+// Service is where a policy service outside the pods listens (spec 019).
+type Service struct {
+	URL Value[string]
+	TLS Value[*UpstreamTLS]
 }
 
 // SecretStore is where an environment's secrets are.
@@ -345,6 +355,13 @@ type Implementation struct {
 	OnFailure Value[string]
 	Needs     Value[[]Value[string]]
 	Local     Value[*Local]
+}
+
+// WithoutLocal reports whether a definition surely has no local block, so that
+// its service, if it has one, runs outside the pods.
+func (d *PolicyDefinition) WithoutLocal() bool {
+	i := d.Implementation
+	return i.Set() && !i.V.Local.Unknown && i.V.Local.Node == nil
 }
 
 // Local is a service that runs next to the gateway.

@@ -1,0 +1,25 @@
+{
+  "findings": [
+    {
+      "code": "POLICY_FILE_NOT_FOUND",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "services.acme.tls.ca: \"platform/environments/missing.pem\" does not exist"
+    },
+    {
+      "code": "FILE_LOCATION",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 17,
+      "column": 18,
+      "message": "services.word-filter.tls.ca: \"groups/billing/ca.pem\" lies outside --platform platform/"
+    }
+  ],
+  "summary": {
+    "errors": 2,
+    "warnings": 0,
+    "files": 4
+  }
+}

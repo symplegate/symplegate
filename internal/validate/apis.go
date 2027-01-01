@@ -171,7 +171,7 @@ func upstreamTLS(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 				f.Parts = []finding.Position{pos(a.Upstream.Node)}
 				out = append(out, f)
 			}
-			if v, ok := certificateVersion(a); ok && v.V < 1 {
+			if v, ok := certificateVersion(tls); ok && v.V < 1 {
 				out = append(out, at(codeAPIUpstreamTLS, v.Node, g.Units, "%s: must be 1 or more", v.Path))
 			}
 		}
@@ -182,13 +182,13 @@ func upstreamTLS(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 // upstreamTLSStore reports a client certificate version of 1 or more in an
 // environment whose secret store has no versions.
 func upstreamTLSStore(ix *index.Index, _ *index.RuleContext) []finding.Finding {
-	if !versionless(ix) {
+	if !versionless(ix.Environment) {
 		return nil
 	}
 	var out []finding.Finding
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
-			if v, ok := certificateVersion(a); ok && v.V >= 1 {
+			if v, ok := certificateVersion(a.UpstreamTLS); ok && v.V >= 1 {
 				out = append(out, at(codeAPIUpstreamTLS, v.Node, g.Units, "%s: only a vault secret store has versions", v.Path))
 			}
 		}
@@ -196,10 +196,10 @@ func upstreamTLSStore(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	return out
 }
 
-func certificateVersion(a *model.API) (model.Value[int64], bool) {
-	if !a.UpstreamTLS.Set() || !a.UpstreamTLS.V.ClientCertificate.Set() {
+func certificateVersion(tls model.Value[*model.UpstreamTLS]) (model.Value[int64], bool) {
+	if !tls.Set() || !tls.V.ClientCertificate.Set() {
 		return model.Value[int64]{}, false
 	}
-	v := a.UpstreamTLS.V.ClientCertificate.V.Version
+	v := tls.V.ClientCertificate.V.Version
 	return v, v.Set()
 }

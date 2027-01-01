@@ -1,0 +1,41 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 15,
+      "column": 72,
+      "message": "services.acme.tls.clientCertificate.version: must be 1 or more"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 13,
+      "column": 72,
+      "message": "services.acme.tls.clientCertificate.version: only a vault secret store has versions"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 16,
+      "column": 7,
+      "message": "services.word-filter.tls: needs an https url"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 17,
+      "column": 79,
+      "message": "services.word-filter.tls.clientCertificate.version: must be 1 or more"
+    }
+  ],
+  "summary": {
+    "errors": 4,
+    "warnings": 0,
+    "files": 5
+  }
+}

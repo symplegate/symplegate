@@ -1,0 +1,31 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  services:
+    Acme: { url: "https://acme.policies.svc" }
+    path: { url: "https://path.policies.svc/process" }
+    slash: { url: "https://slash.policies.svc:8443/" }
+    query: { url: "https://query.policies.svc?x=1" }
+    user: { url: "https://me@user.policies.svc" }
+    scheme: { url: "grpc://scheme.policies.svc:8443" }
+    missing: { tls: { ca: missing.pem } }
+    certificate:
+      url: http://certificate.policies.svc
+      tls:
+        clientCertificate: { version: 0 }
+    field: { url: "https://field.policies.svc", timeout: 5s }
+    text: https://text.policies.svc
+    fragment: { url: "https://fragment.policies.svc#x" }
+    port: { url: "https://port.policies.svc:65536" }
+    host: { url: "https://" }
+    long: { url: "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example.com" }
+    leaves: { url: "https://leaves.policies.svc", tls: { clientCertificate: { credential: ../x } } }
+    tls: { url: "https://tls.policies.svc", tls: x }
+    plain: { url: "http://plain.policies.svc", tls: {} }

@@ -1,0 +1,33 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "services.acme.tls.ca: \"platform/environments/acme-ca.yaml\" is no file of CA certificates: it holds no PEM block"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 14,
+      "column": 7,
+      "message": "services.word-filter.tls: needs an https url"
+    },
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/test.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "services.word-filter.tls.ca: \"platform/environments/acme-ca.yaml\" is no file of CA certificates: it holds no PEM block"
+    }
+  ],
+  "summary": {
+    "errors": 3,
+    "warnings": 0,
+    "files": 5
+  }
+}

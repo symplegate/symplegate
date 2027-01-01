@@ -344,7 +344,7 @@ func TestSpecCodesAreDefined(t *testing.T) {
 	for _, spec := range []struct {
 		dir   string
 		codes int
-	}{{"001-resource-model", 57}, {"002-policy-resolution", 33}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"009-api-documents", 2}, {"010-validators", 2}, {"011-workload", 14}, {"014-catalog-import", 1}} {
+	}{{"001-resource-model", 59}, {"002-policy-resolution", 33}, {"003-renderer", 14}, {"005-bundle-format", 20}, {"008-api-governance", 11}, {"009-api-documents", 2}, {"010-validators", 2}, {"011-workload", 14}, {"014-catalog-import", 1}} {
 		data, err := os.ReadFile("../../specs/" + spec.dir + "/spec.md")
 		if err != nil {
 			t.Fatal(err)

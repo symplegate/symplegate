@@ -134,6 +134,7 @@ var rules = []rule{
 	{everyVariant, groupExemptions},
 	{everyVariant, exemptionScope},
 	{once, trustRules},
+	{once, environmentServices},
 	{once, gatewayOverrides},
 	{once, gatewayGroups},
 	{everyGateway, gatewayDefinitions},
