@@ -4,7 +4,9 @@
 # TestValidator* and TestExternalPolicies of test/e2e/render, or those that RUN
 # names, in a privileged container of the pinned Envoy image without a network. It
 # needs Docker. The container gets its files by docker cp, as a bind mount of a
-# temporary directory does not work everywhere.
+# temporary directory does not work everywhere. The trial compares the answers and
+# lines that the pages show with site/examples/external-policies/trial/; with
+# SPG_UPDATE_GOLDEN=1 it writes them, and they are copied back into the clone.
 set -eu
 
 arch=$(docker version --format '{{.Server.Arch}}')
@@ -34,7 +36,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$work/tools/render.test" ./
 (
 	out=$work/examples/policies tools=$work/tools tag=
 	oras=$(sh scripts/oras.sh "$dir")
-	mkdir -p "$dir/author" "$dir/bin" "$out"
+	mkdir -p "$dir/author" "$dir/bin" "$out" "$work/examples/committed"
 	ln -s "$oras" "$dir/bin/oras"
 	path=$dir/bin dir=$dir/author
 	. scripts/author.sh
@@ -44,8 +46,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$work/tools/render.test" ./
 	for policy in country-allow-list response-stamp json-depth-limit request-tag word-filter; do
 		cd "$dir/policies/$policy"
 		GOARCH=$arch sh build.sh
-		mkdir "$out/$policy"
+		mkdir "$out/$policy" "$work/examples/committed/$policy"
 		cp -R definition "$out/$policy/"
+		cp -R definition "$work/examples/committed/$policy/" # for the digests of the recorded lines
 		if [ -e Dockerfile ]; then
 			cp "$policy" "$tools/"
 			continue
@@ -58,12 +61,20 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$work/tools/render.test" ./
 # What the tests read below the root of the repository.
 tar -cf - test/e2e/render/testdata catalog/policy-definitions testdata/oas testdata/render/example \
 	internal/oas/testdata/check internal/wsdl/testdata/check | tar -xf - -C "$work"
+records=site/examples/external-policies/trial
+mkdir -p "$work/$records"
+[ ! -d "$records" ] || cp -R "$records/." "$work/$records/"
 chmod -R a+rX "$work"
 
 # As root in group 101, the group of the pod, so that everything the agent of
 # the tests writes belongs to it (spec 011).
 container=$(docker create --privileged --network none --user 0:101 --label org.symplegate.test=e2e-validators \
-	-w /work/test/e2e/render -e ENVOY=/usr/local/bin/envoy -e SPG_VALIDATORS=/work/tools \
+	-w /work/test/e2e/render -e ENVOY=/usr/local/bin/envoy -e SPG_VALIDATORS=/work/tools -e SPG_UPDATE_GOLDEN="${SPG_UPDATE_GOLDEN:-}" \
 	--entrypoint /work/tools/render.test "$image" -test.run "${RUN:-^(TestValidator|TestExternalPolicies\$)}" -test.count 1 -test.timeout 10m -test.v)
 docker cp -q "$work/." "$container:/work"
 docker start -a "$container"
+if [ "${SPG_UPDATE_GOLDEN:-}" = 1 ]; then
+	rm -rf "$records"
+	mkdir -p "$records"
+	docker cp -q "$container:/work/$records/." "$records/"
+fi

@@ -1,0 +1,21 @@
+{
+  "config": {
+    "countries": [
+      "DE",
+      "NL"
+    ],
+    "reject": true
+  },
+  "context": {
+    "api": "billing:invoices",
+    "definition": "country-allow-list@1.0.0",
+    "directions": [
+      "request"
+    ],
+    "environment": "test",
+    "gateway": "main",
+    "group": "billing",
+    "id": "country-allow-list",
+    "logLevel": "info"
+  }
+}

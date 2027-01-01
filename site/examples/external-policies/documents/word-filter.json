@@ -1,0 +1,22 @@
+{
+  "config": {
+    "words": [
+      "forbidden"
+    ]
+  },
+  "context": {
+    "api": "billing:invoices",
+    "definition": "word-filter@1.0.0",
+    "directions": [
+      "request"
+    ],
+    "environment": "test",
+    "gateway": "main",
+    "group": "billing",
+    "id": "word-filter",
+    "logLevel": "info",
+    "maxRequestBytes": 1048576,
+    "onFailure": "deny",
+    "timeoutMs": 1000
+  }
+}

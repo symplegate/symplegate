@@ -124,7 +124,7 @@ demo: go-version
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	SPG_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render|Workload)?Golden$$' ./cmd/spg
+	SPG_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render|Workload)?Golden$$|^TestExamplePolicies$$' ./cmd/spg
 	@# They pack what the tests above have written.
 	SPG_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/spg
 

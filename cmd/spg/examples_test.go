@@ -83,6 +83,20 @@ package main
 // key in testdata/examples-signing-key.pem. The environment of the example
 // names its public key, so that spg push --existing finds a valid signature.
 //
+// Two keys can stand at the top of commands.yaml, next to commands:
+//
+//	source: examples/policies   # a directory of the repository
+//	recorded: [trial/]          # directories that another test writes
+//
+// source is copied into each fresh copy of the example, before the files of
+// the example, so that its commands read files that lie outside site/, as
+// the pages of spec 019 show them. The copy leaves out what the .gitignore
+// at the top of source names, in the form /<glob>, because a build leaves
+// large files there. recorded names directories of the example whose files
+// another test writes, such as the answers that the trial of spec 019
+// records. This test neither refuses nor deletes them, and they count as
+// read.
+//
 // SPG_UPDATE_GOLDEN=1 writes the .txt files and those of files, and removes
 // the .txt files of commands that no longer exist. make site-data does not
 // run this test.
@@ -154,6 +168,18 @@ type exampleCommand struct {
 	sign   string            // the layout whose bundle the test signs first, or ""
 }
 
+// exampleSetup holds the keys at the top of commands.yaml besides commands.
+type exampleSetup struct {
+	source   string   // a directory of the repository, relative to its root, or ""
+	recorded []string // directories of the example that another test writes, with a final /
+}
+
+// recordedBy reports whether rel, relative to the example, lies below a
+// directory of recorded.
+func (s exampleSetup) recordedBy(rel string) bool {
+	return slices.ContainsFunc(s.recorded, func(d string) bool { return strings.HasPrefix(rel, d) })
+}
+
 // fileOutput is the name of the file that holds the file path that command
 // name writes.
 func fileOutput(name, file string) string {
@@ -186,7 +212,7 @@ func TestSiteExamples(t *testing.T) {
 }
 
 func testExample(t *testing.T, dir string) {
-	commands := readExampleCommands(t, dir)
+	setup, commands := readExampleFile(t, dir)
 	known := map[string]bool{"commands.yaml": true}
 	validates := false
 	for _, c := range commands {
@@ -241,7 +267,7 @@ func testExample(t *testing.T, dir string) {
 		} else if shortcode.Match(data) {
 			t.Errorf("%s holds {{< or {{%%, which Hugo reads as a shortcode: the site cannot show it", rel)
 		}
-		if !strings.Contains(rel, "/") {
+		if !strings.Contains(rel, "/") || setup.recordedBy(rel) {
 			return nil
 		}
 		if problem := readBy(inputs, rel); problem != "" {
@@ -298,15 +324,15 @@ func testExample(t *testing.T, dir string) {
 			var exit int
 			start := time.Now().UTC().Truncate(time.Second)
 			if acceptsNow(c.args) && !namesNow(c.args) {
-				got, exit = runExample(t, dir, from, work, c, slices.Concat(c.args, []string{"--now", exampleDates[0]}))
-				later, laterExit := runExample(t, dir, from, t.TempDir(), c, slices.Concat(c.args, []string{"--now", exampleDates[1]}))
+				got, exit = runExample(t, dir, from, work, setup, c, slices.Concat(c.args, []string{"--now", exampleDates[0]}))
+				later, laterExit := runExample(t, dir, from, t.TempDir(), setup, c, slices.Concat(c.args, []string{"--now", exampleDates[1]}))
 				if later != got || laterExit != exit {
 					t.Fatalf("the output depends on the date: add --now to args, so that the page shows it.\n"+
 						"With --now %s, exit code %d:\n%s\nWith --now %s, exit code %d:\n%s",
 						exampleDates[0], exit, got, exampleDates[1], laterExit, later)
 				}
 			} else {
-				got, exit = runExample(t, dir, from, work, c, c.args)
+				got, exit = runExample(t, dir, from, work, setup, c, c.args)
 			}
 			end := time.Now().UTC()
 			if exit != c.exit {
@@ -442,15 +468,43 @@ func (c exampleCommand) to() string {
 // names.
 func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 	t.Helper()
+	_, commands := readExampleFile(t, dir)
+	return commands
+}
+
+// readExampleFile reads commands.yaml of the example dir, with its keys
+// source and recorded.
+func readExampleFile(t *testing.T, dir string) (exampleSetup, []exampleCommand) {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join(dir, "commands.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var file struct {
+		Source   string         `yaml:"source"`
+		Recorded []string       `yaml:"recorded"`
 		Commands []exampleEntry `yaml:"commands"`
 	}
 	if err := yaml.Load(data, &file, yaml.WithKnownFields()); err != nil {
 		t.Fatalf("commands.yaml: %v", err)
+	}
+	setup := exampleSetup{source: file.Source, recorded: file.Recorded}
+	if setup.source != "" {
+		if !fs.ValidPath(setup.source) || setup.source == "." {
+			t.Fatalf("commands.yaml: source is %q: want a directory of the repository, relative to its root, with /", setup.source)
+		}
+		if info, err := os.Stat(filepath.Join(exampleRepository(dir), filepath.FromSlash(setup.source))); err != nil || !info.IsDir() {
+			t.Fatalf("commands.yaml: source %s is no directory of the repository", setup.source)
+		}
+	}
+	for _, d := range setup.recorded {
+		name, ok := strings.CutSuffix(d, "/")
+		if !ok || !fs.ValidPath(name) || name == "." {
+			t.Fatalf("commands.yaml: recorded holds %q: want a directory of the example, with a final /", d)
+		}
+		if info, err := os.Stat(filepath.Join(dir, filepath.FromSlash(name))); err != nil || !info.IsDir() {
+			t.Fatalf("commands.yaml: recorded %s is no directory of the example", d)
+		}
 	}
 	var commands []exampleCommand
 	outputs := map[string]bool{}
@@ -509,7 +563,13 @@ func readExampleCommands(t *testing.T, dir string) []exampleCommand {
 			checkInputFile(t, dir, fmt.Sprintf("change of %s for %s", c.name, target), c.change[target], outputs)
 		}
 	}
-	return commands
+	return setup, commands
+}
+
+// exampleRepository is the root of the repository that holds the example dir,
+// which lies in site/examples.
+func exampleRepository(dir string) string {
+	return filepath.Dir(filepath.Dir(filepath.Dir(dir)))
 }
 
 // checkInputFile fails the test unless name is a file at the top level of
@@ -662,8 +722,12 @@ func namesNow(args []string) bool {
 // the files of the change of c from the example dir in place, runs spg with
 // args there and returns standard output followed by standard error, and the
 // exit code.
-func runExample(t *testing.T, dir, from, work string, c exampleCommand, args []string) (string, int) {
+func runExample(t *testing.T, dir, from, work string, setup exampleSetup, c exampleCommand, args []string) (string, int) {
 	t.Helper()
+	// The files that an earlier command left hold the source already.
+	if setup.source != "" && from == dir {
+		copySource(t, filepath.Join(exampleRepository(dir), filepath.FromSlash(setup.source)), work)
+	}
 	if err := os.CopyFS(work, os.DirFS(from)); err != nil {
 		t.Fatal(err)
 	}
@@ -691,6 +755,58 @@ func runExample(t *testing.T, dir, from, work string, c exampleCommand, args []s
 	var stdout, stderr bytes.Buffer
 	exit := run(args, bytes.NewReader(in), &stdout, &stderr)
 	return stdout.String() + stderr.String(), exit
+}
+
+// copySource copies the directory source into work, without what its
+// .gitignore names. The file may hold comments, empty lines and patterns of
+// the form /<glob>, which match a path below source; any other form fails,
+// because the copy would not know what to leave out.
+func copySource(t *testing.T, source, work string) {
+	t.Helper()
+	var ignored []string
+	if data, err := os.ReadFile(filepath.Join(source, ".gitignore")); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			glob, ok := strings.CutPrefix(line, "/")
+			if _, err := path.Match(glob, ""); !ok || err != nil || strings.ContainsAny(glob, "!\\") {
+				t.Fatalf("%s/.gitignore: %q: the copy of the source knows only patterns of the form /<glob>", source, line)
+			}
+			ignored = append(ignored, glob)
+		}
+	} else if !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	err := filepath.WalkDir(source, func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(source, file)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if slices.ContainsFunc(ignored, func(glob string) bool { ok, _ := path.Match(glob, rel); return ok }) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		to := filepath.Join(work, filepath.FromSlash(rel))
+		if d.IsDir() {
+			return os.MkdirAll(to, 0o755)
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(to, data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // exampleFile returns a file that a command wrote in the form that the test

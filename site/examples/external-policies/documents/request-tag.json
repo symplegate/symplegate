@@ -1,0 +1,19 @@
+{
+  "config": {
+    "value": "trial"
+  },
+  "context": {
+    "api": "billing:invoices",
+    "definition": "request-tag@1.0.0",
+    "directions": [
+      "request"
+    ],
+    "environment": "test",
+    "gateway": "main",
+    "group": "billing",
+    "id": "request-tag",
+    "logLevel": "info",
+    "onFailure": "deny",
+    "timeoutMs": 500
+  }
+}

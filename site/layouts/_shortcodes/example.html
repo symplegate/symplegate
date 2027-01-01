@@ -4,9 +4,15 @@
     {{< example "sample/groups/billing/group.yaml" >}}
 
   The path lies below site/examples. Its first part names the example, the
-  rest is the name shown, here groups/billing/group.yaml. The extension of
-  the file gives the language. hugo.yaml mounts the examples below assets,
-  so that hugo server shows a file again when it changes.
+  rest is the name shown, here groups/billing/group.yaml. A path that starts
+  with policies/ lies below examples/policies in the root of the repository,
+  the example policies of spec 019:
+
+    {{< example "policies/country-allow-list/main.go" >}}
+
+  shows country-allow-list/main.go. The extension of the file gives the
+  language. hugo.yaml mounts both below assets, so that hugo server shows a
+  file again when it changes.
 */ -}}
 {{- $arg := .Get 0 | default "" -}}
 {{- $path := path.Join "examples" $arg -}}
@@ -16,7 +22,9 @@
 {{- if or (lt (len $parts) 3) (ne (index $parts 0) "examples") -}}
   {{- errorf "%s: example %q: want <example>/<file>, a file below site/examples" .Position $arg -}}
 {{- else if not $file -}}
-  {{- errorf "%s: example %q: site/%s is no file" .Position $arg $path -}}
+  {{- $source := printf "site/%s" $path -}}
+  {{- if eq (index $parts 1) "policies" -}}{{- $source = $path -}}{{- end -}}
+  {{- errorf "%s: example %q: %s is no file" .Position $arg $source -}}
 {{- else -}}
   {{- $name := delimit (after 2 $parts) "/" -}}
   {{- $lang := strings.TrimPrefix "." (path.Ext $name) | default "text" -}}

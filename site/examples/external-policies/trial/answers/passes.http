@@ -1,0 +1,12 @@
+POST /v1/invoices HTTP/1.1
+host: invoices.example.com
+content-type: application/json
+x-country: DE
+
+{"customer":"ACME","lines":[1,2]}
+
+HTTP/1.1 200 OK
+content-type: application/json
+x-demo-stamp: trial
+
+{}

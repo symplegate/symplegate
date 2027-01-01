@@ -1,0 +1,11 @@
+POST /v1/invoices HTTP/1.1
+host: invoices.example.com
+content-type: application/json
+x-country: DE
+
+{"customer":"ACME","lines":[1,2]}
+
+HTTP/1.1 503 Service Unavailable
+content-type: application/problem+json
+
+{"code":"policy_unavailable","requestId":"8d0f6c3e-5b2a-4e7f-9a1c-3d4b5e6f7a8b","status":503}

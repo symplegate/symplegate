@@ -1,0 +1,3 @@
+configuration/groups/billing/group.yaml:12:16: error GATEWAY_SOURCE apis.invoices.policies[0].ref: the module of definition country-allow-list@1.0.0 lies outside the sources of gateway main on billing:invoices default (in test)
+configuration/groups/billing/group.yaml:24:16: error GATEWAY_SOURCE apis.invoices.policies[4].ref: the module of definition response-stamp@1.0.0 lies outside the sources of gateway main on billing:invoices default (in test)
+2 errors, 0 warnings in 8 files

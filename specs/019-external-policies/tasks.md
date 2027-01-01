@@ -62,10 +62,10 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## D: the pages
 
-- [ ] The shortcode `example` reads `examples/policies/`, and `site.yml` starts on `examples/**`; the example of Policies moves to `site/examples/policy-model/`
-- [ ] The trial records its answers and lines below `site/examples/external-policies/trial/`, and `SPG_UPDATE_GOLDEN=1 make e2e-validators` rewrites them; `TestExamplePolicies` writes the documents below `documents/`, and `make golden-update` rewrites them
-- [ ] `site/examples/external-policies/commands.yaml` with the keys `source` and `recorded` of `TestSiteExamples` (criterion 14)
-- [ ] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
+- [x] The shortcode `example` reads `examples/policies/`, and `site.yml` starts on `examples/**`; the example of Policies moves to `site/examples/policy-model/`
+- [x] The trial records its answers and lines below `site/examples/external-policies/trial/`, and `SPG_UPDATE_GOLDEN=1 make e2e-validators` rewrites them; `TestExamplePolicies` writes the documents below `documents/`, and `make golden-update` rewrites them
+- [x] `site/examples/external-policies/commands.yaml` with the keys `source` and `recorded` of `TestSiteExamples` (criterion 14)
+- [x] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
 - [ ] For authors: Choose how to build a policy, Build a Wasm policy, Publish a Wasm module, Build a policy as a service, Publish a service image, Build a policy without the SDK, Log from a policy. Build a Wasm policy and Log from a policy start from the drafts of the documentation session (`feature/wasm-guides-draft`)
 - [ ] For platform teams: Adopt a policy from another repository, Run Wasm policies, Add a service to the pod of the gateway, Run a policy service of its own (criterion 18)
 - [ ] Reference: Custom policy contract, published, whose typed document gives way to the recorded documents of the examples; SDK; Environment

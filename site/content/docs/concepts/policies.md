@@ -17,7 +17,7 @@ Teams use only the name and the settings of a policy. So the implementation can 
 
 `message-log` is a custom policy, built as a Wasm module. It logs the metadata of every request and response, and their headers if the setting `includeHeaders` is `true`:
 
-{{< example "policies/platform/policy-definitions/message-log/1.0.0.yaml" >}}
+{{< example "policy-model/platform/policy-definitions/message-log/1.0.0.yaml" >}}
 
 ## Names and versions
 
@@ -30,7 +30,7 @@ Teams use only the name and the settings of a policy. So the implementation can 
 
 An API lists its policies under `policies`. Each item is a policy entry. Its `ref` names a definition, and its `config` holds the settings. spg validate checks the settings against the `configSchema` of the definition.
 
-{{< example "policies/groups/billing/group.yaml" >}}
+{{< example "policy-model/groups/billing/group.yaml" >}}
 
 - **Routes.** A route runs the policies of the bindings, of its API and its own. Here only `POST /invoices` limits requests with `spg-rate-limit`. A request that matches no route takes the default route.
 - **Drop.** `drop` leaves out a policy of the API on one route, here `spg-jwt` on the health check. A route cannot drop a policy that a [binding](/docs/concepts/policy-enforcement/) requires.
@@ -62,13 +62,13 @@ flowchart LR
 
 spg explain shows the chains of a route, with the phase of each policy and where it comes from:
 
-{{< output "policies/explain-post" >}}
+{{< output "policy-model/explain-post" >}}
 
 [`spg-client-contract`](/policies/spg-client-contract/) and `spg-jwt` share the phase `auth`. A platform binding requires `spg-client-contract`, so it runs before the policy of the API. `audit-log` runs on both sides, because its definition has both directions.
 
 On `GET /health`, the route drops `spg-jwt`:
 
-{{< output "policies/explain-health" >}}
+{{< output "policy-model/explain-health" >}}
 
 ## Facts
 
