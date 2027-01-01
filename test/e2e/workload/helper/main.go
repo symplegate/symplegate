@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -253,7 +254,9 @@ func fatal(err error) {
 //	connections <host:port> <host> <n>
 //	                            opens n connections, then sends a request on each
 //	watch <url> <host> <ms>     requests every 50 ms for a time, from now: the
-//	                            results and when the first connection failed
+//	                            results, when the first request that failed
+//	                            began and ended, why it failed, and how many
+//	                            connections got no answer before that
 //	flood <url> <host> <agent>  uploads without their last byte until the
 //	                            metrics of the agent say that Envoy refuses
 //	                            every request; then a request to <url>, the
@@ -279,8 +282,7 @@ func client(args []string) (map[string]any, error) {
 		return connections(args[1], host(2), n), nil
 	case "watch":
 		ms, _ := strconv.Atoi(host(3))
-		// With keep-alive, so that only Envoy asks to close a connection.
-		return watch(&http.Client{Timeout: 5 * time.Second}, args[1], host(2), time.Duration(ms)*time.Millisecond), nil
+		return watch(args[1], host(2), time.Duration(ms)*time.Millisecond), nil
 	case "flood":
 		return flood(web, args[1], host(2), host(3))
 	}
@@ -344,17 +346,38 @@ func connections(address, host string, n int) map[string]any {
 	return map[string]any{"results": results}
 }
 
-func watch(web *http.Client, url, host string, d time.Duration) map[string]any {
+// watch opens a connection anew if it gets no answer within 300 ms. kindnet, the
+// network of the cluster, loses the first packet of a connection now and then
+// while it rewrites its rules for network policies. The kernel sends it again
+// after a second, and by then a pod that stops can be gone: the request would
+// wait for its timeout, and its end would say nothing about Envoy. A port that
+// is closed refuses the connection, which is an answer.
+func watch(url, host string, d time.Duration) map[string]any {
 	statuses := map[string]int{}
-	var closing, firstClose, firstFailure int64
+	var closing, firstClose, failureBegan, failureEnded, unanswered int64
+	var reason string
+	var silent atomic.Int64
+	dial := func(ctx context.Context, network, address string) (net.Conn, error) {
+		for begin := time.Now(); ; silent.Add(1) {
+			c, err := (&net.Dialer{Timeout: 300 * time.Millisecond}).DialContext(ctx, network, address)
+			var timeout net.Error
+			if err == nil || !errors.As(err, &timeout) || !timeout.Timeout() || time.Since(begin) > 4*time.Second {
+				return c, err
+			}
+		}
+	}
+	// With keep-alive, so that only Envoy asks to close a connection.
+	web := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DialContext: dial}}
 	end := time.Now().Add(d)
 	for time.Now().Before(end) {
+		begin := time.Now()
 		r, err := get(web, url, host)
 		switch {
 		case err != nil:
 			statuses["error"]++
-			if firstFailure == 0 {
-				firstFailure = time.Now().UnixMilli()
+			if failureBegan == 0 {
+				failureBegan, failureEnded = begin.UnixMilli(), time.Now().UnixMilli()
+				reason, unanswered = err.Error(), silent.Load()
 			}
 		default:
 			statuses[strconv.Itoa(r["status"].(int))]++
@@ -367,7 +390,8 @@ func watch(web *http.Client, url, host string, d time.Duration) map[string]any {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	return map[string]any{"statuses": statuses, "close": closing, "firstClose": firstClose, "firstFailure": firstFailure}
+	return map[string]any{"statuses": statuses, "close": closing, "firstClose": firstClose,
+		"failureBegan": failureBegan, "failureEnded": failureEnded, "reason": reason, "unanswered": unanswered}
 }
 
 // flood raises Envoy's heap above the threshold at which it refuses every

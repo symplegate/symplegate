@@ -1034,9 +1034,16 @@ func (c *cluster) drain(t *testing.T) {
 		_ = f.Wait()
 	}
 	statuses, _ := r["statuses"].(map[string]any)
-	failure, _ := r["firstFailure"].(float64)
-	if statuses["200"] == nil || int64(failure)-deleted < drain.Milliseconds()-500 {
-		t.Errorf("requests failed %d ms after the deletion, before the drain of %v: %v", int64(failure)-deleted, drain, r)
+	began, _ := r["failureBegan"].(float64)
+	failure, _ := r["failureEnded"].(float64)
+	t.Logf("the first request that failed began %d ms after the deletion and ended after %d ms: %v; %v connections before it got no answer at first",
+		int64(began)-deleted, int64(failure)-deleted, r["reason"], r["unanswered"])
+	if statuses["200"] == nil || int64(began)-deleted < drain.Milliseconds()-500 {
+		t.Errorf("requests failed %d ms after the deletion, before the drain of %v: %v", int64(began)-deleted, drain, r)
+	}
+	// The network of the cluster loses one now and then. More would be Envoy's.
+	if n, _ := r["unanswered"].(float64); n > 3 {
+		t.Errorf("%v connections got no answer at first", n)
 	}
 	// Envoy asks the clients to close their connections while it drains,
 	// and not before.
