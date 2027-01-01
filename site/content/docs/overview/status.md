@@ -61,6 +61,8 @@ spg carries the definitions of these policies. [Import and adapt the policy cata
 
 spg render also renders custom policies, built as a Wasm module, as a [local service](/docs/overview/terms/#local-service) or as a [service outside the pods](/docs/overview/terms/#service-outside-the-pods) (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
+A custom policy can come from another repository, built by someone else. [Adopt a policy from another repository](/docs/guides/platform/adopt-a-policy/) shows how a platform team takes one over. The [SDK](/reference/sdk/), a Go module, helps its author keep the [contract](/reference/custom-policy-contract/).
+
 ## Candidates
 
 These parts are published as candidates for the first release. Until then, their names, files and settings can still change.
