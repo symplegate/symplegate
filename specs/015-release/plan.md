@@ -67,6 +67,55 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **The SDK:** a clone with the tag, in which a later change breaks the working tree. The stand-in for `gh` says that `ci` has passed.
 - **After a candidate:** one job with the network, criterion 9. It is part of `release.yml`, not of `ci`.
 
+## The first release
+
+It waits for the public repository (spec, Candidates). Spec 013 names the steps before it. The builds were tried on 2027-01-01 with the commit `31f45cc2` in a throwaway clone, without a push: the consumer check passed for `sdk/v0.1.0`, every artifact built under its final version, and the `spg` of the archive imported its catalog and validated it without a finding. Not tried: `release-check.sh` with these tags.
+
+**Three checks before the first tag.** Run them in a fresh clone of `main`.
+
+```sh
+git diff --stat v0.1.0-rc.2 HEAD -- cmd internal sdk wasm deploy schemas third_party go.mod go.sum LICENSE
+mv testdata/bundles/0.1.0 "$(mktemp -d)" && sh scripts/golden-bundle.sh 0.1.0 && git status --short testdata/bundles
+go list -m golang.org/x/crypto/x509roots/fallback@latest && grep x509roots go.mod
+```
+
+1. The first command may list only tests. All candidates have the same source as `v0.1.0-rc.2` in these directories (compared). If it lists code, a further candidate comes first.
+2. The second makes the golden bundle again. Git then lists no file if the stored one is current. Otherwise a pull request brings the new one before the first tag.
+3. The third prints the newest root certificates and those in `go.mod`. If they differ, a pull request takes the newer ones.
+
+**Two rounds of tags.** Each tag is checked in the clone and pushed on its own (spec, Order of a release).
+
+| Round | Commit | Tags | The next step waits for |
+| --- | --- | --- | --- |
+| 1 | one commit of `main` | `sdk/v0.1.0`. Once its run has passed: the module and both validators, whose runs may overlap | all four runs |
+| 2 | the merge commit of the pull request with the digests | `chart/v0.1.0`, then `v0.1.0`; their runs may overlap | the run of `v0.1.0`, because the pages name the digest of its agent |
+
+The builds are reproducible. So the digests of a round are known from a build in the clone before its tags are pushed, and the pull request after it can be prepared. They hold only for that commit.
+
+**The message of `sdk/v0.1.0`.** It is that of the candidate, `git tag -l --format='%(contents)' sdk/v0.1.0-rc.1`, with these changes:
+
+| In the candidate | In the release |
+| --- | --- |
+| `SDK v0.1.0-rc.1:` and `sdk@v0.1.0-rc.1` | `SDK v0.1.0:` and `sdk@v0.1.0` |
+| The first candidate of the SDK. … Every exported name is new. | The first release of the SDK. … No exported name has changed since v0.1.0-rc.1. |
+| While the repository is private, you need access to it and GOPRIVATE=… | gone |
+| a version of spg after v0.1.0-rc.1 | spg 0.1.0 or newer |
+| Names can still change before v0.1.0, and after it with a new minor version. | Before v1.0.0, a new minor version can change a name. |
+
+Check the second line with `git diff sdk/v0.1.0-rc.1 HEAD -- sdk`. It was empty on `31f45cc2`.
+
+**The check after `v0.1.0`.** The workflow verifies only candidates, so a maintainer runs the script. `gh` keeps its login, because `gh release view` refuses to work without one (tested). An empty configuration of Docker shows that the packages are public:
+
+```sh
+DOCKER_CONFIG=$(mktemp -d) sh scripts/release-verify.sh v0.1.0
+```
+
+**The introduction of the notes** (proposal; the owner sees it with the question for `v0.1.0`):
+
+> Symplegate is a GitOps-driven API gateway built on Envoy, and this is its first release. [Install spg](https://symplegate.org/docs/get-started/install/) shows how to download and check it. [Project status](https://symplegate.org/docs/overview/status/) says what works today and what is planned.
+
+It does not say that everything may still change: the promises of the spec hold from `v0.1.0` on. The links work once the site is online, so it is added then. `gh release view v0.1.0 --json body --jq .body` prints the notes, and `gh release edit v0.1.0 --notes-file <file>` writes them. A repeated run of the workflow leaves them as they are.
+
 ## Minutes of GitHub Actions
 
 A release starts no job of `ci`. Assessed from the builds in a thread container with two cores: a module tag takes 2 minutes, a validator tag 3, a tag of the SDK 2, a tag of `spg` 5, and the job after a candidate 3.
