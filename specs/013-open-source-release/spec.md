@@ -347,7 +347,7 @@ Set by the owner; not code. Proposal, except where a decision is named:
 3. Register the domain (done), create the organization (done), transfer the repository to it, and rename in one pull request right after the transfer. Both follow spec 010 and the parts A and B of spec 019.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the public repository.
 5. Reach the first runnable version with policies (open decision 8).
-6. Switch immutable releases on before `v0.1.0-rc.2`. Once this candidate, the demo and the pages of spec 019 are done: set the settings that a private repository has. Delete what still has the old name: one release, five tags and five packages. Delete the merged branches. Done, except for the packages.
+6. Switch immutable releases on before `v0.1.0-rc.2`. Once this candidate, the demo and the pages of spec 019 are done: set the settings that a private repository has. Delete what still has the old name: one release, five tags and five packages. Delete the merged branches. Done (2027-01-01). Still to check: whether the organization allows public packages.
 7. Scan the commits and the logs of GitHub Actions for secrets: both become public. Then switch the repository to public, on a date that the owner chooses. On the same day, set the other settings and make the packages of spec 015 public.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
 

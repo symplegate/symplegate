@@ -57,7 +57,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] Settings before the switch: Dependabot alerts, Discussions, description, topics, merged branches deleted on their own (2027-01-01)
 - [ ] (owner) Public packages allowed in the organization
 - [x] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release and tags, after the owner has agreed to the list (2027-01-01)
-- [ ] (owner) Delete the five packages of the old candidates
+- [x] (owner) Delete the five packages of the old candidates (2027-01-01)
 - [x] Delete the merged branches, after the owner has agreed to the list (2027-01-01)
 - [ ] Right before the switch, repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`. Scan the logs of the runs of GitHub Actions as well, because they become public too, and the script reads only commits
 - [ ] (owner) Switch the repository to public, on a date that the owner chooses
