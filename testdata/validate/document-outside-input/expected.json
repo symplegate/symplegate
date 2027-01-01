@@ -6,7 +6,7 @@
       "file": "groups/rest/specs/orders.yaml",
       "line": 9,
       "column": 1,
-      "message": "The reference \"../../../shared/common.yaml\" leaves the directory of the document or names a URL: refer to files next to the document with relative paths."
+      "message": "The reference \"../../../shared/common.yaml\" names a URL or a file that the bundle does not carry, such as one outside the input of the resource that names the document, behind a link, in another letter case or missing: refer to files in that input with relative paths."
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -14,7 +14,7 @@
       "file": "groups/soap/wsdl/shipments.wsdl",
       "line": 7,
       "column": 1,
-      "message": "the xs:include location \"../../../shared/common.xsd\" leaves the directory of the document: copy the schema next to the WSDL and refer to it with a relative location"
+      "message": "the xs:include location \"../../../shared/common.xsd\" names a file that the bundle does not carry, such as one outside the input of the resource that names the document, behind a link, in another letter case or missing: copy the schema next to the WSDL and refer to it with a relative location"
     }
   ],
   "summary": {

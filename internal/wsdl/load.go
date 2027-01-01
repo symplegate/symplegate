@@ -1159,9 +1159,16 @@ func kindOf(t fs.FileMode) string {
 // embedded or generated one.
 const refusalReserved = "names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas"
 
+// refusalAbove is the refusal of a location above the directory of the
+// loader. The loader cannot tell a location that leaves the input from one
+// that names a missing file above the files that gwr found, so it names
+// both.
+const refusalAbove = "names a file that the bundle does not carry, such as one outside the input of the resource that names the document, behind a link, in another letter case or missing"
+
 // resolveLocation returns the path that a location names, relative to the
 // file that holds it, or why the loader does not read it (design 3.4, steps
-// 4 and 5). Nothing outside the directory is read, and nothing from the
+// 4 and 5). Nothing above the directory of the loader is read, which holds
+// the files that the bundle carries for the document, and nothing from the
 // network.
 func resolveLocation(file, location string) (p, refusal string) {
 	if strings.ContainsRune(location, '\\') {
@@ -1188,7 +1195,7 @@ func resolveLocation(file, location string) (p, refusal string) {
 	}
 	p = path.Join(path.Dir(file), u.Path)
 	if !fs.ValidPath(p) {
-		return "", "leaves the directory of the document"
+		return "", refusalAbove
 	}
 	if strings.Contains(p, "#") || strings.HasPrefix(p, "gwr:") {
 		return "", refusalReserved

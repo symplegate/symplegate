@@ -489,13 +489,22 @@ Content-Encoding: identity
 <s:Envelope xmlns:s="$NS"/>
 --- media_type_unsupported 415 header Content-Encoding: unsupported
 
-=== O5 two encodings on one line
+=== O5 identity and gzip on one line
 POST /shop
 Content-Type: $CT
-Content-Encoding: identity, identity
+Content-Encoding: identity, gzip
 
 <s:Envelope xmlns:s="$NS"/>
 --- media_type_unsupported 415 header Content-Encoding: unsupported
+
+# The header is a list, whose lines a proxy may join with commas.
+=== P identity twice on one line, in any case
+POST /shop
+Content-Type: $CT
+Content-Encoding: identity, IDENTITY
+
+<s:Envelope xmlns:s="$NS" xmlns:t="urn:shop"><s:Body><t:getShipment><t:id>A1</t:id></t:getShipment></s:Body></s:Envelope>
+--- pass @ Shipments/getShipment
 
 === O6 no Content-Type
 POST /shop

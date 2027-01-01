@@ -26,6 +26,34 @@ Content-Type: text/plain
 {"petType":"cat","name":"Tom"}
 --- media_type_unsupported 415 - @ POST /pets
 
+# Content-Encoding is a list, on one line or on several, as for the WSDL
+# validator.
+
+=== identity on two lines, in any case
+POST /v1/pets
+Content-Type: application/json
+Content-Encoding: identity
+Content-Encoding: IDENTITY
+
+{"petType":"cat","name":"Tom"}
+--- pass @ POST /pets
+
+=== identity twice on one line
+POST /v1/pets
+Content-Type: application/json
+Content-Encoding: identity, identity
+
+{"petType":"cat","name":"Tom"}
+--- pass @ POST /pets
+
+=== identity and gzip on one line
+POST /v1/pets
+Content-Type: application/json
+Content-Encoding: identity, gzip
+
+{"petType":"cat","name":"Tom"}
+--- media_type_unsupported 415 - @ POST /pets
+
 # oneOf with a discriminator, nullable and exclusiveMinimum in a JSON body.
 
 === a cat

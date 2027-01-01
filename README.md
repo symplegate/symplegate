@@ -19,6 +19,8 @@ asdf install             # installs the Go version in .tool-versions
 make check               # gofmt, go vet, staticcheck, go test, checks of imports and licenses
 make envoy-validate      # Envoy checks the golden files of the renderer; needs Docker, or the binary in $ENVOY
 make e2e                 # requests through a running Envoy; needs Docker on Linux, or the binary in $ENVOY
+make e2e-validators      # both validators behind Envoy in a container; needs Docker
+make fuzz                # every fuzz target for 5 s; FUZZTIME=30s for longer
 make build               # writes bin/gwr
 ```
 

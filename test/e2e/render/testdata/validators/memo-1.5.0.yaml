@@ -1,0 +1,22 @@
+# The document of the API invoices after the change of
+# TestValidatorDocuments: an invoice may have a memo.
+openapi: 3.0.3
+info: { title: invoices, version: 1.5.0 }
+paths:
+  /invoices:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Invoice" }
+      responses: { "201": { description: created } }
+components:
+  schemas:
+    Invoice:
+      type: object
+      additionalProperties: false
+      required: [customer]
+      properties:
+        customer: { type: string, maxLength: 20 }
+        memo: { type: string, maxLength: 200 }

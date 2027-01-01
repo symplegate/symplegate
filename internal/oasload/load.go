@@ -358,7 +358,7 @@ func Quote(s string) string {
 const vroot = "/@doc"
 
 // escapeMark is the Opaque of a URL that JoinFunc made for a reference that
-// leaves the directory.
+// leads above the directory.
 const escapeMark = "gwr-escape:"
 
 // reader is the only way the loader reads files (spec 010, Documents): from
@@ -386,8 +386,8 @@ type readFile struct {
 	data []byte
 }
 
-// escape is a reference that leaves the directory: the file that holds it
-// and the reference as written.
+// escape is a reference that leads above the directory: the file that
+// holds it and the reference as written.
 type escape struct{ from, ref string }
 
 func newReader(dir fs.FS, name string) *reader {
@@ -439,7 +439,8 @@ func (r *reader) loader(origins bool) *openapi3.Loader {
 }
 
 // join resolves a relative reference against the file that holds it, as
-// the library does, and marks a reference that leaves the directory. The
+// the library does, and marks a reference that leads above the directory,
+// which holds the files that the bundle carries for the document. The
 // library calls it for every relative file reference; absolute ones bypass
 // it and are refused unless a relative one named the same file.
 func (r *reader) join(base, rel *url.URL) *url.URL {
@@ -480,7 +481,7 @@ type refusedError struct {
 }
 
 func (e *refusedError) Error() string {
-	return "the reference " + Quote(e.ref) + " leaves the directory of the document"
+	return "the reference " + Quote(e.ref) + " names a URL or a file that the bundle does not carry"
 }
 
 func (r *reader) allow(u *url.URL) error {
@@ -681,7 +682,7 @@ func (r *reader) loadFinding(err error) Finding {
 	if errors.As(err, &refused) {
 		file, line := r.refLine(refused.from, refused.ref)
 		return Finding{Code: CodeDocumentInvalid, File: file, Line: line, Message: fmt.Sprintf(
-			"The reference %s leaves the directory of the document or names a URL: refer to files next to the document with relative paths.", Quote(refused.ref))}
+			"The reference %s names a URL or a file that the bundle does not carry, such as one outside the input of the resource that names the document, behind a link, in another letter case or missing: refer to files in that input with relative paths.", Quote(refused.ref))}
 	}
 	var le *yaml.LoadError
 	if errors.As(err, &le) {

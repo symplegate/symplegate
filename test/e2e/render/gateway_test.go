@@ -1,6 +1,9 @@
 // Package render_test lets Envoy run what gwr render writes, and sends
 // requests to it (spec 003, Acceptance criteria). The tests need the binary of
-// Envoy in $ENVOY and are skipped without it: make e2e runs them.
+// Envoy in $ENVOY and are skipped without it: make e2e runs them. The tests
+// TestValidator* also need the validators in $GWR_VALIDATORS and the paths of
+// a pod: make e2e-validators runs them in a container (spec 010, plan,
+// Testing).
 package render_test
 
 import (
@@ -37,6 +40,9 @@ const (
 
 var (
 	envoy = os.Getenv("ENVOY")
+	// tools holds gwr, the validators and the Wasm modules, built for Linux;
+	// without it the tests build gwr and the modules themselves.
+	tools = os.Getenv("GWR_VALIDATORS")
 	// gwr and modules are built once: the program, and the Wasm modules by the
 	// name of their definition.
 	gwr     string
@@ -49,16 +55,25 @@ func run(m *testing.M) int {
 	if envoy == "" {
 		return m.Run()
 	}
-	dir, err := os.MkdirTemp("", "gwr-e2e-")
-	if err != nil {
-		panic(err)
+	dir := tools
+	if dir == "" {
+		temp, err := os.MkdirTemp("", "gwr-e2e-")
+		if err != nil {
+			panic(err)
+		}
+		defer os.RemoveAll(temp)
+		dir = temp
 	}
-	defer os.RemoveAll(dir)
 	gwr = filepath.Join(dir, "gwr")
-	build(root, nil, "-o", gwr, "./cmd/gwr")
+	if tools == "" {
+		build(root, nil, "-o", gwr, "./cmd/gwr")
+	}
 	for name, path := range map[string]string{"gwr-client-contract": "./policies/gwr-client-contract", "acme-probe": "./probe"} {
 		file := filepath.Join(dir, name+".wasm")
-		build(root+"/wasm", []string{"GOOS=wasip1", "GOARCH=wasm"}, "-buildmode=c-shared", "-o", file, path)
+		if tools == "" {
+			build(root+"/wasm", []string{"GOOS=wasip1", "GOARCH=wasm"}, "-buildmode=c-shared", "-o", file, path)
+		}
+		var err error
 		if modules[name], err = os.ReadFile(file); err != nil {
 			panic(err)
 		}
@@ -199,19 +214,36 @@ type setup struct {
 	unresolved string
 	// tamper changes a file of the bundle before the agent reads it.
 	tamper func(path string, data []byte) []byte
+	// validators are the real services that startValidators runs: oas,
+	// wsdl or both.
+	validators []string
+	// written runs once Envoy has confirmed the first write of the agent,
+	// before the validators start; it can change the files they find, their
+	// working directory or how they start.
+	written func(*gateway)
+	// debug sets the level of the validators' lines to debug in the gateway
+	// file, platform/main.yaml.
+	debug bool
 }
 
 // gateway is a running Envoy with the files of an agent.
 type gateway struct {
 	setup
 	t *testing.T
-	// dir holds the files as the agent writes them, and sockets those of the
-	// services: the path of a socket has at most 104 characters.
+	// dir holds the files of the test, and sockets those of the services: the
+	// path of a socket has at most 104 characters.
 	dir, sockets string
-	port         int
-	agent        *agent
-	process      *exec.Cmd
-	ended        chan struct{}
+	// root is the directory below which the agent writes: dir, or "" for the
+	// paths of a pod.
+	root    string
+	port    int
+	agent   *agent
+	process *exec.Cmd
+	ended   chan struct{}
+	// pod says that the paths, users and groups are those of a pod, and
+	// procs holds the validators by their kind.
+	pod   bool
+	procs map[string]*validator
 }
 
 // needEnvoy skips a test without the binary, before it opens a socket.
@@ -227,6 +259,7 @@ func start(t *testing.T, s setup) *gateway {
 	t.Helper()
 	needEnvoy(t)
 	g := &gateway{setup: s, t: t, dir: t.TempDir(), port: freePort(t)}
+	g.root = g.dir
 	sockets, err := os.MkdirTemp("", "gwr")
 	if err != nil {
 		t.Fatal(err)
@@ -310,9 +343,13 @@ var address = regexp.MustCompile(`"address": "([^"]*)"\n(\s*)"port_value": (\d+)
 
 // local moves the paths, the hosts and the port of a file to this machine.
 func (g *gateway) local(data []byte) []byte {
+	ca := authority.file(g.t)
+	if g.pod {
+		g.open(filepath.Dir(ca))
+	}
 	text := strings.NewReplacer(
-		"/etc/envoy/generated/", g.dir+"/etc/envoy/generated/", "/etc/gwr/files/", g.dir+"/etc/gwr/files/", "/var/run/gwr/proc/", g.sockets+"/",
-		"/etc/ssl/certs/ca-certificates.crt", authority.file(g.t),
+		"/etc/envoy/generated/", g.root+"/etc/envoy/generated/", "/etc/gwr/files/", g.root+"/etc/gwr/files/", "/var/run/gwr/proc/", g.sockets+"/",
+		"/etc/ssl/certs/ca-certificates.crt", ca,
 	).Replace(string(data))
 	if runtime.GOOS != "linux" {
 		// Builds for other systems have another engine for Wasm, which Envoy
@@ -372,8 +409,8 @@ func (g *gateway) boot() {
 			"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}},
 		"layered_runtime": map[string]any{"layers": []any{map[string]any{"name": "gwr", "static_layer": map[string]any{"re2.max_program_size.error_level": 1000}}}},
 		"dynamic_resources": map[string]any{
-			"lds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + apply.Generated + "/lds.yaml"}},
-			"cds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.dir + apply.Generated + "/cds.yaml"}},
+			"lds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.root + apply.Generated + "/lds.yaml"}},
+			"cds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.root + apply.Generated + "/cds.yaml"}},
 		},
 	}
 	if g.dns != 0 {
@@ -397,6 +434,9 @@ func (g *gateway) boot() {
 		g.t.Cleanup(cancel)
 	}
 	g.process = exec.CommandContext(ctx, envoy, "-c", g.dir+"/bootstrap.yaml", "--concurrency", "2", "--drain-time-s", strconv.Itoa(cmp.Or(g.drain, 2)), "--file-flush-interval-msec", "20", "--disable-hot-restart")
+	if g.pod {
+		g.process.SysProcAttr = asUser(envoyUser)
+	}
 	for name, to := range map[string]*io.Writer{"access.log": &g.process.Stdout, "envoy.log": &g.process.Stderr} {
 		f, err := os.Create(filepath.Join(g.dir, name))
 		if err != nil {

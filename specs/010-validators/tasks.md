@@ -96,10 +96,13 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Acceptance
 
-- [ ] End-to-end tests for acceptance criteria 1 to 3, 5 to 10, 13, 14, 18 and 19
-- [ ] Memory test of acceptance criterion 11, marker test of 12
-- [ ] Fuzz tests in CI with a short run per pull request
-- [ ] Set status in `spec.md` to "implemented"
+- [x] End-to-end tests for acceptance criteria 1 to 3, 5 to 10, 13, 14, 18 and 19
+- [x] Memory test of acceptance criterion 11, marker test of 12
+- [x] Fuzz tests in CI with a short run per pull request
+- [x] The statements marked as tested: repeated end to end, or named as an exception at the head of `spec.md`
+- [x] The messages of both loaders name what a reference above the files of the bundle can mean, not the directory of the document
+- [x] Both validators read `Content-Encoding` as a list, on one line or on several
+- [x] Set status in `spec.md` to "implemented"
 
 ## Documentation
 

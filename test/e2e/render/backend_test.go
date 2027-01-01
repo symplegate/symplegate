@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -27,6 +28,10 @@ type backend struct {
 
 	mu   sync.Mutex
 	seen []call
+	// arrived holds the correlation ID of each request whose headers have
+	// come, before its body, and conns counts the connections.
+	arrived []string
+	conns   int
 }
 
 // call is a request that reached a backend.
@@ -62,13 +67,22 @@ func listen(t *testing.T, answer http.HandlerFunc, config *tls.Config) *backend 
 		b.standard = "443"
 		l = tls.NewListener(l, config)
 	}
-	s := &http.Server{Handler: b, ErrorLog: quiet}
+	s := &http.Server{Handler: b, ErrorLog: quiet, ConnState: func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			b.mu.Lock()
+			b.conns++
+			b.mu.Unlock()
+		}
+	}}
 	go func() { _ = s.Serve(l) }()
 	t.Cleanup(func() { s.Close() })
 	return b
 }
 
 func (b *backend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b.mu.Lock()
+	b.arrived = append(b.arrived, r.Header.Get("x-correlation-id"))
+	b.mu.Unlock()
 	body, _ := io.ReadAll(r.Body)
 	b.mu.Lock()
 	b.seen = append(b.seen, call{r.Method, r.RequestURI, r.Host, r.Header.Clone(), body, r.TLS})
@@ -92,6 +106,26 @@ func (b *backend) got(id string) []call {
 		}
 	}
 	return out
+}
+
+// untouched fails a test if the headers of a request with one of the
+// correlation IDs have reached the backend, even without its body.
+func (b *backend) untouched(t *testing.T, ids ...string) {
+	t.Helper()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, id := range ids {
+		if slices.Contains(b.arrived, id) {
+			t.Errorf("the request %s reached the backend", id)
+		}
+	}
+}
+
+// connections returns how many connections the backend has accepted.
+func (b *backend) connections() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.conns
 }
 
 // ca is an authority of the tests. authority stands for the public ones.

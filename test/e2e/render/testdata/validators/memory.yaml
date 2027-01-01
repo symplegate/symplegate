@@ -1,0 +1,67 @@
+# The document of TestValidatorMemory: one operation for each body of the
+# memory table of spec 010, and one for a multipart body with a file. Every
+# body that the test sends passes it.
+openapi: 3.0.3
+info: { title: memory, version: 1.0.0 }
+paths:
+  /bulk/invoices:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: "#/components/schemas/Invoice" } }
+      responses: { "200": { description: ok } }
+  /bulk/zeros:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { type: integer } }
+      responses: { "200": { description: ok } }
+  /bulk/empties:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { type: object } }
+      responses: { "200": { description: ok } }
+  /bulk/pairs:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { type: object, properties: { a: { type: integer } } } }
+      responses: { "200": { description: ok } }
+  /bulk/uploads:
+    post:
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+              additionalProperties: { type: string, maxLength: 20000 }
+      responses: { "200": { description: ok } }
+components:
+  schemas:
+    Invoice:
+      type: object
+      required: [id, customer, amount]
+      properties:
+        id: { type: string, maxLength: 20 }
+        customer: { type: string, maxLength: 100 }
+        amount:
+          type: object
+          required: [value, currency]
+          properties:
+            value: { type: number, minimum: 0 }
+            currency: { type: string, enum: [EUR, USD] }
+        date: { type: string, format: date }
+        note: { type: string, maxLength: 200 }
