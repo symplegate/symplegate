@@ -63,7 +63,7 @@ A test in the tool repository checks each rule.
 2. **Every name is that of a standard policy:** it has the prefix `gwr-` and stands on the list of spec 002 (Reserved names).
 3. **The catalog is valid on its own.** `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning. A directory that holds only definitions passes: twelve definitions from the test data of the repository, one for each policy of the first release, gave `0 errors, 0 warnings in 12 files` (tested).
 4. **A definition names no data file.** No `default` stands under `x-type: file`. One file is then the whole definition, and the import has nothing else to copy.
-5. **Every image begins with the release prefix.** `implementation.image` of a Wasm policy and `local.image` of a local service begin with one prefix for the whole catalog, `ghcr.io/<organization>/<project>` (spec 013, Home of the project; both names are open). `catalog.go` states it; until spec 013 settles the names, it is that of today's repository, `ghcr.io/andreaseri/gatewright`. `digest` is the digest under which the release published the artifact.
+5. **Every image begins with the release prefix.** `implementation.image` of a Wasm policy and `local.image` of a local service begin with one prefix for the whole catalog, `ghcr.io/<organization>` (decided, Andreas, 2027-01-01; spec 013, Home of the project). `catalog.go` states it. `digest` is the digest under which the release published the artifact.
 6. **Every property of a `configSchema` has a `description`.** The page of the policy is built from it (spec 012). `gwr validate` accepts the keyword (tested).
 7. **A released version never changes.** A file that the newest release tag of `gwr` holds is the same in every later commit, byte for byte, or it is gone. A change needs a new version, also a corrected description. CI compares the directory with that tag.
 8. **A version can be removed,** e.g. one with a fault. The import then stops copying it. A platform keeps its copy until it deletes the file.
@@ -125,7 +125,7 @@ The images in the catalog name the release registry. A platform that pulls only 
 
 | Run | `image` in the written file |
 | --- | --- |
-| without `--mirror` | `ghcr.io/<organization>/<project>/policies/gwr-client-contract:1.0.0` |
+| without `--mirror` | `ghcr.io/<organization>/policies/gwr-client-contract:1.0.0` |
 | `--mirror registry.internal/gateway` | `registry.internal/gateway/policies/gwr-client-contract:1.0.0` |
 
 - **`<prefix>`** is a host with an optional port and an optional path, without tag and digest. As in `bundle.repository`, a first segment without a dot or a port is no host, except `localhost`. A `/` at its end does not count.
@@ -238,7 +238,7 @@ The catalog of the first release holds one definition for each policy of the MVP
 - **What a definition checks.** It states types, required properties and simple limits, such as `minimum` and `maxItems`. The adapter checks the rest, such as the form of an origin, on the merged configuration (`RESOLVE_CONFIG`, spec 002).
 - **Order of a release.** A definition states the digest of its artifact, so the artifact is published first: the Wasm module and the validators under their own tags (concept, Versions and Releases), then the pull request that writes the digests into the catalog, then the tag of `gwr`.
 - **Check at the release.** Before it publishes `gwr`, the release workflow asks the registry for every image of the catalog and compares the digest (spec 015). The check runs outside `gwr`, which needs no network.
-- **The workflow itself** is in [spec 015](../015-release/spec.md): how a module and an image are built and published, what is checked before, and why everything is a candidate until the names of the project are final.
+- **The workflow itself** is in [spec 015](../015-release/spec.md): how a module and an image are built and published, what is checked before, and why everything is a candidate until the first release.
 
 ## Findings
 

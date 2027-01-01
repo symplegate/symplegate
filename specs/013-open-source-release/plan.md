@@ -46,29 +46,65 @@ No check has a job of its own, because GitHub rounds every job up to a full minu
 
 ## Renaming
 
-The name becomes Symplegate, the short name `spg` and the owner the organization `symplegate` (spec, Name and Home of the project). The domains are registered, and the organization exists.
+The name becomes Symplegate, the short name `spg` and the owner the organization `symplegate` (spec, Name and Home of the project). The rename is one pull request with a commit for each of the steps 4 to 6 (spec, What the rename changes). It follows spec 010, the parts A and B of spec 019 and the transfer.
 
-1. Merge or close every open pull request. No CLI session holds work that is not on `main`.
-2. Run one script in the CLI. It replaces these strings, in this order and in the case written, in the text files and in the names of files and directories:
+1. Merge every open pull request. The drafts #129 and #132 stay open and are converted afterwards. No CLI session holds other work that is not on `main`, and none pushes during the transfer.
+2. Andreas prepares the organization: a payment method and a budget for Actions, the Claude GitHub App, and `conduct@symplegate.org`, which he has tested. Then he transfers the repository as `symplegate/symplegate`.
+3. `git remote set-url origin` in the main checkout names the new address. All worktrees share it.
+4. On a branch from `main`, `sh specs/013-open-source-release/rename.sh names` replaces the names. Its result is one commit, which nobody edits, so a reviewer can repeat it.
+5. `sh specs/013-open-source-release/rename.sh derived` builds again what follows from the names. Its result is the second commit.
+6. The third commit holds what a person changes (By hand).
+7. Every check of CI passes on the machine before the one push: `make check`, `envoy-validate`, `e2e`, `e2e-validators`, `fuzz` with the packages of `ci.yml`, `cosign`, `release-test`, `pod`, `cluster`, `compose`, `site` and `site-check`. `xsd-suite` runs too, because `Makefile` changes.
+8. The release session publishes new candidates, in the order of spec 019 (plan, Release). Each tag needs the word of Andreas.
 
-   | Old | New |
-   | --- | --- |
-   | `andreaseri/gatewright` | `symplegate/symplegate` |
-   | `andreaseri.github.io/gatewright` | `symplegate.github.io/symplegate` |
-   | `gatewright`, `Gatewright`, `GATEWRIGHT` | `symplegate`, `Symplegate`, `SYMPLEGATE` |
-   | `gwr`, `Gwr`, `GWR` | `spg`, `Spg`, `SPG` |
+If `main` moves before the push, steps 4 and 5 run again on the new `main`, and the commits written by hand are picked onto the result.
 
-   The first row gives the module path, the release prefix of the images and the links to the repository. The second keeps the site a project site of the new owner; its final address stays open (spec 012, open question 2). The third gives the API group, the addresses of the error types, the chart and the address for reports about conduct.
-3. The script leaves alone:
-   - `andreaseri` where it stands alone. It is the Git user name of the maintainer (`CLAUDE.md`).
-   - `gWR` and `gWr`. They are chance hits in the base64 of test credentials and in the vendored `mermaid.min.js`. The three forms of the fourth row have no chance hit (tested on `63eeeda2`).
-   - `specs/013-open-source-release/` and the entry of open decision 8 in `docs/concept.md`. They tell the history of the old name and are edited by hand: they say that the rename has happened.
-4. Files whose name or content is a digest of content that changed are built again, not edited: `make golden-update` for the golden files, `scripts/golden-bundle.sh` for `testdata/bundles/`.
-5. `make check`, `make envoy-validate` and `make e2e` pass.
-6. Andreas installs the Claude GitHub App on the organization and transfers the repository as `symplegate/symplegate`. The project instructions, the project memory and the remotes of the clones follow.
-7. The release session publishes new candidates, because the catalog now names images under the new prefix (spec 015).
+### What the script replaces
 
-A test then searches the tree for the old name, short name, owner and domain (acceptance criterion 9). It exempts what step 3 leaves alone.
+In this order, and in the case written, in the tracked files and in their paths:
+
+| Old | New |
+| --- | --- |
+| `a gwr`, also in quotes or a code span | `an spg`: the short name is read letter by letter |
+| `ghcr.io/andreaseri/gatewright` | `ghcr.io/symplegate` |
+| `andreaseri.github.io/gatewright` | `symplegate.org` |
+| `localhost:1313/gatewright/` | `localhost:1313/`: the site lies at the root of its domain |
+| `andreaseri/gatewright` | `symplegate/symplegate` |
+| `gatewright`, `Gatewright`, `GATEWRIGHT` | `symplegate`, `Symplegate`, `SYMPLEGATE` |
+| `gwr`, `Gwr`, `GWR` | `spg`, `Spg`, `SPG` |
+| `6777722d` | `7370672d`: `gwr-` in the made-up digests of the tests |
+
+The row with `andreaseri/gatewright` gives the module path and the links to the repository. The one with `gatewright` gives the API group, the namespace of the SOAP faults, the chart and the address for reports about conduct.
+
+### What stays
+
+- `andreaseri` where it stands alone. It is the Git user name of the maintainer (`CLAUDE.md`).
+- `gWR` and `gWr`. They are chance hits in the base64 of test credentials and in the vendored `mermaid.min.js`. The other forms have no chance hit (tested on `a325f3fb`).
+- A line that names both the old and the new name. It tells the history and is written by hand. Today these are the open decisions 8 and 29 in `docs/concept.md`.
+- `specs/013-open-source-release/`, which tells the same history. Its statements about the project of today get the new name by hand.
+
+### What is built again
+
+`gofmt` sorts the imports and `go mod tidy` the requirements. `scripts/golden-bundle.sh` writes `testdata/bundles/0.1.0/`, whose files are named by their digests. The bundle of a release never changes, but there is no release yet. `make golden-update`, the test `TestSiteExamples` and `make site-data` write the golden files, the examples and the data of the site. In these files only digests and the order of sorted names change (tested on `a325f3fb`: 193 files).
+
+### By hand
+
+- Tests that state a digest or the order of names.
+- The lines and the spec that the script leaves alone.
+- The pages about the candidates: until `v0.1.0-rc.2` no artifact has the new names, and the pages say so.
+- A test in `test/ci` that searches the tree for the old names (acceptance criterion 9). It exempts what the script leaves alone.
+
+### A branch that was open
+
+Its session converts it with the same script, here for the commit `<names>` of step 4 on `main`:
+
+```sh
+git merge <names>^      # the last state with the old names
+sh specs/013-open-source-release/rename.sh names
+git commit -s
+git merge -s ours <names>  # the same change, so the branch keeps its files
+git merge origin/main
+```
 
 ## Settings
 
@@ -81,4 +117,4 @@ In the order of the spec. The owner sets them in the web interface; `gh api` can
 
 ## Order
 
-The spec lists eight steps. Steps 1 and 2 are decisions. Step 3 is one pull request and the transfer by the owner. Step 4 is one pull request. Steps 6 to 8 happen on one day, by the owner.
+The spec lists eight steps. Steps 1 and 2 are decisions. Step 3 is the transfer by the owner and one pull request. Step 4 is one pull request. Steps 6 to 8 happen on one day, by the owner.

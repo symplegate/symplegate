@@ -109,7 +109,7 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 
 1. `sdk/v0.1.0-rc.1`, with the variables of part B.
 2. The examples and the trial of part C. The examples name that version.
-3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
+3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK. Their tags hold the new names, so they start again at `1.0.0-rc.1`. The tags of the chart and of `gwr` do not, so these go on with `rc.2`.
 4. A pull request with their digests in the catalog.
 5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `gwr` that writes them (spec 015, Order of a release).
 6. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
