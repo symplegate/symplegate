@@ -35,16 +35,18 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
 - [x] The job after a candidate (criterion 9)
 - [x] The tag family `chart/v…` (spec 016)
+- [x] The tag family `sdk/v…` (criterion 11; spec 019)
 - [x] A failed copy into the registry is repeated (criterion 2)
 - [x] A gateway may run the agent of a candidate (specs 004, 005 and 011 first)
-- [ ] (owner) A ruleset for the tags `v*`, `wasm/**/*`, `validators/**/*` and `chart/*`, once the repository is public. There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
+- [ ] (owner) A ruleset for the tags `v*`, `wasm/**/*`, `validators/**/*`, `chart/*` and `sdk/*`, once the repository is public. There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
 
 ## The first release
 
 - [x] Tag `wasm/gwr-client-contract/v1.0.0-rc.1`; then its definition in the catalog (the open task of spec 014)
 - [x] The candidates of the two validators and their definitions (tasks of spec 010)
 - [x] `v0.1.0-rc.1`, and `chart/v0.1.0-rc.1` (tasks of spec 016)
-- [ ] (owner) Once the names are final (spec 013, F-09): the tags of the module and the validators as `1.0.0`, their digests in the catalog, then `v0.1.0`; `chart/v0.1.0`
+- [ ] (owner) Once the names are final: the candidates of spec 019, in the order of its plan
+- [ ] (owner) Once the names are final (spec 013, F-09) and spec 019 is built: `sdk/v0.1.0`, the tags of the module and the validators as `1.0.0`, their digests in the catalog, `chart/v0.1.0`, then `v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 
 ## Documentation

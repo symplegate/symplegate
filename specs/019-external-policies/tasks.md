@@ -11,7 +11,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] Spec 010: the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`
 - [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
 - [x] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
-- [ ] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
+- [x] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
 
 ## A: the SDK
 
@@ -27,8 +27,8 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] Test: the versions of the shared libraries in `go.mod` and `sdk/go.mod` are equal
 - [x] `make check` enters `sdk/`; Dependabot reads `/sdk`
 - [x] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
-- [ ] Release: `scripts/release-check.sh` knows the tag family `sdk/v…`; one script checks a tag in the clone before it is pushed; `make release-test` fetches the SDK by a tag (criterion 6)
-- [ ] `release.yml`: `sdk/**` starts it; a job for the SDK with `contents: read` and `actions: read`; the job `artifact` leaves these tags out
+- [x] Release: `scripts/release-check.sh` knows the tag family `sdk/v…`; one script checks a tag in the clone before it is pushed; `make release-test` fetches the SDK by a tag (criterion 6)
+- [x] `release.yml`: `sdk/**` starts it; a job for the SDK with `contents: read` and `actions: read`; the job `artifact` leaves these tags out
 
 ## B: a service of its own
 

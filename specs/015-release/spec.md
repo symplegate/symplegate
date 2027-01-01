@@ -2,7 +2,7 @@
 
 Status: draft
 
-A release publishes what a platform needs to run a gateway: the `gwr` binaries, the image of the agent, the images of the validators, the Wasm modules of the standard policies and the reference Helm chart. This spec defines these artifacts, their names, the order of a release, and the workflow that builds and publishes them.
+A release publishes what a platform needs to run a gateway: the `gwr` binaries, the image of the agent, the images of the validators, the Wasm modules of the standard policies and the reference Helm chart. It also publishes the SDK, with which others build policies ([spec 019](../019-external-policies/spec.md)). This spec defines these artifacts, their names, the order of a release, and the workflow that builds and publishes them. The SDK is the exception: its tag is its release (see The SDK).
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Versions and Releases" and "Components and Repository Structure". The catalog and its digests are in [spec 014](../014-catalog-import/spec.md), the validators in [spec 010](../010-validators/spec.md), the signatures of a release in [spec 007](../007-artifact-signing/spec.md), the name and the owner of the project in [spec 013](../013-open-source-release/spec.md).
 
@@ -49,6 +49,8 @@ tag v0.1.0 ─► checks ─► gwr binaries, checksums.txt ──► GitHub rel
                      └► image ──► <prefix>/gwr-agent:0.1.0
 
 tag chart/v0.1.0 ──► chart ──► <prefix>/charts/gatewright:0.1.0
+
+tag sdk/v0.1.0 ──► checks in the clone ──► push: the tag is the release
 ```
 
 A definition names an artifact by its digest, so the artifact comes first. `gwr` carries the catalog, so its tag comes last.
@@ -62,12 +64,13 @@ A definition names an artifact by its digest, so the artifact comes first. `gwr`
 | Wasm module of a standard policy | `wasm/policies/<name>/` | OCI artifact `<prefix>/policies/<name>:1.0.0` | `wasm/<name>/v1.0.0` |
 | validator | `cmd/<name>` | image `<prefix>/validators/<name>:1.0.0` | `validators/<name>/v1.0.0` |
 | Helm chart | `deploy/helm/gatewright/` | OCI artifact `<prefix>/charts/gatewright:0.1.0` (spec 016) | `chart/v0.1.0` |
+| SDK | `sdk/` | the Go module `github.com/<organization>/<project>/sdk` in version `v0.1.0`, which `go` fetches from the repository | `sdk/v0.1.0` |
 
 - **`<prefix>`** is the release prefix of the catalog, `ghcr.io/<organization>/<project>` (spec 014). `catalog/catalog.go` states it once, and the workflow reads it there. Today it is `ghcr.io/andreaseri/gatewright`.
 - **The tag of an image is the version without the `v`.** A `Gateway` names the agent as `<prefix>/gwr-agent:0.1.0`, and `gwr render` reads the version of the agent from this tag (spec 004).
-- **`gwr` and the agent share one version**, modules, validators and the chart have their own (concept, Versions and Releases).
+- **`gwr` and the agent share one version**, modules, validators, the chart and the SDK have their own (concept, Versions and Releases).
 - **Systems.** The archives of `gwr` are built for Linux and macOS, each on amd64 and arm64. The images are built for Linux on amd64 and arm64, as the official Envoy image is. A Wasm module is the same file on every system.
-- **The first release** holds `gwr` and the agent in version 0.1.0, the module `gwr-client-contract` in 1.0.0, the validators `gwr-oas-validation` and `gwr-wsdl-validation` in 1.0.0 and the chart in 0.1.0. The other standard policies are adapters inside `gwr` (spec 014, The first release).
+- **The first release** holds `gwr` and the agent in version 0.1.0, the module `gwr-client-contract` in 1.0.0, the validators `gwr-oas-validation` and `gwr-wsdl-validation` in 1.0.0, the chart in 0.1.0 and the SDK in 0.1.0. The other standard policies are adapters inside `gwr` (spec 014, The first release).
 
 ## Builds
 
@@ -126,6 +129,23 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 - **Labels.** `org.opencontainers.image.source` names the repository, `org.opencontainers.image.version` the version and `org.opencontainers.image.revision` the commit. The first label connects the image to the repository (documented, [GitHub Docs](https://docs.github.com/en/packages/learn-github-packages/connecting-a-repository-to-a-package)), and a connected package takes the access rules of that repository (documented, [GitHub Docs](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). A module carries the same three as annotations of its manifest, and an image also as annotations of its index. The workflow published the module, the three images and the chart as candidates, and GitHub connected all five packages to the repository (tested, 2026-12-31).
 - **The same build in CI.** The cluster test of spec 011 runs the agent from an image of this build, so the image of a release is not the first of its kind that runs.
 
+## The SDK
+
+Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag with the directory in front (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)), so the tag is the release. Once the repository is public, Go's module mirror can keep a version even after its tag is deleted (documented, same page), and it removes none on request (documented, [module mirror](https://proxy.golang.org)). A check that fails after the push comes too late.
+
+- **The checks run before the push.** A maintainer creates the tag in a clone, checks it there and pushes it only then:
+
+  ```sh
+  git fetch origin
+  git tag -a sdk/v0.1.0 <commit on main>
+  sh scripts/release-sdk.sh sdk/v0.1.0
+  git push origin sdk/v0.1.0
+  ```
+
+- **What the script checks.** The tag has a message. Its form, its commit and the result of `ci` are right, as for every tag (see The workflow). Then the consumer check of spec 019 runs against the tag: `go` fetches the version from the clone by its tag, and two policies outside the clone build with it and pass their tests (tested, 2027-01-01).
+- **The workflow repeats the script and publishes nothing.** It fails for a bad tag that was pushed unchecked. The next version then corrects the mistake, and a `retract` line in its `sdk/go.mod` marks the wrong one. Go tells this to a user who looks for updates or runs `go get`, but not in a build (documented, [retract directive](https://go.dev/ref/mod#go-mod-file-retract)).
+- **The notes are the message of the tag.** It names each exported name that has changed (spec 019, Versions). `git tag -a` asks for it. GitHub gets no release for the SDK, because that would need a job with the right to write releases.
+
 ## The release of `gwr`
 
 | File | Content |
@@ -148,11 +168,13 @@ A module is published as an OCI artifact in the form that the agent and `gwr ren
 
 **The chart** stands outside this order, because no definition names it. A maintainer tags it when it has changed. A chart that knows a new key of the values is published before the `gwr` that writes this key (spec 016, Schema). After its tag, a pull request names the new version on the pages Project status, Helm chart, Deploy to Kubernetes and Deploy a first gateway to Kubernetes.
 
+**The SDK** stands outside this order, too. Its tag comes before the policies that name the new version in their `go.mod`, such as the examples of spec 019. The modules and validators of this repository need no tag of the SDK: they build with `sdk/` of the same commit.
+
 Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `gwr`.
 
 ## The workflow
 
-One workflow, `release.yml`, starts for a tag of one of the four forms. Its steps are scripts, so tests run the same steps against the registry for tests.
+One workflow, `release.yml`, starts for a tag of one of the five forms. Its steps are scripts, so tests run the same steps against the registry for tests.
 
 **Before it publishes anything**, the workflow checks:
 
@@ -163,6 +185,7 @@ One workflow, `release.yml`, starts for a tag of one of the four forms. Its step
 | the workflow `ci` has run every job on this commit and ended with success | all |
 | the name is a directory below `wasm/policies/`, or a command below `cmd/` | modules, validators |
 | the commit holds the chart | `chart/v…` |
+| the tag has a message, the commit holds the script that checks the SDK, and two policies outside the clone build and pass their tests with this version | `sdk/v…` |
 | every image that the catalog names exists in the registry under the digest that its definition states, and every image of a local service holds amd64 and arm64 (spec 014, Check at the release) | `v…` |
 | `testdata/bundles/<version>/` exists | `v…` without a pre-release part |
 | no definition has changed since the release before (`scripts/catalog-unchanged.sh`) | `v…` |
@@ -170,11 +193,11 @@ One workflow, `release.yml`, starts for a tag of one of the four forms. Its step
 - **No second run of the tests.** `ci` has run every check for the commit when it was merged. The workflow asks GitHub for the result instead of repeating 20 minutes of jobs.
 - **A commit that changes only documents** runs only the first job of `ci`, and the others are skipped (spec 001, plan). `ci` then ends with success even if the commit before it failed (tested on `main`). So the workflow goes back to the newest commit for which no job was skipped, and every commit on the way must have passed.
 - **A tag is never overwritten.** The registry lets a workflow move a tag. Before a push, the workflow asks for the tag. If it exists with the digest it is about to push, the step is done, so a run can be repeated. If it exists with another digest, the run fails.
-- **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. Only the job for `gwr` may write releases. It reads no secret other than the token of its run. Its actions are pinned by commit (spec 013), and it reads no cache, because the other workflows can write one.
+- **Rights.** The workflow may write packages and releases and read the runs of `ci` (`packages: write`, `contents: write`, `actions: read`), and nothing else. Only the job for `gwr` may write releases, and the job for the SDK may write nothing. The workflow reads no secret other than the token of its run. Its actions are pinned by commit (spec 013), and it reads no cache, because the other workflows can write one.
 - **Order inside a run.** Everything is built before the first push. The GitHub release is created as a draft and published last, so a failed run leaves no release that looks complete.
 - **A run can be repeated.** It replaces a draft that an earlier run has left. A published release stays as it is: the run passes if the release has the same archives, and fails otherwise. A run that is repeated late does not make an older version the latest release.
 - **A failed copy is repeated.** `oras` sends the manifests of amd64 and arm64 at the same time. On the first push of `gwr-wsdl-validation`, ghcr.io took one and denied the other. The same run, started again, pushed the rest (observed, 2026-12-31). According to a report about the same error, the registry creates a package with its first manifest and denies others until the repository has access to it ([NVIDIA/aicr #3518](https://github.com/NVIDIA/aicr/pull/3518)). So the workflow copies up to four times, with 30 seconds of waiting in all. A copy skips what the registry already holds.
-- **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the four forms, and lets nobody move or delete one. GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). Until the repository is public, everyone with write access can set and move a tag.
+- **Who may tag** is a setting of the repository: a ruleset lets only maintainers create tags of the five forms, and lets nobody move or delete one. GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). Until the repository is public, everyone with write access can set and move a tag.
 - **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
 
 ## Candidates
@@ -184,8 +207,9 @@ A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/gwr-client-con
 - **The agent of a candidate runs.** A `Gateway` may name `gwr-agent:0.1.0-rc.1` (spec 011), and this agent applies the bundles of its `gwr` (spec 004, Upgrades and versions). So a candidate can be tried on a gateway before the release.
 - **A candidate does not freeze the catalog.** Rule 7 of spec 014 counts from the newest tag of the form `v1.2.3`, and `scripts/catalog-unchanged.sh` skips every other tag (its source). A definition may still change after a candidate.
 - **The service name of a validator candidate leaves out the pre-release part** (decided, Andreas, 2026-12-30). The tag `validators/gwr-oas-validation/v1.0.0-rc.1` gives the image `gwr-oas-validation:1.0.0-rc.1`, and its service is `gwr-oas-validation-1-0-0` (spec 010, Releases). A gateway therefore runs one candidate of a version at a time: `1.0.0-rc.2` replaces `1.0.0-rc.1` under the same name, and `1.0.0` replaces the last candidate.
-- **Everything before `v0.1.0` is a candidate.** The names are open: the owner, the project, and perhaps the command `gwr`, whose letters begin the name of every standard policy (spec 013, F-09). They stand in every `image` of the catalog, in every `Gateway` and in what platforms import. `v0.1.0` fixes them. Until they are decided, `gwr`, the modules, the validators and the chart get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
-- **The first release** then publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `v0.1.0` and `chart/v0.1.0`.
+- **Everything before `v0.1.0` is a candidate.** The names are open: the owner, the project, and perhaps the command `gwr`, whose letters begin the name of every standard policy (spec 013, F-09). They stand in every `image` of the catalog, in every `Gateway`, in what platforms import and in the path of the SDK, which every policy built with it imports. `v0.1.0` fixes them. Until they are decided, `gwr`, the modules, the validators, the chart and the SDK get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
+- **Spec 019 needs new candidates.** It moves code of the module and the validators into the SDK, which changes their bytes, and `gwr` learns the service of its own. Its plan names their order: the SDK, the module and the validators, the chart, then `gwr`.
+- **The first release** then tags `sdk/v0.1.0`, publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `chart/v0.1.0` and `v0.1.0`.
 - **If only the owner changes,** an artifact is copied to the new prefix and keeps its digest (see Wasm modules; for images assessed, as in spec 014).
 
 ## Private and public
@@ -207,6 +231,7 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 8. The image of the agent holds its binary and the three license files, and nothing else. In it the agent trusts the public root certificates. The index holds amd64 and arm64. The cluster test of spec 011 passes with this image.
 9. After a candidate is published, a job pulls every artifact that the release notes name by its digest, and `gwr catalog import` followed by `gwr validate` passes on an empty platform with the `gwr` of the release. This job needs the network.
 10. `scripts/catalog-unchanged.sh` passes for a changed definition after `v0.1.0-rc.1` and fails for one after `v0.1.0`.
+11. `scripts/release-sdk.sh` passes for a tag `sdk/v0.1.0-rc.1` that exists only in the clone, whatever else the working tree holds. It fails for a tag `sdk/v2.0.0`, because the path of the module does not end in `/v2`. It also fails for a tag without a message, for one on a commit beside `main`, and for the tag of another family.
 
 ## Alternatives considered
 
@@ -214,6 +239,7 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 | --- | --- |
 | Run every check of `ci` again in the release workflow | about 20 minutes for each tag, for a commit that has passed them |
 | One tag for everything, modules and validators with the version of `gwr` | a new `gwr` would give every module a new digest and every validator a new service name (spec 010, Releases), without a change in them |
+| A release on GitHub for each version of the SDK | its job would need the right to write releases, for a text that the tag can hold |
 | The workflow writes the digests into the catalog and opens the pull request | the pull request states what a change means for a configuration (spec 014), which a person decides; the workflow would need the right to write to the repository |
 | Publish from a maintainer's machine | no record of what ran, and the artifacts depend on that machine |
 | Set the version of `gwr` and the agent with `-ldflags` | Go records it from the tag already, and `internal/version` reads it |
