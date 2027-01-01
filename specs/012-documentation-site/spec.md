@@ -212,7 +212,7 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 | Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | specs 004, 011, 016 |
 | Run Wasm policies | `docs/guides/platform/run-wasm-policies` | guide | with the feature | Let the agent pull and check modules, from their registry or from a mirror. | spec 019; specs 004, 007 |
 | Add a service to the pod of the gateway | `docs/guides/platform/services-in-the-pod` | guide | with the feature | Run a policy service next to Envoy, on Kubernetes or with Compose. | spec 019; specs 011, 016 |
-| Run a policy service of its own | `docs/guides/platform/services-of-their-own` | guide | with the feature | Reach a policy service outside the pod, with or without TLS. | spec 019: A service of its own; spec 001: Environment |
+| Run a policy service of its own | `docs/guides/platform/services-of-their-own` | guide | with the feature | Reach a policy service outside the pod, with or without TLS. | spec 019: A service of its own, A service of its own on the library; spec 001: Environment |
 | Sign and verify bundles | `docs/guides/platform/sign-and-verify` | guide | with the feature | Let the gateway accept only what your pipeline signed. | spec 007 |
 | Roll back a change | `docs/guides/platform/rollback` | guide | with the feature | Return to the previous version in a minute. | concept: Delivery; spec 005 |
 | Upgrade Gatewright and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
@@ -237,7 +237,7 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 | Publish a Wasm module | `docs/guides/custom-policies/publish-wasm` | guide | with the feature | Push the module, pin it by its digest, sign it and write its definition. | spec 019: Packing a module, What an external policy consists of |
 | Build a policy as a service | `docs/guides/custom-policies/local-service` | guide | with the feature | Read bodies or use large libraries, in a process of its own. | spec 019: The SDK; specs 010, 011; concept: Local ext_proc Services |
 | Publish a service image | `docs/guides/custom-policies/publish-service` | guide | with the feature | Publish the image with its health check and signature, and write its definition. | spec 019: What an external policy consists of, Three ways to run a policy, A service of its own on the library |
-| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | guide | with the feature | Keep the contract in any language, without the helpers. | spec 019: The contract is the only requirement |
+| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | guide | with the feature | Keep the contract in any language, without the helpers. | spec 019: The contract is the only requirement, A service of its own, A service of its own on the library |
 | Log from a policy | `docs/guides/custom-policies/logging` | guide | with the feature | The lines every policy must write, and the test that checks them. | spec 003: Logging of custom policies; spec 019 |
 
 **Policies**

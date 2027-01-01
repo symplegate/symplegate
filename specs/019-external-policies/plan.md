@@ -70,7 +70,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 - **Validate.** `ENV_SERVICE_TLS` shares the checks of `API_UPSTREAM_TLS`. It and `ENV_SERVICE_UNUSED` run once and go through all environments, like the rules on trust. A run per environment would add `(in prod)` to a message in the file of `prod` itself. The file `tls.ca` joins the named files of spec 001.
 - **Render.** The cluster of a service is built by the code that builds the cluster of a backend, with HTTP/2, without the options of a route and without a limit. Its name ends with a hash, as that of a JWKS host does. The client certificate takes the path of `upstreamTls.clientCertificate`: a credential in the manifest, a secret in SDS. It is made with the cluster, once per service. The manifest records a service only if it has `local`. `RENDER_SERVICE_ADDRESS` stays for an environment without the entry.
 - **Keepalive.** `connection_keepalive` with a `connection_idle_interval` of 10 s and a `timeout` of 5 s, and without an `interval`, on these clusters only. The test cuts the connection with a proxy that stops forwarding, and measures when Envoy opens a new one. A second test holds a call of 45 s against a server with the default settings of gRPC.
-- **The library.** `OptionsFromEnv` reads the four variables. `run` opens the TCP listener in place of the socket and gives the gRPC server its TLS credentials. The server accepts a question every 5 s, also without a call (`KeepaliveEnforcementPolicy`). The socket code, the probe and the stop stay as they are.
+- **The library.** `OptionsFromEnv` reads the four variables. `run` opens the TCP listener in place of the socket and gives the gRPC server its TLS credentials. The server promises a question every 5 s, also without a call, and sets `MinTime` of `KeepaliveEnforcementPolicy` to half of that. A connection has 3 s to begin, on the socket too, because a stop waits for it. On an address, `MaxConnectionAge` is 5 minutes. `certificates.go` reads the files, looks at them again every minute and counts the handshakes that fail. The socket code and the probe stay as they are.
 
 ## Examples, trial and demo
 
@@ -123,7 +123,7 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 | 1 to 6 | `scripts/consumer.sh` in `make check`; criterion 6 in `make release-test` against a clone with the tag |
 | 7 to 9 | table tests of `internal/validate` and golden files of `gwr render` |
 | 10 | `test/e2e/render`, one case per row |
-| 11 | tests of `sdk/extproc`, with a client that speaks as Envoy does |
+| 11 | tests of `sdk/extproc`, with a client that speaks as Envoy does; two tests in `test/e2e/render`, with Envoy |
 | 12 | `test/e2e/policies` |
 | 13 | `make demo`, a step of the job `pod` |
 | 14, 15 | `site/examples/external-policies/commands.yaml`, and a test that reads the imports of the two examples |
