@@ -3,6 +3,7 @@
 package release_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -102,7 +103,8 @@ func TestCatalogDigests(t *testing.T) {
 
 // github stands in for the releases of GitHub. $GH_RELEASES holds a directory for
 // each release, under its number, with its files and with .tag, .draft and the
-// like. $GH_LOG gets a line for each change, and $GH_FAIL names one that fails.
+// like. $GH_LOG gets a line for each change, and $GH_FAIL names a call that fails, or what
+// happens to a file on the way.
 const github = `#!/bin/sh
 set -eu
 fail() { [ "$1" != "${GH_FAIL:-}" ] || { echo "HTTP 503" >&2; exit 1; }; }
@@ -134,8 +136,16 @@ case $* in
 	echo "publish $id $*" >>"$GH_LOG"
 	rm "$GH_RELEASES/$id/.draft"
 	;;
+"api repos/{owner}/{repo}/releases/"*" --jq "*)
+	fail files
+	state=uploaded
+	[ "${GH_FAIL:-}" != starter ] || state=starter
+	for file in "$GH_RELEASES/${2##*/}"/*; do
+		sum=$(sha256sum <"$file")
+		echo "{\"name\": \"${file##*/}\", \"state\": \"$state\", \"digest\": \"sha256:${sum%% *}\"}"
+	done | jq -s '{assets: .}' | jq -r "$4"
+	;;
 "release view "*" --json body --jq .body") at=$(published "$3") && cat "$at/.notes" ;;
-"release download "*" --pattern checksums.txt --dir "*) at=$(published "$3") && cp "$at/checksums.txt" "$7/" ;;
 "release download "*" --dir "*) at=$(published "$3") && mkdir -p "$5" && cp "$at"/* "$5/" ;;
 "release create "*)
 	id=$(($(cat "$GH_LOG.last" 2>/dev/null || echo 0) + 1))
@@ -157,6 +167,8 @@ case $* in
 		esac
 		shift
 	done
+	[ "${GH_FAIL:-}" != damage ] || echo x >>"$at/checksums.txt"
+	[ "${GH_FAIL:-}" != lose ] || rm "$at/checksums.txt"
 	[ -e "$at/.draft" ]
 	;;
 *) echo "unknown: $*" >&2; exit 1 ;;
@@ -226,22 +238,40 @@ func TestPublish(t *testing.T) {
 	r.env = append(env, "GH_FAIL=publish")
 	publish("a draft that cannot be published", tag, "delete 1, create 2", "HTTP 503")
 	is("2/.draft", true)
+	for i, tt := range []struct{ what, fail, reason string }{
+		{"a file that arrives damaged", "damage", "does not hold the files of this build"},
+		{"a file that is lost", "lose", "does not hold the files of this build"},
+		{"an upload that has not ended", "starter", "does not hold the files of this build"},
+		{"GitHub does not name the files", "files", "HTTP 503"},
+	} {
+		r.env = append(env, "GH_FAIL="+tt.fail)
+		publish(tt.what, tag, fmt.Sprintf("delete %d, create %d", 2+i, 3+i), tt.reason)
+		is(fmt.Sprintf("%d/.draft", 3+i), true)
+	}
 	r.env = env
-	publish("after two runs that failed", tag, "delete 2, create 3, publish 3 -F draft=false --jq .html_url", "")
-	is("3/.prerelease", true)
-	if got, want := strings.TrimSpace(r.read(filepath.Join(releases, "3/.title"))), "spg "+tag; got != want {
+	publish("after six runs that failed", tag, "delete 6, create 7, publish 7 -F draft=false --jq .html_url", "")
+	is("7/.prerelease", true)
+	if got, want := strings.TrimSpace(r.read(filepath.Join(releases, "7/.title"))), "spg "+tag; got != want {
 		t.Errorf("the title is %q, want %q", got, want)
 	}
-	notes := r.read(filepath.Join(releases, "3/.notes"))
+	notes := r.read(filepath.Join(releases, "7/.notes"))
 	for _, artifact := range []string{image + "@" + digest, module + "@" + moduleDigest} {
 		if !strings.Contains(notes, "`"+artifact+"`") {
 			t.Errorf("the notes lack %s:\n%s", artifact, notes)
 		}
 	}
 	publish("a second run", tag, "", "")
+	archive := filepath.Join(releases, "7", "spg_0.1.0-rc.1_linux_amd64.tar.gz")
+	if err := os.Rename(archive, archive+".old"); err != nil {
+		t.Fatal(err)
+	}
+	publish("a release with another archive", tag, "", "published with other archives")
+	if err := os.Rename(archive+".old", archive); err != nil {
+		t.Fatal(err)
+	}
 	r.git("tag", "v0.1.0")
-	publish("a release", "v0.1.0", "create 4, publish 4 -F draft=false -f make_latest=legacy --jq .html_url", "")
-	is("4/.prerelease", false)
+	publish("a release", "v0.1.0", "create 8, publish 8 -F draft=false -f make_latest=legacy --jq .html_url", "")
+	is("8/.prerelease", false)
 
 	verify := func(what, tag, reason string) {
 		t.Helper()
@@ -251,11 +281,11 @@ func TestPublish(t *testing.T) {
 	}
 	verify("the job after a candidate", tag, "")
 	for _, d := range []string{digest, moduleDigest} {
-		write(filepath.Join(releases, "3/.notes"), strings.Replace(notes, d, "sha256:"+strings.Repeat("0", 64), 1))
+		write(filepath.Join(releases, "7/.notes"), strings.Replace(notes, d, "sha256:"+strings.Repeat("0", 64), 1))
 		verify("notes with an artifact that the registry lacks", tag, "not found")
 	}
-	write(filepath.Join(releases, "3/.notes"), notes)
-	write(filepath.Join(releases, "3/checksums.txt"), strings.Repeat("0", 64)+"  spg_0.1.0-rc.1_linux_amd64.tar.gz\n")
+	write(filepath.Join(releases, "7/.notes"), notes)
+	write(filepath.Join(releases, "7/checksums.txt"), strings.Repeat("0", 64)+"  spg_0.1.0-rc.1_linux_amd64.tar.gz\n")
 	verify("a checksum of another archive", tag, "FAILED")
 
 	// Archives with another spg, and checksums that fit them.
@@ -265,7 +295,7 @@ func TestPublish(t *testing.T) {
 	}
 	write(filepath.Join(other, ".tag"), "v0.2.0-rc.1\n")
 	write(filepath.Join(other, ".notes"), notes)
-	archive := "spg_0.2.0-rc.1_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+	archive = "spg_0.2.0-rc.1_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
 	for _, tt := range []struct{ what, version, fails, reason string }{
 		{"an spg that works", "v0.2.0-rc.1", "nothing", ""},
 		{"an spg of another version", "v0.2.0", "nothing", "spg --version prints spg v0.2.0"},
