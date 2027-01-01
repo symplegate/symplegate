@@ -1,0 +1,21 @@
+# The document of the API invoices before the change of
+# TestValidatorDocuments: an invoice has no memo.
+openapi: 3.0.3
+info: { title: invoices, version: 1.4.2 }
+paths:
+  /invoices:
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Invoice" }
+      responses: { "201": { description: created } }
+components:
+  schemas:
+    Invoice:
+      type: object
+      additionalProperties: false
+      required: [customer]
+      properties:
+        customer: { type: string, maxLength: 20 }

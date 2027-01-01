@@ -782,7 +782,7 @@ func TestAcceptsNow(t *testing.T) {
 		{[]string{"explain", "--binding=client-contract"}, false},
 		{[]string{"render", "--env", "prod", "-o", "out/"}, true},
 		{[]string{"gateway", "list", "--platform", "platform/"}, false},
-		{[]string{"schema", "export", "schemas/"}, false},
+		{[]string{"schema", "export", "-o", "schemas/"}, false},
 		{[]string{"help", "validate"}, false},
 		{[]string{"bundle"}, false},
 	} {

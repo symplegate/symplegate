@@ -21,7 +21,7 @@ The command prints nothing. It writes into `schemas/`:
 
 ## Inputs
 
-The one argument is the directory. If it does not exist, gwr creates it and the directories above it. It overwrites the files with these names. It leaves every other file as it is. The command reads no configuration.
+The command reads no configuration. It needs only the directory to write to, which you name with `-o`. If it does not exist, gwr creates it and the directories above it. It overwrites the files with these names. It leaves every other file as it is.
 
 ## Options
 
@@ -36,7 +36,7 @@ Nothing on standard output. The files follow JSON Schema draft 2020-12. They ref
 | Code | Meaning |
 | --- | --- |
 | 0 | gwr wrote every file |
-| 2 | no directory, a second argument, an unknown option, or a directory that gwr cannot write |
+| 2 | no `-o`, an argument, an unknown option, or a directory that gwr cannot write |
 
 With exit code 2, gwr writes one line to standard error and nothing to standard output.
 

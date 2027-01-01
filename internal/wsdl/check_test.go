@@ -3,7 +3,6 @@ package wsdl
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"os"
@@ -17,31 +16,17 @@ import (
 	"testing"
 
 	"github.com/andreaseri/gatewright/internal/extproc"
+	"github.com/andreaseri/gatewright/internal/tabletest"
 )
 
 // The tables of design 7.1: every directory below testdata/check holds a
-// document and a requests.txt. A line "load <file>" loads a document; the
-// requests after it run against it. A request is
-//
-//	=== <title>
-//	<method> <path>
-//	<header>: <value>
-//	...
-//	(an empty line)
-//	<body, any number of lines; none for a request without one>
-//	--- <expected>
-//
-// The title names the row of design section 5. A request runs for SOAP 1.1
-// and 1.2 unless its title holds "[11]" or "[12]". A mark in the title sets
-// a switch of rules, such as "[rules.targetAction: allow]" or
+// document and a requests.txt in the format that internal/tabletest reads.
+// A line "load <file>" loads a document; the requests after it run against
+// it. The title names the row of design section 5. A request runs for SOAP
+// 1.1 and 1.2 unless its title holds "[11]" or "[12]". A mark in the title
+// sets a switch of rules, such as "[rules.targetAction: allow]" or
 // "[rules.wsdlRequests: reject]"; a request without one runs with the
-// defaults. In the headers and the body, $NS stands for the
-// envelope namespace of the version, $OTHERNS for the other one, $CT for
-// the media type of the version, $OTHERCT for the other one. ${n*text}
-// repeats text n times, with %d replaced by the number of the repetition
-// from 1, and ${hex:...} stands for raw bytes. The body lines are joined
-// with "\n", or with "\r\n" after a line "lines crlf", as MIME needs them,
-// until a line "lines lf".
+// defaults.
 //
 // The expected verdict is "pass", or a code, its status and the detail of
 // the answer ("-" for none), each followed by "@ <operation>" if the check
@@ -55,11 +40,8 @@ type tableRequest struct {
 	req         Request
 }
 
-var (
-	macro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
-	// mark is a mark of a title: a version, or a switch with its value.
-	mark = regexp.MustCompile(`\[(?:(11|12)|rules\.([A-Za-z]+): ([a-z]+)|[^\]]*)\]`)
-)
+// mark is a mark of a title: a version, or a switch with its value.
+var mark = regexp.MustCompile(`^(?:(11|12)|rules\.([A-Za-z]+): ([a-z]+))$`)
 
 // tableSwitches gives, for each switch of rules (spec 010, rules), the
 // value other than its default and the field of Options that this value
@@ -83,117 +65,49 @@ var otherSwitches = Options{AllowCharsetMissing: true, AllowEncryptedHeader: tru
 func titleMarks(t testing.TB, where, title string) (versions []int, opts Options, rules map[string]string) {
 	t.Helper()
 	versions, rules = []int{11, 12}, map[string]string{}
-	for _, m := range mark.FindAllStringSubmatch(title, -1) {
+	for _, text := range tabletest.Marks(title) {
+		m := mark.FindStringSubmatch(text)
 		switch {
+		case m == nil:
+			t.Fatalf("%s: the mark %q", where, "["+text+"]")
 		case m[1] != "":
 			n, _ := strconv.Atoi(m[1])
 			versions = []int{n}
-		case m[2] != "":
+		default:
 			sw, known := tableSwitches[m[2]]
 			if !known || m[3] != "allow" && m[3] != "reject" || rules[m[2]] != "" {
-				t.Fatalf("%s: the mark %q", where, m[0])
+				t.Fatalf("%s: the mark %q", where, "["+text+"]")
 			}
 			rules[m[2]] = m[3]
 			if m[3] == sw.other {
 				sw.set(&opts)
 			}
-		default:
-			t.Fatalf("%s: the mark %q", where, m[0])
 		}
 	}
 	return versions, opts, rules
 }
 
-// expand replaces the macros of a request text for a version.
-func expand(t testing.TB, s string, v int) string {
-	t.Helper()
-	ns, other, ct, otherCT := nsEnvelope11, nsEnvelope12, "text/xml", "application/soap+xml"
-	if v == 12 {
-		ns, other, ct, otherCT = nsEnvelope12, nsEnvelope11, otherCT, ct
-	}
-	s = strings.NewReplacer("$OTHERNS", other, "$NS", ns, "$OTHERCT", otherCT, "$CT", ct).Replace(s)
-	for macro.MatchString(s) {
-		s = macro.ReplaceAllStringFunc(s, func(m string) string {
-			g := macro.FindStringSubmatch(m)
-			if g[3] != "" || strings.HasPrefix(m, "${hex:") {
-				b, err := hex.DecodeString(g[3])
-				if err != nil {
-					t.Fatalf("hex %q: %v", m, err)
-				}
-				return string(b)
-			}
-			n, _ := strconv.Atoi(g[1])
-			var b strings.Builder
-			for i := 1; i <= n; i++ {
-				b.WriteString(strings.ReplaceAll(g[2], "%d", strconv.Itoa(i)))
-			}
-			return b.String()
-		})
-	}
-	return s
-}
-
-// readRequests parses a requests.txt into documents and their requests.
+// readRequests parses a requests.txt into documents and their requests,
+// one for each version that a row runs for.
 func readRequests(t testing.TB, path string) (loads []string, byLoad map[string][]tableRequest) {
 	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	byLoad = map[string][]tableRequest{}
-	lines := strings.Split(string(data), "\n")
-	load, sep := "", "\n"
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		if name, ok := strings.CutPrefix(line, "load "); ok {
-			load = name
-			loads = append(loads, name)
-			continue
+	for _, l := range tabletest.Read(t, path) {
+		if l.Refuse {
+			t.Fatalf("%s:%d: refuse %s", path, l.Line, l.Name)
 		}
-		if ends, ok := strings.CutPrefix(line, "lines "); ok {
-			sep = map[string]string{"lf": "\n", "crlf": "\r\n"}[ends]
-			if sep == "" {
-				t.Fatalf("%s:%d: lines %q", path, i+1, ends)
+		loads = append(loads, l.Name)
+		for _, row := range l.Rows {
+			versions, opts, _ := titleMarks(t, fmt.Sprintf("%s:%d", path, row.Line), row.Title)
+			for _, v := range versions {
+				r := tableRequest{title: fmt.Sprintf("%s (SOAP %d)", row.Title, v), want: row.Want, line: row.Line, opts: opts}
+				req := row.Request(t, tabletest.Version(v))
+				r.req = Request{Method: req.Method, Path: req.Target, Body: req.Body}
+				for _, h := range req.Headers {
+					r.req.Headers = append(r.req.Headers, Header{Name: h.Name, Value: h.Value})
+				}
+				byLoad[l.Name] = append(byLoad[l.Name], r)
 			}
-			continue
-		}
-		title, ok := strings.CutPrefix(line, "=== ")
-		if !ok {
-			if line != "" && !strings.HasPrefix(line, "#") {
-				t.Fatalf("%s:%d: a line outside a request: %q", path, i+1, line)
-			}
-			continue
-		}
-		start := i + 1
-		i++
-		method, target, ok := strings.Cut(lines[i], " ")
-		if !ok {
-			t.Fatalf("%s:%d: no request line", path, i+1)
-		}
-		var headers []Header
-		for i++; lines[i] != ""; i++ {
-			name, value, ok := strings.Cut(lines[i], ":")
-			if !ok {
-				t.Fatalf("%s:%d: a header without a colon", path, i+1)
-			}
-			headers = append(headers, Header{Name: strings.ToLower(name), Value: strings.TrimLeft(value, " ")})
-		}
-		var body []string
-		for i++; !strings.HasPrefix(lines[i], "--- "); i++ {
-			body = append(body, lines[i])
-		}
-		want := strings.TrimPrefix(lines[i], "--- ")
-		versions, opts, _ := titleMarks(t, fmt.Sprintf("%s:%d", path, start), title)
-		for _, v := range versions {
-			r := tableRequest{title: fmt.Sprintf("%s (SOAP %d)", title, v), want: want, line: start, opts: opts}
-			r.req = Request{Method: method, Path: expand(t, target, v)}
-			for _, h := range headers {
-				r.req.Headers = append(r.req.Headers, Header{Name: h.Name, Value: expand(t, h.Value, v)})
-			}
-			if len(body) > 0 {
-				r.req.Body = []byte(expand(t, strings.Join(body, sep), v))
-			}
-			byLoad[load] = append(byLoad[load], r)
 		}
 	}
 	return loads, byLoad
@@ -338,7 +252,7 @@ func TestTablesCoverTheSwitches(t *testing.T) {
 				for _, b := range all {
 					found = found || strings.HasSuffix(a.title, v) && strings.HasSuffix(b.title, v) &&
 						strings.Contains(a.title, "[rules."+name+": allow]") && strings.Contains(b.title, "[rules."+name+": reject]") &&
-						len(mark.FindAllString(a.title, -1)) == 1 && len(mark.FindAllString(b.title, -1)) == 1 &&
+						len(tabletest.Marks(a.title)) == 1 && len(tabletest.Marks(b.title)) == 1 &&
 						reflect.DeepEqual(a.req, b.req) && a.want != b.want
 				}
 			}

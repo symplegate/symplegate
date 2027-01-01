@@ -1,7 +1,7 @@
 ---
 title: "Upgrade Gatewright and Envoy"
 description: "Bring a new release into operation in the right order."
-weight: 12
+weight: 16
 draft: true
 ---
 

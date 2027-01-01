@@ -3,7 +3,6 @@ package oas
 import (
 	"bytes"
 	"context"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,37 +14,25 @@ import (
 	"testing"
 
 	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/andreaseri/gatewright/internal/tabletest"
 )
 
 // The tables of spec 010, plan, Testing: every directory below testdata/oas
 // holds the documents of a case, each in OpenAPI 3.0 and 3.1, and a
-// requests.txt. A line "load <name>" loads <name>-3.0.yaml and
-// <name>-3.1.yaml; the requests after it run against both, and both must
-// give the verdict that the request expects (acceptance criterion 4). A
-// line "# want CODE" in a document that loads is the place of a warning of
-// gwr validate. A line "refuse <name>" expects both documents to fail at
-// load with the findings that their "# want CODE" lines name. A request is
-//
-//	=== <title>
-//	<method> <target>
-//	<header>: <value>
-//	...
-//	(an empty line)
-//	<body, any number of lines; none for a request without one>
-//	--- <expected>
-//
-// A request without a body may leave out the empty line.
+// requests.txt in the format that internal/tabletest reads. A line
+// "load <name>" loads <name>-3.0.yaml and <name>-3.1.yaml; the requests
+// after it run against both, and both must give the verdict that the
+// request expects (acceptance criterion 4). A line "# want CODE" in a
+// document that loads is the place of a warning of gwr validate. A line
+// "refuse <name>" expects both documents to fail at load with the findings
+// that their "# want CODE" lines name.
 //
 // A title that starts with "kin:" is a case that kin-openapi v0.154.0 let
 // pass or refused wrongly (plan, Testing); a comment "# kin:" marks such a
 // case before a refuse line. A mark in the title sets a switch of rules in
 // the configuration, such as "[rules.alias: allow]" or
 // "[rules.undeclaredField: reject]"; a request without one runs with the
-// defaults. "[reserve <= n]" bounds the bytes that Cost may reserve. In
-// the target, the headers and the body, ${n*text} repeats text n times,
-// with %d replaced by the number of the repetition from 1, ${hex:...}
-// stands for raw bytes and ${CRLF} for a CR and an LF. The body lines are joined with "\n", or with "\r\n" after a
-// line "lines crlf", as MIME needs them, until a line "lines lf".
+// defaults. "[reserve <= n]" bounds the bytes that Cost may reserve.
 //
 // The expected verdict is "pass", or the code, its status and the detail of
 // the answer ("-" for none), each followed by "@ <operation>" if the check
@@ -72,38 +59,9 @@ type tableLoad struct {
 	requests []tableRequest
 }
 
-var (
-	tableMacro = regexp.MustCompile(`\$\{(\d+)\*([^${}]*)\}|\$\{hex:([0-9A-Fa-f]*)\}`)
-	tableMark  = regexp.MustCompile(`\[([A-Za-z.]+)(: | <= )([^\]]+)\]`)
-)
-
-// tableExpand replaces the macros of a request text.
-func tableExpand(t testing.TB, s string) string {
-	t.Helper()
-	s = strings.ReplaceAll(s, "${CRLF}", "\r\n")
-	for tableMacro.MatchString(s) {
-		s = tableMacro.ReplaceAllStringFunc(s, func(m string) string {
-			g := tableMacro.FindStringSubmatch(m)
-			if strings.HasPrefix(m, "${hex:") {
-				b, err := hex.DecodeString(g[3])
-				if err != nil {
-					t.Fatalf("hex %q: %v", m, err)
-				}
-				return string(b)
-			}
-			n, _ := strconv.Atoi(g[1])
-			if !strings.Contains(g[2], "%d") {
-				return strings.Repeat(g[2], n)
-			}
-			var b strings.Builder
-			for i := 1; i <= n; i++ {
-				b.WriteString(strings.ReplaceAll(g[2], "%d", strconv.Itoa(i)))
-			}
-			return b.String()
-		})
-	}
-	return s
-}
+// tableMark is a mark of a title that sets a switch or bounds Cost. Other
+// brackets of a title, such as "[qty]", are no mark.
+var tableMark = regexp.MustCompile(`\[([A-Za-z.]+)(: | <= )([^\]]+)\]`)
 
 // tableSwitches gives, for each switch of rules (spec 010, rules), the
 // field of Options that its value other than the default sets.
@@ -149,72 +107,20 @@ func tableOptions(t testing.TB, where, title string) (Options, int64) {
 // readTable parses a requests.txt.
 func readTable(t testing.TB, path string) []*tableLoad {
 	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var loads []*tableLoad
-	lines := strings.Split(string(data), "\n")
-	sep := "\n"
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		where := fmt.Sprintf("%s:%d", path, i+1)
-		if name, ok := strings.CutPrefix(line, "load "); ok {
-			loads = append(loads, &tableLoad{name: name, line: i + 1})
-			continue
-		}
-		if name, ok := strings.CutPrefix(line, "refuse "); ok {
-			loads = append(loads, &tableLoad{name: name, refuse: true, line: i + 1})
-			continue
-		}
-		if ends, ok := strings.CutPrefix(line, "lines "); ok {
-			sep = map[string]string{"lf": "\n", "crlf": "\r\n"}[ends]
-			if sep == "" {
-				t.Fatalf("%s: lines %q", where, ends)
+	for _, l := range tabletest.Read(t, path) {
+		load := &tableLoad{name: l.Name, refuse: l.Refuse, line: l.Line}
+		for _, row := range l.Rows {
+			r := tableRequest{title: row.Title, want: row.Want, line: row.Line}
+			r.options, r.reserve = tableOptions(t, fmt.Sprintf("%s:%d", path, row.Line), row.Title)
+			req := row.Request(t, tabletest.OpenAPI)
+			r.req = Request{Method: req.Method, Path: req.Target, Body: req.Body}
+			for _, h := range req.Headers {
+				r.req.Headers = append(r.req.Headers, Header{Name: h.Name, Value: h.Value})
 			}
-			continue
+			load.requests = append(load.requests, r)
 		}
-		title, ok := strings.CutPrefix(line, "=== ")
-		if !ok {
-			if line != "" && !strings.HasPrefix(line, "#") {
-				t.Fatalf("%s: a line outside a request: %q", where, line)
-			}
-			continue
-		}
-		if len(loads) == 0 || loads[len(loads)-1].refuse {
-			t.Fatalf("%s: a request without a document that loads", where)
-		}
-		start := i + 1
-		i++
-		method, target, ok := strings.Cut(lines[i], " ")
-		if !ok {
-			t.Fatalf("%s:%d: no request line", path, i+1)
-		}
-		r := tableRequest{title: title, line: start}
-		r.options, r.reserve = tableOptions(t, where, title)
-		r.req = Request{Method: method, Path: tableExpand(t, target)}
-		for i++; i < len(lines) && lines[i] != "" && !strings.HasPrefix(lines[i], "--- "); i++ {
-			name, value, ok := strings.Cut(lines[i], ":")
-			if !ok {
-				t.Fatalf("%s:%d: a header without a colon", path, i+1)
-			}
-			r.req.Headers = append(r.req.Headers, Header{Name: strings.ToLower(name), Value: tableExpand(t, strings.TrimLeft(value, " "))})
-		}
-		var body []string
-		if i < len(lines) && lines[i] == "" {
-			for i++; i < len(lines) && !strings.HasPrefix(lines[i], "--- "); i++ {
-				body = append(body, lines[i])
-			}
-		}
-		if i == len(lines) {
-			t.Fatalf("%s: a request without a verdict", where)
-		}
-		r.want = strings.TrimPrefix(lines[i], "--- ")
-		if len(body) > 0 {
-			r.req.Body = []byte(tableExpand(t, strings.Join(body, sep)))
-		}
-		l := loads[len(loads)-1]
-		l.requests = append(l.requests, r)
+		loads = append(loads, load)
 	}
 	return loads
 }

@@ -45,15 +45,29 @@ No check has a job of its own, because GitHub rounds every job up to a full minu
 
 ## Renaming
 
-Only if the name changes.
+The name becomes Symplegate, the short name `spg` and the owner the organization `symplegate` (spec, Name and Home of the project). The domains are registered, and the organization exists.
 
-1. Register the `.org` domain. Create the organization.
-2. Merge or close every open pull request.
-3. Run one script in the CLI. It replaces the API group, the error type addresses, the module path and the word in prose, in that order, and regenerates the golden files with `make golden-update`.
-4. `make check`, `make envoy-validate` and `make e2e` pass.
-5. Rename the repository. Update the project instructions and the project memory.
+1. Merge or close every open pull request. No CLI session holds work that is not on `main`.
+2. Run one script in the CLI. It replaces these strings, in this order and in the case written, in the text files and in the names of files and directories:
 
-A test then searches the tree for the old name, owner and domain (acceptance criterion 9).
+   | Old | New |
+   | --- | --- |
+   | `andreaseri/gatewright` | `symplegate/symplegate` |
+   | `andreaseri.github.io/gatewright` | `symplegate.github.io/symplegate` |
+   | `gatewright`, `Gatewright`, `GATEWRIGHT` | `symplegate`, `Symplegate`, `SYMPLEGATE` |
+   | `gwr`, `Gwr`, `GWR` | `spg`, `Spg`, `SPG` |
+
+   The first row gives the module path, the release prefix of the images and the links to the repository. The second keeps the site a project site of the new owner; its final address stays open (spec 012, open question 2). The third gives the API group, the addresses of the error types, the chart and the address for reports about conduct.
+3. The script leaves alone:
+   - `andreaseri` where it stands alone. It is the Git user name of the maintainer (`CLAUDE.md`).
+   - `gWR` and `gWr`. They are chance hits in the base64 of test credentials and in the vendored `mermaid.min.js`. The three forms of the fourth row have no chance hit (tested on `63eeeda2`).
+   - `specs/013-open-source-release/` and the entry of open decision 8 in `docs/concept.md`. They tell the history of the old name and are edited by hand: they say that the rename has happened.
+4. Files whose name or content is a digest of content that changed are built again, not edited: `make golden-update` for the golden files, `scripts/golden-bundle.sh` for `testdata/bundles/`.
+5. `make check`, `make envoy-validate` and `make e2e` pass.
+6. Andreas installs the Claude GitHub App on the organization and transfers the repository as `symplegate/symplegate`. The project instructions, the project memory and the remotes of the clones follow.
+7. The release session publishes new candidates, because the catalog now names images under the new prefix (spec 015).
+
+A test then searches the tree for the old name, short name, owner and domain (acceptance criterion 9). It exempts what step 3 leaves alone.
 
 ## Settings
 
@@ -66,4 +80,4 @@ In the order of the spec. The owner sets them in the web interface; `gh api` can
 
 ## Order
 
-The spec lists eight steps. Steps 1 and 2 are decisions. Step 3 and step 4 are one pull request each. Steps 6 to 8 happen on one day, by the owner.
+The spec lists eight steps. Steps 1 and 2 are decisions. Step 3 is one pull request and the transfer by the owner. Step 4 is one pull request. Steps 6 to 8 happen on one day, by the owner.

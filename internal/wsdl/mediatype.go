@@ -487,9 +487,17 @@ func soapActionValue(v string) string {
 	return v
 }
 
-// identityEncoding reports whether a Content-Encoding line is identity.
+// identityEncoding reports whether a Content-Encoding line names no coding
+// but identity. The header is a list, whose lines a proxy may join with
+// commas, so each coding counts, as in the OpenAPI validator (spec 010,
+// Media types).
 func identityEncoding(v string) bool {
-	return asciiEqualFold(strings.Trim(v, " \t"), "identity")
+	for coding := range strings.SplitSeq(v, ",") {
+		if c := strings.Trim(coding, " \t"); c != "" && !asciiEqualFold(c, "identity") {
+			return false
+		}
+	}
+	return true
 }
 
 // wsdlQuery reports whether the query of a path asks for the WSDL or a

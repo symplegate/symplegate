@@ -16,22 +16,32 @@ import (
 
 func newSchemaCommand() *cobra.Command {
 	cmd := newParentCommand("schema", "Work with the JSON Schemas of the resource kinds")
-	cmd.AddCommand(&cobra.Command{
-		Use:   "export <dir>",
+	cmd.AddCommand(newSchemaExportCommand())
+	return cmd
+}
+
+func newSchemaExportCommand() *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "export -o <dir>",
 		Short: "Write the JSON Schemas of the kinds and of the policy adapters into a directory",
 		Args: func(_ *cobra.Command, args []string) error {
-			switch {
-			case len(args) == 0 || args[0] == "":
-				return fmt.Errorf("schema export needs the directory to write to")
-			case len(args) > 1:
-				return fmt.Errorf("unexpected argument %q", args[1])
+			if len(args) > 0 {
+				return fmt.Errorf("unexpected argument %q: name the directory with -o", args[0])
 			}
 			return nil
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
-			return exportSchemas(args[0])
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			switch {
+			case !cmd.Flags().Changed("output"):
+				return errors.New("-o is required: name the directory to write to")
+			case output == "":
+				return errors.New(`invalid value "" for -o: want a directory`)
+			}
+			return exportSchemas(output)
 		},
-	})
+	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "the directory to write the schemas to; created if missing, other files in it stay")
 	return cmd
 }
 

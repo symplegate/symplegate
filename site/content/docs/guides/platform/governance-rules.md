@@ -1,7 +1,7 @@
 ---
 title: "Set rules for API definitions"
 description: "Check APIs and their documents against your guidelines."
-weight: 13
+weight: 17
 draft: true
 ---
 
