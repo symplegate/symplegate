@@ -1,6 +1,6 @@
 {
-  "name": "Gatewright",
-  "short_name": "Gatewright",
+  "name": "Symplegate",
+  "short_name": "Symplegate",
   "icons": [{ "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" }],
   "display": "standalone"
 }

@@ -1,0 +1,35 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "spg---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "invoices.example.com"
+        "name": "billing---invoices"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---billing"
+              "timeout": "0s"
+      - "domains":
+          - "orders.example.com"
+        "name": "sales--orders---orders"
+        "response_headers_to_add":
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "deprecation"
+              "value": "@1798761600"
+          - "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
+            "header":
+              "key": "sunset"
+              "value": "Sat, 01 Jul 2028 00:00:00 GMT"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "api_sunset"
+              "status": 410
+            "match":
+              "prefix": "/"
+"version_info": "v-6ed818fc0f9dff4a"

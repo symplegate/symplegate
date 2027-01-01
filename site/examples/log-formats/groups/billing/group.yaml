@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -19,12 +19,12 @@ spec:
             requests: 100
             per: 1s
       policies:
-        - ref: gwr-access-log@1
+        - ref: spg-access-log@1
       routes:
         - path: /invoices/export
-          drop: [gwr-access-log]
+          drop: [spg-access-log]
           policies:
-            - ref: gwr-access-log@1
+            - ref: spg-access-log@1
               id: access-log-headers
               config:
                 includeHeaders: true

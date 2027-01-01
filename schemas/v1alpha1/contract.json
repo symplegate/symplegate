@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: Contract.", "const": "Contract" },
     "metadata": {
       "description": "Labels of the contract. A contract has no name.",
@@ -25,14 +25,14 @@
       "properties": {
         "client": { "description": "The client that gets access, as <group-path>:<name>, such as sales/orders:orders-app.", "type": "string" },
         "api": { "description": "The API that the client may call, as <group-path>:<name>, such as billing:invoices. The contract belongs to the group of the API.", "type": "string" },
-        "plan": { "description": "The name of a plan of the API. Its rate limit applies to the client on the routes that run gwr-contract-rate-limit.", "type": "string" },
+        "plan": { "description": "The name of a plan of the API. Its rate limit applies to the client on the routes that run spg-contract-rate-limit.", "type": "string" },
         "environments": { "description": "The environments in which the contract grants access, such as [test, prod]: wherever the API exists without the field, nowhere with [].", "$ref": "policy.json#/$defs/strings" },
-        "expires": { "description": "The last day of access, as YYYY-MM-DD in UTC. gwr validate warns from 30 days before it.", "$ref": "policy.json#/$defs/date" },
+        "expires": { "description": "The last day of access, as YYYY-MM-DD in UTC. spg validate warns from 30 days before it.", "$ref": "policy.json#/$defs/date" },
         "suspended": { "description": "Whether access is suspended for a time, false by default. With true, the gateway answers the client with 403 contract_suspended, and reason is required.", "type": "boolean" },
         "reason": { "description": "Why the client has access, or why the contract is suspended. suspended: true needs it.", "type": "string" },
         "overrides": {
-          "description": "Settings of the rate limit for this client in place of those of the plan, such as { requests: 250 }. Each key is a setting of the gwr-rate-limit policy.",
-          "$comment": "Checked against the configSchema of the gwr-rate-limit definition by CONTRACT_OVERRIDE.",
+          "description": "Settings of the rate limit for this client in place of those of the plan, such as { requests: 250 }. Each key is a setting of the spg-rate-limit policy.",
+          "$comment": "Checked against the configSchema of the spg-rate-limit definition by CONTRACT_OVERRIDE.",
           "type": "object"
         }
       }

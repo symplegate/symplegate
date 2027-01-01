@@ -1,4 +1,4 @@
-// Package compose_test runs what gwr workload render --format compose writes
+// Package compose_test runs what spg workload render --format compose writes
 // with Docker Compose (spec 016, Docker Compose). scripts/compose.sh builds
 // the images and names them in the environment; without it the tests are
 // skipped.
@@ -33,14 +33,14 @@ import (
 	"go.yaml.in/yaml/v4"
 	"oras.land/oras-go/v2/content/oci"
 
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 const (
 	// gatewayName is not main, because Compose finds a project by its name,
 	// and a gateway main of the machine would go with it.
 	gatewayName = "compose-test"
-	project     = "gatewright-" + gatewayName
+	project     = "symplegate-" + gatewayName
 	agent       = "gateway-agent"
 	envoy       = "envoy"
 	invoices    = "invoices.example.com"
@@ -69,7 +69,7 @@ type machine struct {
 }
 
 func setup(t *testing.T) *machine {
-	tools := os.Getenv("GWR_COMPOSE_TOOLS")
+	tools := os.Getenv("SPG_COMPOSE_TOOLS")
 	if tools == "" {
 		t.Skip("scripts/compose.sh runs these tests with Docker Compose")
 	}
@@ -86,7 +86,7 @@ func setup(t *testing.T) *machine {
 	go func() { _ = server.Serve(l) }()
 	t.Cleanup(func() { server.Close() })
 	m.backend = strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
-	m.module, err = os.ReadFile(tools + "/gwr-client-contract.wasm")
+	m.module, err = os.ReadFile(tools + "/spg-client-contract.wasm")
 	m.must(err)
 	t.Cleanup(func() {
 		if t.Failed() {
@@ -271,7 +271,7 @@ func (c container) variable(name string) string {
 // of the services.
 func (m *machine) service(name, path string) map[string]any {
 	m.Helper()
-	out := m.tool("docker", "run", "--rm", "--network", project+"_gwr-services", os.Getenv("GWR_COMPOSE_HELPER"), "client", "get", "http://service-"+name+path)
+	out := m.tool("docker", "run", "--rm", "--network", project+"_spg-services", os.Getenv("SPG_COMPOSE_HELPER"), "client", "get", "http://service-"+name+path)
 	var answer struct {
 		Body, Error string
 	}
@@ -297,12 +297,12 @@ func (m *machine) configuration() {
 	envoyRef, err := os.ReadFile("../../../scripts/envoy-image.txt")
 	m.must(err)
 	envoyImage, envoyDigest := image(string(envoyRef))
-	agentImage, agentDigest := image(os.Getenv("GWR_COMPOSE_AGENT"))
-	helperImage, helperDigest := image(os.Getenv("GWR_COMPOSE_HELPER"))
+	agentImage, agentDigest := image(os.Getenv("SPG_COMPOSE_AGENT"))
+	helperImage, helperDigest := image(os.Getenv("SPG_COMPOSE_HELPER"))
 	manifest := m.manifest()
-	m.moduleRef = "registry.example.com/policies/gwr-client-contract:1.3.0@" + digest.FromBytes(manifest).String()
+	m.moduleRef = "registry.example.com/policies/spg-client-contract:1.3.0@" + digest.FromBytes(manifest).String()
 
-	m.write("platform/gateways/main.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("platform/gateways/main.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: `+gatewayName+` }
 spec:
@@ -315,13 +315,13 @@ spec:
   resources:
     envoy: { cpu: 250m, memory: 320Mi }
 `)
-	m.write("platform/gateways/main.local.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("platform/gateways/main.local.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: `+gatewayName+`, environment: local }
 spec:
   compose: { layout: bundles/main, credentialsEnvFile: credentials.env }
 `)
-	m.write("platform/environments/local.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("platform/environments/local.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata: { name: local }
 spec:
@@ -334,7 +334,7 @@ spec:
 `)
 	m.write("platform/environments/files/root.json", `{ "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1", "certificateAuthorities": [{ "uri": "https://fulcio.example.com" }] }`)
 	for _, name := range []string{"acme-a", "acme-b"} {
-		m.write("platform/definitions/"+name+".yaml", `apiVersion: gatewright.org/v1alpha1
+		m.write("platform/definitions/"+name+".yaml", `apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: `+name+`, version: 1.0.0 }
 spec:
@@ -348,20 +348,20 @@ spec:
     onFailure: deny
 `)
 	}
-	definition, err := os.ReadFile("../render/testdata/definitions/gwr-client-contract.yaml")
+	definition, err := os.ReadFile("../render/testdata/definitions/spg-client-contract.yaml")
 	m.must(err)
 	ref, sum := image(m.moduleRef)
-	m.write("platform/definitions/gwr-client-contract.yaml", strings.NewReplacer(
-		"registry.internal/gateway/policies/gwr-client-contract:1.3.0", ref, "sha256:"+strings.Repeat("1", 64), sum).Replace(string(definition)))
-	for _, name := range []string{"gwr-rate-limit", "gwr-contract-rate-limit"} { // for the plan
+	m.write("platform/definitions/spg-client-contract.yaml", strings.NewReplacer(
+		"registry.internal/gateway/policies/spg-client-contract:1.3.0", ref, "sha256:"+strings.Repeat("1", 64), sum).Replace(string(definition)))
+	for _, name := range []string{"spg-rate-limit", "spg-contract-rate-limit"} { // for the plan
 		data, err := os.ReadFile("../render/testdata/definitions/" + name + ".yaml")
 		m.must(err)
 		m.write("platform/definitions/"+name+".yaml", string(data))
 	}
-	m.write("groups/sales/group.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: { name: sales }\nspec: { owner: team@example.com, clients: { shop: {} } }\n")
-	m.write("groups/billing/contracts/shop.yaml", "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec: { client: \"sales:shop\", api: \"billing:invoices\", plan: gold }\n")
+	m.write("groups/sales/group.yaml", "apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: { name: sales }\nspec: { owner: team@example.com, clients: { shop: {} } }\n")
+	m.write("groups/billing/contracts/shop.yaml", "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec: { client: \"sales:shop\", api: \"billing:invoices\", plan: gold }\n")
 	m.group("")
-	m.write("credentials.env", "# one credential per line\nGWR_CREDENTIAL_SALES_SHOP="+m.credential()+"\n")
+	m.write("credentials.env", "# one credential per line\nSPG_CREDENTIAL_SALES_SHOP="+m.credential()+"\n")
 }
 
 func (m *machine) credential() string {
@@ -378,7 +378,7 @@ func (m *machine) group(note string) {
 	if note != "" {
 		extra = "    " + note + ": { host: " + note + ".example.com, upstream: \"http://host.docker.internal:" + m.backend + "\" }\n"
 	}
-	m.write("groups/billing/group.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("groups/billing/group.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -388,7 +388,7 @@ spec:
       host: `+invoices+`
       upstream: http://host.docker.internal:`+m.backend+`
       plans: { gold: { rateLimit: { requests: 1000, per: 1s } } }
-      policies: [ { ref: gwr-client-contract@1 }, { ref: acme-a@1 }, { ref: acme-b@1 } ]
+      policies: [ { ref: spg-client-contract@1 }, { ref: acme-a@1 }, { ref: acme-b@1 } ]
     orders:
       host: `+orders+`
       upstream: http://host.docker.internal:`+m.backend+`
@@ -405,7 +405,7 @@ func (m *machine) manifest() []byte {
 // render writes the workload of an environment.
 func (m *machine) render(env string) {
 	m.Helper()
-	m.tool(m.tools+"/gwr", "workload", "render", "--platform", "platform", "--env", env, "--format", "compose", "-o", "compose.yaml")
+	m.tool(m.tools+"/spg", "workload", "render", "--platform", "platform", "--env", env, "--format", "compose", "-o", "compose.yaml")
 }
 
 // bundle builds the bundle of an environment as the spec shows it: remove the
@@ -416,8 +416,8 @@ func (m *machine) bundle(env, layout string) string {
 	for _, dir := range []string{"out", layout} {
 		m.must(os.RemoveAll(filepath.Join(m.dir, dir)))
 	}
-	m.tool(m.tools+"/gwr", "render", "--platform", "platform", "--source", "groups", "--env", env, "-o", "out")
-	m.tool(m.tools+"/gwr", "bundle", "out", "--revision", strings.Repeat("a", 40), "-o", layout)
+	m.tool(m.tools+"/spg", "render", "--platform", "platform", "--source", "groups", "--env", env, "-o", "out")
+	m.tool(m.tools+"/spg", "bundle", "out", "--revision", strings.Repeat("a", 40), "-o", layout)
 	var index ocispec.Index
 	data, err := os.ReadFile(filepath.Join(m.dir, layout, "index.json"))
 	m.must(err)
@@ -541,12 +541,12 @@ func (m *machine) start() {
 	// Both services saw the request. The file system of a volume in memory has
 	// the owner and mode of the spec.
 	for _, name := range []string{"acme-a:8091", "acme-b:8092"} {
-		out := m.tool("docker", "run", "--rm", "--network", project+"_gwr-services", os.Getenv("GWR_COMPOSE_HELPER"), "client", "get", "http://service-"+name+"/metrics")
-		if !strings.Contains(out, "gwr_helper_requests_total ") || strings.Contains(out, "gwr_helper_requests_total 0") {
+		out := m.tool("docker", "run", "--rm", "--network", project+"_spg-services", os.Getenv("SPG_COMPOSE_HELPER"), "client", "get", "http://service-"+name+"/metrics")
+		if !strings.Contains(out, "spg_helper_requests_total ") || strings.Contains(out, "spg_helper_requests_total 0") {
 			m.Errorf("%s saw no request: %s", name, out)
 		}
 	}
-	for volume, want := range map[string]string{"gwr-generated": "10001:101 750", "gwr-admin": "101:101 750", "gwr-proc": "0:101 1770", "gwr-files": "10001:101 755", "gwr-state": "10001:101 755"} {
+	for volume, want := range map[string]string{"spg-generated": "10001:101 750", "spg-admin": "101:101 750", "spg-proc": "0:101 1770", "spg-files": "10001:101 755", "spg-state": "10001:101 755"} {
 		out := m.tool("docker", "run", "--rm", "--network", "none", "--user", "0", "-v", project+"_"+volume+":/v", "--entrypoint", "stat", m.envoyImage(), "-c", "%u:%g %a", "/v")
 		if strings.TrimSpace(out) != want {
 			m.Errorf("%s has %s, want %s", volume, strings.TrimSpace(out), want)
@@ -571,11 +571,11 @@ func (m *machine) dollars() {
 			}
 		}
 	}
-	m.must(json.Unmarshal([]byte(c.variable("GWR_AGENT_CONFIG")), &config))
+	m.must(json.Unmarshal([]byte(c.variable("SPG_AGENT_CONFIG")), &config))
 	if s := config.Trust.Signers; len(s) != 1 || s[0].Keyless.SubjectRegexp != pattern {
 		m.Errorf("the pattern reaches the agent as %+v, want %s", s, pattern)
 	}
-	if got := c.variable("GWR_CREDENTIAL_SALES_SHOP"); got != m.credential() {
+	if got := c.variable("SPG_CREDENTIAL_SALES_SHOP"); got != m.credential() {
 		m.Errorf("the credential reaches the agent as\n%s\nwant\n%s", got, m.credential())
 	}
 	if code, body := ask("127.0.0.1:"+listener, invoices, "another"); code != 401 {
@@ -583,7 +583,7 @@ func (m *machine) dollars() {
 	}
 	// Nobody but the agent has the credentials.
 	for _, service := range []string{"service-acme-a", "service-acme-b", envoy} {
-		if m.container(service).variable("GWR_CREDENTIAL_SALES_SHOP") != "" {
+		if m.container(service).variable("SPG_CREDENTIAL_SALES_SHOP") != "" {
 			m.Errorf("%s has the credential of the shop", service)
 		}
 	}
@@ -633,7 +633,7 @@ func (m *machine) rights() {
 	var network []struct {
 		IPAM struct{ Config []struct{ Subnet string } }
 	}
-	m.must(json.Unmarshal([]byte(m.tool("docker", "network", "inspect", project+"_gwr-services")), &network))
+	m.must(json.Unmarshal([]byte(m.tool("docker", "network", "inspect", project+"_spg-services")), &network))
 	subnet, err := netip.ParsePrefix(network[0].IPAM.Config[0].Subnet)
 	m.must(err)
 	for _, address := range []string{otherAddress(m.T), subnet.Masked().Addr().Next().String()} {
@@ -757,9 +757,9 @@ func (m *machine) otherServices() {
 
 // Criterion 10, the restart of Docker.
 func (m *machine) restartDocker() {
-	command := os.Getenv("GWR_COMPOSE_RESTART")
+	command := os.Getenv("SPG_COMPOSE_RESTART")
 	if command == "" {
-		m.Skip("GWR_COMPOSE_RESTART names no command that restarts Docker")
+		m.Skip("SPG_COMPOSE_RESTART names no command that restarts Docker")
 	}
 	before := m.container(envoy).State.StartedAt
 	m.tool("sh", "-c", command)
@@ -798,12 +798,12 @@ func TestComposeFiles(t *testing.T) {
 	defer server.Close()
 	name := host + ":" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	m.write("platform/files/ca.pem", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]})))
-	m.write("platform/environments/files.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("platform/environments/files.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata: { name: files }
 spec: { secretStore: { type: file, pathPrefix: /var/run/secrets/gateway } }
 `)
-	m.write("platform/gateways/main.files.yaml", `apiVersion: gatewright.org/v1alpha1
+	m.write("platform/gateways/main.files.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: `+gatewayName+`, environment: files }
 spec:
@@ -811,7 +811,7 @@ spec:
   agent: { ca: ../files/ca.pem }
   compose: { credentialsDirectory: "secrets: $x", registryAuthFile: login.json }
 `)
-	definition := filepath.Join(m.dir, "platform/definitions/gwr-client-contract.yaml")
+	definition := filepath.Join(m.dir, "platform/definitions/spg-client-contract.yaml")
 	data, err := os.ReadFile(definition)
 	m.must(err)
 	m.must(os.WriteFile(definition, bytes.ReplaceAll(data, []byte(host+"/"), []byte(name+"/")), 0o644))
@@ -819,7 +819,7 @@ spec:
 	m.write("login.json", `{"auths":{"`+name+`":{"auth":"`+base64.StdEncoding.EncodeToString([]byte(user+":"+password))+`"}}}`)
 
 	want := m.bundle("files", "layout")
-	m.push(r, "bundles/main", "policies/gwr-client-contract", "files", want)
+	m.push(r, "bundles/main", "policies/spg-client-contract", "files", want)
 	m.render("files")
 	elsewhere := otherAddress(t)
 	// The registry has no name in a DNS. The listener faces the network.
@@ -873,7 +873,7 @@ func (m *machine) push(r *registrytest.Registry, bundles, policies, env, want st
 // Docker Compose reads every expected file of the golden tests, and what it
 // reads names only what the pod has (spec 016, criterion 6).
 func TestComposeConfig(t *testing.T) {
-	if os.Getenv("GWR_COMPOSE_TOOLS") == "" {
+	if os.Getenv("SPG_COMPOSE_TOOLS") == "" {
 		t.Skip("scripts/compose.sh runs these tests with Docker Compose")
 	}
 	golden, err := filepath.Glob("../../../testdata/workload/*/*.compose.yaml")
@@ -903,7 +903,7 @@ func TestComposeConfig(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := strings.Fields(string(out))
-			if len(got) != len(file.Services) || !slices.Contains(got, agent) || !slices.Contains(got, envoy) || !slices.Contains(got, "gwr-volumes") {
+			if len(got) != len(file.Services) || !slices.Contains(got, agent) || !slices.Contains(got, envoy) || !slices.Contains(got, "spg-volumes") {
 				t.Errorf("Compose reads the services %q", got)
 			}
 		})

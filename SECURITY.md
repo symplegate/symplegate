@@ -1,6 +1,6 @@
 # Security policy
 
-This page says how to report a vulnerability in Gatewright and what happens next.
+This page says how to report a vulnerability in Symplegate and what happens next.
 
 ## Report a vulnerability
 
@@ -12,12 +12,12 @@ Only the maintainers see the report. Do not open an issue, a discussion or a pul
 
 A good report contains:
 
-- the versions of `gwr`, the agent and Envoy;
+- the versions of `spg`, the agent and Envoy;
 - the smallest configuration that shows the problem;
 - the request or the steps that trigger it;
 - what an attacker gains.
 
-Test against your own installation only. Gatewright runs no hosted service.
+Test against your own installation only. Symplegate runs no hosted service.
 
 ## What happens next
 
@@ -35,7 +35,7 @@ Until version 1.0, only the latest release gets security fixes.
 
 ## What counts
 
-Everything this repository releases: `gwr`, the agent, the validators, the Wasm modules, the policy catalog, the Helm chart and the SDK for policies. The Envoy configuration that `gwr` renders counts too.
+Everything this repository releases: `spg`, the agent, the validators, the Wasm modules, the policy catalog, the Helm chart and the SDK for policies. The Envoy configuration that `spg` renders counts too.
 
 Examples:
 
@@ -48,7 +48,7 @@ Examples:
 
 ## What does not count
 
-- **Envoy.** Report it to [Envoy](https://github.com/envoyproxy/envoy/security/policy). Tell us too if Gatewright's configuration makes it worse.
-- **Other dependencies.** Report them to their projects. Tell us if a release of Gatewright contains the affected version.
+- **Envoy.** Report it to [Envoy](https://github.com/envoyproxy/envoy/security/policy). Tell us too if Symplegate's configuration makes it worse.
+- **Other dependencies.** Report them to their projects. Tell us if a release of Symplegate contains the affected version.
 - **A configuration that ignores a documented warning.**
-- **Limits the documentation states.** One example: Envoy recommends its Wasm extension only for trusted clients and backends, and Gatewright says how it reduces that risk.
+- **Limits the documentation states.** One example: Envoy recommends its Wasm extension only for trusted clients and backends, and Symplegate says how it reduces that risk.

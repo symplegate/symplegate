@@ -1,6 +1,6 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: strict-jwt
 spec:
-  ref: gwr-jwt@9
+  ref: spg-jwt@9

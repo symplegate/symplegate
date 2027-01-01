@@ -15,12 +15,12 @@ import (
 	upstreams "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // serviceInstance returns an instance of a policy of type extProc. Its
@@ -220,7 +220,7 @@ func TestDocumentFiles(t *testing.T) {
 	}
 	v := config(t, "{ spec: a.yaml, other: b.yaml }")
 	v.Props["spec"].File = "/repo/a.yaml"
-	if got := canonical.JSON(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/gwr/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
+	if got := canonical.JSON(b.plain(v, "sales/orders")); got != `{"other":"b.yaml","spec":"/etc/spg/files/sales/orders/@0123456789ab/a.yaml"}` || b.err != nil {
 		t.Errorf("got %s, %v", got, b.err)
 	}
 	if want := map[string][]byte{"sales/orders/@0123456789ab/a.yaml": []byte("a"), "sales/orders/@0123456789ab/b.yaml": []byte("b")}; !reflect.DeepEqual(b.data, want) {
@@ -294,7 +294,7 @@ func TestServiceCluster(t *testing.T) {
 		t.Fatalf("%v, %v", b.Files[clustersFile], b.err)
 	}
 	c := b.Files[clustersFile][0].(*cluster.Cluster)
-	if got := c.LoadAssignment.Endpoints[0].LbEndpoints[0].GetEndpoint().Address.GetPipe().GetPath(); got != "/var/run/gwr/proc/acme.sock" {
+	if got := c.LoadAssignment.Endpoints[0].LbEndpoints[0].GetEndpoint().Address.GetPipe().GetPath(); got != "/var/run/spg/proc/acme.sock" {
 		t.Errorf("got the socket %s", got)
 	}
 	if want := map[string]bundle.Service{"acme": {Name: "acme", Image: "r.io/acme", Digest: "sha256:1"}}; !reflect.DeepEqual(b.services, want) {

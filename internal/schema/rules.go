@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Rules say how merging treats one value of a config (spec 002, Merging

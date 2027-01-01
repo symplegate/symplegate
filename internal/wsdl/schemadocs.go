@@ -517,7 +517,7 @@ func (l *loader) schemaReference(s *schemaDoc, r *xmlstream.Reader, tok *xmlstre
 // namespace differs. Line ends stay, so lines and columns do not move. The
 // bytes are the loader's own: a file it read or an extract it built.
 func (s *schemaDoc) blankEmptyLocations() {
-	if strings.HasPrefix(s.name, "gwr:") {
+	if strings.HasPrefix(s.name, "spg:") {
 		return // embedded; their imports all have a location
 	}
 	for _, span := range s.emptyImports {

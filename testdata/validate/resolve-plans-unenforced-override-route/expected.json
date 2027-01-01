@@ -6,7 +6,7 @@
       "file": "groups/billing/group.prod.yaml",
       "line": 9,
       "column": 41,
-      "message": "apis.invoices.plans: without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing on billing:invoices /open (in prod)"
+      "message": "apis.invoices.plans: without a policy that applies their limits, such as spg-contract-rate-limit, plans limit nothing on billing:invoices /open (in prod)"
     },
     {
       "code": "RESOLVE_CONTRACTS_UNENFORCED",

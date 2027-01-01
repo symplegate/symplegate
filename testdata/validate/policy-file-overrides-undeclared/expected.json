@@ -6,7 +6,7 @@
       "file": "groups/billing/contracts/billing-app.invoices.yaml",
       "line": 7,
       "column": 16,
-      "message": "overrides.extra: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+      "message": "overrides.extra: not declared under properties of the configSchema of spg-rate-limit 1.0.0"
     },
     {
       "code": "CONTRACT_OVERRIDE",
@@ -14,7 +14,7 @@
       "file": "groups/billing/contracts/billing-app.invoices.yaml",
       "line": 7,
       "column": 44,
-      "message": "overrides.other: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+      "message": "overrides.other: not declared under properties of the configSchema of spg-rate-limit 1.0.0"
     },
     {
       "code": "POLICY_FILE_NOT_FOUND",

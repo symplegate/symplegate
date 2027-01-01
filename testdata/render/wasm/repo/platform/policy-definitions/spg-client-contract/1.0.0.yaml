@@ -1,0 +1,12 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-client-contract, version: 1.0.0 }
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject, reads-secrets]
+    provides: [client-identity, plan-limits]
+    configSchema: { type: object, additionalProperties: false, properties: { header: { type: string, default: x-client-id } } }
+  implementation: { type: wasm, image: registry.internal/policies/spg-client-contract:1.0.0, digest: "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f", needs: [contracts, credentialHashes] }

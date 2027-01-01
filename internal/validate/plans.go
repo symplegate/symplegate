@@ -1,22 +1,22 @@
 package validate
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 var (
-	codePlanRateLimit    = finding.Define("PLAN_RATE_LIMIT", finding.Error, "The `gwr-rate-limit` definition does not accept the rate limit of a plan.")
-	codePlanNoDefinition = finding.Define("PLAN_NO_DEFINITION", finding.Error, "An API offers plans, but no policy definition `gwr-rate-limit` exists to check their rate limits.")
+	codePlanRateLimit    = finding.Define("PLAN_RATE_LIMIT", finding.Error, "The `spg-rate-limit` definition does not accept the rate limit of a plan.")
+	codePlanNoDefinition = finding.Define("PLAN_NO_DEFINITION", finding.Error, "An API offers plans, but no policy definition `spg-rate-limit` exists to check their rate limits.")
 )
 
 // rateLimitName is the standard policy that plans and contract overrides
 // are checked against.
 const rateLimitName = index.RateLimitName
 
-// rateLimitSchema returns the configSchema of the gwr-rate-limit definition
+// rateLimitSchema returns the configSchema of the spg-rate-limit definition
 // with the highest version and the definition, or nil if the checks against
 // it are skipped: no definition, an unknown choice, or a configSchema that
 // is unknown or has DEF_SCHEMA_INVALID.
@@ -33,7 +33,7 @@ func rateLimitSchema(ix *index.Index) (*schema.ConfigSchema, *model.PolicyDefini
 }
 
 // planRateLimit checks the rateLimit of every plan against the configSchema
-// of the gwr-rate-limit definition with the highest version, including
+// of the spg-rate-limit definition with the highest version, including
 // required. In an environment, the values that take part are those of a
 // POLICY_CONFIG finding without the ref: the value at fault with the maps
 // and lists around it up to rateLimit, and the values below it. A missing
@@ -77,7 +77,7 @@ func planViolations(cs *schema.ConfigSchema, p *model.Plan, units []finding.Unit
 }
 
 // planNoDefinition reports, once per API at the key plans, an API with
-// plans when no gwr-rate-limit definition exists, active or left out by the
+// plans when no spg-rate-limit definition exists, active or left out by the
 // load stage. A plan with a SCHEMA finding still counts as a plan.
 func planNoDefinition(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	if _, st := ix.HighestDefinition(rateLimitName); st != index.NotFound {
@@ -87,7 +87,7 @@ func planNoDefinition(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
 			if a.Plans.Set() && len(a.Plans.V) > 0 {
-				out = append(out, at(codePlanNoDefinition, a.Plans.Key, g.Units, "%s: plans need a %s definition, and none exists", a.Plans.Path, rateLimitName))
+				out = append(out, at(codePlanNoDefinition, a.Plans.Key, g.Units, "%s: plans need a definition of %s, and none exists", a.Plans.Path, rateLimitName))
 			}
 		}
 	}

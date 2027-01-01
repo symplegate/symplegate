@@ -1,10 +1,10 @@
 ---
 title: "Terms"
-description: "Every term of Gatewright on one page, each with the page that explains it."
+description: "Every term of Symplegate on one page, each with the page that explains it."
 weight: 3
 ---
 
-This page defines the words that Gatewright and these pages use. Each term has one meaning on every page. Each entry links to the page that explains it.
+This page defines the words that Symplegate and these pages use. Each term has one meaning on every page. Each entry links to the page that explains it.
 
 ## Agent
 
@@ -20,11 +20,11 @@ The team that owns an API. It describes the API in its group, offers plans and a
 
 ## Arrangement
 
-Where a configuration repository puts its files. gwr prescribes none. It derives nothing from the name or place of a file. These pages use `platform/` for the platform and `groups/<group-path>/` for each group. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+Where a configuration repository puts its files. spg prescribes none. It derives nothing from the name or place of a file. These pages use `platform/` for the platform and `groups/<group-path>/` for each group. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
 
 ## Backend
 
-The service behind the gateway that receives the requests of an API. Files and messages of gwr call it the upstream. The field `upstream` of an API holds its URL. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+The service behind the gateway that receives the requests of an API. Files and messages of spg call it the upstream. The field `upstream` of an API holds its URL. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Binding
 
@@ -32,7 +32,7 @@ A rule that requires, forbids or moves policies for every API that its selector 
 
 ## Bundle
 
-The part of a gateway's APIs that gwr render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. [gwr bundle](/reference/cli/gwr-bundle/) packs the rendered directory as an OCI image layout. [gwr push](/reference/cli/gwr-push/) uploads the bundle to a registry and moves the [tag](#tag) of its environment to it. The [agent](#agent) loads it. See [Bundle format](/reference/bundle/), [From Git to the gateway](/docs/concepts/delivery/) and [gwr gateway list](/reference/cli/gwr-gateway-list/).
+The part of a gateway's APIs that spg render writes in one run, for one environment. A gateway without `bundles` has one bundle with all the APIs that it serves. [spg bundle](/reference/cli/spg-bundle/) packs the rendered directory as an OCI image layout. [spg push](/reference/cli/spg-push/) uploads the bundle to a registry and moves the [tag](#tag) of its environment to it. The [agent](#agent) loads it. See [Bundle format](/reference/bundle/), [From Git to the gateway](/docs/concepts/delivery/) and [spg gateway list](/reference/cli/spg-gateway-list/).
 
 ## Capability
 
@@ -44,7 +44,7 @@ What a policy is for: `authentication`, `authorization`, `validation`, `traffic`
 
 ## Chain
 
-The policies that run on one route, in order: one list for the request, one for the response. gwr explain prints the chain of every route. See [Policies](/docs/concepts/policies/).
+The policies that run on one route, in order: one list for the request, one for the response. spg explain prints the chain of every route. See [Policies](/docs/concepts/policies/).
 
 ## Client
 
@@ -64,11 +64,11 @@ Everything that describes your APIs and their rules: the resources of the platfo
 
 ## Configuration repository
 
-The Git repository that holds the configuration. gwr needs no Git. It reads the files that the command line names. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
+The Git repository that holds the configuration. spg needs no Git. It reads the files that the command line names. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
 
 ## Context
 
-The resources that gwr loads to resolve references: everything that its inputs name. With `--context platform`, you tell gwr that the inputs hold only some of the groups. It then reports each check that it cannot make as a finding with severity `info`. See [gwr validate](/reference/cli/gwr-validate/).
+The resources that spg loads to resolve references: everything that its inputs name. With `--context platform`, you tell spg that the inputs hold only some of the groups. It then reports each check that it cannot make as a finding with severity `info`. See [spg validate](/reference/cli/spg-validate/).
 
 ## Contract
 
@@ -76,19 +76,19 @@ A resource of the kind `Contract` that gives one client access to one API with o
 
 ## Credential
 
-A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. gwr reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/) and [Rotate a client secret](/docs/guides/consumers/rotate-credentials/).
+A secret, such as the secret of a client or a key that a policy needs. No file holds one. A setting of a policy holds `{ credential: <path> }` instead, a path in the secret store of the environment. spg reports a secret written in its place as an error. The store holds the hash of a client's secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. See [Secrets and credentials](/docs/concepts/credentials/) and [Rotate a client secret](/docs/guides/consumers/rotate-credentials/).
 
 ## Custom policy
 
-A policy that your organization builds itself, as a Wasm module or a service, and describes in a policy definition of its own. Its name must not start with `gwr-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/) and [Custom policy contract](/reference/custom-policy-contract/).
+A policy that your organization builds itself, as a Wasm module or a service, and describes in a policy definition of its own. Its name must not start with `spg-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/) and [Custom policy contract](/reference/custom-policy-contract/).
 
 ## Data file
 
-A file that a resource names by its path, such as an OpenAPI document. gwr reads it because a resource names it. gwr warns about a YAML file below an input that nothing names (`FILE_UNUSED`). See [Configuration and inputs](/docs/concepts/configuration/).
+A file that a resource names by its path, such as an OpenAPI document. spg reads it because a resource names it. spg warns about a YAML file below an input that nothing names (`FILE_UNUSED`). See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Digest
 
-The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. gwr bundle prints the digest of a bundle, gwr push uploads the bundle under it, cosign [signs it](/docs/concepts/signing/#what-is-signed), and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
+The name of a bundle by its content: `sha256:` and 64 hexadecimal characters. The image of a Wasm module or a service has a digest too. Unlike a [tag](#tag), a digest never names other content. spg bundle prints the digest of a bundle, spg push uploads the bundle under it, cosign [signs it](/docs/concepts/signing/#what-is-signed), and the [agent](#agent) shows it in `/status`. See [Bundle format](/reference/bundle/#digest).
 
 ## Direction
 
@@ -96,11 +96,11 @@ Where a policy runs: on the request, on the response, or on both. A policy defin
 
 ## Drop
 
-Leaving out a policy of an API on one route, with the field `drop` of the route, such as [`gwr-jwt`](/policies/gwr-jwt/) on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
+Leaving out a policy of an API on one route, with the field `drop` of the route, such as [`spg-jwt`](/policies/spg-jwt/) on a health check. A route cannot drop a policy that a binding requires. That takes an exemption. See [Policies](/docs/concepts/policies/).
 
 ## Environment
 
-A stage in which APIs run, such as `test` or `prod`. A resource of the kind `Environment` describes it, with its secret store. gwr checks every group once per environment, with the overrides for it. See [Environments and overrides](/docs/concepts/environments/) and [Environment](/reference/resources/environment/).
+A stage in which APIs run, such as `test` or `prod`. A resource of the kind `Environment` describes it, with its secret store. spg checks every group once per environment, with the overrides for it. See [Environments and overrides](/docs/concepts/environments/) and [Environment](/reference/resources/environment/).
 
 ## Exemption
 
@@ -108,19 +108,19 @@ An exemption lets one API deviate from a binding until a date: `skip` removes a 
 
 ## Expiry
 
-The end of a contract or an exemption: the end of the day in `expires`, in UTC. gwr validate reports a warning from 30 days before the expiry on, and never an error. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
+The end of a contract or an exemption: the end of the day in `expires`, in UTC. spg validate reports a warning from 30 days before the expiry on, and never an error. See [Contracts and plans](/docs/concepts/contracts-and-plans/).
 
 ## Explain
 
-`gwr explain` shows the policies of an API in an environment: per route, in order, with where each one comes from and what changes on later dates. With `--binding` it lists the APIs that a binding matches. See [gwr explain](/reference/cli/gwr-explain/) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
+`spg explain` shows the policies of an API in an environment: per route, in order, with where each one comes from and what changes on later dates. With `--binding` it lists the APIs that a binding matches. See [spg explain](/reference/cli/spg-explain/) and [See which policies apply to an API](/docs/guides/api-teams/explain-policies/).
 
 ## Fact
 
-A name that a policy provides to the policies after it, such as `client-identity`. A policy definition lists the facts it provides and those it requires. gwr reports a chain in which no earlier policy provides a fact that a policy requires. See [Policies](/docs/concepts/policies/).
+A name that a policy provides to the policies after it, such as `client-identity`. A policy definition lists the facts it provides and those it requires. spg reports a chain in which no earlier policy provides a fact that a policy requires. See [Policies](/docs/concepts/policies/).
 
 ## Finding
 
-A problem that gwr reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. gwr validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/), which lists every code.
+A problem that spg reports: a code such as `CONTRACT_PLAN`, a severity, the file, line and column, and a message. spg validate reports every finding in one run. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/), which lists every code.
 
 ## Gateway
 
@@ -140,19 +140,19 @@ The DNS name under which clients reach an API, such as `invoices.example.com`. N
 
 ## Identity
 
-What tells two resources apart: `kind` and `metadata.name`, plus `metadata.version` for a policy definition; `metadata.group` and `metadata.environment` for an override; `client` and `api` for a contract. gwr reads it from the content, never from the file name. gwr reports two resources with one identity as `LOAD_DUPLICATE`. See [Configuration and inputs](/docs/concepts/configuration/).
+What tells two resources apart: `kind` and `metadata.name`, plus `metadata.version` for a policy definition; `metadata.group` and `metadata.environment` for an override; `client` and `api` for a contract. spg reads it from the content, never from the file name. spg reports two resources with one identity as `LOAD_DUPLICATE`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Immutable tag
 
-The tag that names one bundle for good, such as `prod-3f2c1ab9e0d4`: the environment, a hyphen and the first 12 characters of the [revision](#revision). gwr push sets it before the [tag](#tag) of the environment and never moves it. To roll back, gwr push `--existing` moves the tag of the environment back to the bundle of an earlier immutable tag. See [Bundle format](/reference/bundle/#tags) and [Roll back a change](/docs/guides/platform/rollback/).
+The tag that names one bundle for good, such as `prod-3f2c1ab9e0d4`: the environment, a hyphen and the first 12 characters of the [revision](#revision). spg push sets it before the [tag](#tag) of the environment and never moves it. To roll back, spg push `--existing` moves the tag of the environment back to the bundle of an earlier immutable tag. See [Bundle format](/reference/bundle/#tags) and [Roll back a change](/docs/guides/platform/rollback/).
 
 ## Input
 
-A file or directory that you name with `--platform` or `--source`. gwr reads every `.yaml` and `.yml` file below a directory input. See [Configuration and inputs](/docs/concepts/configuration/).
+A file or directory that you name with `--platform` or `--source`. spg reads every `.yaml` and `.yml` file below a directory input. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Instance
 
-One policy as it runs on a route: one version of a definition, with the settings of every entry for it merged. Its id is the `id` of its entries, or else the name of its definition or named policy. The field `drop` and gwr explain name instances by id. See [Policies](/docs/concepts/policies/).
+One policy as it runs on a route: one version of a definition, with the settings of every entry for it merged. Its id is the `id` of its entries, or else the name of its definition or named policy. The field `drop` and spg explain name instances by id. See [Policies](/docs/concepts/policies/).
 
 ## Kind
 
@@ -160,7 +160,7 @@ The type of a resource, in its field `kind`, such as `Group` or `Contract`. Each
 
 ## Label
 
-A key and a value under `labels` of an API, such as `exposure: partner`, that selectors match. gwr gives every API the built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version`. The `metadata.labels` of a resource are only information. No selector reads them. See [Restrict labels](/docs/guides/platform/labels/).
+A key and a value under `labels` of an API, such as `exposure: partner`, that selectors match. spg gives every API the built-in labels `symplegate.org/group`, `symplegate.org/api` and `symplegate.org/version`. The `metadata.labels` of a resource are only information. No selector reads them. See [Restrict labels](/docs/guides/platform/labels/).
 
 ## Label definition
 
@@ -196,11 +196,11 @@ A service level that an API offers, such as `gold`, with its rate limit. A contr
 
 ## Platform
 
-The part of a configuration that belongs to no group, such as environments, policy definitions, named policies, bindings, exemptions and label definitions. The platform team owns it. gwr reads it from the inputs named with `--platform`. See [Configuration and inputs](/docs/concepts/configuration/).
+The part of a configuration that belongs to no group, such as environments, policy definitions, named policies, bindings, exemptions and label definitions. The platform team owns it. spg reads it from the inputs named with `--platform`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Platform resource
 
-A resource of any kind except `Group`, `GroupOverride` and `Contract`. gwr accepts it only from a platform input. gwr reports one in a source as `SOURCE_KIND`. See [Configuration and inputs](/docs/concepts/configuration/).
+A resource of any kind except `Group`, `GroupOverride` and `Contract`. spg accepts it only from a platform input. spg reports one in a source as `SOURCE_KIND`. See [Configuration and inputs](/docs/concepts/configuration/).
 
 ## Platform team
 
@@ -208,11 +208,11 @@ The team that runs the platform. It writes environments, policy definitions, bin
 
 ## Policy
 
-A step that the gateway carries out for the requests or responses of an API, such as checking a token with `gwr-jwt` or limiting requests with [`gwr-rate-limit`](/policies/gwr-rate-limit/). A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
+A step that the gateway carries out for the requests or responses of an API, such as checking a token with `spg-jwt` or limiting requests with [`spg-rate-limit`](/policies/spg-rate-limit/). A policy definition describes it. A policy entry uses it. The kind `Policy` holds a [named policy](#named-policy). See [Policies](/docs/concepts/policies/).
 
 ## Policy catalog
 
-The definitions of the standard policies that gwr carries. [gwr catalog import](/reference/cli/gwr-catalog-import/) copies them into your configuration repository. See [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/).
+The definitions of the standard policies that spg carries. [spg catalog import](/reference/cli/spg-catalog-import/) copies them into your configuration repository. See [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/).
 
 ## Policy definition
 
@@ -228,27 +228,27 @@ One use of a policy in a list: under `policies` of an API or a route, under `req
 
 ## Preview
 
-A bundle that gwr render writes for part of the configuration, with `--group`, `--changed-files`, `-f` or `--context platform`. Its manifest has `partial: true`, and the summary lines of gwr render and gwr bundle say `partial`. gwr push and the [agent](#agent) refuse it, because the agent replaces the whole configuration. See [gwr render](/reference/cli/gwr-render/#render-a-preview) and [Bundle format](/reference/bundle/#manifest).
+A bundle that spg render writes for part of the configuration, with `--group`, `--changed-files`, `-f` or `--context platform`. Its manifest has `partial: true`, and the summary lines of spg render and spg bundle say `partial`. spg push and the [agent](#agent) refuse it, because the agent replaces the whole configuration. See [spg render](/reference/cli/spg-render/#render-a-preview) and [Bundle format](/reference/bundle/#manifest).
 
 ## Rate limit
 
-The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) applies it. The policy `gwr-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+The number of requests that each replica of the gateway lets through per time, such as 100 per second. A plan sets one in `rateLimit`, for each client whose contract names the plan. The policy [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/) applies it. The policy `spg-rate-limit` sets one for an API or a route. See [Contracts and plans](/docs/concepts/contracts-and-plans/) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 
 ## Receipt
 
-The file `push-receipt.json` that gwr push writes when it moves the [tag](#tag) of an environment. It records which bundle the environment got: the repository, the [digest](#digest), both tags, the gateway, the bundle if the gateway has `bundles`, the environment, the [revision](#revision) and the time. It is not part of the bundle. See [gwr push](/reference/cli/gwr-push/#receipt).
+The file `push-receipt.json` that spg push writes when it moves the [tag](#tag) of an environment. It records which bundle the environment got: the repository, the [digest](#digest), both tags, the gateway, the bundle if the gateway has `bundles`, the environment, the [revision](#revision) and the time. It is not part of the bundle. See [spg push](/reference/cli/spg-push/#receipt).
 
 ## Reference
 
-How one resource names another. Within a group the name is enough. Across groups the form is `<group-path>:<name>`. Only a contract and the `scope` of an exemption may use it. A reference names a policy definition with a version, such as `gwr-jwt@1`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
+How one resource names another. Within a group the name is enough. Across groups the form is `<group-path>:<name>`. Only a contract and the `scope` of an exemption may use it. A reference names a policy definition with a version, such as `spg-jwt@1`. See [Groups, APIs and clients](/docs/concepts/groups-apis-clients/).
 
 ## Reference date
 
-The date for which gwr checks and resolves the configuration: today in UTC, or the date you give with `--now`. gwr validate calls it the validation date. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [gwr validate](/reference/cli/gwr-validate/).
+The date for which spg checks and resolves the configuration: today in UTC, or the date you give with `--now`. spg validate calls it the validation date. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices) and [spg validate](/reference/cli/spg-validate/).
 
 ## Render
 
-`gwr render` turns the configuration of one gateway in one environment into files for Envoy. See [gwr render](/reference/cli/gwr-render/), [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
+`spg render` turns the configuration of one gateway in one environment into files for Envoy. See [spg render](/reference/cli/spg-render/), [How it works](/docs/overview/how-it-works/#render) and [From Git to the gateway](/docs/concepts/delivery/#render).
 
 ## Request ID
 
@@ -256,15 +256,15 @@ The ID that the gateway gives each request. An error answer of the gateway and e
 
 ## Resolution
 
-What gwr computes for every environment, API and route: which policies apply, in which order, with which settings, and where each one comes from. gwr validate checks the result. gwr explain prints it. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+What spg computes for every environment, API and route: which policies apply, in which order, with which settings, and where each one comes from. spg validate checks the result. spg explain prints it. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Resource
 
-One YAML document with `apiVersion: gatewright.org/v1alpha1`, a `kind` and its `spec`. A file can hold several, separated by `---`. See [Configuration and inputs](/docs/concepts/configuration/) and [Resources](/reference/resources/).
+One YAML document with `apiVersion: symplegate.org/v1alpha1`, a `kind` and its `spec`. A file can hold several, separated by `---`. See [Configuration and inputs](/docs/concepts/configuration/) and [Resources](/reference/resources/).
 
 ## Revision
 
-The hash of the Git commit that was rendered. The pipeline passes it to gwr bundle with `--revision`. The manifest of the bundle and the [receipt](#receipt) hold it, and the [agent](#agent) shows it in `/status`. See [gwr bundle](/reference/cli/gwr-bundle/#pass-the-whole-revision).
+The hash of the Git commit that was rendered. The pipeline passes it to spg bundle with `--revision`. The manifest of the bundle and the [receipt](#receipt) hold it, and the [agent](#agent) shows it in `/status`. See [spg bundle](/reference/cli/spg-bundle/#pass-the-whole-revision).
 
 ## Route
 
@@ -272,11 +272,11 @@ A part of an API: the requests to a path such as `/invoices` and below it, optio
 
 ## Scope
 
-The resources whose findings gwr validate reports: everything it reads, or what `--group`, `--changed-files` and `-f` select. The field `scope` of an exemption is something else: the API and the routes that the exemption covers. See [gwr validate](/reference/cli/gwr-validate/).
+The resources whose findings spg validate reports: everything it reads, or what `--group`, `--changed-files` and `-f` select. The field `scope` of an exemption is something else: the API and the routes that the exemption covers. See [spg validate](/reference/cli/spg-validate/).
 
 ## Secret store
 
-Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. gwr never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/) and [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/).
+Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. spg never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/) and [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/).
 
 ## Selector
 
@@ -292,11 +292,11 @@ The values that adjust a policy, such as `requests: 100`, in the field `config` 
 
 ## Severity
 
-How serious a finding is: `error`, `warning` or `info`. An error makes gwr exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/#severities).
+How serious a finding is: `error`, `warning` or `info`. An error makes spg exit with code 1, a warning only with `--strict`, and `info` never. See [Fix validation findings](/docs/guides/api-teams/fix-findings/) and [Findings](/reference/findings/#severities).
 
 ## Signer
 
-A public key or a keyless identity that the field `trust` of an environment names, such as `config-pipeline-prod`. `trust` also says whose signature a bundle needs. Only a signer with a public key makes a signature valid. The pipeline signs a bundle with the private key. gwr push `--existing` and the [agent](#agent) check the signature. See [Signatures and trust](/docs/concepts/signing/) and [Sign and verify bundles](/docs/guides/platform/sign-and-verify/).
+A public key or a keyless identity that the field `trust` of an environment names, such as `config-pipeline-prod`. `trust` also says whose signature a bundle needs. Only a signer with a public key makes a signature valid. The pipeline signs a bundle with the private key. spg push `--existing` and the [agent](#agent) check the signature. See [Signatures and trust](/docs/concepts/signing/) and [Sign and verify bundles](/docs/guides/platform/sign-and-verify/).
 
 ## Source
 
@@ -304,28 +304,28 @@ An input for groups, overrides and contracts, named with `--source`. A bound sou
 
 ## Standard policy
 
-A policy that Gatewright provides, such as `gwr-jwt` or `gwr-rate-limit`. Your platform team imports its definition from the [policy catalog](#policy-catalog), or writes it if the catalog lacks it. Gatewright reserves the prefix `gwr-` for standard policies. gwr reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
+A policy that Symplegate provides, such as `spg-jwt` or `spg-rate-limit`. Your platform team imports its definition from the [policy catalog](#policy-catalog), or writes it if the catalog lacks it. Symplegate reserves the prefix `spg-` for standard policies. spg reports it in the name of any other policy definition or named policy, and in the `id` of a policy entry. See [Policies](/docs/concepts/policies/) and [Project status](/docs/overview/status/#policies).
 
 ## Tag
 
-The name in the registry that marks the current bundle of an environment, such as `prod`. gwr push moves it to a new bundle, and the [agent](#agent) follows it. Each bundle also keeps an [immutable tag](#immutable-tag), which never moves. See [gwr push](/reference/cli/gwr-push/), [Bundle format](/reference/bundle/#tags) and [Agent](/reference/agent/).
+The name in the registry that marks the current bundle of an environment, such as `prod`. spg push moves it to a new bundle, and the [agent](#agent) follows it. Each bundle also keeps an [immutable tag](#immutable-tag), which never moves. See [spg push](/reference/cli/spg-push/), [Bundle format](/reference/bundle/#tags) and [Agent](/reference/agent/).
 
 ## Tighten
 
-To make a setting stricter than a higher level set it, such as a lower rate limit. The definition says for each setting what stricter means, with `x-merge`: `min`, `max` or `intersect`, or `override` for any value. A setting without `x-merge` is locked. gwr explain writes "narrowed from" behind a tightened setting. See [How policies are enforced](/docs/concepts/policy-enforcement/).
+To make a setting stricter than a higher level set it, such as a lower rate limit. The definition says for each setting what stricter means, with `x-merge`: `min`, `max` or `intersect`, or `override` for any value. A setting without `x-merge` is locked. spg explain writes "narrowed from" behind a tightened setting. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
 ## Time slice
 
-A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires, or after the last day of an API with `afterSunset: gone`. gwr validate checks every slice from the reference date on. gwr explain lists the changes at later dates. A bundle holds every later slice, and the [agent](#agent) begins the next one by itself. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices), [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) and [Bundle format](/reference/bundle/#time-slices).
+A period in which the policies and contracts of an environment stay the same. The next one starts when a contract or an exemption expires, or after the last day of an API with `afterSunset: gone`. spg validate checks every slice from the reference date on. spg explain lists the changes at later dates. A bundle holds every later slice, and the [agent](#agent) begins the next one by itself. See [Contracts and plans](/docs/concepts/contracts-and-plans/#time-slices), [See which policies apply to an API](/docs/guides/api-teams/explain-policies/) and [Bundle format](/reference/bundle/#time-slices).
 
 ## Validate
 
-`gwr validate` checks a configuration against the resource model and the rules of the platform, without network access. It reports every finding in one run. See [gwr validate](/reference/cli/gwr-validate/) and [Fix validation findings](/docs/guides/api-teams/fix-findings/).
+`spg validate` checks a configuration against the resource model and the rules of the platform, without network access. It reports every finding in one run. See [spg validate](/reference/cli/spg-validate/) and [Fix validation findings](/docs/guides/api-teams/fix-findings/).
 
 ## Version
 
-The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, such as `1.3.0`. The reference `gwr-jwt@1` takes the highest version 1.x, and `gwr-jwt@1.2.3` exactly that one. The version of an API is part of its name. An incompatible version is an API of its own, such as `invoices-v2`. gwr puts the version into the built-in label `gatewright.org/version`: `v2` for `invoices-v2`, `v1` for a name without suffix. See [Policies](/docs/concepts/policies/).
+The version of a policy definition, `MAJOR.MINOR.PATCH` in `metadata.version`, such as `1.3.0`. The reference `spg-jwt@1` takes the highest version 1.x, and `spg-jwt@1.2.3` exactly that one. The version of an API is part of its name. An incompatible version is an API of its own, such as `invoices-v2`. spg puts the version into the built-in label `symplegate.org/version`: `v2` for `invoices-v2`, `v1` for a name without suffix. See [Policies](/docs/concepts/policies/).
 
 ## Workload
 
-What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. gwr workload render writes it from the platform. With [Docker Compose](/reference/cli/gwr-workload-render/#docker-compose), it is the same containers on one machine. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
+What a cluster runs for one bundle of a gateway: the pod with Envoy, the agent and the local services, and around it a ServiceAccount, a Service and a NetworkPolicy. spg workload render writes it from the platform. With [Docker Compose](/reference/cli/spg-workload-render/#docker-compose), it is the same containers on one machine. See [Gateways and workloads](/docs/concepts/gateways/) and [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).

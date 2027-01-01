@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: baseline
 spec:
-  selector: { gatewright.org/group: 'Under [billing]' }
+  selector: { symplegate.org/group: 'Under [billing]' }
   require: [{ ref: filter@1, config: 3 }]
   reason: An example

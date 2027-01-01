@@ -18,7 +18,7 @@ func TestValidatorDocuments(t *testing.T) {
       openapi: files/invoices/1.4.2/openapi.yaml
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-oas-validation@1 } ]
+      policies: [ { ref: spg-oas-validation@1 } ]
 `)
 	older, newer := repoFile(t, "test/e2e/render/testdata/validators/memo-1.4.2.yaml"), repoFile(t, "test/e2e/render/testdata/validators/memo-1.5.0.yaml")
 	repo["groups/billing/files/invoices/1.4.2/openapi.yaml"] = older

@@ -368,7 +368,7 @@ func (r response) expect(t *testing.T, what string, status int, code string) {
 	}
 }
 
-// The parts of an MTOM message, as in the tests of gwr-wsdl-validation: the
+// The parts of an MTOM message, as in the tests of spg-wsdl-validation: the
 // boundary, the root with its Content-ID, and a part p1@x.
 const (
 	mtomBoundary = "part-boundary"

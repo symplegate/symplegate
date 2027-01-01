@@ -17,15 +17,15 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
 // Again says when it makes sense to try a refused bundle again.
@@ -583,7 +583,7 @@ func (l *Loader) modules(ctx context.Context, s source, b *Bundle) *Refusal {
 }
 
 // Sockets is where the services of a pod have their sockets.
-const Sockets = "/var/run/gwr/proc"
+const Sockets = "/var/run/spg/proc"
 
 // Services checks that every service that the bundle needs has its socket in a
 // directory (spec 005, Applying a bundle, step 5).

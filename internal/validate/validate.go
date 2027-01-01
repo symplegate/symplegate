@@ -1,4 +1,4 @@
-// Package validate runs gwr validate: it builds the indexes of a
+// Package validate runs spg validate: it builds the indexes of a
 // configuration, runs the rules over them and returns the findings in
 // report order.
 package validate
@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/changed"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/changed"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Options configure a run.
@@ -209,7 +209,7 @@ type analysis struct {
 }
 
 // loads tells analyse whether it loads the documents of the validators (spec
-// 010, The same check in the pipeline). Only gwr validate and gwr render
+// 010, The same check in the pipeline). Only spg validate and spg render
 // report their findings, so the other commands spend no time on the loads
 // and fail on no loader.
 type loads bool

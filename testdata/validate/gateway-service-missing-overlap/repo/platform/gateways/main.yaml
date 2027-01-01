@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: main }
 spec:
@@ -10,4 +10,4 @@ spec:
     finance: { groups: [billing] }
     more: { groups: [billing] }
     sales: { groups: [sales] }
-  policyContainers: [gwr-wsdl-validation]
+  policyContainers: [spg-wsdl-validation]

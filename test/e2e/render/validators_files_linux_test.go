@@ -24,7 +24,7 @@ func TestValidatorFiles(t *testing.T) {
       wsdlVersion: 1.0.0
       host: shipments.example.com
       upstream: http://shipments.internal
-      policies: [ { ref: gwr-wsdl-validation@1 } ]
+      policies: [ { ref: spg-wsdl-validation@1 } ]
 `)
 	repo["groups/shipping/files/shipments.wsdl"] = repoFile(t, "internal/wsdl/testdata/check/shipments/svc.wsdl")
 
@@ -41,7 +41,7 @@ func TestValidatorFiles(t *testing.T) {
 			}
 		}
 	}
-	work, elsewhere := t.TempDir(), "/tmp/gwr-sentinel"
+	work, elsewhere := t.TempDir(), "/tmp/spg-sentinel"
 	sentinel(work, "svc.wsdl", "x.dtd")
 	sentinel(elsewhere, "e.txt")
 	t.Cleanup(func() { os.RemoveAll(elsewhere) })
@@ -93,7 +93,7 @@ func TestValidatorFiles(t *testing.T) {
 	// The preload opened every file of the pack to find the document. The
 	// polls after it list the pack without opening a file, unless its files
 	// change. Once a poll has listed it after the load, the watch begins.
-	g.eventually("the document is loaded", func() bool { return v.metric("gwr_proc_documents", map[string]string{"state": "loaded"}) == 1 })
+	g.eventually("the document is loaded", func() bool { return v.metric("spg_proc_documents", map[string]string{"state": "loaded"}) == 1 })
 	w := watch(t)
 	w.add(pack, syscall.IN_ACCESS)
 	w.await("a poll lists the pack", 0, func(e event) bool { return e.path == pack && e.isDir() })

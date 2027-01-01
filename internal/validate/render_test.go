@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/load"
 )
 
 // renderRepo is a repository with two gateways and three groups: external
@@ -59,7 +59,7 @@ func groupText(name, upstream, label string) string {
 	short := name[strings.LastIndex(name, "/")+1:]
 	return header + "kind: Group\nmetadata: { name: " + name + " }\nspec:\n  owner: " + short + "@example.com\n" +
 		"  clients: { " + short + "-app: {} }\n  apis:\n    main:\n      host: " + short + ".example.com\n      upstream: " + upstream + "\n" +
-		"      labels: { exposure: " + label + " }\n      policies: [{ ref: gwr-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }]\n"
+		"      labels: { exposure: " + label + " }\n      policies: [{ ref: spg-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }]\n"
 }
 
 var oneSource = []string{"groups"}
@@ -111,7 +111,7 @@ func change(t *testing.T, files map[string]string, name, old, text string) {
 	files[name] = strings.Replace(files[name], old, text, 1)
 }
 
-// What gwr render reports, and what stops it, for the bundle finance, the
+// What spg render reports, and what stops it, for the bundle finance, the
 // bundle trade and the gateway internal (spec 003, Command, Checks).
 func TestRenderScope(t *testing.T) {
 	const (
@@ -121,7 +121,7 @@ func TestRenderScope(t *testing.T) {
 		external = "platform/external.yaml"
 		billing  = "groups/billing/group.yaml"
 		sales    = "groups/sales/group.yaml"
-		// Without gwr-client-contract in the chain, plans have no effect.
+		// Without spg-client-contract in the chain, plans have no effect.
 		unenforced = "groups/sales/group.yaml:11:7 RESOLVE_CONTRACTS_UNENFORCED"
 	)
 	contract := func(text string) string { return header + "kind: Contract\nspec: { " + text + " }\n" }
@@ -222,7 +222,7 @@ func TestRenderScope(t *testing.T) {
 			files["groups/billing/o.yaml"] = header + "kind: GroupOverride\nmetadata: { grup: billing, environment: test }\nspec: {}\n"
 		}, [3]string{finance, trade, internal}},
 		{"a port that a service of another bundle takes", nil, func(t *testing.T, files map[string]string) {
-			for _, name := range []string{"gwr-wsdl-validation", "gwr-oas-validation"} {
+			for _, name := range []string{"spg-wsdl-validation", "spg-oas-validation"} {
 				text, err := os.ReadFile("../../testdata/validate/gateway-service-missing-overlap/repo/platform/policy-definitions/" + name + "/1.0.0.yaml")
 				if err != nil {
 					t.Fatal(err)
@@ -230,7 +230,7 @@ func TestRenderScope(t *testing.T) {
 				files["platform/"+name+".yaml"] = string(text)
 			}
 			files[external] += "  policyContainers: []\n"
-			files["platform/o.yaml"] = override("gateway: external, bundle: trade", "policyContainers: [gwr-wsdl-validation, gwr-oas-validation]")
+			files["platform/o.yaml"] = override("gateway: external, bundle: trade", "policyContainers: [spg-wsdl-validation, spg-oas-validation]")
 			files["platform/p.yaml"] = override("gateway: external, environment: prod", "listener: { port: 8092 }")
 		}, [3]string{finance, "platform/p.yaml:4:27 GATEWAY_PORT", internal}},
 		{"another environment", nil, func(t *testing.T, files map[string]string) {
@@ -277,7 +277,7 @@ func TestRenderScope(t *testing.T) {
 		}, [3]string{finance, trade, internal}},
 		{"exemptions", nil, func(t *testing.T, files map[string]string) {
 			files["platform/a.yaml"] = header + "kind: Exemption\nmetadata: { name: a }\nspec: { rule: naming, scope: { api: billing:main }, reason: 5, expires: 2027-07-01 }\n"
-			files["platform/b.yaml"] = header + "kind: Exemption\nmetadata: { name: b }\nspec: { ref: gwr-ip-allow-list@1.0.0, mode: skip, scope: { api: ops:main }, reason: 5, expires: 2027-07-01 }\n"
+			files["platform/b.yaml"] = header + "kind: Exemption\nmetadata: { name: b }\nspec: { ref: spg-ip-allow-list@1.0.0, mode: skip, scope: { api: ops:main }, reason: 5, expires: 2027-07-01 }\n"
 		}, [3]string{"platform/b.yaml:4:85 SCHEMA", "platform/b.yaml:4:85 SCHEMA", "platform/b.yaml:4:85 SCHEMA"}},
 		{"a gateway in a source", nil, func(t *testing.T, files map[string]string) {
 			files["groups/sales/gw.yaml"] = files[external]
@@ -315,16 +315,16 @@ func TestRenderScope(t *testing.T) {
 		{"bindings that contradict each other", nil, func(t *testing.T, files map[string]string) {
 			for _, name := range []string{"a", "b"} {
 				files["platform/"+name+".yaml"] = header + "kind: PolicyBinding\nmetadata: { name: " + name + " }\nspec:\n  selector: { exposure: internal }\n  reason: An example\n" +
-					"  require: [{ ref: gwr-rate-limit@1, config: { requests: 5, per: " + map[string]string{"a": "1s", "b": "1m"}[name] + " } }]\n"
+					"  require: [{ ref: spg-rate-limit@1, config: { requests: 5, per: " + map[string]string{"a": "1s", "b": "1m"}[name] + " } }]\n"
 			}
 		}, [3]string{finance, trade, "platform/b.yaml:7:66 RESOLVE_CONFLICT"}},
 		{"a category in a binding of the platform", nil, func(t *testing.T, files map[string]string) {
-			files["platform/a.yaml"] = header + "kind: PolicyBinding\nmetadata: { name: a }\nspec: { selector: { exposure: internal }, reason: x, require: [{ category: authentication, oneOf: [gwr-ip-allow-list@1] }] }\n"
+			files["platform/a.yaml"] = header + "kind: PolicyBinding\nmetadata: { name: a }\nspec: { selector: { exposure: internal }, reason: x, require: [{ category: authentication, oneOf: [spg-ip-allow-list@1] }] }\n"
 		}, [3]string{"platform/a.yaml:4:100 BINDING_ONEOF_CATEGORY", "platform/a.yaml:4:100 BINDING_ONEOF_CATEGORY", "platform/a.yaml:4:100 BINDING_ONEOF_CATEGORY"}},
 		{"a category in a binding of a group above", nil, func(t *testing.T, files map[string]string) {
 			files["groups/orders/group.yaml"] = strings.Replace(groupText("sales/orders", "http://10.0.0.9", "partner"), "  owner: orders@example.com\n", "", 1)
 			change(t, files, external, "trade: { groups: [sales] }", "trade: { groups: [sales/orders] }")
-			files[sales] += "  policyBindings: { a: { selector: {}, reason: x, require: [{ category: authentication, oneOf: [gwr-ip-allow-list@1] }] } }\n"
+			files[sales] += "  policyBindings: { a: { selector: {}, reason: x, require: [{ category: authentication, oneOf: [spg-ip-allow-list@1] }] } }\n"
 		}, [3]string{finance, "groups/sales/group.yaml:13:97 BINDING_ONEOF_CATEGORY", internal}},
 		{"a contract that ends soon", nil, func(t *testing.T, files map[string]string) {
 			change(t, files, sales, "      labels:", "      plans: { gold: { rateLimit: { requests: 1, per: 1s } } }\n      labels:")
@@ -408,7 +408,7 @@ func TestRenderScopeOfTwoBundles(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
-	text := header + "kind: GatewayOverride\nmetadata: { gateway: main, bundle: finance }\nspec: { policyContainers: [gwr-oas-validation] }\n"
+	text := header + "kind: GatewayOverride\nmetadata: { gateway: main, bundle: finance }\nspec: { policyContainers: [spg-oas-validation] }\n"
 	if err := os.WriteFile("platform/gateways/main.finance.yaml", []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +445,7 @@ func TestRenderPreview(t *testing.T) {
 	files["groups/ops/c.yaml"] = header + "kind: Contract\nspec: { client: sales/orders:orders-app, api: ops:main, plan: gold }\n"
 	change(t, files, "groups/ops/group.yaml", "      labels:", "      plans: { gold: { rateLimit: { requests: 1, per: 1s } } }\n      labels:")
 	files["groups/ops/o.yaml"] = header + "kind: GroupOverride\nmetadata: { group: ops, environment: test }\nspec: { apis: { main: { host: ops-test.example.com } } }\n"
-	files["pipe/b.yaml"] = header + "kind: PolicyBinding\nmetadata: { name: b }\nspec: { selector: {}, reason: x, require: [{ ref: gwr-size-limit@1, config: { maxRequestBytes: 100 } }] }\n"
+	files["pipe/b.yaml"] = header + "kind: PolicyBinding\nmetadata: { name: b }\nspec: { selector: {}, reason: x, require: [{ ref: spg-size-limit@1, config: { maxRequestBytes: 100 } }] }\n"
 	writeRepo(t, files)
 	unenforced := "\ngroups/ops/group.yaml:11:7 RESOLVE_CONTRACTS_UNENFORCED"
 	all, ops := "renders ops:main sales/orders:main"+unenforced, "renders ops:main"+unenforced
@@ -554,7 +554,7 @@ func TestRenderTarget(t *testing.T) {
 			files[external] = header + "kind: Gateway\nmetadata: { name: external }\nspec: 5\n"
 		}), "external", "finance", "platform/external.yaml:4:7 SCHEMA"},
 		{"an environment with an error", edited(func(files map[string]string) {
-			change(t, files, "platform/prod.yaml", "gatewright.org/v1alpha1", "gatewright.org/v1")
+			change(t, files, "platform/prod.yaml", "symplegate.org/v1alpha1", "symplegate.org/v1")
 		}), "internal", "", "platform/prod.yaml:1:13 SCHEMA"},
 		{"two documents of one name", edited(func(files map[string]string) {
 			files["platform/x.yaml"] = files[internal]
@@ -646,16 +646,16 @@ func TestLimits(t *testing.T) {
 			"platform/internal.yaml:7:3 error RENDER_SUBSCRIPTIONS envoy: the default of maxSubscriptions is too low for the 61 xDS files that Envoy reads (in prod)"},
 		{"a later feature", "external", "trade", Finished{Needs: bundle.Feature{Name: "x", Since: "0.10.0"}, Version: "0.10.0"},
 			"platform/external.yaml:8:19 error BUNDLE_AGENT_VERSION agent.image: agent 0.1.0 is too old, x needs at least 0.10.0 (in prod/trade)"},
-		{"a later gwr", "external", "trade", Finished{Needs: format, Version: "0.3.0"},
-			"platform/external.yaml:8:19 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.1.0 is older than gwr 0.3.0, upgrade the agents first (in prod/trade)"},
-		{"a candidate of a later gwr", "internal", "", Finished{Needs: format, Version: "0.4.0-rc.10"},
-			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than gwr 0.4.0-rc.10, upgrade the agents first (in prod)"},
+		{"a later spg", "external", "trade", Finished{Needs: format, Version: "0.3.0"},
+			"platform/external.yaml:8:19 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.1.0 is older than spg 0.3.0, upgrade the agents first (in prod/trade)"},
+		{"a candidate of a later spg", "internal", "", Finished{Needs: format, Version: "0.4.0-rc.10"},
+			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than spg 0.4.0-rc.10, upgrade the agents first (in prod)"},
 		{"the release after the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0"}, Version: "0.4.0"},
-			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than gwr 0.4.0, upgrade the agents first (in prod)"},
-		{"the gwr of the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0"}, Version: "0.4.0-rc.2"}, ""},
+			"platform/internal.prod.yaml:4:25 warning BUNDLE_AGENT_BEHIND agent.image: agent 0.4.0-rc.2 is older than spg 0.4.0, upgrade the agents first (in prod)"},
+		{"the spg of the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0"}, Version: "0.4.0-rc.2"}, ""},
 		{"a feature after the candidate", "internal", "", Finished{Needs: bundle.Feature{Name: "x", Since: "0.4.0-rc.3"}, Version: "0.4.0"},
 			"platform/internal.prod.yaml:4:25 error BUNDLE_AGENT_VERSION agent.image: agent 0.4.0-rc.2 is too old, x needs at least 0.4.0-rc.3 (in prod)"},
-		{"an earlier gwr", "internal", "", Finished{Needs: format, Version: "0.3.0"}, ""},
+		{"an earlier spg", "internal", "", Finished{Needs: format, Version: "0.3.0"}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r, err := Render(renderOptions(t, []string{"groups"}), Target{Gateway: c.gateway, Bundle: c.bundle})

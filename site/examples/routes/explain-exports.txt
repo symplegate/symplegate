@@ -1,8 +1,8 @@
 billing:invoices in prod from 2027-01-01
 route /invoices/exports
 request
-  auth    gwr-jwt@1.0.0         ← api
-  custom  gwr-rate-limit@1.0.0  ← route; requests narrowed from api
+  auth    spg-jwt@1.0.0         ← api
+  custom  spg-rate-limit@1.0.0  ← route; requests narrowed from api
 response
   none
 changes

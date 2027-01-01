@@ -86,14 +86,14 @@
           "max_requests": 4294967295
     "connect_timeout": "5s"
     "load_assignment":
-      "cluster_name": "service---gwr-oas-validation-1-0-0"
+      "cluster_name": "service---spg-oas-validation-1-0-0"
       "endpoints":
         - "lb_endpoints":
             - "endpoint":
                 "address":
                   "pipe":
-                    "path": "/var/run/gwr/proc/gwr-oas-validation-1-0-0.sock"
-    "name": "service---gwr-oas-validation-1-0-0"
+                    "path": "/var/run/spg/proc/spg-oas-validation-1-0-0.sock"
+    "name": "service---spg-oas-validation-1-0-0"
     "type": "STATIC"
     "typed_extension_protocol_options":
       "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":
@@ -149,4 +149,4 @@
                     "port_value": 80
     "name": "upstream---sales--orders---orders"
     "type": "STRICT_DNS"
-"version_info": "v-d27285211ec5d2be"
+"version_info": "v-62b64bf5b9f0a5c0"

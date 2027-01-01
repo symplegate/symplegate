@@ -1,0 +1,12 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Environment
+metadata:
+  name: test
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.test.example.com:8200
+    auth:
+      method: kubernetes
+      role: gateway-agent
+    pathPrefix: kv/gateway-test

@@ -14,10 +14,10 @@ import (
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // The files of every slice, below envoy/. A group with APIs has a route file
@@ -82,7 +82,7 @@ type message interface {
 }
 
 // Slice renders one slice. The result depends on nothing but m. An error
-// means a bug in gwr, and that nothing may be written.
+// means a bug in spg, and that nothing may be written.
 func Slice(m Model) (*State, error) { return new(slicer).slice(m) }
 
 // group renders what a slice holds of the APIs of one group: its listener,
@@ -262,7 +262,7 @@ func (b *builder) need(g *State) {
 	}
 }
 
-// fail records an error that only a bug in gwr can cause.
+// fail records an error that only a bug in spg can cause.
 func (b *builder) fail(file, name, problem string) {
 	if b.err == nil {
 		b.err = fmt.Errorf("internal error: envoy/%s: resource %s %s", file, name, problem)

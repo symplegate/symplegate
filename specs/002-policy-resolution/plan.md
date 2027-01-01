@@ -1,6 +1,6 @@
 # 002 Plan
 
-How policy resolution and `gwr explain` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How policy resolution and `spg explain` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Module layout
 
@@ -9,7 +9,7 @@ Builds on the packages of [spec 001](../001-resource-model/plan.md).
 ```text
 internal/selector/       # parse and match label selectors; also used by Gateway selection
 internal/catalog/        # names of the standard policies, for POLICY_NAME_RESERVED
-internal/version/        # how messages name this build of gwr
+internal/version/        # how messages name this build of spg
 internal/schema/         # spec 001; adds the merge view of a configSchema: which keywords apply to which property
 internal/resolve/
   labels.go              # effective labels
@@ -34,17 +34,17 @@ internal/resolve/
   contracts.go           # contracts per API, effective rate limit
   slices.go              # boundaries, sunset, the resolved model of each slice
   route.go               # the route that a method and a path use
-internal/explain/        # text and JSON output of gwr explain
+internal/explain/        # text and JSON output of spg explain
   explain.go             # what is shown, as types
   text.go, changes.go    # sections and columns, and what changes between two slices
   json.go, config.go     # resolved model, configs and their sources without the values of credentials
 internal/validate/       # spec 001; adds the rules that run without resolution and the reporting of RESOLVE_*
-  explain.go             # entry points of gwr explain: resolves and hands over what is shown
+  explain.go             # entry points of spg explain: resolves and hands over what is shown
   places.go              # the place of a finding: a location in a document, or a file that is left out
   concerns.go            # which of these places count for an API or a binding
-cmd/gwr/explain.go       # cobra command
+cmd/spg/explain.go       # cobra command
 testdata/validate/       # golden cases of both specs, one directory per case
-testdata/explain/        # golden output of gwr explain
+testdata/explain/        # golden output of spg explain
 ```
 
 `internal/resolve` imports `index`, `model`, `schema`, `selector`, `source` and `finding`, never `validate`, so that `explain` and `render` can call it without the rules.
@@ -65,11 +65,11 @@ type Problem struct {
 
 `internal/validate/resolution.go` turns the problems of every chain into findings: it masks the message of each place, moves the place to the override, groups the problems by code, places and texts, picks the first place in scope, counts the route chains, keeps the earliest slice per environment and adds the suffixes, then the reasons. A place and the text at the key of an API carry the reasons of the bindings and exemptions that their text names; `internal/resolve` collects them where it writes a name into a text, so a text and its reasons cannot differ. A chain names the exemptions that apply to it (`Chain.Applied`); those that end at the boundary at which a finding first occurs are the last places it may point to. No code in `internal/resolve` knows the scope. What the rules of spec 001 know of a config, e.g. which file a path names and whether it has a finding, comes in through the interface `resolve.Knowledge`.
 
-`gwr explain` runs the same analysis as `gwr validate`, without a scope, and shows a part of its result, so both can never disagree about a chain. Its findings are chosen in two ways. Those of resolution carry the chain in which they occur, so the shown chains decide. All others only have a position: `places.go` finds the location in the document there, and `concerns.go` decides whether something that is shown was resolved from it, or would be without the error. A `SCHEMA` finding about a missing field states its location itself.
+`spg explain` runs the same analysis as `spg validate`, without a scope, and shows a part of its result, so both can never disagree about a chain. Its findings are chosen in two ways. Those of resolution carry the chain in which they occur, so the shown chains decide. All others only have a position: `places.go` finds the location in the document there, and `concerns.go` decides whether something that is shown was resolved from it, or would be without the error. A `SCHEMA` finding about a missing field states its location itself.
 
 With the chains of an API, resolution returns what each of its exemptions meets (`resolve.Use`). `internal/validate/exemptions.go` judges `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` from these over all environments of an exemption.
 
-`gwr render` (spec 003) uses the model directly and reaches the merged API and the definitions through its pointers. `gwr explain --format json` encodes the same structure with a fixed order of keys and masks credentials while encoding.
+`spg render` (spec 003) uses the model directly and reaches the merged API and the definitions through its pointers. `spg explain --format json` encodes the same structure with a fixed order of keys and masks credentials while encoding.
 
 ## Algorithm
 
@@ -100,12 +100,12 @@ For each environment and each API in the context, in the order of the spec's ove
 
 ## Reserved names
 
-`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list; a test compares it with the table. Once `catalog/policy-definitions/` exists, the test of spec 014 compares both: every directory there has the prefix `gwr-` and is on the list. The list may contain more names, because a name is never removed. `internal/catalog` embeds no definition; the package `catalog/` does, for `gwr catalog import` (spec 014).
+`internal/catalog` holds the names from the table "Standard policies" of the concept as a Go list; a test compares it with the table. Once `catalog/policy-definitions/` exists, the test of spec 014 compares both: every directory there has the prefix `spg-` and is on the list. The list may contain more names, because a name is never removed. `internal/catalog` embeds no definition; the package `catalog/` does, for `spg catalog import` (spec 014).
 
 ## Testing
 
-- **Golden tests:** the harness of spec 001 with cases in `testdata/validate/`; its meta test then requires a case for every code of this spec as well. `gwr explain` has its own cases in `testdata/explain/<case>/` with `repo/` and any number of runs, each with `<run>.args`, `<run>.txt` and `<run>.json`. Update with `GWR_UPDATE_GOLDEN=1`.
-- **Both commands on every case:** a test runs `gwr explain` for each API and each binding of every case in `testdata/validate/`: nothing it lists is missing in `gwr validate`, each `RESOLVE_*` finding there is listed for an API, and no output holds the marker of a credential.
+- **Golden tests:** the harness of spec 001 with cases in `testdata/validate/`; its meta test then requires a case for every code of this spec as well. `spg explain` has its own cases in `testdata/explain/<case>/` with `repo/` and any number of runs, each with `<run>.args`, `<run>.txt` and `<run>.json`. Update with `SPG_UPDATE_GOLDEN=1`.
+- **Both commands on every case:** a test runs `spg explain` for each API and each binding of every case in `testdata/validate/`: nothing it lists is missing in `spg validate`, each `RESOLVE_*` finding there is listed for an API, and no output holds the marker of a credential.
 - **x-merge table tests:** every type and mode, lower and same level, valid and violating values.
 - **Property test:** the names of files and the order in which they are read never change the result. Renaming the bindings of a level without changing their order by name changes only the names in the output. Their order by name does count, because the spec sorts the entries of a level by it.
 - **Fuzzing:** `FuzzParse` for the selector grammar.

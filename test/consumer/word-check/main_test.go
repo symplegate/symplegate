@@ -3,9 +3,9 @@ package main
 import (
 	"testing"
 
-	"github.com/andreaseri/gatewright/sdk/extproc/proctest"
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/extproc/proctest"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 func TestLog(t *testing.T) {

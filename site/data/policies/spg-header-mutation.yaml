@@ -1,0 +1,72 @@
+name: spg-header-mutation
+version: 1.0.0
+category: transformation
+runs:
+- direction: request
+  phase: pre-upstream
+- direction: response
+  phase: post-upstream
+capabilities:
+- name: modifies-headers
+carriedBy:
+  type: envoy
+  name: envoy.filters.http.header_mutation
+settings:
+- path: ''
+  fields:
+  - name: request
+    type:
+    - text: object
+      level: request
+    required: false
+    merge: can change its fields as they allow
+    description: The changes to the headers of the request. The gateway first removes, then sets, then appends. A lower level can add headers to set and append, also one that a higher level removes.
+  - name: response
+    type:
+    - text: object
+      level: response
+    required: false
+    merge: can change its fields as they allow
+    description: The changes to the headers of the response. The gateway first removes, then sets, then appends. A lower level can add headers to set and append, also one that a higher level removes.
+- path: request
+  fields:
+  - name: remove
+    type:
+    - text: list of string
+    required: false
+    merge: cannot change it
+    description: The names of the headers to remove, in lower case.
+  - name: set
+    type:
+    - text: map of string
+    required: false
+    merge: can add keys, not change one
+    description: The headers to set, name to value, with the names in lower case. The value replaces every value that is there.
+  - name: append
+    type:
+    - text: map of string
+    required: false
+    merge: can add keys, not change one
+    description: The headers to add, name to value, with the names in lower case. The value goes behind those that are there.
+- path: response
+  fields:
+  - name: remove
+    type:
+    - text: list of string
+    required: false
+    merge: cannot change it
+    description: The names of the headers to remove, in lower case.
+  - name: set
+    type:
+    - text: map of string
+    required: false
+    merge: can add keys, not change one
+    description: The headers to set, name to value, with the names in lower case. The value replaces every value that is there.
+  - name: append
+    type:
+    - text: map of string
+    required: false
+    merge: can add keys, not change one
+    description: The headers to add, name to value, with the names in lower case. The value goes behind those that are there.
+versions:
+- 1.0.0

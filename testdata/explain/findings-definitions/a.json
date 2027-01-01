@@ -8,9 +8,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"
@@ -215,20 +215,12 @@
       "message": "interface.configSchema.type: must be a type name or a list of type names"
     },
     {
-      "code": "DEF_SCHEMA_INVALID",
-      "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
-      "line": 12,
-      "column": 13,
-      "message": "interface.configSchema.type: must be a type name or a list of type names"
-    },
-    {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/policy-definitions/left-out/1.2.0.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "DEF_SCHEMA_INVALID",
@@ -282,6 +274,14 @@
       "code": "DEF_SCHEMA_INVALID",
       "severity": "error",
       "file": "platform/policy-definitions/several/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 12,
       "column": 13,
       "message": "interface.configSchema.type: must be a type name or a list of type names"

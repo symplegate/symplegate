@@ -1,0 +1,82 @@
+name: spg-wsdl-validation
+version: 1.0.0
+category: validation
+runs:
+- direction: request
+  phase: custom
+capabilities:
+- name: reads-body
+- name: can-reject
+carriedBy:
+  type: extProc
+  service: spg-wsdl-validation-1-0-0
+  image: ghcr.io/symplegate/validators/spg-wsdl-validation:1.0.0-rc.1
+settings:
+- path: ''
+  fields:
+  - name: spec
+    type:
+    - text: string
+    required: true
+    merge: cannot change it
+    description: The WSDL document. It comes from the field `wsdl` of the API, so nobody needs to set it.
+  - name: mode
+    type:
+    - text: '"report"'
+    - text: '"reject"'
+    required: true
+    default: '"reject"'
+    merge: can pick a later value
+    description: '`reject` answers a violation with an error. `report` logs it and lets the request pass.'
+  - name: rules
+    type:
+    - text: object
+      level: rules
+    required: false
+    default: '{}'
+    merge: can change its fields as they allow
+    description: Switches for the strict rules of the validator for this API. Each is `reject` or `allow`, and a lower level can only change `allow` to `reject`.
+- path: rules
+  fields:
+  - name: charsetMissing
+    type:
+    - text: '"allow"'
+    - text: '"reject"'
+    required: false
+    default: '"reject"'
+    merge: can pick a later value
+    description: '`reject` refuses a message with characters beyond ASCII without `charset=utf-8`. `allow` reads it as UTF-8.'
+  - name: encryptedHeader
+    type:
+    - text: '"allow"'
+    - text: '"reject"'
+    required: false
+    default: '"reject"'
+    merge: can pick a later value
+    description: '`reject` refuses an encrypted header block, which the backend decrypts after the check. `allow` lets it pass, so the backend reads a block that no check saw.'
+  - name: schemaLocation
+    type:
+    - text: '"allow"'
+    - text: '"reject"'
+    required: false
+    default: '"reject"'
+    merge: can pick a later value
+    description: '`reject` refuses `xsi:schemaLocation` and `xsi:noNamespaceSchemaLocation`, which a backend could fetch. `allow` lets them pass unused.'
+  - name: targetAction
+    type:
+    - text: '"allow"'
+    - text: '"reject"'
+    required: false
+    default: '"reject"'
+    merge: can pick a later value
+    description: '`reject` refuses a request whose path or query names an operation other than the one in its body, because Axis2 runs the operation that the path names. `allow` lets such a request pass, also a request for the WSDL.'
+  - name: wsdlRequests
+    type:
+    - text: '"allow"'
+    - text: '"reject"'
+    required: false
+    default: '"allow"'
+    merge: can pick a later value
+    description: '`reject` refuses a `GET` or `HEAD` for the WSDL or a schema, such as `?wsdl` or `?xsd=…`. `allow` lets it pass unchecked.'
+versions:
+- 1.0.0

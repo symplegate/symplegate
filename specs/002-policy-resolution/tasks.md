@@ -20,7 +20,7 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 ## Labels, selectors and bindings
 
 - [x] `internal/selector`: parse the short form `<value>`, `In`, `NotIn`, `Exists`, `DoesNotExist`, `Under`; match against a label map; fuzz test
-- [x] Effective labels per API and environment, built-in labels including `gatewright.org/version`
+- [x] Effective labels per API and environment, built-in labels including `symplegate.org/version`
 - [x] Findings `LABEL_VALUE`, `LABEL_RESERVED`, `LABEL_MISSING`, `SELECTOR_SYNTAX`, `SELECTOR_VALUE`, also for the selector of a `Ruleset`
 - [x] Match platform bindings and the bindings of every group on the API's group path per environment
 - [x] `environments: []` is none in a binding, an exemption and a contract (spec 001 first)
@@ -47,9 +47,9 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] `allow` for prohibitions; leave out entries after an expired `allow`
 - [x] Category requirements and dependencies
 - [x] Findings end with the reasons of the bindings and exemptions that they name (Reporting, Reasons)
-- [x] Definition `gwr-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
+- [x] Definition `spg-client-contract` and binding `client-contract` in the example repository and in every test repository with plans or contracts (spec 001 first)
 - [x] Findings `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_SCOPE`, `EXEMPTION_ROUTE_NOT_FOUND`, `EXEMPTION_DIRECTION`, `EXEMPTION_UNUSED`, `RESOLVE_FORBIDDEN`, `RESOLVE_REQUIRE_FORBID_CONFLICT`, `RESOLVE_ALLOW_EXPIRED`, `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`
-- [x] Finding `RESOLVE_PLANS_UNENFORCED`; the definition `gwr-contract-rate-limit` in the example repository, the fact `plan-limits` in the other test repositories whose expected output would change (spec 001 first)
+- [x] Finding `RESOLVE_PLANS_UNENFORCED`; the definition `spg-contract-rate-limit` in the example repository, the fact `plan-limits` in the other test repositories whose expected output would change (spec 001 first)
 
 ## Contracts and time slices
 
@@ -58,16 +58,16 @@ Spec 001 has already written the JSON Schemas of all kinds this spec uses, with 
 - [x] Expiry instants (`expires` plus one day, midnight UTC) and boundaries per environment
 - [x] Slices: one model per boundary, re-resolving only the APIs that an expiring exemption or a sunset names, and filtering the contracts of those that an expiring contract names
 - [x] Sunset with `afterSunset: gone` as a boundary, `gone: true` in the model
-- [x] `gwr validate`: resolve every slice per environment, report findings of later slices with "from <date>"
+- [x] `spg validate`: resolve every slice per environment, report findings of later slices with "from <date>"
 - [x] `--changed-files` and `summary` for bindings, exemptions and definitions (spec 001 first)
 - [x] Consistency test: every incrementally computed slice equals a full resolution at its date
 
 ## Command
 
-- [x] `gwr explain <group-path>:<api> [<method> <path>]`: route selection, `--env`, `--slices`, exit codes, findings
+- [x] `spg explain <group-path>:<api> [<method> <path>]`: route selection, `--env`, `--slices`, exit codes, findings
 - [x] Text output with `labels`, `bindings`, `exemptions`, chains, `contracts` and `changes`
 - [x] JSON output with a fixed order of keys
-- [x] `gwr explain --binding`: matched APIs per environment
+- [x] `spg explain --binding`: matched APIs per environment
 - [x] Mask values of `x-type: credential` properties in all outputs
 
 ## Acceptance
@@ -129,4 +129,4 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`, and after "
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): the concepts of policies and their enforcement, the guides on bindings, labels and exemptions, `gwr explain`, its kinds
+- [x] Its pages on the documentation site (spec 012): the concepts of policies and their enforcement, the guides on bindings, labels and exemptions, `spg explain`, its kinds

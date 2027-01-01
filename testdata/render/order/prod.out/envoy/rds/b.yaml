@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
           - "match":
               "headers":
@@ -27,7 +27,7 @@
               "path_separated_prefix": "/v1/items"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta DELETE,GET /v1/items"
             "route":
@@ -44,7 +44,7 @@
               "path_separated_prefix": "/v1/items"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta POST /v1/items"
             "route":
@@ -61,7 +61,7 @@
               "path_separated_prefix": "/v2/items"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta PATCH,GET,PUT /v2/items"
             "route":
@@ -78,7 +78,7 @@
               "path_separated_prefix": "/v1"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta GET /v1"
             "route":
@@ -95,7 +95,7 @@
               "path_separated_prefix": "/v1"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta PUT /v1"
             "route":
@@ -107,7 +107,7 @@
               "path_separated_prefix": "/v3"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta /v3"
             "route":
@@ -119,7 +119,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta /"
             "route":
@@ -131,7 +131,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:beta"
             "name": "b:beta default"
             "route":
@@ -152,13 +152,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:zeta"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "b:zeta"
             "name": "b:zeta default"
             "route":

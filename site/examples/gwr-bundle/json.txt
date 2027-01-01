@@ -1,9 +1,0 @@
-{
-  "findings": [],
-  "summary": {
-    "errors": 0,
-    "warnings": 0,
-    "files": 5
-  },
-  "digest": "sha256:149ab9dd1edde0190db14f3a105c9fce44294d7dac05a999bcae5f75db3aacc9"
-}

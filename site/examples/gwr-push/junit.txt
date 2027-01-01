@@ -1,4 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr push" tests="1" failures="0">
-  <testcase name="bundle" classname="gwr push"/>
-</testsuite>

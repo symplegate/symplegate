@@ -17,9 +17,9 @@
         {
           "api": "billing:elsewhere",
           "labels": {
-            "gatewright.org/api": "elsewhere",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "elsewhere",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline",
@@ -96,7 +96,7 @@
       "file": "platform/environments/dev.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "SELECTOR_SYNTAX",
@@ -112,7 +112,7 @@
       "file": "platform/policy-bindings/other-version.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     }
   ]
 }

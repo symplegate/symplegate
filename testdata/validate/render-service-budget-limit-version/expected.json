@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 18,
-      "message": "apis.orders.policies[0].ref: resolves to gwr-size-limit@1.1.0, but binding a to gwr-size-limit@1.0.0 on billing:orders default (in prod): test"
+      "message": "apis.orders.policies[0].ref: resolves to spg-size-limit@1.1.0, but binding a to spg-size-limit@1.0.0 on billing:orders default (in prod): test"
     }
   ],
   "summary": {

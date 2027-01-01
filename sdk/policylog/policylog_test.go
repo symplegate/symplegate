@@ -62,7 +62,7 @@ func TestEmptyLists(t *testing.T) {
 	}
 }
 
-// A policy starts with a document of a newer gwr.
+// A policy starts with a document of a newer spg.
 func TestUnknownFields(t *testing.T) {
 	d := Document{}
 	if err := json.Unmarshal([]byte(`{"new":1,"context":{"new":{},"logLevel":"info","maxRequestBytes":20971520},"config":{"a":[1]},"contracts":[{"clientId":"x","new":1}]}`), &d); err != nil {

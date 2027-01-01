@@ -1,17 +1,17 @@
-# Contributing to Gatewright
+# Contributing to Symplegate
 
-This page says how a change gets into Gatewright.
+This page says how a change gets into Symplegate.
 
 ## Ask, report, propose
 
 - **A question or an idea:** start a discussion.
-- **A bug:** open an issue with the bug form. Say which versions of `gwr`, the agent and Envoy you run, what you did, what you expected and what happened. A small configuration that shows the bug helps most.
+- **A bug:** open an issue with the bug form. Say which versions of `spg`, the agent and Envoy you run, what you did, what you expected and what happened. A small configuration that shows the bug helps most.
 - **A security problem:** do not open an issue. Follow [SECURITY.md](SECURITY.md).
 - **A feature:** open an issue before you write code. It saves your time if the change does not fit.
 
 ## How the project works
 
-Gatewright is built from specifications.
+Symplegate is built from specifications.
 
 - `docs/concept.md` records the decisions and their reasons.
 - `specs/<nnn-feature>/spec.md` says what gets built. `plan.md` says how, and `tasks.md` lists the steps.
@@ -55,7 +55,7 @@ To add a missing line to the last commit, run `git commit --amend -s`. To add it
 
 ## License
 
-Gatewright is under the [Apache License 2.0](LICENSE). Your contribution is under the same license. There is no contributor license agreement to sign.
+Symplegate is under the [Apache License 2.0](LICENSE). Your contribution is under the same license. There is no contributor license agreement to sign.
 
 ## Code written with a language model
 

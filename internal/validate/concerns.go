@@ -5,22 +5,22 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/merge"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/merge"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
-// Which findings gwr explain lists (spec 002, Findings in explain). Those of
+// Which findings spg explain lists (spec 002, Findings in explain). Those of
 // resolution are chosen by the route chain in which they occur. All others
 // are chosen here by where they lie: a finding counts if what is shown was
 // resolved from that place, or would be without the error.
 
-// explained are the environments for which gwr explain shows something.
+// explained are the environments for which spg explain shows something.
 type explained struct {
 	built *index.Built
 	// shown are the chosen environments, and existing every one whose name
@@ -403,7 +403,7 @@ func (c *apiConcerns) inGroup(r *load.Resource, at []string, x seen) bool {
 }
 
 // ofLifecycle reports whether an error at a place in an API is one of spec
-// 008, which only gwr validate lists: the dates or the successor.
+// 008, which only spg validate lists: the dates or the successor.
 func ofLifecycle(at []string, code finding.Code) bool {
 	return has(at, "lifecycle") && (code == codeAPILifecycleDates || code == codeRefNotFound)
 }

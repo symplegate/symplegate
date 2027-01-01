@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 45,
-      "message": "apis.orders-1.policies[0].config.headers[0]: has a form that the adapter rules out (adapter gwr.access_log) on billing:orders-1 default (in prod)"
+      "message": "apis.orders-1.policies[0].config.headers[0]: has a form that the adapter rules out (adapter spg.access_log) on billing:orders-1 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 16,
       "column": 45,
-      "message": "apis.orders-2.policies[0].config.headers[0]: has a form that the adapter rules out (adapter gwr.access_log) on billing:orders-2 default (in prod)"
+      "message": "apis.orders-2.policies[0].config.headers[0]: has a form that the adapter rules out (adapter spg.access_log) on billing:orders-2 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 21,
       "column": 45,
-      "message": "apis.orders-3.policies[0].config.headers[0]: has a form that the adapter rules out (adapter gwr.access_log) on billing:orders-3 default (in prod)"
+      "message": "apis.orders-3.policies[0].config.headers[0]: has a form that the adapter rules out (adapter spg.access_log) on billing:orders-3 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -30,7 +30,7 @@
       "file": "groups/billing/group.yaml",
       "line": 26,
       "column": 45,
-      "message": "apis.orders-4.policies[0].config.headers[0]: has a form that the adapter rules out (adapter gwr.access_log) on billing:orders-4 default (in prod)"
+      "message": "apis.orders-4.policies[0].config.headers[0]: has a form that the adapter rules out (adapter spg.access_log) on billing:orders-4 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -38,7 +38,7 @@
       "file": "groups/billing/group.yaml",
       "line": 31,
       "column": 45,
-      "message": "apis.orders-5.policies[0].config.headers[0]: has a form that the adapter rules out (adapter gwr.access_log) on billing:orders-5 default (in prod)"
+      "message": "apis.orders-5.policies[0].config.headers[0]: has a form that the adapter rules out (adapter spg.access_log) on billing:orders-5 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -46,7 +46,7 @@
       "file": "groups/billing/group.yaml",
       "line": 36,
       "column": 45,
-      "message": "apis.orders-6.policies[0].config.headers[0]: does not have the required form (adapter gwr.access_log) on billing:orders-6 default (in prod)"
+      "message": "apis.orders-6.policies[0].config.headers[0]: does not have the required form (adapter spg.access_log) on billing:orders-6 default (in prod)"
     },
     {
       "code": "RESOLVE_CONFIG",
@@ -54,7 +54,7 @@
       "file": "groups/billing/group.yaml",
       "line": 41,
       "column": 44,
-      "message": "apis.orders-7.policies[0].config.headers: must have at most 20 items (adapter gwr.access_log) on billing:orders-7 default (in prod)"
+      "message": "apis.orders-7.policies[0].config.headers: must have at most 20 items (adapter spg.access_log) on billing:orders-7 default (in prod)"
     }
   ],
   "summary": {

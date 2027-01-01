@@ -1,0 +1,4 @@
+{{- range .Values.extraObjects }}
+---
+{{ include "symplegate.yaml" (list "extraObjects" .) }}
+{{- end }}

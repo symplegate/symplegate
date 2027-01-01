@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 8,
       "column": 157,
-      "message": "apis.offers.policies[1].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
+      "message": "apis.offers.policies[1].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
     },
     {
       "code": "GATEWAY_SERVICE_MISSING",
@@ -14,7 +14,7 @@
       "file": "groups/sales/group.yaml",
       "line": 9,
       "column": 126,
-      "message": "apis.quotes.policies[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on sales:quotes default (in prod/sales, test/sales)"
+      "message": "apis.quotes.policies[0].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on sales:quotes default (in prod/sales, test/sales)"
     }
   ],
   "summary": {

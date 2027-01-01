@@ -21,7 +21,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // quiet drops what servers say about connections that the tests break.
@@ -125,7 +125,7 @@ func (s *service) judge(m message) verdict {
 func document(ctx context.Context) (policylog.Document, error) {
 	var d policylog.Document
 	md, _ := metadata.FromIncomingContext(ctx)
-	v := md.Get("x-gwr-config")
+	v := md.Get("x-spg-config")
 	if len(v) != 1 {
 		return d, status.Error(codes.InvalidArgument, "no document")
 	}
@@ -214,10 +214,10 @@ func rejection(v verdict) *procv3.ProcessingResponse {
 		Status:  &typev3.HttpStatus{Code: typev3.StatusCode(v.status)},
 		Headers: &procv3.HeaderMutation{SetHeaders: options(v.set)},
 		Body:    []byte(v.code),
-		Details: "gwr." + v.code,
+		Details: "spg." + v.code,
 	}}}
 	if v.detail != "" {
-		out.DynamicMetadata, _ = structpb.NewStruct(map[string]any{"gatewright": map[string]any{"detail": v.detail}})
+		out.DynamicMetadata, _ = structpb.NewStruct(map[string]any{"symplegate": map[string]any{"detail": v.detail}})
 	}
 	return out
 }

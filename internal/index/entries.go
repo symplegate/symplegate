@@ -4,8 +4,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // Place says where a list of policy entries is written (spec 001, Policy

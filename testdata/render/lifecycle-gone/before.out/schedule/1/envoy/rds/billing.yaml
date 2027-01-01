@@ -16,13 +16,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
             "name": "billing:payments default"
             "route":

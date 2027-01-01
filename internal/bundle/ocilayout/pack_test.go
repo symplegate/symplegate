@@ -17,7 +17,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // small is a manifest that says little. Pack does not check it.
@@ -70,17 +70,17 @@ func TestWrite(t *testing.T) {
 	if want := []string{"oci-layout", blob(p.Layer), blob(p.Config), blob(p.Manifest), "index.json"}; !slices.Equal(order, want) {
 		t.Errorf("got the files %q, want %q", order, want)
 	}
-	want := fmt.Sprintf(`{"annotations":{"org.gatewright.bundle":"billing","org.gatewright.environment":"prod","org.gatewright.gateway":"main","org.opencontainers.image.revision":"3f2c1ab9e0d4"},"artifactType":"application/vnd.gatewright.bundle.v1","config":{"digest":%q,"mediaType":"application/vnd.gatewright.bundle.config.v1+json","size":%d},"layers":[{"digest":%q,"mediaType":"application/vnd.gatewright.bundle.content.v1.tar+gzip","size":%d}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`,
+	want := fmt.Sprintf(`{"annotations":{"org.opencontainers.image.revision":"3f2c1ab9e0d4","org.symplegate.bundle":"billing","org.symplegate.environment":"prod","org.symplegate.gateway":"main"},"artifactType":"application/vnd.symplegate.bundle.v1","config":{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.config.v1+json","size":%d},"layers":[{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.content.v1.tar+gzip","size":%d}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`,
 		digest(p.Config), len(p.Config), digest(p.Layer), len(p.Layer))
 	if string(p.Manifest) != want {
 		t.Errorf("got the manifest\n%s\nwant\n%s", p.Manifest, want)
 	}
-	want = fmt.Sprintf(`{"manifests":[{"annotations":{"org.opencontainers.image.ref.name":"prod"},"artifactType":"application/vnd.gatewright.bundle.v1","digest":%q,"mediaType":"application/vnd.oci.image.manifest.v1+json","size":%d}],"mediaType":"application/vnd.oci.image.index.v1+json","schemaVersion":2}`,
+	want = fmt.Sprintf(`{"manifests":[{"annotations":{"org.opencontainers.image.ref.name":"prod"},"artifactType":"application/vnd.symplegate.bundle.v1","digest":%q,"mediaType":"application/vnd.oci.image.manifest.v1+json","size":%d}],"mediaType":"application/vnd.oci.image.index.v1+json","schemaVersion":2}`,
 		p.Digest(), len(p.Manifest))
 	if files["index.json"] != want {
 		t.Errorf("got index.json\n%s\nwant\n%s", files["index.json"], want)
 	}
-	if strings.Contains(string(packed(t, "").Manifest), "org.gatewright.bundle\"") {
+	if strings.Contains(string(packed(t, "").Manifest), "org.symplegate.bundle\"") {
 		t.Error("a gateway without bundles has the annotation of one")
 	}
 
@@ -278,7 +278,7 @@ func TestBundleIndex(t *testing.T) {
 	}
 	index := filepath.Join(dir, "index.json")
 	for _, c := range []struct{ text, want string }{
-		{"", "it holds no index.json, which gwr bundle writes last"},
+		{"", "it holds no index.json, which spg bundle writes last"},
 		{"[", ErrNoLayout.Error()},
 		{strings.Repeat(" ", maxManifest+1), ErrNoLayout.Error()},
 		{"{}", ErrNoBundle.Error()},
@@ -379,8 +379,8 @@ func TestUnpack(t *testing.T) {
 	// record of a length.
 	record := func(length int, content string) []byte {
 		h := file("a", content)
-		value := strings.Repeat("x", length-len(fmt.Sprintf("%d GWR.x=\n", length)))
-		h.PAXRecords = map[string]string{"GWR.x": value}
+		value := strings.Repeat("x", length-len(fmt.Sprintf("%d SPG.x=\n", length)))
+		h.PAXRecords = map[string]string{"SPG.x": value}
 		return tarball(t, h)
 	}
 	want := map[string]string{"a": "1", "b/c": "23"}
@@ -435,7 +435,7 @@ func TestUnpackHeaders(t *testing.T) {
 	w := tar.NewWriter(z)
 	for i := range 1000 {
 		// Each has records of 100 KiB and no content.
-		h := &tar.Header{Typeflag: tar.TypeReg, Name: fmt.Sprint(i), PAXRecords: map[string]string{"GWR.x": strings.Repeat("x", 100<<10)}}
+		h := &tar.Header{Typeflag: tar.TypeReg, Name: fmt.Sprint(i), PAXRecords: map[string]string{"SPG.x": strings.Repeat("x", 100<<10)}}
 		if err := w.WriteHeader(h); err != nil {
 			t.Fatal(err)
 		}

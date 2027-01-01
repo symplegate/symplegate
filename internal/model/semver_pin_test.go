@@ -11,7 +11,7 @@ import (
 
 func TestSemverNeedsThePrefixAndAcceptsShorthands(t *testing.T) {
 	if semver.IsValid("1.2.3") {
-		t.Error("1.2.3 without v is valid; gwr must add the prefix itself")
+		t.Error("1.2.3 without v is valid; spg must add the prefix itself")
 	}
 	for _, v := range []string{"v1", "v1.2", "v1.2.3"} {
 		if !semver.IsValid(v) {
@@ -19,7 +19,7 @@ func TestSemverNeedsThePrefixAndAcceptsShorthands(t *testing.T) {
 		}
 	}
 	if semver.Canonical("v1") != "v1.0.0" {
-		t.Error("v1 is not a shorthand for v1.0.0; gwr checks the full form itself")
+		t.Error("v1 is not a shorthand for v1.0.0; spg checks the full form itself")
 	}
 }
 

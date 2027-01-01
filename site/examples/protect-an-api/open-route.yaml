@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -15,20 +15,20 @@ spec:
             requests: 100
             per: 1s
       policies:
-        - ref: gwr-ip-allow-list@1
+        - ref: spg-ip-allow-list@1
           config:
             allow: [10.20.0.0/16]
-        - ref: gwr-client-contract@1
-        - ref: gwr-contract-rate-limit@1
+        - ref: spg-client-contract@1
+        - ref: spg-contract-rate-limit@1
       routes:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: gwr-jwt@1
+            - ref: spg-jwt@1
               config:
                 issuer: https://login.example.com
                 jwksUri: https://login.example.com/keys
                 audiences: [invoices]
         - path: /health
           methods: [GET]
-          drop: [gwr-client-contract, gwr-contract-rate-limit]
+          drop: [spg-client-contract, spg-contract-rate-limit]

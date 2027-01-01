@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -10,19 +10,19 @@ spec:
       host: invoices.example.com
       upstream: https://backend.example.com
       policies:
-        - ref: gwr-cors@1
+        - ref: spg-cors@1
           config:
             allowOrigins: [https://app.example.com]
             allowMethods: [PUT, DELETE]
             allowHeaders: [Authorization, Content-Type]
             exposeHeaders: [X-Total-Count]
             maxAge: 10m
-        - ref: gwr-jwt@1
+        - ref: spg-jwt@1
           config:
             issuer: https://login.example.com
             jwksUri: https://login.example.com/keys
             audiences: [invoices]
-        - ref: gwr-header-mutation@1
+        - ref: spg-header-mutation@1
           config:
             request:
               remove: [x-debug]

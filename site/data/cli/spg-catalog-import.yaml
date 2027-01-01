@@ -1,0 +1,30 @@
+command: spg catalog import
+use:
+- spg catalog import --platform <path>... --to <dir> [--policy <name>[,<name>]...]... [--mirror <prefix>] [--format text|json] [flags]
+short: Copy the definitions of the standard policies into a configuration
+options:
+- name: format
+  type: string
+  repeatable: false
+  default: text
+  usage: 'output format: text or json'
+- name: mirror
+  type: string
+  repeatable: false
+  usage: a registry with an optional path, which takes the place of ghcr.io/symplegate at the start of every image
+- name: platform
+  type: string
+  repeatable: true
+  usage: a file or directory with platform resources; repeatable, at least one
+- name: policy
+  type: string
+  repeatable: true
+  usage: 'import only this policy; comma-separated, repeatable (default: all)'
+- name: source
+  type: string
+  repeatable: true
+  usage: accepted as by the other commands, so that a pipeline can pass the same inputs, but not read; --to must not belong to it
+- name: to
+  type: string
+  repeatable: false
+  usage: the directory for the definitions, in a directory that --platform names; created if missing

@@ -1,0 +1,20 @@
+# A standard policy of Symplegate. To change it, copy it under a name of your own.
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-contract-rate-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase:
+      request: post-auth
+    capabilities: [can-reject]
+    requires: [client-identity]
+    configSchema:
+      type: object
+      additionalProperties: false
+  implementation:
+    type: envoy
+    filter: spg.contract_rate_limit

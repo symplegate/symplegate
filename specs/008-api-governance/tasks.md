@@ -7,9 +7,9 @@ Work through in order, after the tasks of specs 001 and 002. Tick off each task 
 The three tasks on `lifecycle` are built with spec 003 (decided, Andreas, 2026-12-27).
 
 - [ ] API fields `description`, `docs`, `openapi`, `wsdl` in schema and model; finding `API_DOCUMENT_INVALID` (spec 001 built the fields; `API_DOCUMENT_INVALID` is left: spec 010 builds it for the documents that a validator uses, this spec extends it to every document that an API names)
-- [x] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `gwr explain` (spec 001 checks the values of `x-from` with `DEF_SCHEMA_INVALID`; spec 002 applies them and shows the source)
+- [x] `x-from` in `configSchema`: allowed sources, applied after merging, source shown in `spg explain` (spec 001 checks the values of `x-from` with `DEF_SCHEMA_INVALID`; spec 002 applies them and shows the source)
 - [x] `lifecycle`: schema, no override per environment, findings `API_LIFECYCLE_DATES`, `API_SUNSET_PASSED`, unknown successor
-- [ ] API versions: family, version and `gatewright.org/version` from the name; finding `API_VERSION_DUPLICATE` (spec 002 built the label; the family, `api.version` and `API_VERSION_DUPLICATE` are left)
+- [ ] API versions: family, version and `symplegate.org/version` from the name; finding `API_VERSION_DUPLICATE` (spec 002 built the label; the family, `api.version` and `API_VERSION_DUPLICATE` are left)
 - [x] Header values from `lifecycle` for the renderer
 - [x] `afterSunset`: sunset as a boundary of time slices with `gone`, `410` with `api_sunset` in the resolved model
 
@@ -43,7 +43,7 @@ The three tasks on `lifecycle` are built with spec 003 (decided, Andreas, 2026-1
 
 ## Report and catalog
 
-- [ ] `gwr report` with text, JSON and Markdown output, `--ruleset`, `--base`
+- [ ] `spg report` with text, JSON and Markdown output, `--ruleset`, `--base`
 - [ ] Standard rulesets in `catalog/rulesets/` with one page each
 - [ ] Pipeline templates (G-11) pass `--base` in pull requests
 

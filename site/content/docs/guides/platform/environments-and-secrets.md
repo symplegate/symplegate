@@ -4,14 +4,14 @@ description: "Describe test and production and connect Vault."
 weight: 3
 ---
 
-Describe the environments `test` and `prod`, each with a Vault for its secrets, and let the agents of the gateway read there. When you are done, gwr checks every group in both environments, and the gateways read their secrets from the Vault of their environment.
+Describe the environments `test` and `prod`, each with a Vault for its secrets, and let the agents of the gateway read there. When you are done, spg checks every group in both environments, and the gateways read their secrets from the Vault of their environment.
 
 ## What you need
 
 - The platform of your configuration repository, here the directory `platform/`. See [Set up a configuration repository](/docs/guides/platform/configuration-repository/).
 - A HashiCorp Vault for each environment, here `vault.test.example.com` and `vault.example.com`, and a login that may set it up.
 - A Kubernetes cluster for the pods of the gateways. See [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
-- gwr on your machine. See [Install gwr](/docs/get-started/install/).
+- spg on your machine. See [Install spg](/docs/get-started/install/).
 
 ## Steps
 
@@ -39,7 +39,7 @@ The hash of the secret of `orders-app` of the group `sales/orders` lies at `kv/g
 
 {{< output "environments-and-secrets/validate" >}}
 
-gwr checks every group once for each environment. It checks the form of the store, but never connects to it. In another version of `prod.yaml`, the address lacks `https://`, and `pathPrefix` starts with `/`:
+spg checks every group once for each environment. It checks the form of the store, but never connects to it. In another version of `prod.yaml`, the address lacks `https://`, and `pathPrefix` starts with `/`:
 
 {{< output "environments-and-secrets/validate-mistakes" >}}
 
@@ -71,7 +71,7 @@ The agent never writes to Vault. If Vault refuses a read, the agent counts it as
 
 The agent logs in with the [Kubernetes auth method](https://developer.hashicorp.com/vault/docs/auth/kubernetes) of Vault, as the ServiceAccount of its pod. Enable the method in Vault and create the role that `auth.role` names. The role:
 
-- accepts the ServiceAccount of the gateway's pods: `gatewright-main` for the gateway `main`, `gatewright-main--finance` for its bundle `finance`, or the name in `kubernetes.serviceAccount` of the [gateway](/reference/resources/gateway/);
+- accepts the ServiceAccount of the gateway's pods: `symplegate-main` for the gateway `main`, `symplegate-main--finance` for its bundle `finance`, or the name in `kubernetes.serviceAccount` of the [gateway](/reference/resources/gateway/);
 - grants the policy `gateway`;
 - gives its tokens a short lifetime, such as one hour, because Vault keeps a token until it ends;
 - does not limit how often a token can be used.
@@ -98,13 +98,13 @@ Write at least one value before the first bundle arrives. If Vault knows none of
 
 ### Deploy the gateways
 
-gwr workload render copies `secretStore` into the settings of the agent, and gives only the agent a token of the pod's ServiceAccount. Render and install the workload of each environment, as [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/) shows. A later change to `secretStore` needs new pods, so render and install the workload again.
+spg workload render copies `secretStore` into the settings of the agent, and gives only the agent a token of the pod's ServiceAccount. Render and install the workload of each environment, as [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/) shows. A later change to `secretStore` needs new pods, so render and install the workload again.
 
 {{% /steps %}}
 
 ## Check that it works
 
-gwr gateway list prints one line for each gateway, environment and bundle. Your pipeline renders a bundle for each line, so the new environment needs no change to the pipeline:
+spg gateway list prints one line for each gateway, environment and bundle. Your pipeline renders a bundle for each line, so the new environment needs no change to the pipeline:
 
 {{< output "environments-and-secrets/list" >}}
 

@@ -6,7 +6,7 @@
       "file": "groups/billing/contracts/orders-app.yaml",
       "line": 7,
       "column": 43,
-      "message": "overrides.per: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides.per: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -14,7 +14,7 @@
       "file": "groups/billing/contracts/orders-batch.yaml",
       "line": 7,
       "column": 23,
-      "message": "overrides.rules: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides.rules: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -22,7 +22,7 @@
       "file": "groups/billing/contracts/orders-batch.yaml",
       "line": 7,
       "column": 46,
-      "message": "overrides: the name must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides: the name must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -30,7 +30,7 @@
       "file": "groups/billing/contracts/orders-batch.yaml",
       "line": 7,
       "column": 85,
-      "message": "overrides.nested.a: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides.nested.a: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -38,7 +38,7 @@
       "file": "groups/billing/contracts/orders-more.yaml",
       "line": 7,
       "column": 34,
-      "message": "overrides.per: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides.per: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "CONTRACT_OVERRIDE",
@@ -46,7 +46,7 @@
       "file": "groups/billing/contracts/orders-more.yaml",
       "line": 7,
       "column": 57,
-      "message": "overrides.nowhere: not declared under properties of the configSchema of gwr-rate-limit 1.0.0"
+      "message": "overrides.nowhere: not declared under properties of the configSchema of spg-rate-limit 1.0.0"
     },
     {
       "code": "SCHEMA",
@@ -54,7 +54,7 @@
       "file": "groups/billing/contracts/orders-more.yaml",
       "line": 7,
       "column": 67,
-      "message": "overrides.nowhere[0]: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "overrides.nowhere[0]: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "RESOLVE_CONTRACTS_UNENFORCED",
@@ -67,7 +67,7 @@
     {
       "code": "DEF_ADAPTER_SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit.yaml",
       "line": 9,
       "column": 180,
       "message": "interface.configSchema.properties.rules: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"
@@ -75,7 +75,7 @@
     {
       "code": "DEF_ADAPTER_SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit.yaml",
       "line": 9,
       "column": 219,
       "message": "interface.configSchema.properties.nested: the adapter envoy.filters.http.local_ratelimit does not know this property; it knows: burst, per, requests"

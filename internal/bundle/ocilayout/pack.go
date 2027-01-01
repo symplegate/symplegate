@@ -12,15 +12,15 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // The media types of a bundle (spec 005, OCI artifact).
 const (
-	BundleType = "application/vnd.gatewright.bundle.v1"
-	ConfigType = "application/vnd.gatewright.bundle.config.v1+json"
-	LayerType  = "application/vnd.gatewright.bundle.content.v1.tar+gzip"
+	BundleType = "application/vnd.symplegate.bundle.v1"
+	ConfigType = "application/vnd.symplegate.bundle.config.v1+json"
+	LayerType  = "application/vnd.symplegate.bundle.content.v1.tar+gzip"
 
 	ManifestType = "application/vnd.oci.image.manifest.v1+json"
 	indexType    = "application/vnd.oci.image.index.v1+json"
@@ -49,12 +49,12 @@ func Pack(m *bundle.Manifest, files map[string][]byte) (*Packed, error) {
 	}
 	p := &Packed{Config: m.Encode(), Layer: layer}
 	annotations := map[string]any{
-		"org.gatewright.environment":        m.Environment,
-		"org.gatewright.gateway":            m.Gateway,
+		"org.symplegate.environment":        m.Environment,
+		"org.symplegate.gateway":            m.Gateway,
 		"org.opencontainers.image.revision": m.Revision,
 	}
 	if m.Bundle != "" {
-		annotations["org.gatewright.bundle"] = m.Bundle
+		annotations["org.symplegate.bundle"] = m.Bundle
 	}
 	p.Manifest = []byte(canonical.JSON(map[string]any{
 		"schemaVersion": 2,

@@ -10,10 +10,10 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // CodeSchema is the finding of the schema stage.
@@ -90,8 +90,8 @@ func Check(r *load.Resource) ([]Violation, error) {
 	return c.out, nil
 }
 
-// reservedText begins every placeholder that gwr writes into a bundle.
-const reservedText = "${gwr:credential:"
+// reservedText begins every placeholder that spg writes into a bundle.
+const reservedText = "${spg:credential:"
 
 // reserved reports every key and every value at or below location that holds
 // reservedText, because the agent would replace it with a secret (spec 001,
@@ -105,14 +105,14 @@ func (c *checker) reserved(r *load.Resource, n *source.Node, location []string) 
 	switch n.Kind {
 	case source.Scalar:
 		if strings.Contains(n.Value, reservedText) && !r.BadName(n) {
-			c.add(location, n, "%s: must not contain %s, which only gwr writes", c.path(location), reservedText)
+			c.add(location, n, "%s: must not contain %s, which only spg writes", c.path(location), reservedText)
 		}
 	case source.Mapping:
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			k, v := n.Content[i], n.Content[i+1]
 			l := child(location, k.Value)
 			if strings.Contains(k.Value, reservedText) && !r.BadName(k) && !covers(l, false) {
-				c.addTo(location, l, k, "%s: the name must not contain %s, which only gwr writes", c.path(location), reservedText)
+				c.addTo(location, l, k, "%s: the name must not contain %s, which only spg writes", c.path(location), reservedText)
 				c.out[len(c.out)-1].Key = true
 				continue
 			}
@@ -215,7 +215,7 @@ func (c *checker) addStart(location []string, format string, args ...any) {
 //     reported;
 //   - a value is one finding, however many constraints of its own form it
 //     fails;
-//   - duplicates in a list are found by gwr among the items without an
+//   - duplicates in a list are found by spg among the items without an
 //     error of their own, each later one once, because the library stops
 //     at the first pair.
 //

@@ -4,7 +4,7 @@ import (
 	"io/fs"
 	"sync"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
 	"github.com/getkin/kin-openapi/openapi3"
 )
@@ -17,7 +17,7 @@ const (
 	CodeDocumentUnchecked   = oasload.CodeDocumentUnchecked
 )
 
-// Finding is a problem of a document, for gwr validate and for the line of a
+// Finding is a problem of a document, for spg validate and for the line of a
 // load that failed.
 type Finding = oasload.Finding
 

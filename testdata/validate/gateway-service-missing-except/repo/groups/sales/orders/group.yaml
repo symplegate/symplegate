@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales/orders
 spec:
   owner: orders@example.com
   apis:
-    orders: { host: orders.example.com, upstream: https://orders.internal, labels: { exposure: external }, policies: [{ ref: gwr-oas-validation@1 }] }
+    orders: { host: orders.example.com, upstream: https://orders.internal, labels: { exposure: external }, policies: [{ ref: spg-oas-validation@1 }] }

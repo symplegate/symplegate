@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/changed"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/changed"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // selection adds to a scope what the lines of --changed-files select (spec
@@ -30,7 +30,7 @@ type selection struct {
 	// contracts holds the contracts of the base by their unit key.
 	contracts map[string]*model.Contract
 	// rateLimited are the units of the contracts with overrides, which
-	// reference gwr-rate-limit.
+	// reference spg-rate-limit.
 	rateLimited []finding.Unit
 }
 
@@ -388,7 +388,7 @@ type references struct {
 // leaves out: every ref of an entry, oneOf, forbid.definitions and
 // place[].ref of a binding, ref and replacement of an exemption, the
 // definitions of the named policies an entry uses, in the group, the groups
-// above it and the platform, and gwr-rate-limit for plans. A document whose
+// above it and the platform, and spg-rate-limit for plans. A document whose
 // identity cannot be read references for the unit of its file; the named
 // policies it uses are looked up from the group its metadata states, or
 // among the platform's only (spec 001, --changed-files, Referencing a

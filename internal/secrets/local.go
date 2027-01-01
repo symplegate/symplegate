@@ -30,7 +30,7 @@ func (environment) get(_ context.Context, k key) (value, *Error) {
 
 // Variable returns the name of the environment variable for a path.
 func Variable(path string) string {
-	return "GWR_CREDENTIAL_" + strings.Map(func(r rune) rune {
+	return "SPG_CREDENTIAL_" + strings.Map(func(r rune) rune {
 		switch {
 		case r >= 'a' && r <= 'z':
 			return r - 'a' + 'A'

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/symplegate/symplegate/internal/load"
 )
 
 // checkDoc loads one resource file and returns the findings of Check as
@@ -50,12 +50,12 @@ func checkDoc(t *testing.T, doc string) []string {
 }
 
 const envelope = `
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 `
 
 // group is a valid Group a, as the first document of a file.
 const group = `
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: {name: a}
 spec: {owner: a@example.com}
@@ -82,7 +82,7 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 	}{
 		{"envelope: no map", "- a\n", []string{"1:1 the document must be a map with apiVersion, kind, metadata and spec"}},
 		{"envelope: apiVersion missing", "kind: Group\nmetadata: {name: a}\nspec: {}\n", []string{"1:1 apiVersion is missing"}},
-		{"envelope: apiVersion wrong", "apiVersion: v1\nkind: Group\nmetadata: {name: a}\nspec: {}\n", []string{"1:13 apiVersion: must be gatewright.org/v1alpha1"}},
+		{"envelope: apiVersion wrong", "apiVersion: v1\nkind: Group\nmetadata: {name: a}\nspec: {}\n", []string{"1:13 apiVersion: must be symplegate.org/v1alpha1"}},
 		{"envelope: kind missing", envelope + "metadata: {name: a}\nspec: {}\n", []string{"1:1 kind is missing"}},
 		{"envelope: kind unknown", envelope + "kind: Widget\nmetadata: {name: a}\nspec: {}\n", []string{"2:7 kind: must be one of Contract, Environment, Exemption, Gateway, GatewayOverride, Group, GroupOverride, LabelDefinition, Policy, PolicyBinding, PolicyDefinition, Ruleset"}},
 		{"metadata missing", envelope + "kind: Group\nspec: {}\n", []string{"1:1 metadata is missing"}},
@@ -90,7 +90,7 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 		{"type", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  owner: 5\n", []string{"5:10 owner: must be a string"}},
 		{"null in a group", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    a:\n", []string{"6:7 clients.a: must be a map"}},
 		{"api missing host", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      upstream: https://x.internal\n", []string{"6:5 apis.x: host is missing"}},
-		{"host form and label key", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: X.example.com\n      upstream: ftp://x\n      labels: {Team: a, tier: 1}\n", []string{"7:13 apis.x.host: must be a lower-case DNS name without port, at most 253 characters", "8:17 apis.x.upstream: must be an http or https URL with a host of at most 253 characters, an optional port and an optional path", "9:16 apis.x.labels: key \"Team\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/", "9:31 apis.x.labels.tier: must be a string"}},
+		{"host form and label key", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: X.example.com\n      upstream: ftp://x\n      labels: {Team: a, tier: 1}\n", []string{"7:13 apis.x.host: must be a lower-case DNS name without port, at most 253 characters", "8:17 apis.x.upstream: must be an http or https URL with a host of at most 253 characters, an optional port and an optional path", "9:16 apis.x.labels: key \"Team\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/", "9:31 apis.x.labels.tier: must be a string"}},
 		{"route", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x\n      routes:\n        - methods: [get, GET, GET]\n        - path: x\n", []string{"10:11 apis.x.routes[0]: path is missing", "10:21 apis.x.routes[0].methods[0]: must be an HTTP method that Envoy accepts, in upper case", "10:31 apis.x.routes[0].methods[2]: the same as apis.x.routes[0].methods[1]", "11:17 apis.x.routes[1].path: must be a path that starts with /"}},
 		{"openapi and wsdl", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x\n      openapi: a.yaml\n      wsdl: a.wsdl\n      wsdlVersion: 1.0.0\n", []string{"10:7 apis.x.wsdl: not allowed with openapi"}},
 		{"wsdlVersion without wsdl", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  apis:\n    x:\n      host: x.example.com\n      upstream: https://x\n      wsdlVersion: 1.0.0\n", []string{"9:20 apis.x: wsdl is required with wsdlVersion"}},
@@ -112,7 +112,7 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 		{"exemption", envelope + "kind: Exemption\nmetadata: {name: e}\nspec:\n  ref: jwt\n  reason: r\n  scope: {api: a:b, client: c:d}\n", []string{"5:8 spec: mode is required with ref", "7:3 scope: api is not allowed with client", "7:3 spec: rule is required with scope.client"}},
 		{"exemption without scope target", envelope + "kind: Exemption\nmetadata: {name: e}\nspec:\n  rule: a/b\n  reason: r\n  scope:\n    routes: []\n", []string{"7:3 scope: needs client or api"}},
 		{"exemption client without rule", envelope + "kind: Exemption\nmetadata: {name: e}\nspec:\n  ref: jwt\n  mode: skip\n  reason: r\n  scope:\n    client: a:b\n", []string{"8:3 spec: rule is required with scope.client"}},
-		{"binding", envelope + "kind: PolicyBinding\nmetadata: {name: b}\nspec:\n  selector: {Exposure: partner, tier: 2}\n  require:\n    - category: auth\n  forbid: {capabilities: [x], other: 1}\n  place:\n    - ref: jwt\n", []string{"4:1 spec: reason is missing", "5:14 selector: key \"Exposure\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/", "5:39 selector.tier: must be a string", "7:17 require[0].category: must be one of authentication, authorization, validation, traffic, transformation, logging", "8:27 forbid.capabilities[0]: must be one of reads-body, modifies-headers, modifies-body, logs-metadata, logs-headers, logs-body, reads-secrets, calls-external, can-reject", "8:31 forbid.other: unknown field", "10:7 place[0]: phase is missing"}},
+		{"binding", envelope + "kind: PolicyBinding\nmetadata: {name: b}\nspec:\n  selector: {Exposure: partner, tier: 2}\n  require:\n    - category: auth\n  forbid: {capabilities: [x], other: 1}\n  place:\n    - ref: jwt\n", []string{"4:1 spec: reason is missing", "5:14 selector: key \"Exposure\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/", "5:39 selector.tier: must be a string", "7:17 require[0].category: must be one of authentication, authorization, validation, traffic, transformation, logging", "8:27 forbid.capabilities[0]: must be one of reads-body, modifies-headers, modifies-body, logs-metadata, logs-headers, logs-body, reads-secrets, calls-external, can-reject", "8:31 forbid.other: unknown field", "10:7 place[0]: phase is missing"}},
 		{"label definition", envelope + "kind: LabelDefinition\nmetadata: {name: exposure}\nspec:\n  values: [a, a, B]\n", []string{"4:1 spec: description is missing", "5:15 values[1]: the same as values[0]", "5:18 values[2]: must be a name of lower-case letters, digits and hyphens, at most 63 characters"}},
 		{"ruleset", envelope + "kind: Ruleset\nmetadata: {name: r}\nspec:\n  description: d\n  selector: {}\n  enforce: always\n  rules:\n    a: {check: x, openapi: y.yaml}\n    b: {openapi: y.yaml, target: api}\n    c: {target: api}\n    d: {builtin: openapi-breaking}\n    e: {check: x}\n", []string{"7:12 enforce: must be one of warn, new, all", "9:16 rules.a: message is required with check", "9:19 rules.a.openapi: not allowed with check", "10:26 rules.b.target: not allowed with openapi", "11:5 rules.c: needs check, openapi or builtin", "12:18 rules.d: message is required with builtin", "13:16 rules.e: message is required with check"}},
 		{"ruleset without rules", envelope + "kind: Ruleset\nmetadata: {name: r}\nspec:\n  description: d\n  selector: {}\n  enforce: all\n  docs: http://x\n  rules: {}\n", []string{"8:9 docs: must be an https URL with a host", "9:10 rules: must not be empty"}},
@@ -145,10 +145,10 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 		{"date form", envelope + "kind: Contract\nspec: {client: a:b, api: c:d, plan: p, expires: tomorrow}\n", []string{"3:49 expires: must be a date in the form YYYY-MM-DD that exists in the calendar"}},
 		{"require entry forms are POLICY_ENTRY_FORM", envelope + "kind: PolicyBinding\nmetadata: {name: b}\nspec:\n  selector: {}\n  reason: r\n  require:\n    - category: authentication\n    - {ref: jwt@1, oneOf: [jwt@1]}\n", nil},
 		{"duplicates among invalid items", envelope + "kind: LabelDefinition\nmetadata: {name: l}\nspec:\n  description: d\n  values: [Partner, Partner, internal, internal, gold, internal]\n---\n" + envelope + api + "      routes:\n        - path: /a\n          methods: [[GET], [GET], GET, GET, 1, 1.0]\n", []string{"6:12 values[0]: must be a name of lower-case letters, digits and hyphens, at most 63 characters", "6:21 values[1]: must be a name of lower-case letters, digits and hyphens, at most 63 characters", "6:40 values[3]: the same as values[2]", "6:56 values[5]: the same as values[2]", "20:21 apis.x.routes[0].methods[0]: must be a string", "20:28 apis.x.routes[0].methods[1]: must be a string", "20:40 apis.x.routes[0].methods[3]: the same as apis.x.routes[0].methods[2]", "20:45 apis.x.routes[0].methods[4]: must be a string", "20:48 apis.x.routes[0].methods[5]: must be a string"}},
-		{"placeholder key", envelope + api + "      routes:\n        - path: /a\n          methods: [.inf, {\"\\0gwr-bad\": 0}, {\"\\xffgwr-bad\": 0}, GET]\n", []string{"12:21 apis.x.routes[0].methods[0]: the value cannot be represented in JSON", "12:27 apis.x.routes[0].methods[1]: must be a string", "12:45 apis.x.routes[0].methods[2]: must be a string"}},
+		{"placeholder key", envelope + api + "      routes:\n        - path: /a\n          methods: [.inf, {\"\\0spg-bad\": 0}, {\"\\xffspg-bad\": 0}, GET]\n", []string{"12:21 apis.x.routes[0].methods[0]: the value cannot be represented in JSON", "12:27 apis.x.routes[0].methods[1]: must be a string", "12:45 apis.x.routes[0].methods[2]: must be a string"}},
 		{"not rules out the field", envelope + "kind: Exemption\nmetadata: {name: e}\nspec:\n  rule: a/b\n  reason: r\n  scope:\n    client: c\n    api: [a]\n---\n" + envelope + "kind: Exemption\nmetadata: {name: f}\nspec:\n  rule: a/b\n  reason: r\n  scope: {client: c, api: .inf}\n", []string{"7:3 scope: api is not allowed with client", "18:3 scope: api is not allowed with client"}},
 		{"int64 maximum as float", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    a: {credential: {version: 9223372036854775807.0}}\n", nil},
-		{"name lengths", envelope + api + "      labels: {" + n63 + ": " + n63 + ", gatewright.org/" + n63 + ": b, " + n64 + ": c, d: " + n64 + "}\n---\n" + envelope + "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore: {type: env}\n  trust:\n    signers:\n      - {name: " + n63 + ", publicKey: k}\n      - {name: " + n64 + ", publicKey: k}\n", []string{"10:229 apis.x.labels: key \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/", "10:301 apis.x.labels.d: must be a name of lower-case letters, digits and hyphens, at most 63 characters", "21:16 trust.signers[1].name: must be a name of lower-case letters, digits and hyphens, at most 63 characters"}},
+		{"name lengths", envelope + api + "      labels: {" + n63 + ": " + n63 + ", symplegate.org/" + n63 + ": b, " + n64 + ": c, d: " + n64 + "}\n---\n" + envelope + "kind: Environment\nmetadata: {name: prod}\nspec:\n  secretStore: {type: env}\n  trust:\n    signers:\n      - {name: " + n63 + ", publicKey: k}\n      - {name: " + n64 + ", publicKey: k}\n", []string{"10:229 apis.x.labels: key \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/", "10:301 apis.x.labels.d: must be a name of lower-case letters, digits and hyphens, at most 63 characters", "21:16 trust.signers[1].name: must be a name of lower-case letters, digits and hyphens, at most 63 characters"}},
 		{"short digest", envelope + def + "  implementation:\n    type: wasm\n    image: registry.internal/x:1.0.0\n    digest: sha256:4b1e\n", []string{"9:13 implementation.digest: must be sha256: followed by 64 lower-case hexadecimal digits"}},
 		{"fractions that float64 rounds to integers", envelope + "kind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    a: {credential: {version: 9223372036854775807.5}}\n    b: {credential: {version: 100000000000000000000.5}}\n    c: {credential: {version: -9223372036854775808.5}}\n    d: {credential: {version: 9007199254740993.5}}\n    e: {credential: {version: 9223372036854775807.0}}\n---\n" + envelope + def + "  implementation:\n    type: extProc\n    service: s\n    timeout: 1s\n    onFailure: deny\n    local: {image: registry.internal/x:1.0.0, digest: sha256:" + strings.Repeat("a", 64) + ", resources: {cpu: 9223372036854775807.4}}\n", []string{"6:31 clients.a.credential.version: must be an integer", "7:31 clients.b.credential.version: must be an integer", "8:31 clients.c.credential.version: must be an integer", "9:31 clients.d.credential.version: must be an integer"}},
 	} {
@@ -166,7 +166,7 @@ func TestCheckPositionsAndMessages(t *testing.T) {
 // the resource.
 func TestCheckKeysWithNUL(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "r.yaml")
-	doc := "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    \"a\\0clientId\": 5\n    a: {clientId: 5}\n"
+	doc := "apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: {name: a}\nspec:\n  clients:\n    \"a\\0clientId\": 5\n    a: {clientId: 5}\n"
 	if err := os.WriteFile(file, []byte(doc), 0o644); err != nil {
 		t.Fatal(err)
 	}

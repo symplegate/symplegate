@@ -3,9 +3,9 @@ package oas
 import (
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
-	counted "github.com/andreaseri/gatewright/third_party/regexp"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // takesOf gives what a name of the body takes (spec 010, Field or file):

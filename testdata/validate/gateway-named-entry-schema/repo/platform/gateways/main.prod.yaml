@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: prod }
-spec: { resources: { services: { gwr-oas-1: 5, gwr-oas-2: {} } } }
+spec: { resources: { services: { spg-oas-1: 5, spg-oas-2: {} } } }

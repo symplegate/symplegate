@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: PolicyBinding.", "const": "PolicyBinding" },
     "metadata": { "description": "The name of the binding, and its labels.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
@@ -54,13 +54,13 @@
           }
         },
         "exemptible": { "description": "Whether an exemption can lift what the binding requires or forbids. Default true.", "type": "boolean" },
-        "reason": { "description": "Why the binding exists, in a sentence. gwr explain shows it with the binding. A finding that names the binding by its name ends with it.", "type": "string" }
+        "reason": { "description": "Why the binding exists, in a sentence. spg explain shows it with the binding. A finding that names the binding by its name ends with it.", "type": "string" }
       }
     }
   },
   "$defs": {
     "selector": {
-      "description": "Selects APIs by their labels; all keys must match. A value is a label value, In [a, b], NotIn [a, b], Exists, DoesNotExist, or Under [sales] for gatewright.org/group.",
+      "description": "Selects APIs by their labels; all keys must match. A value is a label value, In [a, b], NotIn [a, b], Exists, DoesNotExist, or Under [sales] for symplegate.org/group.",
       "$comment": "The expressions are checked by SELECTOR_SYNTAX.",
       "type": "object",
       "propertyNames": { "$ref": "group.json#/$defs/labelKey" },
@@ -75,7 +75,7 @@
         "policy": { "description": "The name of a named policy to add. A group binding looks for it in its group, then in the groups above it, then on the platform; a platform binding looks only on the platform.", "type": "string" },
         "config": { "description": "The settings of the policy, checked against the configSchema of its definition. Lower levels can change a value only as x-merge in the configSchema allows.", "$ref": "policy.json#/$defs/config" },
         "directions": { "description": "The directions in which the policy runs, a subset of those of its definition or named policy. Without it, or with [], all of them.", "$ref": "policy.json#/$defs/directions" },
-        "id": { "description": "Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.", "$ref": "group.json#/$defs/name" },
+        "id": { "description": "Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with spg-.", "$ref": "group.json#/$defs/name" },
         "phase": { "description": "The phase in which the policy runs: one name for every direction, or a map with request and response. Only a platform binding may set it.", "$ref": "policy.json#/$defs/phase" },
         "category": { "description": "A category that every route of the selected APIs must have a policy of, from oneOf. Such an entry adds no policy.", "$ref": "policydefinition.json#/$defs/category" },
         "oneOf": {

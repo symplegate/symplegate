@@ -14,7 +14,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 5,
       "column": 49,
-      "message": "apis.selector: key \"gatewright.org/name\" has the prefix gatewright.org/, and no built-in label has this name"
+      "message": "apis.selector: key \"symplegate.org/name\" has the prefix symplegate.org/, and no built-in label has this name"
     }
   ],
   "summary": {

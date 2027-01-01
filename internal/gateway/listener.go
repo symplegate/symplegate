@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/andreaseri/gatewright/internal/model"
+import "github.com/symplegate/symplegate/internal/model"
 
 // Port returns the port of the public listener of a gateway (spec 011, The
 // Gateway kind).

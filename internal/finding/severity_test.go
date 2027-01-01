@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// TestSeverityComesFromTheCode checks that no code of gwr outside this
+// TestSeverityComesFromTheCode checks that no code of spg outside this
 // package chooses a severity (spec 001, The registry of codes). A severity
 // constant may stand only in a call of Define, where a code gets its
 // severity, and in a comparison or a case, which only reads one. The
@@ -47,7 +47,7 @@ func TestSeverityComesFromTheCode(t *testing.T) {
 		}
 	}
 	if files < 100 {
-		t.Fatalf("read %d files of gwr, expected more than 100", files)
+		t.Fatalf("read %d files of spg, expected more than 100", files)
 	}
 }
 
@@ -55,9 +55,9 @@ func TestChosenSeverities(t *testing.T) {
 	const src = `package p
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	f "github.com/andreaseri/gatewright/internal/finding"
-	. "github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
+	f "github.com/symplegate/symplegate/internal/finding"
+	. "github.com/symplegate/symplegate/internal/finding"
 )
 
 var (
@@ -100,7 +100,7 @@ func g(x finding.Finding, s finding.Severity) {
 }
 
 // findingPath is the import path of this package.
-const findingPath = "github.com/andreaseri/gatewright/internal/finding"
+const findingPath = "github.com/symplegate/symplegate/internal/finding"
 
 // chosenSeverities returns, in order, where a file imports this package
 // under another name, names a severity constant or converts to Severity

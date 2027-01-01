@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 22,
       "column": 18,
-      "message": "apis.open.policies[1].ref: definition \"gwr-cors\" is also in apis.open.policies[0], and neither has an id"
+      "message": "apis.open.policies[1].ref: definition \"spg-cors\" is also in apis.open.policies[0], and neither has an id"
     },
     {
       "code": "RENDER_CONFLICT",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 22,
       "column": 18,
-      "message": "apis.open.policies[1].ref: policy gwr-cors#2 and policy gwr-cors both set the CORS headers on billing:open default (in prod)"
+      "message": "apis.open.policies[1].ref: policy spg-cors#2 and policy spg-cors both set the CORS headers on billing:open default (in prod)"
     }
   ],
   "summary": {

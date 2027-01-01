@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: a
 spec:
-  selector: { gatewright.org/api: invoices }
+  selector: { symplegate.org/api: invoices }
   require: [{ ref: filter@9, id: mine }]
   reason: An example

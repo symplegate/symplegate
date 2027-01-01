@@ -18,7 +18,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // Layout is a directory with an OCI image layout.
@@ -43,7 +43,7 @@ var (
 	ErrInvalidBundle = errors.New("the bundle is not valid")
 	ErrLongManifest  = errors.New("the manifest of the bundle is too long")
 
-	errNoIndex   = errors.New("it holds no index.json, which gwr bundle writes last")
+	errNoIndex   = errors.New("it holds no index.json, which spg bundle writes last")
 	errNoRegular = errors.New("not a regular file")
 	errForm      = errors.New("the digest has another form")
 )
@@ -55,7 +55,7 @@ const wasmLayer = "application/wasm"
 const (
 	// maxManifest is the size that registries have to accept for a manifest.
 	maxManifest = 4 << 20
-	// maxOwn is the longest manifest of a bundle or a module. gwr writes less
+	// maxOwn is the longest manifest of a bundle or a module. spg writes less
 	// than 1 KiB, and an agent decodes it before it looks at the signature: as
 	// an object, a manifest can need a hundred times its length.
 	maxOwn = 64 << 10

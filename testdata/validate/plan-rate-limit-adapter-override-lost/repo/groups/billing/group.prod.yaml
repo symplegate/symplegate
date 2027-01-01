@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v9
+apiVersion: symplegate.org/v9
 kind: GroupOverride
 metadata: { group: billing, environment: prod }
 spec:

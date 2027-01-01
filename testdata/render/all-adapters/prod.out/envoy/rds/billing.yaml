@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "log": "user-agent"
                   "soap": true
@@ -36,7 +36,7 @@
               "path_separated_prefix": "/invoices"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "log": "user-agent"
                   "soap": true
@@ -59,23 +59,11 @@
                 "substitution": "/api/v1/v2"
               "timeout": "30s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": true
-                "allow_headers": "authorization,content-type"
-                "allow_methods": "GET,POST"
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                  - "safe_regex":
-                      "regex": "https://[a-z0-9_-]+\\.example\\.org"
-                "expose_headers": "x-total-count"
-                "forward_not_matching_preflights": false
-                "max_age": "600"
               "slot-06":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-rate-limit"
+                    - "name": "spg-rate-limit"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                         "filter_enabled":
@@ -94,6 +82,18 @@
                           "fill_interval": "60s"
                           "max_tokens": 100
                           "tokens_per_fill": 100
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": true
+                "allow_headers": "authorization,content-type"
+                "allow_methods": "GET,POST"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                  - "safe_regex":
+                      "regex": "https://[a-z0-9_-]+\\.example\\.org"
+                "expose_headers": "x-total-count"
+                "forward_not_matching_preflights": false
+                "max_age": "600"
           - "match":
               "headers":
                 - "name": ":method"
@@ -110,7 +110,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "log": "user-agent"
                   "soap": true
@@ -133,7 +133,7 @@
                 "substitution": "/api/v1/"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": true
                 "allow_headers": "authorization,content-type"
@@ -154,7 +154,7 @@
               "path_separated_prefix": "/invoices"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "log": "user-agent"
                   "soap": true
@@ -177,23 +177,11 @@
                 "substitution": "/api/v1/v2"
               "timeout": "30s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": true
-                "allow_headers": "authorization,content-type"
-                "allow_methods": "GET,POST"
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                  - "safe_regex":
-                      "regex": "https://[a-z0-9_-]+\\.example\\.org"
-                "expose_headers": "x-total-count"
-                "forward_not_matching_preflights": false
-                "max_age": "600"
               "slot-06":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-rate-limit"
+                    - "name": "spg-rate-limit"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                         "filter_enabled":
@@ -212,11 +200,23 @@
                           "fill_interval": "60s"
                           "max_tokens": 100
                           "tokens_per_fill": 100
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": true
+                "allow_headers": "authorization,content-type"
+                "allow_methods": "GET,POST"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                  - "safe_regex":
+                      "regex": "https://[a-z0-9_-]+\\.example\\.org"
+                "expose_headers": "x-total-count"
+                "forward_not_matching_preflights": false
+                "max_age": "600"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "log": "user-agent"
                   "soap": true
@@ -239,7 +239,7 @@
                 "substitution": "/api/v1/"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": true
                 "allow_headers": "authorization,content-type"
@@ -256,7 +256,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-soap-fault"
+                - "name": "spg-soap-fault"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.custom_response.v3.CustomResponse"
                     "custom_response_matcher":
@@ -364,20 +364,20 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
           "slot-03":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-ip-allow-list"
+                - "name": "spg-ip-allow-list"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
                     "rules":
                       "action": "DENY"
                       "policies":
-                        "gwr-ip-allow-list/deny":
+                        "spg-ip-allow-list/deny":
                           "permissions":
                             - "any": true
                           "principals":
@@ -400,7 +400,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-jwt"
+                - "name": "spg-jwt"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
                     "providers":
@@ -448,7 +448,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-size-limit"
+                - "name": "spg-size-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                     "max_request_bytes": 1000000
@@ -456,7 +456,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-header-mutation"
+                - "name": "spg-header-mutation"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
                     "mutations":
@@ -465,6 +465,6 @@
                             "append_action": "OVERWRITE_IF_EXISTS_OR_ADD"
                             "header":
                               "key": "x-gateway"
-                              "value": "gwr"
+                              "value": "spg"
                       "response_mutations":
                         - "remove": "server"

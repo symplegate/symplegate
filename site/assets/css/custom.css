@@ -1,33 +1,33 @@
 /* The use lines of the shortcode synopsis wrap between words with a
    hanging indent, so a long line needs no scrolling and each use line
    starts at the left. */
-.gwr-synopsis pre {
+.spg-synopsis pre {
   white-space: normal;
 }
 
-.gwr-synopsis .gwr-use {
+.spg-synopsis .spg-use {
   display: block;
   padding-left: 4ch;
   text-indent: -4ch;
 }
 
-.gwr-synopsis .gwr-use > span {
+.spg-synopsis .spg-use > span {
   white-space: nowrap;
 }
 
 /* The tables of the shortcodes options, fields and findings. On a wide
    screen a name stays on one line and the description gets room; a table
    wider than the page scrolls inside its box, as Hextra sets it. */
-.gwr-options td:first-child,
-.gwr-options td:nth-child(2),
-.gwr-fields td:first-child code,
-.gwr-findings td:first-child {
+.spg-options td:first-child,
+.spg-options td:nth-child(2),
+.spg-fields td:first-child code,
+.spg-findings td:first-child {
   white-space: nowrap;
 }
 
-.gwr-options td:last-child,
-.gwr-fields td:last-child,
-.gwr-findings td:last-child {
+.spg-options td:last-child,
+.spg-fields td:last-child,
+.spg-findings td:last-child {
   min-width: 12rem;
 }
 
@@ -36,15 +36,15 @@
    link such as #CONTRACT_PLAN stops its row below the sticky top bar, as
    Hextra stops a heading. The row is marked, so the eye finds it even near
    the end of the page, where it cannot reach the top. */
-.gwr-findings {
+.spg-findings {
   margin-top: 1.5rem;
 }
 
-.gwr-findings tr[id] {
+.spg-findings tr[id] {
   scroll-margin-top: 5rem;
 }
 
-.gwr-findings tr:target {
+.spg-findings tr:target {
   background-color: color-mix(in oklab, var(--hx-color-primary-500) 10%, transparent);
 }
 
@@ -52,67 +52,67 @@
    other, each but the name and the description with its column as a label,
    so nothing scrolls sideways. The cells keep Hextra's borders and colors. */
 @media (max-width: 767px) {
-  .gwr-options :is(table, tbody, tr, td),
-  .gwr-fields :is(table, tbody, tr, td),
-  .gwr-findings :is(table, tbody, tr, td) {
+  .spg-options :is(table, tbody, tr, td),
+  .spg-fields :is(table, tbody, tr, td),
+  .spg-findings :is(table, tbody, tr, td) {
     display: block;
   }
 
-  .gwr-options thead,
-  .gwr-fields thead,
-  .gwr-findings thead,
-  .gwr-options td:empty,
-  .gwr-fields td:empty {
+  .spg-options thead,
+  .spg-fields thead,
+  .spg-findings thead,
+  .spg-options td:empty,
+  .spg-fields td:empty {
     display: none;
   }
 
-  .gwr-options tr,
-  .gwr-fields tr,
-  .gwr-findings tr {
+  .spg-options tr,
+  .spg-fields tr,
+  .spg-findings tr {
     border: 0;
   }
 
-  .gwr-options tr + tr,
-  .gwr-fields tr + tr,
-  .gwr-findings tr + tr {
+  .spg-options tr + tr,
+  .spg-fields tr + tr,
+  .spg-findings tr + tr {
     margin-top: 0.75rem;
   }
 
-  .gwr-options td + td,
-  .gwr-fields td + td,
-  .gwr-findings td + td {
+  .spg-options td + td,
+  .spg-fields td + td,
+  .spg-findings td + td {
     border-top: 0;
   }
 
-  .gwr-options td:last-child,
-  .gwr-fields td:last-child,
-  .gwr-findings td:last-child {
+  .spg-options td:last-child,
+  .spg-fields td:last-child,
+  .spg-findings td:last-child {
     min-width: 0;
   }
 
-  .gwr-findings td:nth-child(2)::before {
+  .spg-findings td:nth-child(2)::before {
     content: "Severity: ";
     font-weight: 600;
   }
 
-  .gwr-options td:nth-child(2)::before,
-  .gwr-fields td:nth-child(2)::before {
+  .spg-options td:nth-child(2)::before,
+  .spg-fields td:nth-child(2)::before {
     content: "Type: ";
     font-weight: 600;
   }
 
-  .gwr-options td:nth-child(3)::before,
-  .gwr-defaults td:nth-child(4)::before {
+  .spg-options td:nth-child(3)::before,
+  .spg-defaults td:nth-child(4)::before {
     content: "Default: ";
     font-weight: 600;
   }
 
-  .gwr-fields td:nth-child(3)::before {
+  .spg-fields td:nth-child(3)::before {
     content: "Required: ";
     font-weight: 600;
   }
 
-  .gwr-merges td:nth-last-child(2)::before {
+  .spg-merges td:nth-last-child(2)::before {
     content: "Lower levels: ";
     font-weight: 600;
   }
@@ -120,7 +120,7 @@
 
 /* The badges of a policy page sit in a row above its summary and wrap on
    a narrow screen. */
-.gwr-badges {
+.spg-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -131,21 +131,21 @@
    The pair keeps the space that Hextra puts above a code block, and the
    output sits close below its command. The command shows a prompt that is
    no part of its text, so the copy button leaves it out. */
-.gwr-output:not(:first-child) {
+.spg-output:not(:first-child) {
   margin-top: 1.5rem;
 }
 
-.gwr-output > .hextra-code-block + .hextra-code-block {
+.spg-output > .hextra-code-block + .hextra-code-block {
   margin-top: 0.5rem;
 }
 
-.gwr-output > .hextra-code-block:first-child .cl::before {
+.spg-output > .hextra-code-block:first-child .cl::before {
   content: "$ ";
   opacity: 0.6;
 }
 
 /* The children of a section page: each title with its description. */
-.gwr-children span {
+.spg-children span {
   display: block;
   opacity: 0.8;
 }
@@ -153,43 +153,43 @@
 /* The home page below the hero (spec 012, Layout). Hextra's home is a flex
    column that sizes its children to their content, so each part takes the
    full width and may shrink below the width of a code block. */
-.gwr-home-buttons {
+.spg-home-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
   margin-bottom: 3rem;
 }
 
-.gwr-home-api,
-.gwr-home-steps {
+.spg-home-api,
+.spg-home-steps {
   align-self: stretch;
   min-width: 0;
 }
 
-.gwr-home-api {
+.spg-home-api {
   display: grid;
   gap: 2rem;
   align-items: center;
   margin: 4rem 0 1rem;
 }
 
-.gwr-home-api > div {
+.spg-home-api > div {
   min-width: 0;
 }
 
-.gwr-home-api p {
+.spg-home-api p {
   margin-bottom: 1rem;
   font-size: 1.125rem;
 }
 
-.gwr-home-steps h2 {
+.spg-home-steps h2 {
   margin: 3rem 0 1.5rem;
   font-size: 1.5rem;
   font-weight: 600;
 }
 
 @media (min-width: 768px) {
-  .gwr-home-api {
+  .spg-home-api {
     grid-template-columns: 3fr 2fr;
   }
 }

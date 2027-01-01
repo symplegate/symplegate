@@ -4,9 +4,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The lookups the rules on references need (spec 001, References). Whether

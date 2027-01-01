@@ -7,7 +7,7 @@
   wrote, and its description. A policy without settings gets one sentence.
   A string with x-type shows its form as its type: duration or network.
 
-    {{% settings "gwr-cors" %}}
+    {{% settings "spg-cors" %}}
 
   The argument names a file of data/policies without .yaml, which make
   site-data writes from the catalog. A name without a file fails the
@@ -16,7 +16,7 @@
 
 {{- $name := .Get 0 | default "" -}}
 {{- if not $name -}}
-  {{- errorf "settings needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+  {{- errorf "settings needs the name of a policy, such as spg-cors (%s)" .Position -}}
 {{- end -}}
 {{- $policy := index (site.Data.policies | default dict) $name -}}
 {{- if not $policy -}}
@@ -24,7 +24,7 @@
 {{- end -}}
 
 {{- if $policy.settings -}}
-  {{- partial "gwr-levels.html" (dict "levels" $policy.settings "top" "" "prefix" "config") -}}
+  {{- partial "spg-levels.html" (dict "levels" $policy.settings "top" "" "prefix" "config") -}}
 {{- else -}}
   The policy takes no settings.
 {{- end -}}

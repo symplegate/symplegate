@@ -1,0 +1,41 @@
+# A standard policy of Symplegate. To change it, copy it under a name of your own.
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-jwt
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase:
+      request: auth
+    capabilities: [can-reject, modifies-headers, calls-external]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [issuer, audiences, jwksUri]
+      properties:
+        issuer:
+          description: The issuer of the tokens. The claim iss must equal it exactly.
+          type: string
+          minLength: 1
+        audiences:
+          description: The audiences that the API accepts. The claim aud must contain one of them.
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+          x-merge: intersect
+        jwksUri:
+          description: The http or https URL of the issuer's public keys (JWKS), which the gateway fetches.
+          type: string
+          minLength: 1
+        forward:
+          description: Whether later policies and the backend get the header Authorization. With false, the gateway removes it after the check.
+          type: boolean
+          default: false
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.jwt_authn

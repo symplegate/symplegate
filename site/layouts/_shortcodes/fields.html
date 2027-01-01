@@ -22,4 +22,4 @@
   {{- errorf "fields %q: there is no data/kinds/%s.yaml; run make site-data (%s)" $name $name .Position -}}
 {{- end -}}
 
-{{- partial "gwr-levels.html" (dict "levels" $kind.levels "top" "Top level") -}}
+{{- partial "spg-levels.html" (dict "levels" $kind.levels "top" "Top level") -}}

@@ -9,7 +9,7 @@ import (
 	cel "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/filters/cel/v3"
 	stream "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/stream/v3"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // The condition names every slot, each behind the check that it has a state.
@@ -24,7 +24,7 @@ func TestFailedCondition(t *testing.T) {
 	}
 	// A token that is not valid and other answers of built-in filters have no
 	// line, although some of them share the row of the error table.
-	for _, details := range []string{"jwt_authn", "rate_limited", "rbac", "gwr."} {
+	for _, details := range []string{"jwt_authn", "rate_limited", "rbac", "spg."} {
 		if strings.Contains(terms[0], details) {
 			t.Errorf("the condition names %s", details)
 		}

@@ -1,11 +1,11 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GroupOverride
 metadata:
   group: billing/reports
   environment: prod
 spec: {}
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Contract
 spec:
   client: sales/orders:orders-app

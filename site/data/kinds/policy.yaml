@@ -1,14 +1,14 @@
 kind: Policy
-apiVersion: gatewright.org/v1alpha1
-description: 'A named policy of the platform: a policy definition with its settings, which entries use by name. The name must not start with gwr-.'
+apiVersion: symplegate.org/v1alpha1
+description: 'A named policy of the platform: a policy definition with its settings, which entries use by name. The name must not start with spg-.'
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"Policy"'

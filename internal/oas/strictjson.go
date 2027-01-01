@@ -13,7 +13,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 )
 
 // MaxDepth is the deepest nesting of arrays and objects in a body (spec 010,

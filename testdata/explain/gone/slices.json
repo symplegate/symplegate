@@ -8,9 +8,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"
@@ -156,9 +156,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"
@@ -295,9 +295,9 @@
           "api": "billing:invoices",
           "gone": true,
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"
@@ -379,9 +379,9 @@
           "api": "billing:invoices",
           "gone": true,
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"
@@ -462,9 +462,9 @@
           "api": "billing:invoices",
           "gone": true,
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"

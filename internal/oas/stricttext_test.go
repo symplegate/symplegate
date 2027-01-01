@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 )
 
 // textDoc is the document of the text tests, for both versions.

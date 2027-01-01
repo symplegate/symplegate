@@ -6,7 +6,7 @@
       "file": "<stdin>",
       "line": 4,
       "column": 9,
-      "message": "policyContainers: names no definition with the service \"gwr-wsdl-validation-1-0-0\", which a policy of an API needs on 2 routes (first: billing:credits default) (in prod)"
+      "message": "policyContainers: names no definition with the service \"spg-wsdl-validation-1-0-0\", which a policy of an API needs on 2 routes (first: billing:credits default) (in prod)"
     }
   ],
   "summary": {

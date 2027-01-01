@@ -1,14 +1,14 @@
 kind: Group
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: 'A group of the organization, such as billing or sales/orders, with everything it owns: clients, APIs, named policies, bindings, exemptions and rulesets.'
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"Group"'
@@ -170,13 +170,13 @@ levels:
     type:
     - text: map of string
     required: false
-    description: 'Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix gatewright.org/ is reserved for the built-in labels.'
+    description: 'Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix symplegate.org/ is reserved for the built-in labels.'
   - name: plans
     type:
     - text: map of object
       level: spec.apis.<name>.plans.<name>
     required: false
-    description: The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run gwr-contract-rate-limit.
+    description: The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run spg-contract-rate-limit.
   - name: policies
     type:
     - text: list of object
@@ -243,7 +243,7 @@ levels:
     type:
     - text: object
     required: true
-    description: 'The rate limit for each client with this plan, in the settings of the gwr-rate-limit policy, such as { requests: 100, per: 1s }.'
+    description: 'The rate limit for each client with this plan, in the settings of the spg-rate-limit policy, such as { requests: 100, per: 1s }.'
 - path: spec.apis.<name>.policies[]
   fields:
   - name: ref
@@ -255,7 +255,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The name of a named policy to use. gwr looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
+    description: The name of a named policy to use. spg looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
   - name: config
     type:
     - text: object
@@ -270,7 +270,7 @@ levels:
     type:
     - text: string
     required: false
-    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with spg-.
   - name: phase
     type:
     - text: string
@@ -312,7 +312,7 @@ levels:
     type:
     - text: list of string
     required: false
-    description: The ids of the API's policies that the route leaves out, such as gwr-jwt; policies that a binding requires stay. An override cannot change the list.
+    description: The ids of the API's policies that the route leaves out, such as spg-jwt; policies that a binding requires stay. An override cannot change the list.
 - path: spec.policies.<name>
   fields:
   - name: ref
@@ -369,7 +369,7 @@ levels:
     type:
     - text: string
     required: true
-    description: Why the binding exists, in a sentence. gwr explain shows it with the binding. A finding that names the binding by its name ends with it.
+    description: Why the binding exists, in a sentence. spg explain shows it with the binding. A finding that names the binding by its name ends with it.
 - path: spec.policyBindings.<name>.require[]
   fields:
   - name: ref
@@ -396,7 +396,7 @@ levels:
     type:
     - text: string
     required: false
-    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with spg-.
   - name: phase
     type:
     - text: string
@@ -451,7 +451,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The policy definition to exempt from, by its name without a version, such as gwr-client-contract. Needs mode.
+    description: The policy definition to exempt from, by its name without a version, such as spg-client-contract. Needs mode.
   - name: rule
     type:
     - text: string
@@ -490,17 +490,17 @@ levels:
     type:
     - text: string
     required: true
-    description: Why the exemption is needed, in a sentence. gwr explain shows it with the exemption. A finding that names the exemption by its name ends with it.
+    description: Why the exemption is needed, in a sentence. spg explain shows it with the exemption. A finding that names the exemption by its name ends with it.
   - name: ticket
     type:
     - text: string
     required: false
-    description: Free text, such as the ticket that approved the exemption. gwr does not check it.
+    description: Free text, such as the ticket that approved the exemption. spg does not check it.
   - name: expires
     type:
     - text: string
     required: false
-    description: The last day on which the exemption applies, as YYYY-MM-DD in UTC. It is required, at most 180 days ahead, and gwr validate warns from 30 days before.
+    description: The last day on which the exemption applies, as YYYY-MM-DD in UTC. It is required, at most 180 days ahead, and spg validate warns from 30 days before.
 - path: spec.exemptions.<name>.scope
   fields:
   - name: api
@@ -588,7 +588,7 @@ levels:
     - text: '"openapi-breaking"'
     - text: '"document-immutable"'
     required: false
-    description: 'A rule built into gwr: openapi-breaking for incompatible changes of the OpenAPI document, document-immutable for changed content under the same stable version.'
+    description: 'A rule built into spg: openapi-breaking for incompatible changes of the OpenAPI document, document-immutable for changed content under the same stable version.'
   - name: target
     type:
     - text: '"api"'

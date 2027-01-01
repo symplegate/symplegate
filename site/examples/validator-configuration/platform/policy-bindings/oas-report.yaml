@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: oas-report
@@ -7,6 +7,6 @@ spec:
   selector:
     protocol: NotIn [soap]
   require:
-    - ref: gwr-oas-validation@1
+    - ref: spg-oas-validation@1
       config:
         mode: report

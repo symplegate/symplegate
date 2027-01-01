@@ -2,7 +2,7 @@
 // that need no index (spec 001, Trust; spec 007): whether a public key is
 // one an agent can verify with, whether a subject regexp is anchored, and
 // which classes of artifacts this release verifies.
-// It uses only the standard library; gwr has no Sigstore library.
+// It uses only the standard library; spg has no Sigstore library.
 package trust
 
 import (

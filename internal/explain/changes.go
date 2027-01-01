@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // changes writes what changes at each later boundary (spec 002, Text

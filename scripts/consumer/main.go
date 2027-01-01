@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	root = "github.com/andreaseri/gatewright"
+	root = "github.com/symplegate/symplegate"
 	sdk  = root + "/sdk"
 	// goLine is the oldest Go with which an author can build a policy (concept,
 	// Tool chain). Whoever raises it decides so here.

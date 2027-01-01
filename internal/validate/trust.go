@@ -4,12 +4,12 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
 // The codes of the rules on an environment's trust (spec 001, Trust; spec
@@ -19,7 +19,7 @@ var (
 	codeTrustSignerUnknown   = finding.Define("TRUST_SIGNER_UNKNOWN", finding.Error, "A class under `trust.verify` names a signer that `trust.signers` does not define.")
 	codeTrustSignersMissing  = finding.Define("TRUST_SIGNERS_MISSING", finding.Error, "A class under `trust.verify` asks for signatures but lists no signer.")
 	codeTrustSignerUnused    = finding.Define("TRUST_SIGNER_UNUSED", finding.Warning, "No class under `trust.verify` lists the signer.")
-	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED", finding.Warning, "A class under `trust.verify` asks for signatures that nothing in this release of gwr checks.")
+	codeTrustClassUnverified = finding.Define("TRUST_CLASS_UNVERIFIED", finding.Warning, "A class under `trust.verify` asks for signatures that nothing in this release of spg checks.")
 )
 
 // keyProblems are the messages of TRUST_SIGNER_INVALID for a publicKey.

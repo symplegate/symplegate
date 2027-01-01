@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -9,7 +9,7 @@ spec:
       host: invoices.example.com
       upstream: https://invoices.internal
       policies:
-        - ref: gwr-ip-allow-list@1
+        - ref: spg-ip-allow-list@1
           config:
             allow:
               - 10.0.0.0/99

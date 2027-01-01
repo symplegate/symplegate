@@ -8,6 +8,6 @@ cascade:
   type: docs
 ---
 
-The policies that Gatewright ships, one page each.
+The policies that Symplegate ships, one page each.
 
 {{< children >}}

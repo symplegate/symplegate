@@ -1,8 +1,8 @@
-# Gatewright
+# Symplegate
 
 A GitOps-driven API gateway built on Envoy. Teams describe APIs, clients, contracts and policies as YAML in Git. A pipeline validates and renders them into Envoy configuration, and an agent next to Envoy delivers it.
 
-Gatewright is in development. The first release is not out yet. [`v0.1.0-rc.1`](https://github.com/andreaseri/gatewright/releases/tag/v0.1.0-rc.1) is a candidate for it, and everything may still change.
+Symplegate is in development. The first release is not out yet. [`v0.1.0-rc.1`](https://github.com/symplegate/symplegate/releases/tag/v0.1.0-rc.1) is a candidate for it. It still carries the old name of the project. Everything may still change.
 
 - [docs/](docs/) explains the concept, decisions and runtime model.
 - [specs/](specs/) contains the specifications that implementation follows.
@@ -21,13 +21,13 @@ make envoy-validate      # Envoy checks the golden files of the renderer; needs 
 make e2e                 # requests through a running Envoy; needs Docker on Linux, or the binary in $ENVOY
 make e2e-validators      # both validators behind Envoy in a container; needs Docker
 make fuzz                # every fuzz target for 5 s; FUZZTIME=30s for longer
-make build               # writes bin/gwr
+make build               # writes bin/spg
 ```
 
 The Makefile refuses to run with any other Go version and sets `GOTOOLCHAIN=local`, so no tool chain is downloaded.
 
 ## License
 
-Gatewright is under the [Apache License 2.0](LICENSE). Copied code keeps its own license: see [third_party/](third_party/), [site/licenses/](site/licenses/) and [.claude/skills/](.claude/skills/).
+Symplegate is under the [Apache License 2.0](LICENSE). Copied code keeps its own license: see [third_party/](third_party/), [site/licenses/](site/licenses/) and [.claude/skills/](.claude/skills/).
 
 Envoy is a trademark of The Linux Foundation.

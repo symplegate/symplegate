@@ -11,18 +11,18 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The codes of the load stage (spec 001, Loading and schema; Groups).
 var (
-	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.")
+	CodeLoadYAML      = finding.Define("LOAD_YAML", finding.Error, "A file of resources is no valid YAML, uses YAML that spg does not accept, such as anchors, or holds no document although an input or `-f` names it.")
 	CodeLoadName      = finding.Define("LOAD_NAME", finding.Error, "A name breaks the rules for names, or the name of an environment ends like an immutable tag.")
 	CodeLoadDuplicate = finding.Define("LOAD_DUPLICATE", finding.Error, "Two resources among the inputs have the same identity.")
-	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which gwr accepts only from a platform input.")
+	CodeSourceKind    = finding.Define("SOURCE_KIND", finding.Error, "A source holds a platform resource, which spg accepts only from a platform input.")
 	CodeSourceGroup   = finding.Define("SOURCE_GROUP", finding.Error, "A bound source holds a resource of a group that is neither the group of the source nor below it.")
 	CodeGroupMissing  = finding.Define("GROUP_MISSING", finding.Error, "The group above a group, or the group of an override, has no `group.yaml` among the inputs.")
 	CodeGroupSegment  = finding.Define("GROUP_SEGMENT", finding.Error, "A segment of a group path contains `--`.")
@@ -72,7 +72,7 @@ func (f *File) YAMLData() bool {
 type Resource struct {
 	File *File
 	Doc  *source.Document
-	// Kind is the value of kind; Known is true if gwr knows it.
+	// Kind is the value of kind; Known is true if spg knows it.
 	Kind  model.Kind
 	Info  model.KindInfo
 	Known bool

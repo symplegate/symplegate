@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // World is a small gateway: groups by the name of their route file, each with
@@ -26,7 +26,7 @@ func (w World) Hosts() map[string]string {
 	return out
 }
 
-// YAML returns a file with resources as gwr writes it.
+// YAML returns a file with resources as spg writes it.
 func YAML(t testing.TB, resources ...any) []byte {
 	t.Helper()
 	data, err := canonical.YAML(map[string]any{"resources": slices.Concat([]any{}, resources)})
@@ -48,7 +48,7 @@ func Routes(name string, clusters map[string]string) map[string]any {
 // Files returns the rendered files. A backend with the name tls-<n> has an SDS
 // file with the credential secret in it.
 func (w World) Files(t testing.TB) map[string][]byte {
-	clusters, listeners := map[string]any{}, []any{map[string]any{"name": "gwr---ingress", "path": generated + "rds/gwr---ingress.yaml"}}
+	clusters, listeners := map[string]any{}, []any{map[string]any{"name": "spg---ingress", "path": generated + "rds/spg---ingress.yaml"}}
 	out := map[string][]byte{}
 	public := map[string]string{}
 	for _, group := range slices.Sorted(maps.Keys(w)) {
@@ -73,6 +73,6 @@ func (w World) Files(t testing.TB) map[string][]byte {
 	}
 	out["envoy/cds.yaml"] = YAML(t, sorted...)
 	out["envoy/lds.yaml"] = YAML(t, listeners...)
-	out["envoy/rds/gwr---ingress.yaml"] = YAML(t, Routes("gwr---ingress", public))
+	out["envoy/rds/spg---ingress.yaml"] = YAML(t, Routes("spg---ingress", public))
 	return out
 }

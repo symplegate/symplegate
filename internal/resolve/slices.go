@@ -4,8 +4,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // Boundary is an instant from which on the resolved model of an environment

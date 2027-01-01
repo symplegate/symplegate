@@ -20,8 +20,8 @@ import (
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm"
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/types"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // The directions of a message.
@@ -180,7 +180,7 @@ func (p *plugin) OnPluginStart(int) (status types.OnPluginStartStatus) {
 	raw, _ := proxywasm.GetPluginConfiguration()
 	d := &policylog.Document{}
 	if json.Unmarshal(raw, d) != nil || !d.Context.LogLevel.Valid() || len(d.Context.Directions) == 0 {
-		panic(failure("the document is none of gwr")) // the error could name a value
+		panic(failure("the document is none of spg")) // the error could name a value
 	}
 	p.log.Context = d.Context
 	policy, err := p.configure(d)

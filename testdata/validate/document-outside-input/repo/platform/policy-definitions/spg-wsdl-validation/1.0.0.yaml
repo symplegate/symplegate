@@ -1,0 +1,71 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-wsdl-validation, version: 1.0.0 }
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    defaultPhase: { request: custom }
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [spec, mode]
+      properties:
+        spec:
+          type: string
+          x-type: file
+          x-from: api.wsdl
+          description: "The WSDL document. It comes from the field `wsdl` of the API, so nobody needs to set it."
+        mode:
+          type: string
+          enum: [report, reject]
+          default: reject
+          x-merge: max
+          description: "`reject` answers a violation with an error. `report` logs it and lets the request pass."
+        rules:
+          type: object
+          additionalProperties: false
+          default: {}
+          description: "Switches for the strict rules of the validator for this API. Each is `reject` or `allow`, and a lower level can only change `allow` to `reject`."
+          properties:
+            charsetMissing:
+              type: string
+              enum: [allow, reject]
+              default: reject
+              x-merge: max
+              description: "`reject` refuses a message with characters beyond ASCII without `charset=utf-8`. `allow` reads it as UTF-8."
+            encryptedHeader:
+              type: string
+              enum: [allow, reject]
+              default: reject
+              x-merge: max
+              description: "`reject` refuses an encrypted header block, which the backend decrypts after the check. `allow` lets it pass, so the backend reads a block that no check saw."
+            schemaLocation:
+              type: string
+              enum: [allow, reject]
+              default: reject
+              x-merge: max
+              description: "`reject` refuses `xsi:schemaLocation` and `xsi:noNamespaceSchemaLocation`, which a backend could fetch. `allow` lets them pass unused."
+            targetAction:
+              type: string
+              enum: [allow, reject]
+              default: reject
+              x-merge: max
+              description: "`reject` refuses a request whose path or query names an operation other than the one in its body, because Axis2 runs the operation that the path names. `allow` lets such a request pass, also a request for the WSDL."
+            wsdlRequests:
+              type: string
+              enum: [allow, reject]
+              default: allow
+              x-merge: max
+              description: "`reject` refuses a `GET` or `HEAD` for the WSDL or a schema, such as `?wsdl` or `?xsd=…`. `allow` lets it pass unchecked."
+  implementation:
+    type: extProc
+    service: spg-wsdl-validation-1-0-0
+    local:
+      image: registry.internal/validators/spg-wsdl-validation:1.0.0
+      digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      resources: { cpu: "1", memory: 1Gi }
+    needs: [requestHeaders, requestBody]
+    timeout: 5s
+    onFailure: deny

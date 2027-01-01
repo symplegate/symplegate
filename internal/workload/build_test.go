@@ -14,13 +14,13 @@ import (
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
 )
 
 const (
-	header = "apiVersion: gatewright.org/v1alpha1\n"
+	header = "apiVersion: symplegate.org/v1alpha1\n"
 	digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	key    = `"-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEICXtitBk5ZF+xFeRsPSGiXY8foXd\nzRO0SNDe34IEe/+ElD1d8UbZ9ZLHuM8VNVpFgHoQ5sGtE+15hl2FVuKTzQ==\n-----END PUBLIC KEY-----\n"`
 	vault  = "secretStore: { type: vault, address: \"https://vault.internal:8200\", auth: { method: kubernetes, role: r }, pathPrefix: kv/gateway }"
@@ -102,7 +102,7 @@ func TestNamedBundle(t *testing.T) {
 	}
 	files["main.yaml"] = strings.Replace(files["main.yaml"], "  bundle: { repository: r.io/b/main }\n", "", 1)
 	w := mustBuild(t, "main", "finance", files)
-	if w.Name != "gatewright-main--finance" || w.Instance != "main--finance" || w.Pod.ServiceAccountName != w.Name {
+	if w.Name != "symplegate-main--finance" || w.Instance != "main--finance" || w.Pod.ServiceAccountName != w.Name {
 		t.Errorf("names %q, %q, %q", w.Name, w.Instance, w.Pod.ServiceAccountName)
 	}
 	c := agentConfigOf(t, w)
@@ -122,7 +122,7 @@ func TestNamedBundle(t *testing.T) {
 }
 
 // credentials is the volume of the test below in any format.
-var credentials = regexp.MustCompile(`(?m)^ *- name: gwr-credentials\n *secret:\n *secretName: gateway-credentials$`)
+var credentials = regexp.MustCompile(`(?m)^ *- name: spg-credentials\n *secret:\n *secretName: gateway-credentials$`)
 
 // A credentials volume from a Secret has the key secret, which the volumes
 // of the pod have too; every format writes it.
@@ -159,14 +159,14 @@ func TestFileStore(t *testing.T) {
 	for _, v := range w.Volumes {
 		names = append(names, v.Name)
 	}
-	if want := []string{"gwr-generated", "gwr-admin", "gwr-proc", "gwr-files", "gwr-state", "gwr-credentials"}; !slices.Equal(names, want) {
+	if want := []string{"spg-generated", "spg-admin", "spg-proc", "spg-files", "spg-state", "spg-credentials"}; !slices.Equal(names, want) {
 		t.Errorf("volumes %q, want %q", names, want)
 	}
 	if csi, ok := w.Volumes[5].Source["csi"].(map[string]any); !ok || csi["driver"] != "secrets-store.csi.k8s.io" || csi["readOnly"] != true {
 		t.Errorf("credentials volume %v", w.Volumes[5].Source)
 	}
 	agent := w.InitContainers[len(w.InitContainers)-1]
-	if m := agent.VolumeMounts[len(agent.VolumeMounts)-1]; m != (VolumeMount{"gwr-credentials", "/var/run/secrets/gateway", true}) {
+	if m := agent.VolumeMounts[len(agent.VolumeMounts)-1]; m != (VolumeMount{"spg-credentials", "/var/run/secrets/gateway", true}) {
 		t.Errorf("mount %+v", m)
 	}
 	c := agentConfigOf(t, w)
@@ -177,7 +177,7 @@ func TestFileStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "- name: gwr-credentials\n  csi:\n    driver: secrets-store.csi.k8s.io\n    readOnly: true\n") {
+	if !strings.Contains(string(data), "- name: spg-credentials\n  csi:\n    driver: secrets-store.csi.k8s.io\n    readOnly: true\n") {
 		t.Errorf("the volume is not written as it is:\n%s", data)
 	}
 }
@@ -336,7 +336,7 @@ func TestShortened(t *testing.T) {
 	if got := shortened(strings.Repeat("a", 63)); got != strings.Repeat("a", 63) {
 		t.Errorf("63 characters: %q", got)
 	}
-	long := "gatewright-" + strings.Repeat("g", 63) + "--" + strings.Repeat("b", 63)
+	long := "symplegate-" + strings.Repeat("g", 63) + "--" + strings.Repeat("b", 63)
 	if got := shortened(long); len(got) != 63 || !strings.HasPrefix(got, long[:50]+"-") || got == shortened(long+"x") {
 		t.Errorf("shortened %q", got)
 	}
@@ -393,7 +393,7 @@ func expand(s string, defined map[string]string) string {
 // Every text comes through the expansion of Kubernetes as it is, also one
 // that names a variable that is defined.
 func TestEscape(t *testing.T) {
-	defined := map[string]string{"A": "x", "GWR_AGENT_CONFIG": "y", "": "z"}
+	defined := map[string]string{"A": "x", "SPG_AGENT_CONFIG": "y", "": "z"}
 	if expand("$(A)$$(A)$$$(B)$", defined) != "x$(A)$$(B)$" {
 		t.Fatal("expand is wrong")
 	}
@@ -427,7 +427,7 @@ func TestDollarInTrust(t *testing.T) {
 	for _, e := range agent.Env {
 		env[e.Name] = e.Value
 	}
-	got := expand(env["GWR_AGENT_CONFIG"], map[string]string{"b": "B", "GWR_ENVOY_BOOTSTRAP": "x"})
+	got := expand(env["SPG_AGENT_CONFIG"], map[string]string{"b": "B", "SPG_ENVOY_BOOTSTRAP": "x"})
 	c, err := config.Read(got)
 	if err != nil {
 		t.Fatal(err)
@@ -462,7 +462,7 @@ func TestControlCharactersInCA(t *testing.T) {
 }
 
 func TestFitsEnv(t *testing.T) {
-	name := "GWR_AGENT_CONFIG"
+	name := "SPG_AGENT_CONFIG"
 	most := 128<<10 - len(name) - 2
 	if !FitsEnv(name, strings.Repeat("x", most)) || FitsEnv(name, strings.Repeat("x", most+1)) {
 		t.Error("the limit is not 128 KiB with name, = and the zero byte")

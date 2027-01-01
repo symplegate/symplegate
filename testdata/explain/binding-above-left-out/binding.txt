@@ -3,5 +3,5 @@ prod: not resolved, see findings
 test: not resolved, see findings
 
 findings
-groups/a/group.prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
-groups/a/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/a/group.prod.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1
+groups/a/group.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

@@ -12,11 +12,11 @@ An environment is a stage in which your APIs run. The platform team describes ea
 
 {{< example "environments/platform/environments/prod.yaml" >}}
 
-- **The name** is what other resources and commands use: `metadata.environment` of an override, `environments` of a contract, a binding or an exemption, and `--env` of gwr validate and gwr explain.
+- **The name** is what other resources and commands use: `metadata.environment` of an override, `environments` of a contract, a binding or an exemption, and `--env` of spg validate and spg explain.
 - **`secretStore`** names the store that holds the secrets of the environment. `type` is `vault`, `file` for files, or `env` for environment variables. In a `vault` or `file` store, the paths of secrets start below `pathPrefix`. An `env` store derives the name of a variable from the path.
 - **A contract, a binding or an exemption** applies in every environment, unless its field `environments` lists some. `environments: []` lists none.
 
-gwr checks every group once as written and once for each environment, merged with its override for that environment. Without `--env`, gwr validate checks every environment.
+spg checks every group once as written and once for each environment, merged with its override for that environment. Without `--env`, spg validate checks every environment.
 
 ```mermaid
 flowchart LR
@@ -29,11 +29,11 @@ flowchart LR
 
 ## Secrets
 
-No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. gwr validate reports a secret written in its place as `POLICY_CREDENTIAL_LITERAL`.
+No file holds a secret. Where a resource needs one, such as a key in the settings of a policy, it holds `{ credential: <path> }`, a path in the secret store. The path starts below the `pathPrefix` of the store, if it has one, so the same path works in every environment. spg validate reports a secret written in its place as `POLICY_CREDENTIAL_LITERAL`.
 
 A client needs no such path. The secret store holds the hash of its secret at `<pathPrefix>/<group-path>/<client>`, unless the client sets `credential.path`. For `orders-app` of the group `sales/orders`, that is `kv/gateway/sales/orders/orders-app` in `prod` and `kv/gateway-test/sales/orders/orders-app` in `test`.
 
-gwr never connects to a secret store and never sees a secret. It checks only the paths. [Secrets and credentials](/docs/concepts/credentials/) explains what the store holds and how the agent reads it.
+spg never connects to a secret store and never sees a secret. It checks only the paths. [Secrets and credentials](/docs/concepts/credentials/) explains what the store holds and how the agent reads it.
 
 ## Overrides
 
@@ -59,7 +59,7 @@ In `prod`, the API `invoices` sends its requests to another backend, and the pla
 - An override cannot unset a value. `null` is an error.
 - An override holds no bindings and no exemptions. These limit themselves to environments with their field `environments`.
 
-gwr validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`. It reports an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only after gwr merges an override names its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
+spg validate reports a key that an override adds, or a list of another length, as `OVERRIDE_STRUCTURE`. It reports an override for an environment that does not exist as `OVERRIDE_ENVIRONMENT`. A finding that occurs only after spg merges an override names its environment, such as `(in prod)`. Here the override for `prod` adds a plan `platinum` and sets `gold` to 0 requests:
 
 {{< output "environments-mistakes/validate" >}}
 

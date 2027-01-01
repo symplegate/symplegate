@@ -4,7 +4,7 @@
   never listed (spec 012, What is published).
 */ -}}
 {{- with .Page.Pages.ByWeight -}}
-<ul class="gwr-children">
+<ul class="spg-children">
   {{- range . }}
   <li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ with .Description }}<span>{{ . }}</span>{{ end }}</li>
   {{- end }}

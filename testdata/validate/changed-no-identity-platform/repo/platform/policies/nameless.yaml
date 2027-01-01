@@ -1,5 +1,5 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata: {}
 spec:
-  ref: gwr-jwt@1
+  ref: spg-jwt@1

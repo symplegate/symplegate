@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The facts that the plans and contracts of an API need (spec 002,
@@ -260,8 +260,8 @@ func (c *chains) unlimited(chain *Chain, before []*Instance) []*Problem {
 		return nil
 	}
 	return []*Problem{c.aboutPlans(codeUnlimited, chain.Route,
-		"no policy applies the limits of the plans, such as gwr-contract-rate-limit, so plans limit nothing",
-		"without a policy that applies their limits, such as gwr-contract-rate-limit, plans limit nothing")}
+		"no policy applies the limits of the plans, such as spg-contract-rate-limit, so plans limit nothing",
+		"without a policy that applies their limits, such as spg-contract-rate-limit, plans limit nothing")}
 }
 
 // limitsPlans reports whether the instance limits each client by its plan.

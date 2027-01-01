@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/selector"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/selector"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The codes of a selector with an error (spec 002, Labels and selectors),
@@ -17,8 +17,8 @@ import (
 var (
 	// CodeLabelReserved is also the code of an API that sets a built-in
 	// label.
-	CodeLabelReserved  = finding.Define("LABEL_RESERVED", finding.Error, "A label key of an API starts with `gatewright.org/`, or a selector names a key with this prefix that is no built-in label.")
-	CodeSelectorSyntax = finding.Define("SELECTOR_SYNTAX", finding.Error, "An expression in a selector has a form that gwr does not accept.")
+	CodeLabelReserved  = finding.Define("LABEL_RESERVED", finding.Error, "A label key of an API starts with `symplegate.org/`, or a selector names a key with this prefix that is no built-in label.")
+	CodeSelectorSyntax = finding.Define("SELECTOR_SYNTAX", finding.Error, "An expression in a selector has a form that spg does not accept.")
 	CodeSelectorValue  = finding.Define("SELECTOR_VALUE", finding.Error, "A selector names a label value that the label definition does not allow.")
 )
 

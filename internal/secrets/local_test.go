@@ -17,7 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // files returns a reader for a directory with files; the text of a path that
@@ -133,7 +133,7 @@ func TestFilesFail(t *testing.T) {
 // Something in a volume that is neither a file nor a directory is the fault of
 // one value, not of the store.
 func TestSocket(t *testing.T) {
-	dir, err := os.MkdirTemp("", "gwr") // the path of a socket must be short
+	dir, err := os.MkdirTemp("", "spg") // the path of a socket must be short
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestSecondLook(t *testing.T) {
 }
 
 func TestEnvironment(t *testing.T) {
-	for path, want := range map[string]string{"sales/orders/app-1": "GWR_CREDENTIAL_SALES_ORDERS_APP_1", "A.b c~": "GWR_CREDENTIAL_A_B_C_", "az/AZ/09": "GWR_CREDENTIAL_AZ_AZ_09"} {
+	for path, want := range map[string]string{"sales/orders/app-1": "SPG_CREDENTIAL_SALES_ORDERS_APP_1", "A.b c~": "SPG_CREDENTIAL_A_B_C_", "az/AZ/09": "SPG_CREDENTIAL_AZ_AZ_09"} {
 		if got := Variable(path); got != want {
 			t.Errorf("%s: got %s", path, got)
 		}
@@ -303,9 +303,9 @@ func TestEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GWR_CREDENTIAL_A_B_C", `{"sha256": "`+hashA+`"}`)
-	t.Setenv("GWR_CREDENTIAL_EMPTY", "")
-	const same = ` is malformed: the paths ["a-b/c" "a/b-c"] have the same variable GWR_CREDENTIAL_A_B_C`
+	t.Setenv("SPG_CREDENTIAL_A_B_C", `{"sha256": "`+hashA+`"}`)
+	t.Setenv("SPG_CREDENTIAL_EMPTY", "")
+	const same = ` is malformed: the paths ["a-b/c" "a/b-c"] have the same variable SPG_CREDENTIAL_A_B_C`
 	for _, tt := range []struct {
 		paths []string
 		want  string

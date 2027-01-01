@@ -6,10 +6,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/report"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/report"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // The resolved model as JSON. The order of the fields is the order of the

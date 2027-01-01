@@ -1,0 +1,13 @@
+apiVersion: symplegate.org/v1alpha1
+kind: GroupOverride
+metadata:
+  group: billing
+  environment: prod
+spec:
+  apis:
+    invoices:
+      upstream: https://backend.prod.example.com
+      plans:
+        gold:
+          rateLimit:
+            requests: 200

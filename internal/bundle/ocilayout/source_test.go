@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
 )
 
 func TestParts(t *testing.T) {

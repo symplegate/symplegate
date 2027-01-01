@@ -17,7 +17,7 @@ func TestValidatorLines(t *testing.T) {
 	api := func(name, document, config string) string {
 		return "    " + name + ":\n      openapi: files/" + document + "\n      host: " + name + ".example.com\n      upstream: http://invoices.internal\n" +
 			"      plans: { gold: { rateLimit: { requests: 1000, per: 1s } } }\n" +
-			"      policies: [ { ref: gwr-client-contract@1 }, { ref: acme-probe@1 }, { ref: gwr-oas-validation@1" + config + " } ]\n"
+			"      policies: [ { ref: spg-client-contract@1 }, { ref: acme-probe@1 }, { ref: spg-oas-validation@1" + config + " } ]\n"
 	}
 	repo := catalog(t, platform(t)).group("sales", "  clients: { shop: {} }\n").group("billing", "  apis:\n"+
 		api("invoices", "invoices.yaml", "")+api("report", "invoices.yaml", ", config: { mode: report }")+api("broken", "broken.yaml", ""))
@@ -67,7 +67,7 @@ func TestValidatorLines(t *testing.T) {
 		calls[0].header.Get("x-request-id")+" "+r.id+" "+traced+" main test billing billing:invoices shop gold"; got != want {
 		t.Errorf("the line of the service has %s, want %s", got, want)
 	}
-	if got := fields(line, "event", "policy", "version", "type", "level", "result"); got != "policy gwr-oas-validation 1.0.0 extProc info passed" {
+	if got := fields(line, "event", "policy", "version", "type", "level", "result"); got != "policy spg-oas-validation 1.0.0 extProc info passed" {
 		t.Errorf("the line of a valid invoice: %s", got)
 	}
 

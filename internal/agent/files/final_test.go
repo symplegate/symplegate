@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
-var placeholder = regexp.MustCompile(`\$\{gwr:credential:[^}]*\}`)
+var placeholder = regexp.MustCompile(`\$\{spg:credential:[^}]*\}`)
 
 func TestFinal(t *testing.T) {
 	list, text, chain := bundle.Placeholder("sales.app"), bundle.Placeholder("path/1"), bundle.Placeholder("path/2")

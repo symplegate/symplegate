@@ -1,0 +1,10 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: soap-faults
+spec:
+  reason: SOAP clients cannot read errors in JSON
+  selector:
+    protocol: soap
+  require:
+    - ref: spg-soap-fault@1

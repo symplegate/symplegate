@@ -2,11 +2,11 @@
 
 Status: draft
 
-Gatewright becomes an open-source project once the first runnable version with policies exists (open decision 8). This spec states what must be settled and present before the repository becomes public: the license, the name, the home of the project, the rules for contributions and for security reports, and the settings of the repository. It also states the order of the steps.
+Symplegate becomes an open-source project once the first runnable version with policies exists (open decision 8). This spec states what must be settled and present before the repository becomes public: the license, the name, the home of the project, the rules for contributions and for security reports, and the settings of the repository. It also states the order of the steps.
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release, the short name `spg` replaces `gwr`, and the repository moves to the GitHub organization `symplegate`. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release, the short name `spg` replaces `gwr`, and the repository moves to the GitHub organization `symplegate`. Decided (Andreas, 2027-01-01): the Git history stays, the images lie directly below `ghcr.io/symplegate/`, the site gets the address `https://symplegate.org/`, the SDK keeps an import path at GitHub, and the repository moves before the rename. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
 
 Statements are marked. **Tested** means checked with the tool named, on 2026-12-27 unless another date stands there. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
@@ -22,7 +22,7 @@ Statements are marked. **Tested** means checked with the tool named, on 2026-12-
 | F-06 | A code of conduct | Code of conduct | MVP (contact decided, Andreas, 2026-12-30) |
 | F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
 | F-08 | The tree and the history hold no secret; CI scans every pull request | What becomes public | MVP |
-| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP (name and owner decided, Andreas, 2027-01-01) |
+| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP (decided, Andreas, 2027-01-01) |
 | F-10 | A statement of who decides and how someone becomes a maintainer | Contributions | Later |
 
 ## Scope
@@ -56,23 +56,23 @@ Tested, with Git and the GitHub API:
 
 ### Decided: Apache License 2.0
 
-Decided (Andreas, 2026-12-27): Gatewright is published under the Apache License 2.0. Proposal: it covers the whole repository, that is code, schemas, catalog, documentation and specs.
+Decided (Andreas, 2026-12-27): Symplegate is published under the Apache License 2.0. Proposal: it covers the whole repository, that is code, schemas, catalog, documentation and specs.
 
-- **It is the license of everything around Gatewright.** Envoy is under it (documented, its `LICENSE` and `NOTICE`). So are 9 of the 13 modules that `gwr` links; the other 4 are under BSD licenses (tested, see Third-party code). A company that has approved Envoy's license has approved this one.
+- **It is the license of everything around Symplegate.** Envoy is under it (documented, its `LICENSE` and `NOTICE`). So are 9 of the 13 modules that `spg` links; the other 4 are under BSD licenses (tested, see Third-party code). A company that has approved Envoy's license has approved this one.
 - **It grants patent rights.** Every contributor licenses the patents that the contribution needs, and loses that license by suing over the work (documented, section 3). A gateway runs inside companies, and their legal departments ask for this. The MIT license has no such clause.
 - **It leaves own policies private.** Organizations write their own Wasm modules and `ext_proc` services against the custom policy contract and may keep them internal (concept, Repositories). A permissive license asks nothing of them.
 - **It needs no contributor agreement.** A contribution is under the license of the project unless its author says otherwise (documented, section 5).
 - **It keeps a foundation possible.** The CNCF wants all its projects under this license (documented, [CNCF](https://cncf.io/blog/2017/02/01/cncf-recommends-aslv2)).
 
-Accepted drawback: anyone may build a closed product or a hosted service from Gatewright and give nothing back.
+Accepted drawback: anyone may build a closed product or a hosted service from Symplegate and give nothing back.
 
 ### Rejected
 
 | License | What speaks for it | Why not |
 | --- | --- | --- |
 | MIT | the shortest text; no `NOTICE` | no patent grant; differs from Envoy without a gain |
-| MPL 2.0 | changes to Gatewright's own files must be published; own policies stay private | less known in the Envoy ecosystem; the border between a changed file and an own file needs explaining for catalog files that `gwr catalog import` copies |
-| AGPL 3.0 | a changed Gatewright that serves users over a network must be published | many companies forbid AGPL software, and a gateway handles all their traffic; it raises the question whether own policies are covered (assessed) |
+| MPL 2.0 | changes to Symplegate's own files must be published; own policies stay private | less known in the Envoy ecosystem; the border between a changed file and an own file needs explaining for catalog files that `spg catalog import` copies |
+| AGPL 3.0 | a changed Symplegate that serves users over a network must be published | many companies forbid AGPL software, and a gateway handles all their traffic; it raises the question whether own policies are covered (assessed) |
 | Business Source License and similar | forbids competing services | not an open-source license, so it contradicts open decision 8 (assessed) |
 
 All four are compatible with the dependencies (assessed).
@@ -82,12 +82,12 @@ All four are compatible with the dependencies (assessed).
 Proposal.
 
 - `LICENSE`: the unchanged text of the Apache License 2.0.
-- `NOTICE`: the name of the project and the line `Copyright 2026 The Gatewright Authors`. Git records who the authors are. Whoever redistributes Gatewright must pass the file on (documented, section 4).
+- `NOTICE`: the name of the project and the line `Copyright 2026 The Symplegate Authors`. Git records who the authors are. Whoever redistributes Symplegate must pass the file on (documented, section 4).
 - `sdk/NOTICE`: a copy of `NOTICE`. The SDK is a Go module in a subdirectory, and Go puts the `LICENSE` of the root into its archive, but not `NOTICE` (documented, [LICENSE files](https://go.dev/ref/mod#vcs-license); spec 019). `make licenses` fails when the two files differ.
 - No header in each file. The license does not require one (assessed), and almost 12,000 test files would each need it. A release archive and every image contain `LICENSE` and `NOTICE`.
 - `CODE_OF_CONDUCT.md` is not ours: its text is under CC BY-SA 4.0, as its last section says (see Code of conduct).
 - `README.md` names the license and says that Envoy is a trademark of The Linux Foundation. Its guidelines ask third parties not to make a mark part of a product name, to prefer forms such as "for Envoy", and to acknowledge the owner (documented, [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage)). "Built on Envoy" in running text describes a fact and stays (assessed). The Envoy logo is not used.
-- The catalog files that `gwr catalog import` copies into a configuration repository stay under the license. An organization may use and change them freely.
+- The catalog files that `spg catalog import` copies into a configuration repository stay under the license. An organization may use and change them freely.
 
 ### Third-party code
 
@@ -95,8 +95,8 @@ Tested with `go list -deps` on commit `26112195`:
 
 | Module | License | In |
 | --- | --- | --- |
-| `cel.dev/expr`, `github.com/cncf/xds/go`, `github.com/envoyproxy/go-control-plane/envoy`, `github.com/envoyproxy/protoc-gen-validate`, `github.com/santhosh-tekuri/jsonschema/v6`, `github.com/spf13/cobra`, `go.yaml.in/yaml/v4`, `google.golang.org/genproto/googleapis/api`, `google.golang.org/genproto/googleapis/rpc` | Apache 2.0 | `gwr` |
-| `github.com/spf13/pflag`, `golang.org/x/mod`, `golang.org/x/text`, `google.golang.org/protobuf` | BSD | `gwr` |
+| `cel.dev/expr`, `github.com/cncf/xds/go`, `github.com/envoyproxy/go-control-plane/envoy`, `github.com/envoyproxy/protoc-gen-validate`, `github.com/santhosh-tekuri/jsonschema/v6`, `github.com/spf13/cobra`, `go.yaml.in/yaml/v4`, `google.golang.org/genproto/googleapis/api`, `google.golang.org/genproto/googleapis/rpc` | Apache 2.0 | `spg` |
+| `github.com/spf13/pflag`, `golang.org/x/mod`, `golang.org/x/text`, `google.golang.org/protobuf` | BSD | `spg` |
 | `google.golang.org/grpc` | Apache 2.0 | tests |
 | `golang.org/x/net`, `golang.org/x/sys` | BSD | tests |
 | `github.com/proxy-wasm/proxy-wasm-go-sdk` | Apache 2.0 | Wasm modules, the SDK |
@@ -129,7 +129,7 @@ Rules:
 
 ### Rights to the code
 
-- **No employer or client holds rights.** Andreas wrote Gatewright in his own time, not as part of a job and not for a client (Andreas, 2026-12-27). The question matters because an employer holds the economic rights to software an employee writes in the course of the job (assessed: in Germany, § 69b UrhG).
+- **No employer or client holds rights.** Andreas wrote Symplegate in his own time, not as part of a job and not for a client (Andreas, 2026-12-27). The question matters because an employer holds the economic rights to software an employee writes in the course of the job (assessed: in Germany, § 69b UrhG).
 - **The examples are invented.** The tree names only invented hosts (`*.internal`, `example.com`) and addresses at `example.com` (tested with `git grep`). The description of BiPRO in spec 010 rests on an interface that an insurer published.
 - **Code written with a language model.** Most of the code was written with Claude Code and reviewed by Andreas. Whether such text is protected by copyright is unsettled (assessed). The license grants whatever rights exist, so this does not block the release.
 
@@ -151,7 +151,7 @@ Tested on 2026-12-27. The sources are the registers and registries themselves.
 | GitHub, organization `gatewright` | taken since 2026-06-29; no public repository, no public member |
 | `gatewright.com` | an IT and R&D services firm in San Francisco: cloud and platform engineering, AI. Registered 2025-06-19. |
 | `gatewright.app` | registered 2026-12-20 |
-| `gatewright.org` | registered 2026-12-21 through united-domains. The API group and the error types of Gatewright use it. It belongs to Andreas (confirmed 2026-12-27). |
+| `gatewright.org` | registered 2026-12-21 through united-domains. The API group of Gatewright and the namespace of its SOAP faults use it. It belongs to Andreas (confirmed 2026-12-27). |
 | `gatewright.dev`, `.io`, `.net`, `.de` | not registered. The npm package names `gatewright.dev` as its site. |
 | PyPI, crates.io, RubyGems, Hex, pub.dev | no package `gatewright` |
 
@@ -171,7 +171,7 @@ The name was a common choice in 2026, and more projects may take it.
 
 Decided (Andreas, 2027-01-01): the project is renamed to Symplegate before the first public release, in this spelling.
 
-Today a new name costs one commit. After the release it costs every user a migration: the API group in every file, the module path, the image names and the identity that signs the releases.
+Today a new name costs one pull request. After the release it costs every user a migration: the API group in every file, the module path, the image names and the identity that signs the releases.
 
 The Symplegades are the Clashing Rocks of the Argonaut saga: two rocks that strike together when a ship tries to pass between them. Read aloud, Symplegate is "simple gate". Traefik spells "traffic" in the same way.
 
@@ -197,7 +197,7 @@ The check of a name is a search for the exact word. Before a mark is registered,
 
 Decided (Andreas, 2027-01-01): the short name becomes `spg`. The command is `spg`, the shipped policies carry the prefix `spg-` (decision 29), and the variables begin with `SPG_`.
 
-`spg` takes one letter from each syllable of Sym-ple-gate, as `gwr` took them from Gatewright. The rename replaces `gwr` wherever it stands, in the same commit as the long name. The binaries follow, such as `spg-agent`, and so do the names that Envoy and the metrics show, such as `spg.route` and `spg_agent_in_sync`.
+`spg` takes one letter from each syllable of Sym-ple-gate, as `gwr` took them from Gatewright. The rename replaces `gwr` wherever it stands, together with the long name. The binaries follow, such as `spg-agent`, and so do the names that Envoy and the metrics show, such as `spg.route` and `spg_agent_in_sync`.
 
 Tested on 2027-01-01:
 
@@ -210,7 +210,7 @@ Tested on 2027-01-01:
 | PyPI, RubyGems, Hex | a library `spg` each |
 | This repository | no text file contains `spg` (`git grep -I -i` on `63eeeda2`) |
 
-The two small commands are the kind of neighbor that `gwr` has today (see the check of the old name). Andreas learned of the crate after his choice.
+The two small commands are the kind of neighbor that `gwr` had (see the check of the old name). Andreas learned of the crate after his choice.
 
 Rejected:
 
@@ -233,26 +233,26 @@ Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken
 
 ### What the rename changes
 
-- "gatewright" appears 51,761 times in 10,848 files, and `gwr` as a word or as the start of one 15,522 times in 2,977 files (tested on `63eeeda2` with `git grep -i -o`). Nearly half of the first are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...`, most of them in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
-- The API group becomes `symplegate.org/v1alpha1`, and the error types move to `https://symplegate.org/error/...`. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
-- The owner changes in the same commit: `andreaseri/gatewright` becomes `symplegate/symplegate` in the Go module path, in the release prefix of the images and in every link to the repository (see Home of the project). The JSON Schema addresses, the project instructions and the project memory follow.
+- "gatewright" appears 51,761 times in 10,848 files, and `gwr` as a word or as the start of one 15,522 times in 2,977 files (tested on `63eeeda2` with `git grep -i -o`). Nearly half of the first are the API group `gatewright.org/v1alpha1` and the namespace of the SOAP faults, `https://gatewright.org/error`, most of them in test files. [A script](rename.sh) replaces them in one pull request, in the CLI, at a moment when no other branch is open. Two drafts stay open, the pull requests #129 and #132, whose features wait for V1. The same script converts their branches afterwards (plan, Renaming).
+- The pull request has several commits. This spec first asked for one. The replacement is now a commit of its own that nobody edits, so a reviewer can repeat it, and an open branch can take it over without a conflict (tested with the branches of both drafts). What is built again and what a person changes follow in two more.
+- The API group becomes `symplegate.org/v1alpha1`, and the namespace of the SOAP faults becomes `https://symplegate.org/error`. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
+- The owner changes in the same pull request: `andreaseri/gatewright` becomes `symplegate/symplegate` in the Go module path and in every link to the repository. The release prefix of the images becomes `ghcr.io/symplegate`, and the site moves to `https://symplegate.org/` (see Home of the project). The JSON Schema addresses, the project instructions and the project memory follow.
 - The address for reports about the code of conduct becomes `conduct@symplegate.org`. The alias exists before the rename.
-- The short name changes in the same commit: `gwr` becomes `spg` in the command, in the prefix of the shipped policies, in the variables and in every other name built from it (see The short name).
-- `gatewright.org` stays registered (proposal). The candidates published so far name it in their error types, and nobody else should answer there.
+- The short name changes in the same pull request: `gwr` becomes `spg` in the command, in the prefix of the shipped policies, in the variables and in every other name built from it (see The short name).
+- The candidates published so far keep their names. They do not work with the renamed `spg`: the chart refuses the new key in its values, and the validators read `x-gwr-config` (tested with the chart, read from the source of the validators, 2027-01-01). Every artifact gets a new candidate.
+- `gatewright.org` stays registered (proposal). The candidates published so far name it in their SOAP faults, and nobody else should answer there.
 
 ## Home of the project
 
-A name that appears in what users configure must not change after the first release. The owner is decided. The address of the site and of the schemas is a proposal.
+A name that appears in what users configure must not change after the first release. Everything in this section is decided (Andreas, 2027-01-01).
 
-- **Owner:** decided (Andreas, 2027-01-01): the GitHub organization `symplegate`. The repository moves there as `symplegate/symplegate`. A user account in the path would tie the project to one person in every address below. Andreas created the organization on 2027-01-01 and transfers the repository himself, right after the rename. Until then it is `andreaseri/gatewright`.
-- **Go module:** `github.com/symplegate/symplegate`. The path is written in `go.mod` and in every import, so it changes with the owner. A vanity import path stays open until the first version that is no candidate (spec 019, open question 3).
-- **Images and charts:** `ghcr.io/symplegate/symplegate/...`, the release prefix of the catalog (specs 014 and 015). The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
+- **Owner:** the GitHub organization `symplegate`. The repository moves there as `symplegate/symplegate`. A user account in the path would tie the project to one person in every address below. Andreas created the organization on 2027-01-01 and transfers the repository himself, before the pull request of the rename. Its run of CI then tests the billing and the rights of the organization. A workflow in the old repository could not publish below `ghcr.io/symplegate`, because its token holds for its own repository only (assessed).
+- **Go module:** `github.com/symplegate/symplegate`. The path is written in `go.mod` and in every import, so it changes with the owner. The SDK is `github.com/symplegate/symplegate/sdk`. Rejected: an import path at `symplegate.org`. It would survive a change of the owner, but `go get` would then need the site of the project (assessed).
+- **Images and charts:** `ghcr.io/symplegate/...`, the release prefix of the catalog (specs 014 and 015): `policies/<name>`, `validators/<name>`, `charts/symplegate` and `spg-agent`. Users type this address and write it into `allowedSources`, and the organization holds one project. Accepted drawback: a second project of the organization would share the prefix. Rejected: `ghcr.io/symplegate/symplegate/...`, which says the name twice. The definitions of the catalog name these images, and `spg catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
 - **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
-- **Site and schemas:** `symplegate.org`, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
+- **Site and schemas:** `https://symplegate.org/`, served by GitHub Pages at the root of the domain. Andreas sets the domain in the settings of Pages; a workflow that deploys needs no `CNAME` file (documented, [GitHub Docs](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)). The addresses of the JSON Schemas and the namespace of the SOAP faults must not change later. Both now lie on the host of the site, so `https://symplegate.org/error/` leads to its page about error responses.
 
-The transfer keeps the issues, the pull requests, the releases and the settings. GitHub redirects links and Git operations from the old address until a repository of the old name exists there again. An owner of the target organization can give the repository its new name in the same step (documented, [GitHub Docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)). The page does not say that the installation of a GitHub App moves, so the Claude GitHub App is installed on the organization before the transfer (assessed).
-
-The transfer does not settle the history. If the public repository is to start without it, the transferred one stays private under another name (assessed).
+The transfer keeps the issues, the pull requests, the releases and the settings. GitHub redirects links and Git operations from the old address until a repository of the old name exists there again. So nobody creates a repository `andreaseri/gatewright`. An owner of the target organization can give the repository its new name in the same step (documented, [GitHub Docs](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)). The page does not say that the installation of a GitHub App moves, so the Claude GitHub App is installed on the organization before the transfer (assessed). Packages may move or lose their link to the repository, depending on their registry (documented, same page). That does not matter here, because every artifact is built again under its new name.
 
 ## What becomes public
 
@@ -264,9 +264,10 @@ Tested:
 - **Pull requests:** their texts contain no e-mail address and no host other than `claude.ai`, `claude.com` and `github.com`.
 - **Names:** the docs and specs name Andreas 657 times, as the person who decided.
 
+Decided (Andreas, 2027-01-01): **the history stays.** It shows how each decision led to a spec and to code, and nothing in it is secret. Accepted drawback: the personal e-mail address in the commits and the old name become public. Rejected: a new repository with one first commit, which would have removed both.
+
 Proposal:
 
-- **Keep the history.** It shows how each decision led to a spec and to code, and nothing in it is secret. The alternative is a new repository with one first commit and the old one as a private archive. It is the only way to remove the personal e-mail address from the commits, and it removes the old name from public view. Andreas cannot say yet which he wants (2026-12-29).
 - **Keep the name of the decider** in the docs. A public project may say who decided.
 - **Scan in CI (F-08).** A step of the job `smoke` runs gitleaks on the commits of every pull request, merges included: a secret can come in while a person resolves a conflict. `.gitleaks.toml` allows the places in the test data, each by its rule and its path. The list also has the directory `testdata/bundles/`, whose keys are made for the tests: every release adds a bundle there (spec 004). A comment `gitleaks:allow` in a file does not count, and a file `.gitleaksignore` fails, so every exception stands in the list.
 - **Scanned again on 2026-12-30** (tested, gitleaks 8.30.1): all 881 commits of all branches, merges included. It reported 28 places, and none of them is a secret. Besides the test data above they are the keys in the bundles of the tests, the key that signs the examples of the site, two example passwords in its pages, names in minified code, and paths in a test of the merge.
@@ -292,7 +293,7 @@ The text is [CONTRIBUTING.md](../../CONTRIBUTING.md). Its rules:
 
 Forms (F-07), in `.github/`:
 
-- Bug report: version of `gwr`, of the agent and of Envoy; what was done, expected and seen; a small configuration.
+- Bug report: version of `spg`, of the agent and of Envoy; what was done, expected and seen; a small configuration.
 - Feature request: the problem, who has it, a proposal.
 - `config.yml` switches blank issues off and points to Discussions and to the security policy. Its links must be full addresses, so they name the owner and the repository and change with them.
 - Pull request template: what changes and why, the spec that changed, how it was tested, a box for the sign-off.
@@ -307,7 +308,7 @@ The text is [SECURITY.md](../../SECURITY.md). Its rules:
 - **Never in public:** no issue, discussion or pull request for a vulnerability.
 - **Answer times:** a first answer within five working days, an assessment within fourteen days, a fix or a plan within ninety days. One maintainer cannot promise more.
 - **Supported versions:** until 1.0, the latest release only.
-- **In scope:** everything this repository releases, and the Envoy configuration that `gwr` renders. Examples: a request that passes a policy it should not pass, a policy that fails open, a secret that reaches the bundle, a log or `config_dump`, an agent that applies a bundle against `enforce`, one group that reaches into another, one request that stops a validator.
+- **In scope:** everything this repository releases, and the Envoy configuration that `spg` renders. Examples: a request that passes a policy it should not pass, a policy that fails open, a secret that reaches the bundle, a log or `config_dump`, an agent that applies a bundle against `enforce`, one group that reaches into another, one request that stops a validator.
 - **Out of scope:** Envoy itself and other dependencies, which have their own channels; a configuration that ignores a documented warning; the limits the concept accepts, such as Envoy's rating of its Wasm extension.
 - **Tests** only against the reporter's own installation. There is no hosted service.
 - **Disclosure:** the fix is prepared in private, released, and then the advisory is published with credit to the reporter. No reward is paid.
@@ -324,7 +325,7 @@ Handling a report, for the maintainer:
 
 Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org/) 3.0, the latest version (documented), as `CODE_OF_CONDUCT.md`. Two notes to the editor in its text are resolved, and nothing else changes: one asks for the way to report a breach, the other says that the steps against a breach are suggestions. They stay as suggested.
 
-**The way to report.** Decided (Andreas, 2026-12-30): reports go to `conduct@gatewright.org`, and the file prints the address. GitHub has no private messages (assessed), so a report needs mail. The address is an alias at the domain of the project, and the file names who reads its mail: today the maintainer. A second reader (open question 4) gets a forward, and the address stays. Rejected: a pointer to the address on the maintainer's GitHub profile. GitHub shows that address only to users who are logged in (documented, [GitHub Docs](https://docs.github.com/en/rest/users/users#get-a-user)), and it ties the reports to one person's mailbox.
+**The way to report.** Decided (Andreas, 2026-12-30): reports go to `conduct@` at the domain of the project, today `conduct@symplegate.org`, and the file prints the address. GitHub has no private messages (assessed), so a report needs mail. The address is an alias at the domain of the project, and the file names who reads its mail: today the maintainer. A second reader (open question 1) gets a forward, and the address stays. Rejected: a pointer to the address on the maintainer's GitHub profile. GitHub shows that address only to users who are logged in (documented, [GitHub Docs](https://docs.github.com/en/rest/users/users#get-a-user)), and it ties the reports to one person's mailbox.
 
 ## Repository settings
 
@@ -338,25 +339,23 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license (done), the sign-off (done), the name (done), the short name (done), the owner (done) and whether the history stays.
+1. Decide the license, the sign-off, the name, the short name, the owner and whether the history stays (done).
 2. Confirm the rights to the code (done).
-3. Register the domain (done), create the organization (done), rename in one commit, and transfer the repository to the organization right after it.
-4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
+3. Register the domain (done), create the organization (done), transfer the repository to it, and rename in one pull request right after the transfer. Both follow spec 010 and the parts A and B of spec 019.
+4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the public repository.
 5. Reach the first runnable version with policies (open decision 8).
 6. Set the settings. Repeat the scan for secrets.
 7. Switch the repository to public. Set the ruleset.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
 
-Before step 8, `gwr`, the Wasm modules, the validators, the Helm chart and the SDK get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the transfer (spec 015).
-
-Steps 1 to 4 can happen now. The documentation site goes online with step 8, so its address depends on step 1.
+Before step 8, `spg`, the Wasm modules, the validators, the Helm chart and the SDK get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the rename, in the order of spec 019 (plan, Release). Each tag needs the word of the owner.
 
 ## Changes to other specs
 
-They follow the decisions and are not part of this pull request.
+The rename makes them, but for two points of spec 012: the pages for contributors and the license in the footer.
 
 - **Spec 007:** the release identity in the examples names the final owner and repository.
-- **Spec 012:** the address of the site and of the schemas (open question 2); pages for contributors; the license in the footer.
+- **Spec 012:** the address of the site and of the schemas (done with this decision); pages for contributors; the license in the footer.
 - **Spec 001 and all test data:** the API group and the module path, with the rename. The command, the prefix of the policies and the variables too: they become `spg`, `spg-` and `SPG_*`.
 - **Concept:** open decisions 8 and 30, the layout of the tool repository, and decision 29, whose prefix becomes `spg-`.
 
@@ -370,10 +369,9 @@ They follow the decisions and are not part of this pull request.
 6. `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in the root, and GitHub's community profile lists them.
 7. The Security tab offers "Report a vulnerability".
 8. A new issue offers the forms and no blank issue.
-9. After a rename or a transfer, no file names the old name, short name, owner, module path or domain. A test searches for them.
+9. After the rename, no file and no path names the old name, short name, owner, module path or domain, except where a text tells their history (plan, Renaming). A test searches for them.
 10. A direct push to `main` is refused.
 
 ## Open questions
 
-1. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
-2. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
+1. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.

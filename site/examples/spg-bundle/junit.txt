@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="spg bundle" tests="5" failures="0">
+  <testcase name="out/bundle.json" classname="spg bundle"/>
+  <testcase name="out/envoy/cds.yaml" classname="spg bundle"/>
+  <testcase name="out/envoy/lds.yaml" classname="spg bundle"/>
+  <testcase name="out/envoy/rds/billing.yaml" classname="spg bundle"/>
+  <testcase name="out/envoy/rds/spg---ingress.yaml" classname="spg bundle"/>
+</testsuite>

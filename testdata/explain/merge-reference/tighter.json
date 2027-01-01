@@ -7,9 +7,9 @@
         {
           "api": "sales:tighter",
           "labels": {
-            "gatewright.org/api": "tighter",
-            "gatewright.org/group": "sales",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "tighter",
+            "symplegate.org/group": "sales",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline"

@@ -9,9 +9,9 @@
           "api": "billing:invoices",
           "labels": {
             "exposure": "partner",
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "oas-report"
@@ -26,8 +26,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-oas-validation",
-                  "definition": "gwr-oas-validation@1.0.0",
+                  "id": "spg-oas-validation",
+                  "definition": "spg-oas-validation@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -96,7 +96,7 @@
                 }
               ],
               "request": [
-                "gwr-oas-validation"
+                "spg-oas-validation"
               ],
               "response": []
             }

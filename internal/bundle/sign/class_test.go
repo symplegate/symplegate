@@ -5,11 +5,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
 )
 
-// One function decides for gwr and the agent what a signature, a missing one
+// One function decides for spg and the agent what a signature, a missing one
 // and a source without an answer mean under each mode.
 func TestClass(t *testing.T) {
 	key, other := signtest.NewKey(t), signtest.NewKey(t)

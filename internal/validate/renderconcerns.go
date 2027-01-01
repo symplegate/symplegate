@@ -6,17 +6,17 @@ import (
 	"os"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/changed"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/changed"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
-// Which findings gwr render reports, and which groups a preview holds (spec
+// Which findings spg render reports, and which groups a preview holds (spec
 // 003, Command, Checks and Preview).
 
 // groupSelection are the groups whose APIs a run renders.
@@ -41,7 +41,7 @@ func (g groupSelection) has(group string) bool {
 // selectGroups returns the groups that --group and --changed-files select,
 // and every group without them. A changed file selects a group if it brings
 // the group, its override for the environment or a contract for one of its
-// APIs into the scope of gwr validate.
+// APIs into the scope of spg validate.
 func selectGroups(o Options, lines []changed.Line, a *analysis) (groupSelection, error) {
 	if o.Groups == nil && !o.HasChanged {
 		return groupSelection{all: true}, nil
@@ -83,7 +83,7 @@ type renderConcerns struct {
 	// apis are those that are rendered, and rendered their names.
 	apis     []*resolve.API
 	rendered map[[2]string]bool
-	// each decides like gwr explain for one API: every one that is rendered,
+	// each decides like spg explain for one API: every one that is rendered,
 	// and every one that could be without an error.
 	each   []*apiConcerns
 	places *placeIndex
@@ -188,7 +188,7 @@ func (c *renderConcerns) within(bound string) bool {
 // counts reports whether a finding at a place counts.
 func (c *renderConcerns) counts(p place, x seen) bool {
 	if p.res != nil && p.res.Kind == model.KindGroup && has(p.at, "spec", "rulesets") {
-		return false // also the field as a whole, which gwr explain lists
+		return false // also the field as a whole, which spg explain lists
 	}
 	return c.holds(p) || x.Severity == finding.Error && slices.ContainsFunc(c.each, func(a *apiConcerns) bool { return a.counts(p, x) })
 }
@@ -265,7 +265,7 @@ func (c *renderConcerns) inGroup(r *load.Resource, at []string) bool {
 	return c.contains(group)
 }
 
-// findings returns those that count, as gwr validate reports them.
+// findings returns those that count, as spg validate reports them.
 func (c *renderConcerns) findings() []finding.Finding {
 	var found []seen
 	for _, x := range c.a.found {

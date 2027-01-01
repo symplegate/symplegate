@@ -1,5 +1,5 @@
 # A bundle from the registry, and paths that need care in a Compose file.
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: files }
 spec:

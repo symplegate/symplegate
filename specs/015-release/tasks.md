@@ -4,7 +4,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## Builds
 
-- [x] `gwr --version` (spec 001 first) and `gwr-agent --version` (spec 004 first)
+- [x] `spg --version` (spec 001 first) and `spg-agent --version` (spec 004 first)
 - [x] One place for the flags of a release build; `make build` uses it
 - [x] Test: two clones in two directories give the same module, image and archives (criterion 3)
 - [x] `make release-test`, and its step in the CI job `smoke`
@@ -22,9 +22,9 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] `scripts/release-image.sh`: index with amd64 and arm64, labels (criterion 8)
 - [x] The cluster test of spec 011 builds its images with this script
 
-## `gwr`
+## `spg`
 
-- [x] `scripts/release-gwr.sh`: four archives and `checksums.txt` (criterion 7), the same from two clones (criterion 3)
+- [x] `scripts/release-spg.sh`: four archives and `checksums.txt` (criterion 7), the same from two clones (criterion 3)
 - [x] Notes of a release from the catalog and the table of manifest features
 - [ ] Before the second release: the notes say whether the bootstrap has changed since the release before (spec 011)
 
@@ -32,7 +32,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 - [x] `scripts/release-check.sh` with its table of tags (criteria 4 and 6)
 - [x] `scripts/catalog-digests.sh` (criterion 5; the open task of spec 014)
-- [x] `release.yml`: a job for modules and validators and one for `gwr`, a draft release that is published last, actions pinned by commit
+- [x] `release.yml`: a job for modules and validators and one for `spg`, a draft release that is published last, actions pinned by commit
 - [x] The job after a candidate (criterion 9)
 - [x] The tag family `chart/v…` (spec 016)
 - [x] The tag family `sdk/v…` (criterion 11; spec 019)
@@ -42,13 +42,14 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 ## The first release
 
-- [x] Tag `wasm/gwr-client-contract/v1.0.0-rc.1`; then its definition in the catalog (the open task of spec 014)
-- [x] The candidates of the two validators and their definitions (tasks of spec 010)
+- [x] A candidate of the module of `spg-client-contract`, before the rename; then its definition in the catalog (the open task of spec 014)
+- [x] The candidates of the two validators, before the rename, and their definitions (tasks of spec 010)
 - [x] `v0.1.0-rc.1`, and `chart/v0.1.0-rc.1` (tasks of spec 016)
-- [ ] (owner) Once the names are final: the candidates of spec 019, in the order of its plan
-- [ ] (owner) Once the names are final (spec 013, F-09) and spec 019 is built: `sdk/v0.1.0`, the tags of the module and the validators as `1.0.0`, one pull request with their digests in the catalog and the new version of the SDK in the examples, `chart/v0.1.0`, then `v0.1.0`
+- [ ] (owner) After the rename (spec 013): new candidates of every artifact, in the order of spec 019 (plan, Release)
+- [ ] After `v0.1.0-rc.2`: `README.md` and the pages Install spg and Project status name the new candidates, and their sentences about the old name go
+- [ ] (owner) Once spec 019 is built: `sdk/v0.1.0`, the tags of the module and the validators as `1.0.0`, one pull request with their digests in the catalog and the new version of the SDK in the examples, `chart/v0.1.0`, then `v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): Install gwr downloads a release, Project status names the candidates
+- [x] Its pages on the documentation site (spec 012): Install spg downloads a release, Project status names the candidates

@@ -1,0 +1,6 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Policy
+metadata:
+  name: spg-audit
+spec:
+  ref: geo-block@1

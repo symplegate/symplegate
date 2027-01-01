@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
-	"github.com/andreaseri/gatewright/internal/mimeparts"
+	"github.com/symplegate/symplegate/internal/mimeparts"
 )
 
 // The boundary of a multipart body (spec 010, The boundary): exactly one,

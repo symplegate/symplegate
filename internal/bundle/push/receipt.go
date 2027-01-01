@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/andreaseri/gatewright/internal/report"
+	"github.com/symplegate/symplegate/internal/report"
 )
 
 // Receipt says which bundle an environment got (spec 005, Receipt and

@@ -1,5 +1,5 @@
 ---
-title: "Upgrade Gatewright and Envoy"
+title: "Upgrade Symplegate and Envoy"
 description: "Bring a new release into operation in the right order."
 weight: 16
 draft: true

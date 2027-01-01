@@ -3,6 +3,6 @@
     "name": "upstream---billing---payments"
     "tls_certificate":
       "certificate_chain":
-        "inline_string": "${gwr:credential:upstream/billing/payments/certificate}"
+        "inline_string": "${spg:credential:upstream/billing/payments/certificate}"
       "private_key":
-        "inline_string": "${gwr:credential:upstream/billing/payments/private-key}"
+        "inline_string": "${spg:credential:upstream/billing/payments/private-key}"

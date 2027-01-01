@@ -1,0 +1,4 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Policy
+metadata: { name: other }
+spec: { ref: x@1 }

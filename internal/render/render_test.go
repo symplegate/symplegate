@@ -18,11 +18,11 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 func value[T any](v T) model.Value[T] { return model.Value[T]{V: v, Node: &source.Node{}} }
@@ -54,11 +54,11 @@ func TestSliceRefuses(t *testing.T) {
 		"internal error: api g:a cannot be rendered: the policy acme-geo of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "acme-geo", Config: &resolve.Value{}}}
 		},
-		"internal error: api g:a cannot be rendered: the policy gwr-size-limit of route default has an error": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
+		"internal error: api g:a cannot be rendered: the policy spg-size-limit of route default has an error": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "spg-size-limit", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.buffer")}}
 		},
-		"internal error: api g:a cannot be rendered: the policy gwr-jwt of route default has an error": func(a *resolve.API) {
-			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-jwt", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.jwt_authn"), Config: &resolve.Value{}, ConfigFault: true}}
+		"internal error: api g:a cannot be rendered: the policy spg-jwt of route default has an error": func(a *resolve.API) {
+			a.Chains[0].Instances = []*resolve.Instance{{ID: "spg-jwt", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.jwt_authn"), Config: &resolve.Value{}, ConfigFault: true}}
 		},
 		"internal error: api g:a cannot be rendered: the service of the policy acme of route default has no address": func(a *resolve.API) {
 			acme := serviceInstance(t, nil, nil, "{}")
@@ -79,7 +79,7 @@ func TestSliceRefuses(t *testing.T) {
 			a.Chains = append([]*resolve.Chain{one}, a.Chains...)
 		},
 		"internal error: api g:a cannot be rendered: the policies of route /x exclude each other": func(a *resolve.API) {
-			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a gwr.route { timeout: 1s }", "b gwr.route { timeout: 1s }")}, a.Chains...)
+			a.Chains = append([]*resolve.Chain{policies(t, "/x", "a spg.route { timeout: 1s }", "b spg.route { timeout: 1s }")}, a.Chains...)
 		},
 	} {
 		gateway := &model.Gateway{Listener: value(&model.Listener{})}
@@ -97,7 +97,7 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// Every adapter that gwr validate knows can be rendered.
+// Every adapter that spg validate knows can be rendered.
 func TestAdaptersRendered(t *testing.T) {
 	for _, name := range append(schema.Filters(), model.TypeWasm, model.TypeExtProc) {
 		if (builds[name] != nil) == slices.Contains(routeFeatures, name) {
@@ -159,7 +159,7 @@ func TestBuilderErrors(t *testing.T) {
 func TestSliceReturnsErrors(t *testing.T) {
 	gateway := &model.Gateway{Listener: value(&model.Listener{Port: value(int64(65536))})}
 	s, err := Slice(Model{Gateway: gateway, Environment: &model.Environment{}})
-	if want := "internal error: envoy/lds.yaml: resource gwr---ingress breaks a rule of Envoy's API at Address.SocketAddress.PortValue"; s != nil || errorText(err) != want {
+	if want := "internal error: envoy/lds.yaml: resource spg---ingress breaks a rule of Envoy's API at Address.SocketAddress.PortValue"; s != nil || errorText(err) != want {
 		t.Errorf("got %v, %v, want %q", s, err, want)
 	}
 }
@@ -206,7 +206,7 @@ func TestTestCertificate(t *testing.T) {
 	if len(pair.Certificate) != 1 || c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) != nil {
 		t.Error("the test certificate is not one self-signed certificate")
 	}
-	if c.Subject.String() != "CN=gwr-test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
+	if c.Subject.String() != "CN=test" || !c.NotBefore.Equal(time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)) || !c.NotAfter.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
 		t.Errorf("%s from %s to %s", c.Subject, c.NotBefore, c.NotAfter)
 	}
 }
@@ -271,7 +271,7 @@ func TestEncodeErrors(t *testing.T) {
 		t.Errorf("Bootstrap with another filter: %v", err)
 	}
 	s = &State{Files: map[string][]Resource{listenersFile: {b.publicListener(8080, 1)}}}
-	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: listener gwr---ingress has no routes" {
+	if _, err := s.Bootstrap(nil); err == nil || err.Error() != "internal error: listener spg---ingress has no routes" {
 		t.Errorf("Bootstrap without the routes: %v", err)
 	}
 	s = &State{Files: map[string][]Resource{clustersFile: {&cluster.Cluster{Name: "c", TransportSocket: &core.TransportSocket{ConfigType: &core.TransportSocket_TypedConfig{

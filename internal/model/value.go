@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Value is a field of a decoded resource: its value, the nodes it stands at

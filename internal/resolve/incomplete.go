@@ -1,8 +1,8 @@
 package resolve
 
 import (
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // GroupResolved reports whether the APIs of a group can be resolved in the

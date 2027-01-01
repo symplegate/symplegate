@@ -3,7 +3,7 @@ package sitedata
 import (
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
 var (

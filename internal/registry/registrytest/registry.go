@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
-// Registry is a registry by the distribution specification 1.1, as far as gwr
+// Registry is a registry by the distribution specification 1.1, as far as spg
 // uses it. Faults are handlers around it.
 type Registry struct {
 	mu        sync.Mutex
@@ -189,7 +189,7 @@ func (r *Registry) serveReferrers(w http.ResponseWriter, q *http.Request, reposi
 	serve(w, q, "application/vnd.oci.image.index.v1+json", data, "")
 }
 
-// serveUpload takes a blob: POST opens a session, PATCH sends a part, which gwr
+// serveUpload takes a blob: POST opens a session, PATCH sends a part, which spg
 // does not do but cosign, and PUT sends the rest.
 func (r *Registry) serveUpload(w http.ResponseWriter, q *http.Request, repository, session string, body []byte) {
 	switch {

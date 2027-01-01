@@ -12,12 +12,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
 )
 
 // Dir is the volume of the agent.
-const Dir = "/var/lib/gwr"
+const Dir = "/var/lib/spg"
 
 // The directory with the parts, as an OCI image layout has it. It is a volume of
 // its own for package files, because a part arrives while the agent writes its

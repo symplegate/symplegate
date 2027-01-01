@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: PolicyDefinition.", "const": "PolicyDefinition" },
     "metadata": {
       "description": "The name and the version of the definition, and its labels.",
@@ -15,7 +15,7 @@
       "additionalProperties": false,
       "required": ["name", "version"],
       "properties": {
-        "name": { "description": "The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with gwr- belong to the policies that Gatewright ships.", "type": "string" },
+        "name": { "description": "The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with spg- belong to the policies that Symplegate ships.", "type": "string" },
         "version": { "description": "The version of this definition, as MAJOR.MINOR.PATCH without leading zeros. An entry with @1 uses the highest version 1.x.", "$ref": "#/$defs/version" },
         "labels": { "description": "Labels for information, key to value. Selectors do not read them.", "$ref": "policy.json#/$defs/labels" }
       }
@@ -93,12 +93,12 @@
           }
         },
         "configSchema": {
-          "description": "The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. gwr checks the config of every entry against it; false means that the policy takes no settings.",
+          "description": "The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. spg checks the config of every entry against it; false means that the policy takes no settings.",
           "$comment": "A JSON Schema of draft 2020-12, checked by DEF_SCHEMA_INVALID.",
           "type": ["object", "boolean"]
         },
         "provides": { "description": "Facts that the policy gives to the policies after it, such as client-identity. A fact is a name that the platform chooses.", "$ref": "#/$defs/facts" },
-        "requires": { "description": "Facts that a policy earlier in the request chain must provide, such as client-identity. gwr validate reports every chain in which none does.", "$ref": "#/$defs/facts" }
+        "requires": { "description": "Facts that a policy earlier in the request chain must provide, such as client-identity. spg validate reports every chain in which none does.", "$ref": "#/$defs/facts" }
       }
     },
     "facts": {
@@ -113,7 +113,7 @@
       "required": ["type"],
       "properties": {
         "type": { "description": "How the policy runs: envoy for a built-in filter, wasm for a Wasm module, extProc or extAuthz for a service. An extProc service handles the message, an extAuthz service only decides whether it may pass.", "enum": ["envoy", "wasm", "extProc", "extAuthz"] },
-        "filter": { "description": "The built-in filter that carries out the policy, by name; only with type envoy. gwr schema export writes the settings that each filter accepts into adapters/<filter>.json.", "type": "string" },
+        "filter": { "description": "The built-in filter that carries out the policy, by name; only with type envoy. spg schema export writes the settings that each filter accepts into adapters/<filter>.json.", "type": "string" },
         "image": { "description": "The OCI image of the Wasm module, as [host[:port]/]path[:tag] without a digest; only with type wasm.", "$ref": "#/$defs/image" },
         "digest": { "description": "The digest of the module's image, sha256: followed by 64 lower-case hex digits; only with type wasm.", "$ref": "#/$defs/digest" },
         "service": { "description": "The name of the service that carries out the policy; only with type extProc or extAuthz. Definitions that name the same service must agree on its local block.", "$ref": "group.json#/$defs/name" },

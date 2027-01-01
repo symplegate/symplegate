@@ -9,7 +9,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
 )
 
 // This file lets the agent read a layout as it reads a registry (spec 004,

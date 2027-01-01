@@ -1,11 +1,11 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales
 spec:
   owner: team-sales@example.com
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales/orders
@@ -19,7 +19,7 @@ spec:                            # owner inherited from sales
       plans:
         basic: { rateLimit: { requests: 10, per: 1s } }
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Contract
 spec:
   client: billing:billing-app

@@ -1,9 +1,9 @@
 ---
 title: "Overview"
-description: "What Gatewright is, how it works and what works today."
+description: "What Symplegate is, how it works and what works today."
 weight: 1
 ---
 
-What Gatewright is, how it works and what works today.
+What Symplegate is, how it works and what works today.
 
 {{< children >}}

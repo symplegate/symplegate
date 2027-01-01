@@ -115,7 +115,7 @@ func libraryLine(t *testing.T) string {
 }
 
 func TestW3CSuite(t *testing.T) {
-	if os.Getenv("GWR_XSD_SUITE") != "1" {
+	if os.Getenv("SPG_XSD_SUITE") != "1" {
 		t.Skip("downloads the W3C suite: run make xsd-suite")
 	}
 	files := fetchSuite(t)

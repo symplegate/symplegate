@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/internal/answer"
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/answer"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // sender is a policy that does what a case wants, with a change of its log

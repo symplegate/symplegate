@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -14,4 +14,4 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
-        - { ref: gwr-rate-limit@1, confg: { requests: 5, per: 1s } }
+        - { ref: spg-rate-limit@1, confg: { requests: 5, per: 1s } }

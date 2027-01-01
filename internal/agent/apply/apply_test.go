@@ -16,13 +16,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 type world = envoytest.World
@@ -247,7 +247,7 @@ func TestApply(t *testing.T) {
 	if !settled || err != nil {
 		t.Fatal(settled, err)
 	}
-	want := []string{"envoy/sds/tls-1.yaml", "envoy/cds.yaml", "envoy/rds/c.yaml", "envoy/lds.yaml", "envoy/rds/gwr---ingress.yaml", "envoy/rds/a.yaml"}
+	want := []string{"envoy/sds/tls-1.yaml", "envoy/cds.yaml", "envoy/rds/c.yaml", "envoy/lds.yaml", "envoy/rds/spg---ingress.yaml", "envoy/rds/a.yaml"}
 	if !slices.Equal(p.wrote, want) {
 		t.Errorf("wrote %q, want %q", p.wrote, want)
 	}
@@ -341,7 +341,7 @@ func TestGroupReturns(t *testing.T) {
 			t.Fatal(settled, err)
 		}
 	}
-	if want := []string{"envoy/cds.yaml", "envoy/rds/a.yaml", "envoy/lds.yaml", "envoy/rds/gwr---ingress.yaml", "envoy/rds/b.yaml"}; !slices.Equal(p.wrote, want) {
+	if want := []string{"envoy/cds.yaml", "envoy/rds/a.yaml", "envoy/lds.yaml", "envoy/rds/spg---ingress.yaml", "envoy/rds/b.yaml"}; !slices.Equal(p.wrote, want) {
 		t.Errorf("wrote %q, want %q", p.wrote, want)
 	}
 }
@@ -380,8 +380,8 @@ func TestRefused(t *testing.T) {
 		{"cluster", "envoy/cds.yaml", func(name string, _ map[string]any) bool { return name == "upstream---bad" }, false},
 		{"route file", "envoy/rds/bad.yaml", func(name string, r map[string]any) bool { return name == "bad" && r["virtual_hosts"] != nil }, true},
 		{"listener", "envoy/lds.yaml", func(name string, r map[string]any) bool { return name == "bad" && r["path"] != nil }, true},
-		{"public", "envoy/rds/gwr---ingress.yaml", func(name string, r map[string]any) bool {
-			return name == "gwr---ingress" && strings.Contains(fmt.Sprint(r), "four")
+		{"public", "envoy/rds/spg---ingress.yaml", func(name string, r map[string]any) bool {
+			return name == "spg---ingress" && strings.Contains(fmt.Sprint(r), "four")
 		}, true},
 		{"late", "envoy/rds/a.yaml", func(name string, r map[string]any) bool { return name == "a" && strings.Contains(fmt.Sprint(r), "bad") }, true},
 	} {
@@ -605,7 +605,7 @@ func TestWithoutEnvoy(t *testing.T) {
 	if settled, err := p.engine.Apply(t.Context(), two, one); settled || err != nil {
 		t.Fatal(settled, err)
 	}
-	if want := []string{"envoy/cds.yaml", "envoy/lds.yaml", "envoy/rds/gwr---ingress.yaml", "envoy/rds/a.yaml"}; !slices.Equal(slices.Sorted(slices.Values(p.wrote)), slices.Sorted(slices.Values(want))) {
+	if want := []string{"envoy/cds.yaml", "envoy/lds.yaml", "envoy/rds/spg---ingress.yaml", "envoy/rds/a.yaml"}; !slices.Equal(slices.Sorted(slices.Values(p.wrote)), slices.Sorted(slices.Values(want))) {
 		t.Errorf("wrote %q", p.wrote)
 	}
 	if !strings.Contains(p.log.String(), `"level":"warning"`) {
@@ -907,7 +907,7 @@ func settleServes(t *testing.T, lag int) {
 
 // TestEnd lets Envoy end during a change.
 func TestEnd(t *testing.T) {
-	for _, file := range []string{"cds.yaml", "rds/a.yaml", "lds.yaml", "rds/gwr---ingress.yaml"} {
+	for _, file := range []string{"cds.yaml", "rds/a.yaml", "lds.yaml", "rds/spg---ingress.yaml"} {
 		t.Run(file, func(t *testing.T) {
 			p := newPod(t)
 			one := p.world(world{"a": {"one": "x"}})
@@ -1163,7 +1163,7 @@ func TestInUse(t *testing.T) {
 			switch path {
 			case "envoy/lds.yaml":
 				p.envoy.WarmListeners(5)
-			case "envoy/rds/gwr---ingress.yaml":
+			case "envoy/rds/spg---ingress.yaml":
 				if n := p.envoy.WarmingListeners(); n > 0 {
 					t.Errorf("it comes %d looks too early", n)
 				}
@@ -1200,7 +1200,7 @@ func TestRequestsOnTheirWay(t *testing.T) {
 	if settled, err := p.engine.Apply(t.Context(), two, one); !settled || err != nil {
 		t.Fatal(settled, err)
 	}
-	if d := at["envoy/rds/a.yaml"].Sub(at["envoy/rds/gwr---ingress.yaml"]); d < p.engine.pass {
+	if d := at["envoy/rds/a.yaml"].Sub(at["envoy/rds/spg---ingress.yaml"]); d < p.engine.pass {
 		t.Errorf("group a loses host two after %s", d)
 	}
 	// No group loses a host on the way to one with more.
@@ -1261,7 +1261,7 @@ func TestExtension(t *testing.T) {
 	with := func(text string, more ...string) *Target {
 		w := world{"a": {"one": "x"}}
 		contents := w.Files(t)
-		listeners := []any{map[string]any{"name": "gwr---ingress", "path": Generated + "/" + publicFile}}
+		listeners := []any{map[string]any{"name": "spg---ingress", "path": Generated + "/" + publicFile}}
 		for _, name := range append([]string{"a"}, more...) {
 			contents["envoy/ecds/"+name+".yaml"] = yaml(t, map[string]any{"name": name, "text": text})
 			listeners = append(listeners, map[string]any{"name": name, "path": Generated + "/rds/a.yaml", "filter": Generated + "/ecds/" + name + ".yaml"})
@@ -1393,7 +1393,7 @@ func TestStorage(t *testing.T) {
 		lock(t, p.dir+Data)
 		settled, err := p.engine.Apply(t.Context(), two, one)
 		r := refused(t, err)
-		if settled || r.Code != status.Storage || r.Again != source.Later || !strings.HasPrefix(r.File, "files/a/@") || r.Text != "/etc/gwr/files does not take the file: permission denied" {
+		if settled || r.Code != status.Storage || r.Again != source.Later || !strings.HasPrefix(r.File, "files/a/@") || r.Text != "/etc/spg/files does not take the file: permission denied" {
 			t.Errorf("settled %v, %v %q", settled, r, r.File)
 		}
 	})
@@ -1405,7 +1405,7 @@ func TestStorage(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err := p.engine.Apply(t.Context(), two, one)
-		if r := refused(t, err); r.Code != status.Storage || r.Again != source.Later || !strings.HasPrefix(r.File, "wasm/m-") || r.Text != "/var/lib/gwr does not give the file back: no such file or directory" {
+		if r := refused(t, err); r.Code != status.Storage || r.Again != source.Later || !strings.HasPrefix(r.File, "wasm/m-") || r.Text != "/var/lib/spg does not give the file back: no such file or directory" {
 			t.Errorf("%v %q", r, r.File)
 		}
 	})
@@ -1433,7 +1433,7 @@ func TestDrift(t *testing.T) {
 			return os.WriteFile(name("rds/a.yaml"), []byte("x"), 0o640)
 		}, []string{"envoy/rds/a.yaml"}},
 		{"mode", func(p *pod, name func(string) string) error { return os.Chmod(name("rds/a.yaml"), 0o600) }, []string{"envoy/rds/a.yaml"}},
-		{"gone", func(p *pod, name func(string) string) error { return os.Remove(name("rds/gwr---ingress.yaml")) }, []string{"envoy/rds/gwr---ingress.yaml"}},
+		{"gone", func(p *pod, name func(string) string) error { return os.Remove(name("rds/spg---ingress.yaml")) }, []string{"envoy/rds/spg---ingress.yaml"}},
 		{"directory", func(p *pod, name func(string) string) error {
 			return errors.Join(os.Remove(name("lds.yaml")), os.MkdirAll(name("lds.yaml/x/y"), 0o700))
 		}, []string{"envoy/lds.yaml"}},
@@ -1493,7 +1493,7 @@ func TestDriftBefore(t *testing.T) {
 	if settled, err := p.engine.Apply(t.Context(), two, one); !settled || err != nil {
 		t.Fatal(settled, err)
 	}
-	if want := []string{"envoy/rds/a.yaml", "envoy/cds.yaml", "envoy/rds/gwr---ingress.yaml", "envoy/rds/a.yaml"}; !slices.Equal(p.wrote, want) {
+	if want := []string{"envoy/rds/a.yaml", "envoy/cds.yaml", "envoy/rds/spg---ingress.yaml", "envoy/rds/a.yaml"}; !slices.Equal(p.wrote, want) {
 		t.Errorf("wrote %q", p.wrote)
 	}
 }
@@ -2426,7 +2426,7 @@ func TestRestoreAlone(t *testing.T) {
 	p.applied(one)
 	ctx, cancel := context.WithCancel(t.Context())
 	p.onWrite = func(path string) {
-		if path == "envoy/rds/gwr---ingress.yaml" {
+		if path == "envoy/rds/spg---ingress.yaml" {
 			cancel()
 		}
 	}
@@ -2464,7 +2464,7 @@ func TestSilentLater(t *testing.T) {
 	p = newPod(t)
 	p.applied(one)
 	p.engine.confirm = 2 * time.Second
-	for _, path := range []string{"rds/a.yaml", "rds/gwr---ingress.yaml"} {
+	for _, path := range []string{"rds/a.yaml", "rds/spg---ingress.yaml"} {
 		if err := os.Remove(filepath.Join(p.dir+Generated, path)); err != nil {
 			t.Fatal(err)
 		}

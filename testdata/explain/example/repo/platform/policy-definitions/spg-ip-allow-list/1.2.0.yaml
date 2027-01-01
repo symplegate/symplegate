@@ -1,0 +1,24 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-ip-allow-list
+  version: 1.2.0
+spec:
+  interface:
+    category: authorization
+    directions: [request]
+    defaultPhase: { request: custom }
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [allow]
+      additionalProperties: false
+      properties:
+        allow:
+          type: array
+          minItems: 1
+          items: { type: string, x-type: cidr }
+          x-merge: intersect
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.rbac

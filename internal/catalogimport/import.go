@@ -6,10 +6,10 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/outdir"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/outdir"
 )
 
 // Options configure an import.
@@ -112,7 +112,7 @@ func definitions(loaded *load.Result) ([]*load.Resource, map[string][]string) {
 }
 
 // free checks that no file of the definitions exists in the directory abs,
-// which messages write as dir, and that gwr will read each of them.
+// which messages write as dir, and that spg will read each of them.
 func (o Options) free(abs, dir string, chosen []Definition) error {
 	for _, d := range chosen {
 		if _, err := os.Lstat(filepath.Join(abs, d.Name, d.Version+".yaml")); err == nil {

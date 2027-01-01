@@ -7,11 +7,11 @@ import (
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	route "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // httpDate is the form of a date in a header (RFC 9110). Go has a constant
-// for it in net/http, which gwr validate must not import.
+// for it in net/http, which spg validate must not import.
 const httpDate = "Mon, 02 Jan 2006 15:04:05 GMT"
 
 // lifecycleHeaders returns the headers that announce the end of an API (spec

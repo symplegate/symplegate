@@ -9,22 +9,27 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) Short name: `spg`, with the prefix `spg-` and the variables `SPG_*` (2027-01-01)
 - [x] (owner) Rights: no part belongs to an employer or a client (2026-12-27)
 - [x] (owner) Owner of the repository: the organization `symplegate` (2027-01-01)
-- [ ] (owner) History: keep it, or start a new repository
+- [x] (owner) History: it stays (2027-01-01)
+- [x] (owner) Images at `ghcr.io/symplegate/...`, the site at `https://symplegate.org/`, the SDK with an import path at GitHub (2027-01-01)
+- [x] (owner) Order: spec 010, parts A and B of spec 019, the transfer, the rename, the tags (2027-01-01)
 - [x] (owner) Sign-off on every commit: required (2026-12-29)
 - [x] (owner) Contact for the code of conduct: `conduct@gatewright.org` (2026-12-30)
-- [ ] Record the decisions in `docs/concept.md`, open decision 8, and update this spec
+- [x] Record the decisions in `docs/concept.md`, open decision 8, and update this spec
 
 ## Name
 
 - [x] (owner) Register `symplegate.org` and `symplegate.com` (2027-01-01)
 - [x] (owner) Create the GitHub organization `symplegate` (2027-01-01)
 - [ ] (owner) Decide whether to register `simplegate.org` and `simplegate.dev`, the spoken form, and forward them
-- [ ] (owner) Set up `conduct@` at the new domain
-- [ ] Rename in one commit: owner, API group, error type addresses, module path, prose, the short name, golden files (plan, Renaming)
-- [ ] (owner) Install the Claude GitHub App on the organization; transfer the repository as `symplegate/symplegate`, right after the rename
+- [x] (owner) Set up `conduct@` at the new domain and test it (2027-01-01)
+- [x] (owner) The Claude GitHub App in the organization (2027-01-01)
+- [ ] (owner) In the organization: a payment method, and a budget for Actions as the need grows
+- [x] (owner) Transfer the repository as `symplegate/symplegate`, before the rename (2027-01-01)
+- [x] Rename in one pull request: owner, API group, namespace of the SOAP faults, module path, prose, the short name, golden files (plan, Renaming)
 - [ ] Publish new candidates under the new names (spec 015)
-- [ ] Test that the tree no longer holds the old name, short name, owner or domain
-- [ ] Update specs 001, 007 and 012 where they name the owner, the module path or an address
+- [x] Test that the tree no longer holds the old name, short name, owner or domain
+- [ ] Convert the branches of the drafts #129 and #132 (plan, A branch that was open)
+- [x] Update specs 001, 007, 012, 014 and 015 where they name the owner, the module path or an address
 
 ## Files
 
@@ -52,4 +57,4 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [ ] (owner) Switch the repository to public
 - [ ] (owner) Ruleset for `main`; approval for workflows from forks
 - [ ] Check the settings and the community profile through the API
-- [ ] (owner) First release, `v0.1.0` (spec 015); GitHub Pages on (spec 012)
+- [ ] (owner) First release, `v0.1.0` (spec 015); GitHub Pages on, with the domain `symplegate.org`, which he first verifies for the organization (spec 012)

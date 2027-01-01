@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 8,
       "column": 126,
-      "message": "apis.offers.policies[0].ref: needs the service \"gwr-oas-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
+      "message": "apis.offers.policies[0].ref: needs the service \"spg-oas-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
     },
     {
       "code": "REF_NOT_FOUND",

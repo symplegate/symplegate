@@ -16,8 +16,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
 // Fault is a credential without a usable value.

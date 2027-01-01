@@ -13,7 +13,7 @@ import (
 // of each family of generators. Each directory holds a table.txt: one
 // section per document, which starts with "load <file>" and lists the
 // operation tables, the warnings and the identity count, or the findings.
-// GWR_UPDATE_GOLDEN=1 rewrites the tables; review every change by hand.
+// SPG_UPDATE_GOLDEN=1 rewrites the tables; review every change by hand.
 
 // TestFixtures loads every fixture and compares its table.
 func TestFixtures(t *testing.T) {
@@ -34,7 +34,7 @@ func TestFixtures(t *testing.T) {
 					got.WriteString(fixtureText(t, dir, name))
 				}
 			}
-			if os.Getenv("GWR_UPDATE_GOLDEN") == "1" {
+			if os.Getenv("SPG_UPDATE_GOLDEN") == "1" {
 				if err := os.WriteFile(filepath.Join(dir, "table.txt"), []byte(got.String()), 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -76,13 +76,13 @@ func fixtureText(t *testing.T, dir, name string) string {
 	return b.String()
 }
 
-// TestSamples loads real documents from the directory GWR_WSDL_SAMPLES
+// TestSamples loads real documents from the directory SPG_WSDL_SAMPLES
 // names (P168): every WSDL file of every directory below it. It only logs
 // the findings: the samples have no expected table.
 func TestSamples(t *testing.T) {
-	dir := os.Getenv("GWR_WSDL_SAMPLES")
+	dir := os.Getenv("SPG_WSDL_SAMPLES")
 	if dir == "" {
-		t.Skip("GWR_WSDL_SAMPLES is not set")
+		t.Skip("SPG_WSDL_SAMPLES is not set")
 	}
 	err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
 		if err != nil || e.IsDir() || !strings.EqualFold(filepath.Ext(path), ".wsdl") {

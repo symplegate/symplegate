@@ -1,15 +1,15 @@
 sales/orders:orders in prod from 2027-01-15
 labels
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding sales-jwt-late  Sales checks JWTs only after the client contract
 exemptions
   none
 route default
 request
-  post-auth  gwr-jwt@1.0.0  ← api; placed by platform binding sales-jwt-late
+  post-auth  spg-jwt@1.0.0  ← api; placed by platform binding sales-jwt-late
 response
   none
 contracts

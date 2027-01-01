@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // Environments are the Environment resources among inputs.
@@ -24,9 +24,9 @@ func LoadEnvironments(inputs []load.Input) (*Environments, error) {
 	return &Environments{loaded}, err
 }
 
-// Get returns an Environment with the findings that gwr validate reports for
+// Get returns an Environment with the findings that spg validate reports for
 // it. It is nil if one of them is an error. No other resource counts, so that a
-// mistake in one of them does not stop gwr push --existing. A file that is left
+// mistake in one of them does not stop spg push --existing. A file that is left
 // out by LOAD_YAML does: it can hold the Environment, and then a copy without
 // signers in another file would count. ENV_SERVICE_UNUSED is left out, because
 // it depends on the definitions (spec 005).

@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // run is one way through the stages.

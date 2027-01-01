@@ -9,13 +9,13 @@ sdk/                             # a Go module of its own: <repository>/sdk
   go.mod, go.sum                 # no replace, no requirement on the root module
   policylog/, policylog/logtest/ # from internal/policylog
   wasmpolicy/, wasmpolicy/policytest/   # from wasm/policy
-  extproc/, extproc/proctest/    # from internal/extproc; GWR_PROC_ADDRESS and GWR_PROC_TLS_*
+  extproc/, extproc/proctest/    # from internal/extproc; SPG_PROC_ADDRESS and SPG_PROC_TLS_*
   internal/                      # logline/, the line writer; answer/, the names of the 503 answer; probe/, a copy of internal/probe, which the agent keeps
   NOTICE                         # a copy of the root's
 go.mod                           # require <repository>/sdk v0.0.0, replace => ./sdk
 wasm/go.mod                      # requires only the SDK, replace => ../sdk
 wasm/policies/, wasm/probe/      # import sdk/wasmpolicy and sdk/policylog
-cmd/gwr-oas-validation/, cmd/gwr-wsdl-validation/   # import sdk/extproc
+cmd/spg-oas-validation/, cmd/spg-wsdl-validation/   # import sdk/extproc
 examples/policies/               # the five examples and configuration/ (spec, The examples)
 schemas/v1alpha1/environment.json    # services
 internal/validate/               # ENV_SERVICE_TLS, ENV_SERVICE_UNUSED
@@ -29,7 +29,7 @@ test/site/                       # no typed block, nothing left over
 site/examples/external-policies/ # commands.yaml and the recorded answers
 site/layouts/_shortcodes/example.html   # reads examples/policies/ as well
 site/content/                    # the pages of the spec
-scripts/guard-imports.sh         # the root module names no proxy-wasm module; the SDK nothing of Gatewright
+scripts/guard-imports.sh         # the root module names no proxy-wasm module; the SDK nothing of Symplegate
 scripts/code-changed.sh          # examples/ and site/examples/external-policies/ count as code
 scripts/release-*.sh, .github/workflows/release.yml   # the tag family sdk/v…
 .github/dependabot.yml           # the directory /sdk
@@ -45,7 +45,7 @@ Four parts. The first two do not depend on each other.
 | --- | --- | --- |
 | A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow | – |
 | B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
-| C | the five examples, the trial, the new candidates of the module, the validators, the chart and `gwr`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
+| C | the five examples, the trial, the new candidates of the module, the validators, the chart and `spg`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
 | D | the pages and the checks that hold them to the examples | C |
 
 The consumer check starts with two modules of its own under `test/consumer/`. Part C replaces them with the examples.
@@ -60,9 +60,9 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 - `sdk/go.mod` names each library in the version of the root module, and the proxy-wasm SDK in that of `wasm/go.mod`. `scripts/consumer` compares the three files, indirect lines included: the own builds use the versions of the other two, and an author gets those of `sdk/go.mod`. After an update in the root module, the check names the `go get` that `sdk/` needs.
 - The root module gets the requirement with version `v0.0.0` and the `replace`. Release builds work as before: `scripts/build.sh` builds inside the repository.
 - `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module. Its two rules about raw system calls and about programs that a file starts read `sdk/` as well, or the move would take the service library out of them.
-- A test in `cmd/gwr-agent` runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes. It also compares the two files byte by byte.
+- A test in `cmd/spg-agent` runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes. It also compares the two files byte by byte.
 - `make sdk`, a part of `make check`, enters `sdk/` as `make wasm` enters `wasm/`: vet, staticcheck, tests. The CI job without a network runs the tests of the root module alone. Those of `sdk/` leave it, but the tests of both validators stay and call the library there.
-- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests, both after the trial (Release, The order of the candidates).
+- The bytes of `spg-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests, both after the trial (Release, The order of the candidates).
 
 ## A service of its own
 
@@ -76,7 +76,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 - Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
 - `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). `GOFLAGS=-mod=mod` lets `go` complete `go.mod` and `go.sum`, and the check compares the hashes with `sdk/go.sum`. It does not call `go mod tidy` or `go list -m all`, which fetch more than a build does (tested).
-- `StartWasm` starts a VM of its own for the host. `CheckWasm` keeps one VM for all cases, as each worker of Envoy keeps one for all instances of a module, and starts a new one only after a case that stopped it. To compile the module takes about 0.9 s (measured with the 5 MB of `gwr-client-contract`) and nearly all the time of a start. It cannot be cached: the proxy-wasm SDK starts its runtime without options. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
+- `StartWasm` starts a VM of its own for the host. `CheckWasm` keeps one VM for all cases, as each worker of Envoy keeps one for all instances of a module, and starts a new one only after a case that stopped it. To compile the module takes about 0.9 s (measured with the 5 MB of `spg-client-contract`) and nearly all the time of a start. It cannot be cached: the proxy-wasm SDK starts its runtime without options. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
 - `sdk/go.mod` asks for wazero 1.12.0. The proxy-wasm SDK asks for 1.7.2, whose compiled code calls the `memmove` of Go and expects the register RDX to survive. `memmove` overwrites it when it copies 2 KB or more on an Intel processor with the features ERMS and FSRM. The module then stops with an error of its garbage collector, such as `found pointer to free object` (tested in CI, and with QEMU as such a processor). wazero releases the register since 1.9.0. Envoy runs modules in V8 and has no part in this.
 - The emulator keeps pointers into the memory of the module, which the module uses again. The helper copies the answer, the headers and the properties after each call. A line can be lost before that, if the policy logs a step and then needs a few MB (tested). So the helper reads the lines where the emulator prints them. Two limits stay, and the doc comment names them. A header or a property can be lost in the same way as a line. Bodies, callouts, queues and the names of metrics are not copied.
 - The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
@@ -88,7 +88,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 - **The shortcode `example`** resolves a path that starts with `policies/` below `examples/policies/`. Hugo mounts that directory; no file is copied.
 - **No typed block.** `test/site` reads the Markdown of the pages named in the spec and fails for a fenced block whose language is not `mermaid`.
-- **Recorded answers.** The trial writes one file per row of its table and one per policy for the lines. It replaces the time, the request ID and the trace ID by fixed values, as the examples of `gwr push` replace the time of a run (spec 012).
+- **Recorded answers.** The trial writes one file per row of its table and one per policy for the lines. It replaces the time, the request ID and the trace ID by fixed values, as the examples of `spg push` replace the time of a run (spec 012).
 - **Nothing left over.** `test/site` lists the directories of `examples/policies/` and the shortcodes of the published pages, and compares.
 - **Outlines first.** The new pages are added as outlines with the part that makes them true, and published in part D.
 
@@ -109,10 +109,10 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 
 1. `sdk/v0.1.0-rc.1`, with the variables of part B.
 2. The examples and the trial of part C. The examples name that version.
-3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
+3. New candidates of `spg-client-contract` and of both validators, which now build against the SDK. Their tags hold the new names, so they start again at `1.0.0-rc.1`. The tags of the chart and of `spg` do not, so these go on with `rc.2`.
 4. A pull request with their digests in the catalog.
-5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `gwr` that writes them (spec 015, Order of a release).
-6. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
+5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `spg` that writes them (spec 015, Order of a release).
+6. A further candidate of `spg`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
 7. The demo, with that candidate, then part D.
 8. The first release, which waits for this spec (decided, Andreas, 2026-12-31). `sdk/v0.1.0` comes first in it (decided, Andreas, 2027-01-01), and the examples then name that version.
 
@@ -121,7 +121,7 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 | Criterion | Test |
 | --- | --- |
 | 1 to 6 | `scripts/consumer.sh` in `make check`; criterion 6 in `make release-test` against a clone with the tag |
-| 7 to 9 | table tests of `internal/validate` and golden files of `gwr render` |
+| 7 to 9 | table tests of `internal/validate` and golden files of `spg render` |
 | 10 | `test/e2e/render`, one case per row |
 | 11 | tests of `sdk/extproc`, with a client that speaks as Envoy does; two tests in `test/e2e/render`, with Envoy |
 | 12 | `test/e2e/policies` |

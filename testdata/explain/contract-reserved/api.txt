@@ -1,8 +1,8 @@
 billing:orders in prod from 2027-01-15
 labels
-  gatewright.org/api      orders
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   none
 exemptions
@@ -18,5 +18,5 @@ changes
   none
 
 findings
-groups/billing/contracts/orders-app.yaml:7:34: error SCHEMA overrides.per: must not contain ${gwr:credential:, which only gwr writes
+groups/billing/contracts/orders-app.yaml:7:34: error SCHEMA overrides.per: must not contain ${spg:credential:, which only spg writes
 groups/billing/group.yaml:11:7: warning RESOLVE_CONTRACTS_UNENFORCED apis.orders.plans: without a policy that provides client-identity, contracts grant nothing and plans limit nothing on billing:orders default (in prod)

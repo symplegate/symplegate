@@ -38,16 +38,16 @@ func (m *Metrics) Signature(class, result string) { m.signature.WithLabelValues(
 func NewMetrics(version, formats, envoy string) *Metrics {
 	m := &Metrics{
 		Registry:  prometheus.NewRegistry(),
-		errors:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "gwr_agent_errors_total", Help: "Status codes of level warning and error."}, []string{"code"}),
-		EnvoyLive: prometheus.NewGauge(prometheus.GaugeOpts{Name: "gwr_agent_envoy_live", Help: "1 if Envoy's /ready answers 200."}),
-		Throttled: prometheus.NewCounter(prometheus.CounterOpts{Name: "gwr_agent_registry_throttled_total", Help: "Answers with 429, also of the token service or the storage of a registry."}),
-		signature: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "gwr_agent_signature_checks_total", Help: "Checks of signatures."}, []string{"class", "result"}),
-		Changes:   prometheus.NewCounterVec(prometheus.CounterOpts{Name: "gwr_agent_apply_total", Help: "Bundles, time slices and new values of credentials by outcome."}, []string{"result"}),
-		Duration: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "gwr_agent_apply_duration_seconds", Help: "From the check of the tag to the last confirmation of Envoy.",
+		errors:    prometheus.NewCounterVec(prometheus.CounterOpts{Name: "spg_agent_errors_total", Help: "Status codes of level warning and error."}, []string{"code"}),
+		EnvoyLive: prometheus.NewGauge(prometheus.GaugeOpts{Name: "spg_agent_envoy_live", Help: "1 if Envoy's /ready answers 200."}),
+		Throttled: prometheus.NewCounter(prometheus.CounterOpts{Name: "spg_agent_registry_throttled_total", Help: "Answers with 429, also of the token service or the storage of a registry."}),
+		signature: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "spg_agent_signature_checks_total", Help: "Checks of signatures."}, []string{"class", "result"}),
+		Changes:   prometheus.NewCounterVec(prometheus.CounterOpts{Name: "spg_agent_apply_total", Help: "Bundles, time slices and new values of credentials by outcome."}, []string{"result"}),
+		Duration: prometheus.NewHistogram(prometheus.HistogramOpts{Name: "spg_agent_apply_duration_seconds", Help: "From the check of the tag to the last confirmation of Envoy.",
 			Buckets: []float64{0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600}}),
 	}
 	info := prometheus.NewGauge(prometheus.GaugeOpts{
-		Name: "gwr_agent_build_info", Help: "Always 1, with the version of the agent, the formats of bundles that it reads and the configured version of Envoy.",
+		Name: "spg_agent_build_info", Help: "Always 1, with the version of the agent, the formats of bundles that it reads and the configured version of Envoy.",
 		ConstLabels: prometheus.Labels{"version": version, "formats": formats, "envoy": envoy},
 	})
 	info.Set(1)

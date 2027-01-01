@@ -4,12 +4,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The codes of the rules on plans and contracts (spec 001, Plans and
@@ -19,7 +19,7 @@ var (
 	codeContractEnvironment     = finding.Define("CONTRACT_ENVIRONMENT", finding.Error, "A contract lists an environment that does not exist.")
 	codeContractAPIEnvironment  = finding.Define("CONTRACT_API_ENVIRONMENT", finding.Error, "A contract lists an environment in which its API does not exist.")
 	codeContractSuspendedReason = finding.Define("CONTRACT_SUSPENDED_REASON", finding.Error, "A suspended contract has no `reason`.")
-	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.")
+	codeContractOverride        = finding.Define("CONTRACT_OVERRIDE", finding.Error, "A contract's `overrides` hold a setting that the `spg-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.")
 	codeContractExpired         = finding.Define("CONTRACT_EXPIRED", finding.Warning, "A contract has expired and grants no access.")
 	codeContractExpiring        = finding.Define("CONTRACT_EXPIRING", finding.Warning, "A contract expires on the reference date or in the 30 days after it.")
 )
@@ -92,7 +92,7 @@ func contractSuspendedReason(ix *index.Index, _ *index.RuleContext) []finding.Fi
 }
 
 // contractOverride checks a contract's overrides against the configSchema
-// of the gwr-rate-limit definition with the highest version: a key that is
+// of the spg-rate-limit definition with the highest version: a key that is
 // not declared under its properties is one finding at the key, and the
 // value of a declared key is checked against the schema of that property,
 // with required. Its credential properties are found by applying the whole

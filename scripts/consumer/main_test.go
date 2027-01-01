@@ -146,7 +146,7 @@ func TestPack(t *testing.T) {
 	if err := pack(proxy, module.Version{Path: sdk, Version: "v0.1.0-test"}, []byte("module x\n")); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(proxy, "github.com/andreaseri/gatewright/sdk/@v")
+	dir := filepath.Join(proxy, "github.com/symplegate/symplegate/sdk/@v")
 	if b, err := os.ReadFile(filepath.Join(dir, "v0.1.0-test.mod")); err != nil || string(b) != "module x\n" {
 		t.Errorf("%q, %v", b, err)
 	}

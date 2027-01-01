@@ -3,8 +3,8 @@ package render
 import (
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // This file orders and splits the policies of the route chains of an API and

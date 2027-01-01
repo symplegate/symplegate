@@ -10,11 +10,11 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
-// routeOptions are the options of gwr.route, together for all policies of a
+// routeOptions are the options of spg.route, together for all policies of a
 // chain. No two of them set the same one.
 type routeOptions struct {
 	Timeout, IdleTimeout string

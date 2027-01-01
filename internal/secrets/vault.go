@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
 // Testing replaces the network for tests. The agent sets none of it.

@@ -1,5 +1,5 @@
 # Sees the headers in both directions and never stops a request.
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: acme-watch, version: 1.0.0 }
 spec:

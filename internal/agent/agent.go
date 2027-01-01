@@ -1,4 +1,4 @@
-// Package agent is gwr-agent (spec 004): it runs next to Envoy, hands it the
+// Package agent is spg-agent (spec 004): it runs next to Envoy, hands it the
 // bootstrap and answers for it, because nothing outside the pod reaches Envoy's
 // admin interface.
 package agent
@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // Options are what an agent learns from its pod.
@@ -67,10 +67,10 @@ func Run(ctx context.Context, o Options) error {
 		return p
 	}
 	if err != nil {
-		return fail(status.Config, "GWR_AGENT_CONFIG", err)
+		return fail(status.Config, "SPG_AGENT_CONFIG", err)
 	}
 	if err := config.CheckBootstrap(o.Bootstrap); err != nil {
-		return fail(status.Bootstrap, "GWR_ENVOY_BOOTSTRAP", err)
+		return fail(status.Bootstrap, "SPG_ENVOY_BOOTSTRAP", err)
 	}
 	for _, text := range c.Unused() {
 		report.Report(&status.Problem{Code: status.Config, Warning: true, Text: text})

@@ -3,10 +3,10 @@ package catalogimport
 import (
 	"fmt"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/version"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/version"
 )
 
 var codeCatalogModified = finding.Define("CATALOG_MODIFIED", finding.Warning, "A policy definition has the name and version of a standard policy, but not its content.")

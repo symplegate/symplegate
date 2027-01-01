@@ -5,4 +5,4 @@ sales/orders:test-only in test from 2027-01-15
 not resolved, see findings
 
 findings
-groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

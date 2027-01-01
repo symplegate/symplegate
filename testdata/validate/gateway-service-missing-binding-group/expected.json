@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "apis.invoices: a policy needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod, test)"
+      "message": "apis.invoices: a policy needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod, test)"
     },
     {
       "code": "GATEWAY_SERVICE_MISSING",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 5,
-      "message": "apis.credits: a policy needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:credits default (in prod, test)"
+      "message": "apis.credits: a policy needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on billing:credits default (in prod, test)"
     }
   ],
   "summary": {

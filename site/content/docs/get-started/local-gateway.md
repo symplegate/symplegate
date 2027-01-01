@@ -4,13 +4,13 @@ description: "Start Envoy and the agent on your machine and send a first request
 weight: 3
 ---
 
-You run the API `invoices` behind a gateway on your machine, call it as a client and raise the client's limit while the gateway runs. You need gwr, the directory `first-configuration` from [Validate your first configuration](/docs/get-started/first-configuration/), [oras](https://oras.land/docs/installation), curl, OpenSSL, and Docker Engine 28 or newer with Docker Compose 2.36 or newer. You also need a GitHub account that can read the [repository](https://github.com/andreaseri/gatewright) of Gatewright.
+You run the API `invoices` behind a gateway on your machine, call it as a client and raise the client's limit while the gateway runs. You need spg, the directory `first-configuration` from [Validate your first configuration](/docs/get-started/first-configuration/), [oras](https://oras.land/docs/installation), curl, OpenSSL, and Docker Engine 28 or newer with Docker Compose 2.36 or newer. You also need a GitHub account that can read the [repository](https://github.com/symplegate/symplegate) of Symplegate.
 
 {{% steps %}}
 
 ### Log in to the registry
 
-The images and the Wasm module of Gatewright lie in the registry `ghcr.io`. They are private [candidates](/docs/overview/status/#candidates), so Docker and oras need a login. Create a [classic token](https://github.com/settings/tokens) of your GitHub account with the scope `read:packages`. Then log in with the name of the account, and with the token as the password:
+The images and the Wasm module of Symplegate lie in the registry `ghcr.io`. They are private [candidates](/docs/overview/status/#candidates), so Docker and oras need a login. Create a [classic token](https://github.com/settings/tokens) of your GitHub account with the scope `read:packages`. Then log in with the name of the account, and with the token as the password:
 
 ```sh
 docker login ghcr.io
@@ -20,19 +20,19 @@ oras uses the login of Docker.
 
 ### Import the standard policies
 
-You wrote the definition of `gwr-client-contract` by hand. gwr carries the definitions of the [standard policies](/docs/overview/terms/#standard-policy), so remove yours. Run this and every later command in the directory `first-configuration`:
+You wrote the definition of `spg-client-contract` by hand. spg carries the definitions of the [standard policies](/docs/overview/terms/#standard-policy), so remove yours. Run this and every later command in the directory `first-configuration`:
 
 ```sh
-rm -r platform/policy-definitions/gwr-client-contract
+rm -r platform/policy-definitions/spg-client-contract
 ```
 
 Import three of them:
 
 {{< output "local-gateway-import/import" >}}
 
-- [`gwr-client-contract`](/policies/gwr-client-contract/) identifies the client and checks its contract. Its definition names the Wasm module that does the work.
-- [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) limits each client to the plan in its contract.
-- [`gwr-rate-limit`](/policies/gwr-rate-limit/) says which limits a plan can hold.
+- [`spg-client-contract`](/policies/spg-client-contract/) identifies the client and checks its contract. Its definition names the Wasm module that does the work.
+- [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/) limits each client to the plan in its contract.
+- [`spg-rate-limit`](/policies/spg-rate-limit/) says which limits a plan can hold.
 
 ### Describe the environment `local`
 
@@ -54,7 +54,7 @@ A plan is a service level for clients. Replace `groups/billing/group.yaml`:
 
 {{< example "local-gateway/groups/billing/group.yaml" >}}
 
-The plan `bronze` allows three requests per minute, so few that you can reach the limit by hand. `gwr-contract-rate-limit` applies it.
+The plan `bronze` allows three requests per minute, so few that you can reach the limit by hand. `spg-contract-rate-limit` applies it.
 
 In `local`, the API gets a backend on your machine. An override changes a group for one environment. Write it into `groups/billing/group.local.yaml`:
 
@@ -82,7 +82,7 @@ Write the gateway `main` into `platform/gateways/main.yaml`:
 
 - `apis` selects the APIs that the gateway serves. `{}` selects every API.
 - `bundle.repository` is the place in a registry where a pipeline puts the configuration of the gateway. On your machine, `compose.layout` takes its place: a directory.
-- `bundle.allowedSources` lets the gateway load the module of `gwr-client-contract` from another repository.
+- `bundle.allowedSources` lets the gateway load the module of `spg-client-contract` from another repository.
 - `envoy` and `agent` are the two images of the gateway. Envoy serves the requests. The [agent](/reference/agent/) gives Envoy its configuration.
 - `compose.credentialsEnvFile` is the file with the environment variables that hold the hashes of the clients' secrets.
 
@@ -97,22 +97,22 @@ Write a random secret into `orders-app.secret` and its SHA-256 hash into `creden
 ```sh
 openssl rand -hex 24 > orders-app.secret
 hash=$(printf %s "$(cat orders-app.secret)" | openssl dgst -sha256 -r | cut -d ' ' -f 1)
-echo "GWR_CREDENTIAL_SALES_ORDERS_ORDERS_APP={\"sha256\":\"$hash\"}" > credentials.env
+echo "SPG_CREDENTIAL_SALES_ORDERS_ORDERS_APP={\"sha256\":\"$hash\"}" > credentials.env
 ```
 
 The name of the variable holds the path of the group and the name of the client. The gateway gets only the hash. Keep both files out of Git.
 
 ### Build the bundle
 
-gwr render writes the files that configure Envoy:
+spg render writes the files that configure Envoy:
 
 {{< output "local-gateway/render" >}}
 
-`--now` names the day for which gwr renders, so your files do not depend on today's date. gwr bundle packs the files into a [bundle](/docs/overview/terms/#bundle):
+`--now` names the day for which spg renders, so your files do not depend on today's date. spg bundle packs the files into a [bundle](/docs/overview/terms/#bundle):
 
 {{< output "local-gateway/bundle" >}}
 
-`--revision` names the Git commit that you rendered. Your directory has no commit yet, so a made-up one will do. Your digest differs from this one, because a bundle also names the version of gwr.
+`--revision` names the Git commit that you rendered. Your directory has no commit yet, so a made-up one will do. Your digest differs from this one, because a bundle also names the version of spg.
 
 Copy the bundle into the directory that `compose.layout` names, under the name of the environment:
 
@@ -120,19 +120,19 @@ Copy the bundle into the directory that `compose.layout` names, under the name o
 oras cp --from-oci-layout bundle:local --to-oci-layout bundles/main:local
 ```
 
-The bundle names the Wasm module but does not hold it. Copy it into the same directory, with the image and the digest from `platform/policy-definitions/gwr-client-contract/1.0.0.yaml`:
+The bundle names the Wasm module but does not hold it. Copy it into the same directory, with the image and the digest from `platform/policy-definitions/spg-client-contract/1.0.0.yaml`:
 
 ```sh
-oras cp ghcr.io/andreaseri/gatewright/policies/gwr-client-contract@sha256:0858dd5ae2e7a658417ac7c845a254edccf6c450994f29821e17c9fdc17a050e --to-oci-layout bundles/main
+oras cp ghcr.io/symplegate/policies/spg-client-contract@sha256:0858dd5ae2e7a658417ac7c845a254edccf6c450994f29821e17c9fdc17a050e --to-oci-layout bundles/main
 ```
 
 ### Write the Compose files
 
-gwr workload render writes a Compose file with the containers of the gateway:
+spg workload render writes a Compose file with the containers of the gateway:
 
 {{< output "local-gateway/compose" >}}
 
-Write the backend into a file of its own, because gwr replaces `compose.yaml` on its next run. The image `traefik/whoami` answers every request with a list of what it received:
+Write the backend into a file of its own, because spg replaces `compose.yaml` on its next run. The image `traefik/whoami` answers every request with a list of what it received:
 
 ```yaml {filename="backend.yaml"}
 services:
@@ -284,4 +284,4 @@ The command removes the containers and their volumes. Your configuration stays a
 
 ## Next steps
 
-{{< next-steps "docs/get-started/kubernetes" "docs/guides/api-teams/publish-an-api" "docs/guides/operations/status-and-health" "reference/cli/gwr-workload-render" >}}
+{{< next-steps "docs/get-started/kubernetes" "docs/guides/api-teams/publish-an-api" "docs/guides/operations/status-and-health" "reference/cli/spg-workload-render" >}}

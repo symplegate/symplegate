@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: validation }
 spec:
-  selector: { gatewright.org/group: billing }
+  selector: { symplegate.org/group: billing }
   require:
-    - { ref: gwr-oas-validation@1 }
-    - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000 } }
+    - { ref: spg-oas-validation@1 }
+    - { ref: spg-size-limit@1, config: { maxRequestBytes: 1000 } }
   reason: An example

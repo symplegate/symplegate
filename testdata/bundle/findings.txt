@@ -19,9 +19,9 @@ d/schedule/1/envoy/rds/Billing.yaml:1:1: error BUNDLE_UNLISTED_FILE "schedule/1/
 d/envoy/cds.yaml:1:1: error BUNDLE_DIGEST files: "envoy/cds.yaml" has another content
 d/envoy/lds.yaml:1:1: error BUNDLE_DIGEST files: "envoy/lds.yaml" has another content
 d/envoy/rds/billing.yaml:1:1: error BUNDLE_DIGEST files: "envoy/rds/billing.yaml" has another content
-d/envoy/rds/gwr---ingress.yaml:1:1: error BUNDLE_DIGEST files: "envoy/rds/gwr---ingress.yaml" has another content
-d/files/billing/@3702b2d63d92/invoices.yaml:1:1: error BUNDLE_DIGEST files: "files/billing/@3702b2d63d92/invoices.yaml" has another content
-d/files/billing/@3702b2d63d92/pfade.yaml:1:1: error BUNDLE_DIGEST files: "files/billing/@3702b2d63d92/pfade.yaml" has another content
+d/envoy/rds/spg---ingress.yaml:1:1: error BUNDLE_DIGEST files: "envoy/rds/spg---ingress.yaml" has another content
+d/files/billing/@37d035f681b5/invoices.yaml:1:1: error BUNDLE_DIGEST files: "files/billing/@37d035f681b5/invoices.yaml" has another content
+d/files/billing/@37d035f681b5/pfade.yaml:1:1: error BUNDLE_DIGEST files: "files/billing/@37d035f681b5/pfade.yaml" has another content
 d/schedule/1/envoy/rds/billing.yaml:1:1: error BUNDLE_DIGEST schedule: slice 1: "schedule/1/envoy/rds/billing.yaml" has another content
 d/schedule/2/envoy/cds.yaml:1:1: error BUNDLE_DIGEST schedule: slice 2: "schedule/2/envoy/cds.yaml" has another content
 d/schedule/2/envoy/lds.yaml:1:1: error BUNDLE_DIGEST schedule: slice 2: "schedule/2/envoy/lds.yaml" has another content
@@ -63,13 +63,13 @@ d/bundle.json:1:1: error BUNDLE_FORMAT unknown fields: files.mode, future
 d/bundle.json:1:1: error BUNDLE_FORMAT gateway has a value of another type
 1 error, 0 warnings in 12 files
 == form
-d/bundle.json:1:1: error BUNDLE_FORMAT the manifest is not in the form in which gwr writes it
+d/bundle.json:1:1: error BUNDLE_FORMAT the manifest is not in the form in which spg writes it
 1 error, 0 warnings in 12 files
 == line-feed
-d/bundle.json:1:1: error BUNDLE_FORMAT the manifest is not in the form in which gwr writes it
+d/bundle.json:1:1: error BUNDLE_FORMAT the manifest is not in the form in which spg writes it
 1 error, 0 warnings in 12 files
 == revision-set
-d/bundle.json:1:1: error BUNDLE_FORMAT revision is set, but only gwr bundle sets it
+d/bundle.json:1:1: error BUNDLE_FORMAT revision is set, but only spg bundle sets it
 1 error, 0 warnings in 12 files
 == field-and-file
 d/bundle.json:1:1: error BUNDLE_FORMAT gateway is missing or invalid
@@ -80,7 +80,7 @@ d/bundle.json:1:1: error BUNDLE_FORMAT credentials: "sales.app" has an invalid v
 d/bundle.json:1:1: error BUNDLE_FORMAT credentials: "sales.batch" has an invalid value
 d/bundle.json:1:1: error BUNDLE_FORMAT gateway is missing or invalid
 d/bundle.json:1:1: error BUNDLE_FORMAT schedule: slice 1: at is missing or invalid
-d/bundle.json:1:1: error BUNDLE_FORMAT services: "gwr-oas-validation-1-0-0" has an invalid value
+d/bundle.json:1:1: error BUNDLE_FORMAT services: "spg-oas-validation-1-0-0" has an invalid value
 5 errors, 0 warnings in 12 files
 == no-lds
 d/bundle.json:1:1: error BUNDLE_FORMAT files: "envoy/lds.yaml" is missing
@@ -92,14 +92,14 @@ d/bundle.json:1:1: error BUNDLE_FORMAT files: "envoy/cds.yaml" is not in order
 d/bundle.json:1:1: error BUNDLE_NAME files: "envoy/rds/Ingress.yaml" is no path of a bundle
 1 error, 0 warnings in 12 files
 == name-in-file
-d/envoy/rds/gwr---ingress.yaml:1:1: error BUNDLE_NAME "envoy/rds/gwr---ingress.yaml" holds the resources ["other"], not only "gwr---ingress"
+d/envoy/rds/spg---ingress.yaml:1:1: error BUNDLE_NAME "envoy/rds/spg---ingress.yaml" holds the resources ["other"], not only "spg---ingress"
 1 error, 0 warnings in 12 files
 == version-info
-d/envoy/rds/gwr---ingress.yaml:1:1: error BUNDLE_FORMAT "envoy/rds/gwr---ingress.yaml": line 2 is not canonical YAML
-d/envoy/rds/gwr---ingress.yaml:1:1: error BUNDLE_NAME "envoy/rds/gwr---ingress.yaml" has version_info, which only the agent sets
+d/envoy/rds/spg---ingress.yaml:1:1: error BUNDLE_FORMAT "envoy/rds/spg---ingress.yaml": line 2 is not canonical YAML
+d/envoy/rds/spg---ingress.yaml:1:1: error BUNDLE_NAME "envoy/rds/spg---ingress.yaml" has version_info, which only the agent sets
 2 errors, 0 warnings in 12 files
 == not-canonical
-d/envoy/rds/gwr---ingress.yaml:1:1: error BUNDLE_FORMAT "envoy/rds/gwr---ingress.yaml": line 1 is not canonical YAML
+d/envoy/rds/spg---ingress.yaml:1:1: error BUNDLE_FORMAT "envoy/rds/spg---ingress.yaml": line 1 is not canonical YAML
 1 error, 0 warnings in 12 files
 == placeholder
 d/bundle.json:1:1: error BUNDLE_FORMAT credentials: ["sales.app"] is missing, which "envoy/rds/billing.yaml" holds

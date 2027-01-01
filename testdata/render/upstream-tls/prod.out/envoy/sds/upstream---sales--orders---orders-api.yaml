@@ -3,6 +3,6 @@
     "name": "upstream---sales--orders---orders-api"
     "tls_certificate":
       "certificate_chain":
-        "inline_string": "${gwr:credential:upstream/sales/orders/orders-api/certificate}"
+        "inline_string": "${spg:credential:upstream/sales/orders/orders-api/certificate}"
       "private_key":
-        "inline_string": "${gwr:credential:upstream/sales/orders/orders-api/private-key}"
+        "inline_string": "${spg:credential:upstream/sales/orders/orders-api/private-key}"

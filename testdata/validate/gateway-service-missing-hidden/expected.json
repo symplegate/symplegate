@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 9,
       "column": 22,
-      "message": "policyContainers[0]: definition \"gwr-oas-validaton\" does not exist"
+      "message": "policyContainers[0]: definition \"spg-oas-validaton\" does not exist"
     }
   ],
   "summary": {

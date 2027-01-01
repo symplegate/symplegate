@@ -67,7 +67,7 @@ var (
 )
 
 func describe(name, help string, labels ...string) *prometheus.Desc {
-	return prometheus.NewDesc("gwr_agent_"+name, help, labels, nil)
+	return prometheus.NewDesc("spg_agent_"+name, help, labels, nil)
 }
 
 // Describe implements prometheus.Collector: Status is one, so that nobody ever

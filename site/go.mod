@@ -1,4 +1,4 @@
-module github.com/andreaseri/gatewright/site
+module github.com/symplegate/symplegate/site
 
 go 1.27.5
 

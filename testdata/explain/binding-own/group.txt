@@ -10,4 +10,4 @@ groups/billing/group.yaml:33:28: error API_ENVIRONMENT apis.invoices.environment
 groups/billing/group.yaml:37:14: error SCHEMA apis.reports.plans: must be a map
 groups/billing/group.yaml:38:15: error SCHEMA apis.reports.routes: must be a list
 groups/billing/group.yaml:39:17: error SCHEMA apis.reports.policies: must be a list
-groups/billing/group.yaml:43:17: error LABEL_RESERVED apis.orders.labels: key "gatewright.org/x" has the prefix gatewright.org/, which is reserved for built-in labels
+groups/billing/group.yaml:43:17: error LABEL_RESERVED apis.orders.labels: key "symplegate.org/x" has the prefix symplegate.org/, which is reserved for built-in labels

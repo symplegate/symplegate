@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
           - "match":
               "headers":
@@ -34,7 +34,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped GET,OPTIONS /a preflight"
             "response_headers_to_add":
@@ -51,7 +51,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -74,7 +74,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped POST /a preflight"
             "route":
@@ -102,7 +102,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped default preflight"
             "response_headers_to_add":
@@ -119,7 +119,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -135,7 +135,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped GET,OPTIONS /a"
             "response_headers_to_add":
@@ -152,7 +152,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -168,7 +168,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped POST /a"
             "route":
@@ -184,7 +184,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:dropped"
             "name": "billing:dropped default"
             "response_headers_to_add":
@@ -201,7 +201,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -213,7 +213,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
       - "domains":
@@ -229,7 +229,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
           - "match":
               "headers":
@@ -247,7 +247,7 @@
               "path_separated_prefix": "/a/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer OPTIONS /a/b preflight"
             "response_headers_to_add":
@@ -264,7 +264,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -287,7 +287,7 @@
               "path_separated_prefix": "/c/d"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer PUT /c/d preflight"
             "route":
@@ -315,7 +315,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer DELETE /a preflight"
             "route":
@@ -343,7 +343,7 @@
               "path_separated_prefix": "/c"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer /c preflight"
             "response_headers_to_add":
@@ -360,7 +360,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -383,7 +383,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer default preflight"
             "response_headers_to_add":
@@ -400,7 +400,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -416,7 +416,7 @@
               "path_separated_prefix": "/a/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer OPTIONS /a/b"
             "response_headers_to_add":
@@ -433,7 +433,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -449,7 +449,7 @@
               "path_separated_prefix": "/c/d"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer PUT /c/d"
             "route":
@@ -470,7 +470,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer DELETE /a"
             "route":
@@ -486,7 +486,7 @@
               "path_separated_prefix": "/c"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer /c"
             "response_headers_to_add":
@@ -503,7 +503,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -514,7 +514,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:longer"
             "name": "billing:longer default"
             "response_headers_to_add":
@@ -531,7 +531,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -543,7 +543,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
       - "domains":
@@ -559,7 +559,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:own"
           - "match":
               "headers":
@@ -577,7 +577,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:own"
             "name": "billing:own OPTIONS /a preflight"
             "route":
@@ -605,7 +605,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:own"
             "name": "billing:own default preflight"
             "response_headers_to_add":
@@ -622,7 +622,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -638,7 +638,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:own"
             "name": "billing:own OPTIONS /a"
             "route":
@@ -654,7 +654,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:own"
             "name": "billing:own default"
             "response_headers_to_add":
@@ -671,7 +671,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -683,7 +683,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
       - "domains":
@@ -699,7 +699,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:token"
           - "match":
               "headers":
@@ -717,7 +717,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:token"
             "name": "billing:token OPTIONS /a preflight"
             "response_headers_to_add":
@@ -734,18 +734,11 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_methods": "GET,POST,DELETE"
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-jwt"
+                    - "name": "spg-jwt"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
                         "providers":
@@ -789,6 +782,13 @@
                             "requires":
                               "provider_name": "none"
                         "strip_failure_response": true
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "headers":
                 - "name": ":method"
@@ -805,7 +805,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:token"
             "name": "billing:token default preflight"
             "response_headers_to_add":
@@ -822,7 +822,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -838,7 +838,7 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:token"
             "name": "billing:token OPTIONS /a"
             "response_headers_to_add":
@@ -855,18 +855,11 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_methods": "GET,POST,DELETE"
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-jwt"
+                    - "name": "spg-jwt"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication"
                         "providers":
@@ -910,11 +903,18 @@
                             "requires":
                               "provider_name": "none"
                         "strip_failure_response": true
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_methods": "GET,POST,DELETE"
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:token"
             "name": "billing:token default"
             "response_headers_to_add":
@@ -931,7 +931,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_methods": "GET,POST,DELETE"
@@ -943,6 +943,6 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"

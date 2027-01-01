@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-x@1.10.0"
@@ -24,7 +24,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-x@1.10.0"

@@ -12,7 +12,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
 )
 
 const (

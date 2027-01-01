@@ -19,10 +19,10 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 const (
@@ -52,7 +52,7 @@ func buildExtProc(in input) message {
 	out := &extproc.ExternalProcessor{
 		GrpcService: &core.GrpcService{
 			TargetSpecifier: &core.GrpcService_EnvoyGrpc_{EnvoyGrpc: in.service(d)},
-			InitialMetadata: []*core.HeaderValue{{Key: "x-gwr-config", Value: metadata(in.document(in))}},
+			InitialMetadata: []*core.HeaderValue{{Key: "x-spg-config", Value: metadata(in.document(in))}},
 		},
 		FailureModeAllow: i.OnFailure.V == "allow",
 		ProcessingMode:   mode,
@@ -88,7 +88,7 @@ func buildExtProc(in input) message {
 		out.DisableImmediateResponse = true
 		return out
 	}
-	out.MetadataOptions = &extproc.MetadataOptions{ReceivingNamespaces: &extproc.MetadataOptions_MetadataNamespaces{Untyped: []string{"gatewright"}}}
+	out.MetadataOptions = &extproc.MetadataOptions{ReceivingNamespaces: &extproc.MetadataOptions_MetadataNamespaces{Untyped: []string{"symplegate"}}}
 	if out.MutationRules.DisallowAll != nil {
 		// The rules hold for the headers of a rejection as well.
 		out.MutationRules.AllowExpression = regex("retry-after")
@@ -130,7 +130,7 @@ func (b *builder) service(d *model.PolicyDefinition) *core.GrpcService_EnvoyGrpc
 
 // localCluster returns the cluster of a service in the pod.
 func (b *builder) localCluster(service string) *cluster.Cluster {
-	c := newCluster(resourceName("service", service), &core.Address{Address: &core.Address_Pipe{Pipe: &core.Pipe{Path: "/var/run/gwr/proc/" + service + ".sock"}}})
+	c := newCluster(resourceName("service", service), &core.Address{Address: &core.Address_Pipe{Pipe: &core.Pipe{Path: "/var/run/spg/proc/" + service + ".sock"}}})
 	return b.callable(c, nil)
 }
 

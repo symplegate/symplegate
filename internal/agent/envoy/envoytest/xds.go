@@ -339,7 +339,7 @@ func (x *XDS) Drained() {
 	}
 }
 
-// Request sends a request to a host through the listener gwr---ingress and that
+// Request sends a request to a host through the listener spg---ingress and that
 // of a group. It returns the cluster that it reaches, or why it reaches none.
 func (x *XDS) Request(host string) (cluster, fault string) {
 	x.mu.Lock()
@@ -347,7 +347,7 @@ func (x *XDS) Request(host string) (cluster, fault string) {
 	if !x.running {
 		return "", "Envoy does not run"
 	}
-	listener := "gwr---ingress"
+	listener := "spg---ingress"
 	for range 2 {
 		l := x.subs["lds.yaml"].Resources[listener]
 		if l == nil {

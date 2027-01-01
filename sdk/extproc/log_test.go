@@ -17,7 +17,7 @@ import (
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // output keeps what the buffer writes.
@@ -38,7 +38,7 @@ func logged(t *testing.T, p *policy) (*tested, func() []map[string]any) {
 	t.Helper()
 	ts := newTested(p, limit)
 	out := &output{}
-	ts.service, ts.logs = "gwr-test-1-0-0", newLogBuffer(out, logSize)
+	ts.service, ts.logs = "spg-test-1-0-0", newLogBuffer(out, logSize)
 	return ts, func() []map[string]any {
 		t.Helper()
 		if !ts.logs.close(time.Now().Add(5 * time.Second)) {
@@ -186,8 +186,8 @@ func TestRequestLine(t *testing.T) {
 	}
 	line := got[4]
 	for name, want := range map[string]any{
-		"level": "info", "result": "passed", "type": "extProc", "runtime": "gwr-test-1-0-0", "policy": "gwr-oas-validation", "version": "1.0.0",
-		"id": "gwr-oas-validation", "group": "billing", "api": "billing:invoices", "route": "billing:invoices POST /invoices", "direction": "request",
+		"level": "info", "result": "passed", "type": "extProc", "runtime": "spg-test-1-0-0", "policy": "spg-oas-validation", "version": "1.0.0",
+		"id": "spg-oas-validation", "group": "billing", "api": "billing:invoices", "route": "billing:invoices POST /invoices", "direction": "request",
 		"requestId": "1e639755-0000-4000-8000-000000000000", "correlationId": "order-4711", "clientId": "orders-app",
 	} {
 		if line[name] != want {
@@ -331,7 +331,7 @@ func histogramSum(t *testing.T, h *prometheus.HistogramVec) float64 {
 
 // TestConfigLines checks config_loaded and config_failed: once per read of a
 // document, at the level of its instance, and nothing for a document that
-// is none of gwr.
+// is none of spg.
 func TestConfigLines(t *testing.T) {
 	for _, c := range []struct {
 		name      string
@@ -368,7 +368,7 @@ func TestConfigLines(t *testing.T) {
 			}
 		})
 	}
-	t.Run("none of gwr", func(t *testing.T) {
+	t.Run("none of spg", func(t *testing.T) {
 		ts, lines := logged(t, &policy{})
 		call := ts.open(t, `{"context":{}}`)
 		call.send(requestHeaders(true))
@@ -385,7 +385,7 @@ func TestConfigLines(t *testing.T) {
 // instances, without fields of an instance.
 func TestServiceLines(t *testing.T) {
 	out := &output{}
-	s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: out}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
+	s, err := NewService(Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Log: out}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +395,7 @@ func TestServiceLines(t *testing.T) {
 	if err := json.Unmarshal(bytes.TrimSpace(out.buf.Bytes()), &line); err != nil {
 		t.Fatalf("%s: %v", out.buf.Bytes(), err)
 	}
-	if line["event"] != "stopped" || line["level"] != "info" || line["type"] != "extProc" || line["runtime"] != "gwr-test-1-0-0" {
+	if line["event"] != "stopped" || line["level"] != "info" || line["type"] != "extProc" || line["runtime"] != "spg-test-1-0-0" {
 		t.Errorf("the line %v", line)
 	}
 	for _, name := range []string{"gateway", "environment", "group", "api", "policy", "version", "id"} {
@@ -411,7 +411,7 @@ func TestServiceStop(t *testing.T) {
 	start := func(t *testing.T, release chan struct{}) (*Service, *output) {
 		out := &output{}
 		p := &policy{check: func(context.Context, *Request) (Outcome, error) { <-release; return Outcome{}, nil }}
-		s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: out}, func(*policylog.Document) (Instance, error) { return p, nil })
+		s, err := NewService(Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Log: out}, func(*policylog.Document) (Instance, error) { return p, nil })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -466,7 +466,7 @@ func TestServiceStop(t *testing.T) {
 		}
 		old := os.Stdout
 		os.Stdout = w
-		s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
+		s, err := NewService(Options{Service: "spg-test-1-0-0", MemoryLimit: limit}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
 		os.Stdout = old
 		if err != nil {
 			t.Fatal(err)
@@ -493,9 +493,9 @@ func TestMetrics(t *testing.T) {
 		edit   func(*policylog.Context)
 		labels []string
 	}{
-		{"passed", &policy{}, nil, []string{"gwr-oas-validation", "billing:invoices", "reject", "passed", ""}},
-		{"failed and passed", fails, func(x *policylog.Context) { x.OnFailure = "allow" }, []string{"gwr-oas-validation", "billing:invoices", "reject", "failed", "policy_unavailable"}},
-		{"reported", violates, nil, []string{"gwr-oas-validation", "billing:invoices", "report", "reported", "request_invalid"}},
+		{"passed", &policy{}, nil, []string{"spg-oas-validation", "billing:invoices", "reject", "passed", ""}},
+		{"failed and passed", fails, func(x *policylog.Context) { x.OnFailure = "allow" }, []string{"spg-oas-validation", "billing:invoices", "reject", "failed", "policy_unavailable"}},
+		{"reported", violates, nil, []string{"spg-oas-validation", "billing:invoices", "report", "reported", "request_invalid"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ts := newTested(c.p, limit)
@@ -522,7 +522,7 @@ func TestMetrics(t *testing.T) {
 		if _, err := call.wait(); err != nil {
 			t.Fatal(err)
 		}
-		if got := counted(t, ts.metrics.requests); got["gwr-oas-validation|billing:invoices||failed|policy_unavailable"] != 1 {
+		if got := counted(t, ts.metrics.requests); got["spg-oas-validation|billing:invoices||failed|policy_unavailable"] != 1 {
 			t.Errorf("the counter is %v", got)
 		}
 		if mode := ts.recorded()[0].verdict.Data.(data).Mode; mode != "" {
@@ -609,9 +609,9 @@ func TestBlockedOutput(t *testing.T) {
 		t.Error("no line was dropped")
 	}
 	r := prometheus.NewRegistry()
-	ts.register(r, Options{Service: "gwr-test-1-0-0"})
-	if got := gathered(t, r, "gwr_proc_log_dropped_total"); got != float64(ts.logs.dropped.Load()) || got == 0 {
-		t.Errorf("gwr_proc_log_dropped_total is %v", got)
+	ts.register(r, Options{Service: "spg-test-1-0-0"})
+	if got := gathered(t, r, "spg_proc_log_dropped_total"); got != float64(ts.logs.dropped.Load()) || got == 0 {
+		t.Errorf("spg_proc_log_dropped_total is %v", got)
 	}
 }
 
@@ -758,7 +758,7 @@ func TestStepsAfterEnvoyEnds(t *testing.T) {
 func TestFailedStart(t *testing.T) {
 	before := runtime.NumGoroutine()
 	for range 20 {
-		if err := Run(context.Background(), Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Listen: "no address", Log: &output{}}, nil); err == nil {
+		if err := Run(context.Background(), Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Listen: "no address", Log: &output{}}, nil); err == nil {
 			t.Fatal("Run started without an address")
 		}
 	}

@@ -1,6 +1,6 @@
-# A group with errors: gwr workload render never reads it (spec 011,
+# A group with errors: spg workload render never reads it (spec 011,
 # criterion 1).
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -12,4 +12,4 @@ spec:
       host: invoices.example.com
       upstream: https://invoices.internal
       policies:
-        - ref: gwr-missing@1
+        - ref: spg-missing@1

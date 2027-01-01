@@ -6,7 +6,7 @@
       "file": "platform/policy-definitions/key.yaml",
       "line": 9,
       "column": 35,
-      "message": "interface.configSchema: the name must not contain ${gwr:credential:, which only gwr writes"
+      "message": "interface.configSchema: the name must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -14,7 +14,7 @@
       "file": "platform/policy-definitions/mark.yaml",
       "line": 9,
       "column": 76,
-      "message": "interface.configSchema.properties.a.x-type: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "interface.configSchema.properties.a.x-type: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -22,7 +22,7 @@
       "file": "platform/policy-definitions/pattern.yaml",
       "line": 9,
       "column": 77,
-      "message": "interface.configSchema.properties.a.pattern: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "interface.configSchema.properties.a.pattern: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -30,7 +30,7 @@
       "file": "platform/policy-definitions/required.yaml",
       "line": 9,
       "column": 46,
-      "message": "interface.configSchema.required[0]: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "interface.configSchema.required[0]: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -38,7 +38,7 @@
       "file": "platform/policy-definitions/type.yaml",
       "line": 9,
       "column": 60,
-      "message": "interface.configSchema.properties.a.type: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "interface.configSchema.properties.a.type: must not contain ${spg:credential:, which only spg writes"
     }
   ],
   "summary": {

@@ -106,13 +106,13 @@ func withSlash(address string) []string {
 }
 
 const (
-	nameEnvelope11 = "gwr:envelope11.xsd"
-	nameEnvelope12 = "gwr:envelope12.xsd"
-	nameXMLMime    = "gwr:xmlmime.xsd"
-	nameXMLDSig    = "gwr:xmldsig-core-schema.xsd"
-	nameExcC14N    = "gwr:exc-c14n.xsd"
-	nameXMLEnc     = "gwr:xenc-schema.xsd"
-	nameXSDStub    = "gwr:xsdstub.xsd"
+	nameEnvelope11 = "spg:envelope11.xsd"
+	nameEnvelope12 = "spg:envelope12.xsd"
+	nameXMLMime    = "spg:xmlmime.xsd"
+	nameXMLDSig    = "spg:xmldsig-core-schema.xsd"
+	nameExcC14N    = "spg:exc-c14n.xsd"
+	nameXMLEnc     = "spg:xenc-schema.xsd"
+	nameXSDStub    = "spg:xsdstub.xsd"
 )
 
 // wellKnownSchemas holds every embedded schema, one per namespace.

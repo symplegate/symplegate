@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // noRules knows of no finding of the rules: a path names the file of that
@@ -75,7 +75,7 @@ func resolverWith(t *testing.T, env string, text string) (*Resolver, []finding.F
 // date is the validation date of the tests.
 var date = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
 
-const header = "apiVersion: gatewright.org/v1alpha1\n"
+const header = "apiVersion: symplegate.org/v1alpha1\n"
 
 func environment(name string) string {
 	return header + "kind: Environment\nmetadata: { name: " + name + " }\nspec: { secretStore: { type: env } }\n"
@@ -1148,7 +1148,7 @@ func TestRegion(t *testing.T) {
 func TestResolvable(t *testing.T) {
 	const api = "  apis:\n    x:\n      host: x.example.com\n      upstream: https://x.internal\n"
 	override := func(env, version, spec string) string {
-		return "--- groups/sales/group." + env + ".yaml\napiVersion: gatewright.org/" + version + "\nkind: GroupOverride\nmetadata: { group: sales, environment: " + env + " }\nspec: " + spec + "\n"
+		return "--- groups/sales/group." + env + ".yaml\napiVersion: symplegate.org/" + version + "\nkind: GroupOverride\nmetadata: { group: sales, environment: " + env + " }\nspec: " + spec + "\n"
 	}
 	for _, tt := range []struct {
 		name, text string
@@ -1175,7 +1175,7 @@ func TestResolvable(t *testing.T) {
 	}
 }
 
-// The names of the files, and thus the order in which gwr reads them, never
+// The names of the files, and thus the order in which spg reads them, never
 // change the result, nor does another name of a binding that keeps the order
 // by name (spec 002, Cascade, Order of the cascade).
 func TestFilesAndOrder(t *testing.T) {

@@ -9,9 +9,9 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/catalogimport"
-	"github.com/andreaseri/gatewright/internal/imageref"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/catalogimport"
+	"github.com/symplegate/symplegate/internal/imageref"
 )
 
 // artifact is a module or an image that a definition of the catalog names.
@@ -52,11 +52,11 @@ func artifacts(files fs.FS) ([]artifact, error) {
 	return out, nil
 }
 
-// notes writes the notes of a release of gwr (spec 015, The release of gwr).
+// notes writes the notes of a release of spg (spec 015, The release of spg).
 func notes(w io.Writer, agent, digest string, named []artifact, oldest string, newer []bundle.Feature) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "## Agent\n\n`%s@%s`\n\n", agent, digest)
-	fmt.Fprintf(&b, "The bundles of this `gwr` need an agent of version %s or newer.", oldest)
+	fmt.Fprintf(&b, "The bundles of this `spg` need an agent of version %s or newer.", oldest)
 	if len(newer) > 0 {
 		b.WriteString(" A bundle that uses one of these needs at least the version behind it:\n")
 	}

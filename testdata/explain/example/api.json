@@ -9,9 +9,9 @@
           "api": "billing:invoices",
           "labels": {
             "exposure": "partner",
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "prod-baseline"
@@ -27,7 +27,7 @@
               "instances": [
                 {
                   "id": "audit-log",
-                  "definition": "gwr-message-logging@1.1.0",
+                  "definition": "spg-message-logging@1.1.0",
                   "directions": [
                     "response"
                   ],
@@ -54,8 +54,8 @@
                   }
                 },
                 {
-                  "id": "gwr-client-contract",
-                  "definition": "gwr-client-contract@1.3.0",
+                  "id": "spg-client-contract",
+                  "definition": "spg-client-contract@1.3.0",
                   "directions": [
                     "request"
                   ],
@@ -85,8 +85,8 @@
                   }
                 },
                 {
-                  "id": "gwr-contract-rate-limit",
-                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "id": "spg-contract-rate-limit",
+                  "definition": "spg-contract-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -109,8 +109,8 @@
                   "configSources": {}
                 },
                 {
-                  "id": "gwr-jwt",
-                  "definition": "gwr-jwt@1.0.0",
+                  "id": "spg-jwt",
+                  "definition": "spg-jwt@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -143,8 +143,8 @@
                   }
                 },
                 {
-                  "id": "gwr-oas-validation",
-                  "definition": "gwr-oas-validation@1.1.0",
+                  "id": "spg-oas-validation",
+                  "definition": "spg-oas-validation@1.1.0",
                   "directions": [
                     "request"
                   ],
@@ -180,8 +180,8 @@
                   }
                 },
                 {
-                  "id": "gwr-rate-limit",
-                  "definition": "gwr-rate-limit@1.0.0",
+                  "id": "spg-rate-limit",
+                  "definition": "spg-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -211,11 +211,11 @@
                 }
               ],
               "request": [
-                "gwr-client-contract",
-                "gwr-jwt",
-                "gwr-contract-rate-limit",
-                "gwr-oas-validation",
-                "gwr-rate-limit"
+                "spg-client-contract",
+                "spg-jwt",
+                "spg-contract-rate-limit",
+                "spg-oas-validation",
+                "spg-rate-limit"
               ],
               "response": [
                 "audit-log"
@@ -228,7 +228,7 @@
               "instances": [
                 {
                   "id": "audit-log",
-                  "definition": "gwr-message-logging@1.1.0",
+                  "definition": "spg-message-logging@1.1.0",
                   "directions": [
                     "response"
                   ],
@@ -255,8 +255,8 @@
                   }
                 },
                 {
-                  "id": "gwr-client-contract",
-                  "definition": "gwr-client-contract@1.3.0",
+                  "id": "spg-client-contract",
+                  "definition": "spg-client-contract@1.3.0",
                   "directions": [
                     "request"
                   ],
@@ -286,8 +286,8 @@
                   }
                 },
                 {
-                  "id": "gwr-contract-rate-limit",
-                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "id": "spg-contract-rate-limit",
+                  "definition": "spg-contract-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -310,8 +310,8 @@
                   "configSources": {}
                 },
                 {
-                  "id": "gwr-jwt",
-                  "definition": "gwr-jwt@1.0.0",
+                  "id": "spg-jwt",
+                  "definition": "spg-jwt@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -344,8 +344,8 @@
                   }
                 },
                 {
-                  "id": "gwr-oas-validation",
-                  "definition": "gwr-oas-validation@1.1.0",
+                  "id": "spg-oas-validation",
+                  "definition": "spg-oas-validation@1.1.0",
                   "directions": [
                     "request"
                   ],
@@ -382,10 +382,10 @@
                 }
               ],
               "request": [
-                "gwr-client-contract",
-                "gwr-jwt",
-                "gwr-contract-rate-limit",
-                "gwr-oas-validation"
+                "spg-client-contract",
+                "spg-jwt",
+                "spg-contract-rate-limit",
+                "spg-oas-validation"
               ],
               "response": [
                 "audit-log"

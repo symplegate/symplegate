@@ -16,20 +16,20 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.3.0"
-                    "slot-03": "gwr-oas-validation@1.0.0"
+                    "slot-01": "spg-client-contract@1.3.0"
+                    "slot-03": "spg-oas-validation@1.0.0"
           - "match":
               "path_separated_prefix": "/import"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.3.0"
-                    "slot-03": "gwr-oas-validation@1.0.0"
+                    "slot-01": "spg-client-contract@1.3.0"
+                    "slot-03": "spg-oas-validation@1.0.0"
             "name": "billing:invoices /import"
             "route":
               "append_x_forwarded_host": true
@@ -731,11 +731,11 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.3.0"
-                    "slot-03": "gwr-oas-validation@1.0.0"
+                    "slot-01": "spg-client-contract@1.3.0"
+                    "slot-03": "spg-oas-validation@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -747,29 +747,29 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"idHeader\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.3.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"sales:batch\",\"clientId\":\"batch\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:sales.batch}\",\"status\":\"active\"},{\"client\":\"sales:web\",\"clientId\":\"web\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:sales.web}\",\"status\":\"active\"}]}"
+                        "value": "{\"config\":{\"idHeader\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-client-contract@1.3.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"sales:batch\",\"clientId\":\"batch\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:sales.batch}\",\"status\":\"active\"},{\"client\":\"sales:web\",\"clientId\":\"web\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:sales.web}\",\"status\":\"active\"}]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-1111111111111111111111111111111111111111111111111111111111111111.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-1111111111111111111111111111111111111111111111111111111111111111.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
                         "vm_id": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-size-limit"
+                - "name": "spg-size-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                     "max_request_bytes": 1000
@@ -783,15 +783,15 @@
                     "allow_content_length_header": true
                     "grpc_service":
                       "envoy_grpc":
-                        "cluster_name": "service---gwr-oas-validation-1-0-0"
+                        "cluster_name": "service---spg-oas-validation-1-0-0"
                       "initial_metadata":
-                        - "key": "x-gwr-config"
-                          "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/gwr/files/billing/@3702b2d63d92/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1000,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
+                        - "key": "x-spg-config"
+                          "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/spg/files/billing/@37d035f681b5/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1000,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
                     "message_timeout": "5s"
                     "metadata_options":
                       "receiving_namespaces":
                         "untyped":
-                          - "gatewright"
+                          - "symplegate"
                     "mutation_rules":
                       "allow_expression":
                         "regex": "retry-after"

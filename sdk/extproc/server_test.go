@@ -24,14 +24,14 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // socketDir returns a short directory: a socket path has at most 104
 // characters on macOS.
 func socketDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "gwr")
+	dir, err := os.MkdirTemp("", "spg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ type service struct {
 
 func startService(t *testing.T, dir string, p *policy) *service {
 	t.Helper()
-	return startWith(t, dir, Options{Socket: filepath.Join(dir, "gwr-test-1-0-0.sock")}, p)
+	return startWith(t, dir, Options{Socket: filepath.Join(dir, "spg-test-1-0-0.sock")}, p)
 }
 
 // startWith is startService with options that say where the service listens.
@@ -66,7 +66,7 @@ func startWith(t *testing.T, dir string, o Options, p *policy) *service {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.stop = cancel
-	o.Service, o.MemoryLimit, o.Version, o.Log = "gwr-test-1-0-0", limit, "1.0.0", s.out
+	o.Service, o.MemoryLimit, o.Version, o.Log = "spg-test-1-0-0", limit, "1.0.0", s.out
 	go func() {
 		defer close(s.done)
 		s.err = run(ctx, o, func(*policylog.Document) (Instance, error) { return p, nil }, web)
@@ -115,7 +115,7 @@ func (s *service) get(t *testing.T, path string) (int, string) {
 // the gRPC server takes a body of any size in one message.
 func TestService(t *testing.T) {
 	dir := socketDir(t)
-	old, err := net.Listen("unix", filepath.Join(dir, "gwr-test-1-0-0.sock"))
+	old, err := net.Listen("unix", filepath.Join(dir, "spg-test-1-0-0.sock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +132,11 @@ func TestService(t *testing.T) {
 	}
 	code, metrics := s.get(t, "/metrics")
 	for _, want := range []string{
-		`gwr_proc_build_info{service="gwr-test-1-0-0",version="1.0.0"} 1`,
-		`gwr_proc_budget_bytes{budget="body"} 6.7108864e+07`,
-		`gwr_proc_budget_bytes{budget="check"} 6.7108864e+07`,
-		`gwr_proc_reserved_bytes{budget="body"} 0`,
-		`gwr_proc_log_dropped_total 0`,
+		`spg_proc_build_info{service="spg-test-1-0-0",version="1.0.0"} 1`,
+		`spg_proc_budget_bytes{budget="body"} 6.7108864e+07`,
+		`spg_proc_budget_bytes{budget="check"} 6.7108864e+07`,
+		`spg_proc_reserved_bytes{budget="body"} 0`,
+		`spg_proc_log_dropped_total 0`,
 	} {
 		if code != 200 || !strings.Contains(metrics, want) {
 			t.Errorf("/metrics has no %s:\n%s", want, metrics)
@@ -178,8 +178,8 @@ func TestService(t *testing.T) {
 	_ = stream.CloseSend()
 	_, metrics = s.get(t, "/metrics")
 	for _, want := range []string{
-		`gwr_proc_requests_total{api="billing:invoices",code="",mode="reject",policy="gwr-oas-validation",result="passed"} 1`,
-		`gwr_proc_check_duration_seconds_count{api="billing:invoices",policy="gwr-oas-validation"} 1`,
+		`spg_proc_requests_total{api="billing:invoices",code="",mode="reject",policy="spg-oas-validation",result="passed"} 1`,
+		`spg_proc_check_duration_seconds_count{api="billing:invoices",policy="spg-oas-validation"} 1`,
 	} {
 		if !strings.Contains(metrics, want) {
 			t.Errorf("/metrics has no %s:\n%s", want, metrics)
@@ -218,12 +218,12 @@ func TestService(t *testing.T) {
 
 func TestSocketPathTaken(t *testing.T) {
 	dir := socketDir(t)
-	path := filepath.Join(dir, "gwr-test-1-0-0.sock")
+	path := filepath.Join(dir, "spg-test-1-0-0.sock")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out := &output{}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path, Log: out}
+	o := Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Socket: path, Log: out}
 	web, err := net.Listen("unix", filepath.Join(dir, "web.sock"))
 	if err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestRunStopsThePoll(t *testing.T) {
 	pollEvery = 10 * time.Millisecond
 	t.Cleanup(func() { pollEvery = old })
 	dir := socketDir(t)
-	path := filepath.Join(dir, "gwr-test-1-0-0.sock")
+	path := filepath.Join(dir, "spg-test-1-0-0.sock")
 	if err := os.WriteFile(path, []byte("x"), 0o600); err != nil { // the listen fails
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestRunStopsThePoll(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, l := t.TempDir(), &loader{}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: path, Log: &output{}, Loader: l, Files: files}
+	o := Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Socket: path, Log: &output{}, Loader: l, Files: files}
 	if err := run(context.Background(), o, nil, web); err == nil {
 		t.Fatal("run did not fail")
 	}
@@ -270,7 +270,7 @@ func TestRunStopsThePoll(t *testing.T) {
 // TestFilesDir checks that a service reads the documents below FilesDir
 // unless a test moves them.
 func TestFilesDir(t *testing.T) {
-	v, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: &output{}}, nil)
+	v, err := NewService(Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Log: &output{}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,22 +285,22 @@ func TestOptionsFromEnv(t *testing.T) {
 		service, memory, listen string
 		ok                      bool
 	}{
-		{"gwr-oas-validation-1-0-0", "536870912", ":8091", true},
+		{"spg-oas-validation-1-0-0", "536870912", ":8091", true},
 		{"", "536870912", ":8091", false},
 		{"../etc", "536870912", ":8091", false},
-		{"gwr-oas-validation-1-0-0", "512Mi", ":8091", false},
-		{"gwr-oas-validation-1-0-0", "0", ":8091", false},
-		{"gwr-oas-validation-1-0-0", "536870912", "", false},
+		{"spg-oas-validation-1-0-0", "512Mi", ":8091", false},
+		{"spg-oas-validation-1-0-0", "0", ":8091", false},
+		{"spg-oas-validation-1-0-0", "536870912", "", false},
 	} {
-		t.Setenv("GWR_PROC_SERVICE", c.service)
-		t.Setenv("GWR_PROC_MEMORY_LIMIT", c.memory)
-		t.Setenv("GWR_PROC_LISTEN", c.listen)
+		t.Setenv("SPG_PROC_SERVICE", c.service)
+		t.Setenv("SPG_PROC_MEMORY_LIMIT", c.memory)
+		t.Setenv("SPG_PROC_LISTEN", c.listen)
 		o, err := OptionsFromEnv("1.0.0")
 		if (err == nil) != c.ok {
 			t.Errorf("%v: %v", c, err)
 			continue
 		}
-		if c.ok && (o.Socket != "/var/run/gwr/proc/gwr-oas-validation-1-0-0.sock" || o.MemoryLimit != 536870912 || o.Listen != ":8091") {
+		if c.ok && (o.Socket != "/var/run/spg/proc/spg-oas-validation-1-0-0.sock" || o.MemoryLimit != 536870912 || o.Listen != ":8091") {
 			t.Errorf("the options are %+v", o)
 		}
 	}
@@ -422,9 +422,9 @@ func TestReadyAfterTheSocket(t *testing.T) {
 func TestMainSetsTheGoLimit(t *testing.T) {
 	old := debug.SetMemoryLimit(math.MaxInt64)
 	t.Cleanup(func() { debug.SetMemoryLimit(old) })
-	t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
-	t.Setenv("GWR_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
-	t.Setenv("GWR_PROC_LISTEN", "no address")
+	t.Setenv("SPG_PROC_SERVICE", "spg-test-1-0-0")
+	t.Setenv("SPG_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
+	t.Setenv("SPG_PROC_LISTEN", "no address")
 	arguments(t)
 	if code := Main("1.0.0", func(*policylog.Document) (Instance, error) { return &policy{}, nil }, nil); code != 1 {
 		t.Errorf("Main returned %d", code)
@@ -439,7 +439,7 @@ func TestMainSetsTheGoLimit(t *testing.T) {
 func arguments(t *testing.T, args ...string) {
 	old := os.Args
 	t.Cleanup(func() { os.Args = old })
-	os.Args = append([]string{"gwr-test"}, args...)
+	os.Args = append([]string{"spg-test"}, args...)
 }
 
 // TestMainProbe asks a service with --probe: while it starts, while it serves
@@ -450,7 +450,7 @@ func TestMainProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Only the address: --probe needs no other variable.
-	t.Setenv("GWR_PROC_LISTEN", web.Addr().String())
+	t.Setenv("SPG_PROC_LISTEN", web.Addr().String())
 	arguments(t, "--probe")
 	ask := func() int { return Main("1.0.0", nil, nil) }
 	before := -1
@@ -462,7 +462,7 @@ func TestMainProbe(t *testing.T) {
 	limit := debug.SetMemoryLimit(-1)
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error)
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: 256 * mib, Socket: filepath.Join(socketDir(t), "gwr-test-1-0-0.sock"), Log: &output{}}
+	o := Options{Service: "spg-test-1-0-0", MemoryLimit: 256 * mib, Socket: filepath.Join(socketDir(t), "spg-test-1-0-0.sock"), Log: &output{}}
 	go func() {
 		done <- run(ctx, o, func(*policylog.Document) (Instance, error) { return &policy{}, nil }, web)
 	}()
@@ -495,9 +495,9 @@ func TestMainRefusesArguments(t *testing.T) {
 
 // TestMainOptions checks that Main serves with its loader.
 func TestMainOptions(t *testing.T) {
-	t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
-	t.Setenv("GWR_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
-	t.Setenv("GWR_PROC_LISTEN", ":8091")
+	t.Setenv("SPG_PROC_SERVICE", "spg-test-1-0-0")
+	t.Setenv("SPG_PROC_MEMORY_LIMIT", strconv.Itoa(512*mib))
+	t.Setenv("SPG_PROC_LISTEN", ":8091")
 	l := &loader{}
 	if o, err := mainOptions("1.0.0", l); err != nil || o.Loader != l {
 		t.Errorf("options %v, %v", o, err)

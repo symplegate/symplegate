@@ -21,11 +21,11 @@ memory=$(docker info --format '{{.MemTotal}}')
 
 work=$dir/work
 mkdir -p "$work/tools"
-GOOS=linux GOARCH=$arch sh scripts/build.sh "$work/tools/gwr" ./cmd/gwr
-for command in gwr-oas-validation gwr-wsdl-validation; do
+GOOS=linux GOARCH=$arch sh scripts/build.sh "$work/tools/spg" ./cmd/spg
+for command in spg-oas-validation spg-wsdl-validation; do
 	GOOS=linux GOARCH=$arch sh scripts/build.sh "$work/tools/$command" "./cmd/$command" -ldflags "-X main.version=e2e"
 done
-sh scripts/build.sh "$work/tools/gwr-client-contract.wasm" ./wasm/policies/gwr-client-contract
+sh scripts/build.sh "$work/tools/spg-client-contract.wasm" ./wasm/policies/spg-client-contract
 sh scripts/build.sh "$work/tools/acme-probe.wasm" ./wasm/probe
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$work/tools/render.test" ./test/e2e/render
 # What the tests read below the root of the repository.
@@ -35,8 +35,8 @@ chmod -R a+rX "$work"
 
 # As root in group 101, the group of the pod, so that everything the agent of
 # the tests writes belongs to it (spec 011).
-container=$(docker create --privileged --network none --user 0:101 --label org.gatewright.test=e2e-validators \
-	-w /work/test/e2e/render -e ENVOY=/usr/local/bin/envoy -e GWR_VALIDATORS=/work/tools \
+container=$(docker create --privileged --network none --user 0:101 --label org.symplegate.test=e2e-validators \
+	-w /work/test/e2e/render -e ENVOY=/usr/local/bin/envoy -e SPG_VALIDATORS=/work/tools \
 	--entrypoint /work/tools/render.test "$image" -test.run "${RUN:-^TestValidator}" -test.count 1 -test.timeout 10m -test.v)
 docker cp -q "$work/." "$container:/work"
 docker start -a "$container"

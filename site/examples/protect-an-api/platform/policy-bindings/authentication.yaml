@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: authentication
@@ -7,4 +7,4 @@ spec:
   selector: {}
   require:
     - category: authentication
-      oneOf: [gwr-client-contract@1, gwr-jwt@1]
+      oneOf: [spg-client-contract@1, spg-jwt@1]

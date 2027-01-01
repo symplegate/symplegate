@@ -37,8 +37,8 @@ func TestReport(t *testing.T) {
 	got := httptest.NewRecorder()
 	promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}).ServeHTTP(got, httptest.NewRequest("GET", "/metrics", nil))
 	for _, line := range []string{
-		`gwr_agent_build_info{envoy="1.40.2",formats="1",version="0.1.0"} 1`, "gwr_agent_envoy_live 0",
-		`gwr_agent_errors_total{code="AGENT_ENVOY_REJECTED"} 2`, `gwr_agent_errors_total{code="AGENT_REGISTRY"} 1`,
+		`spg_agent_build_info{envoy="1.40.2",formats="1",version="0.1.0"} 1`, "spg_agent_envoy_live 0",
+		`spg_agent_errors_total{code="AGENT_ENVOY_REJECTED"} 2`, `spg_agent_errors_total{code="AGENT_REGISTRY"} 1`,
 	} {
 		if !strings.Contains(got.Body.String(), "\n"+line+"\n") {
 			t.Errorf("no line %s in\n%s", line, got.Body)
@@ -63,8 +63,8 @@ func TestStatus(t *testing.T) {
 		promhttp.HandlerFor(m.Registry, promhttp.HandlerOpts{}).ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
 		var out []string
 		for line := range strings.Lines(w.Body.String()) {
-			if strings.HasPrefix(line, "gwr_agent_") && !strings.HasPrefix(line, "gwr_agent_build_info") && !strings.HasPrefix(line, "gwr_agent_apply_duration") {
-				out = append(out, strings.TrimPrefix(line, "gwr_agent_"))
+			if strings.HasPrefix(line, "spg_agent_") && !strings.HasPrefix(line, "spg_agent_build_info") && !strings.HasPrefix(line, "spg_agent_apply_duration") {
+				out = append(out, strings.TrimPrefix(line, "spg_agent_"))
 			}
 		}
 		return strings.Join(out, "")

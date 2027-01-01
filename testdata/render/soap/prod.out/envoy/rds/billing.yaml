@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "soap": true
           - "match":
@@ -28,7 +28,7 @@
               "path_separated_prefix": "/upload"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "soap": true
             "name": "billing:invoices POST /upload"
@@ -41,7 +41,7 @@
               "path_separated_prefix": "/json"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices /json"
             "route":
@@ -57,7 +57,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "soap": true
             "name": "billing:invoices default"
@@ -71,7 +71,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-size-limit"
+                - "name": "spg-size-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                     "max_request_bytes": 1000
@@ -79,7 +79,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-soap-fault"
+                - "name": "spg-soap-fault"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.custom_response.v3.CustomResponse"
                     "custom_response_matcher":
@@ -196,13 +196,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
             "name": "billing:payments default"
             "route":

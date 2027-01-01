@@ -2,4 +2,4 @@ group binding a/b:own: An example
 test: not resolved, see findings
 
 findings
-groups/a/group.test.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/a/group.test.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

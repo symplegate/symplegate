@@ -14,7 +14,7 @@
       "file": "platform/label-definitions/group.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gatewright.org/group\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+      "message": "metadata.name: \"symplegate.org/group\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
     }
   ],
   "summary": {

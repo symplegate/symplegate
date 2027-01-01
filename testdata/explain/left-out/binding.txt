@@ -8,6 +8,6 @@ test: 2 APIs
 findings
 groups/billing/group.prod.yaml:7:9: error SCHEMA apis: must be a map
 groups/billing/group.yaml:23:15: error SCHEMA apis.wrong.labels: must be a map
-groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/sales/group.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1
 groups/support/desk/group.yaml:4:9: error GROUP_MISSING the Group support above support/desk is not among the inputs
-platform/environments/dev.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/environments/dev.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

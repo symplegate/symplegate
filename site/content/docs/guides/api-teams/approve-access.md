@@ -9,8 +9,8 @@ Approve a client's access to your API, and change, suspend, end or revoke it lat
 ## What you need
 
 - An API with plans in your `group.yaml`, such as `invoices` with `basic` and `gold`.
-- The policy [`gwr-client-contract`](/policies/gwr-client-contract/) on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, gwr validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
-- The policy [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) on every route. Without it, a plan limits nothing, and gwr validate warns with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED). On this page, the same binding requires it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
+- The policy [`spg-client-contract`](/policies/spg-client-contract/) on every route of the API, because it checks the contracts. On these pages, a platform binding requires it for every API. Without it, spg validate warns with `RESOLVE_CONTRACTS_UNENFORCED`.
+- The policy [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/) on every route. Without it, a plan limits nothing, and spg validate warns with [`RESOLVE_PLANS_UNENFORCED`](/reference/findings/#RESOLVE_PLANS_UNENFORCED). On this page, the same binding requires it. See [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/).
 - A pull request from the client team that adds a contract. See [Request access to an API](/docs/guides/consumers/request-access/).
 
 ## Steps
@@ -25,7 +25,7 @@ Check what it asks for:
 
 - `client`: the client that gets access, here `orders-app` of the group `sales/orders`.
 - `api`: your API.
-- `plan`: one of the plans of your API. Its rate limit applies to this client on the routes that run `gwr-contract-rate-limit`.
+- `plan`: one of the plans of your API. Its rate limit applies to this client on the routes that run `spg-contract-rate-limit`.
 - `environments`: where the contract applies. Without the field, it applies in every environment of the API.
 - `expires`: the last day of access, in UTC. Without it, access has no end date.
 - `reason`: why the client needs access.
@@ -46,7 +46,7 @@ A contract belongs to the group of its API, so your team approves it. The platfo
 
 Change `plan` in the contract to another plan of your API.
 
-To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of [`gwr-rate-limit`](/policies/gwr-rate-limit/). Any other key gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `gwr-contract-rate-limit` runs. See [Give one client a limit of its own](/docs/guides/api-teams/plans-and-rate-limits/#give-one-client-a-limit-of-its-own).
+To give one client a limit of its own, add `overrides` to its contract, such as `overrides: { requests: 250 }`. Each key replaces the value of the plan for this client only. A key must be a setting of [`spg-rate-limit`](/policies/spg-rate-limit/). Any other key gives `CONTRACT_OVERRIDE`. Like the plan, `overrides` takes effect only where `spg-contract-rate-limit` runs. See [Give one client a limit of its own](/docs/guides/api-teams/plans-and-rate-limits/#give-one-client-a-limit-of-its-own).
 
 ### Suspend access
 
@@ -54,21 +54,21 @@ Set `suspended: true`, and write in `reason` why:
 
 {{< example "approve-access-suspend/groups/billing/contracts/sales/orders/orders-app.invoices.yaml" >}}
 
-The gateway then [answers the client](/reference/error-responses/#codes) with `403 contract_suspended`. Without `reason`, gwr validate reports `CONTRACT_SUSPENDED_REASON`. To lift the suspension, remove `suspended` or set it to `false`.
+The gateway then [answers the client](/reference/error-responses/#codes) with `403 contract_suspended`. Without `reason`, spg validate reports `CONTRACT_SUSPENDED_REASON`. To lift the suspension, remove `suspended` or set it to `false`.
 
 ### End access on a date
 
 Set `expires` to the last day of access. The contract holds through the end of that day in UTC. From the next day on, it grants no access.
 
-From 30 days before that day, gwr validate warns:
+From 30 days before that day, spg validate warns:
 
 {{< output "approve-access/validate-expiring" >}}
 
-After that day, gwr validate warns that the contract has expired:
+After that day, spg validate warns that the contract has expired:
 
 {{< output "approve-access/validate-expired" >}}
 
-Both are warnings, so they fail gwr validate only with `--strict`. To extend the contract, set a later date. Delete a contract once it has expired.
+Both are warnings, so they fail spg validate only with `--strict`. To extend the contract, set a later date. Delete a contract once it has expired.
 
 ### Revoke access
 
@@ -76,7 +76,7 @@ Delete the file of the contract. The client loses access in every environment. T
 
 ## Check that it works
 
-gwr explain lists the contracts of your API in an environment, each with its plan, its status and its last day. Under `changes`, it shows the day from which a contract grants no access:
+spg explain lists the contracts of your API in an environment, each with its plan, its status and its last day. Under `changes`, it shows the day from which a contract grants no access:
 
 {{< tabs >}}
 {{< tab name="Approved" >}}{{< output "approve-access/explain" >}}{{< /tab >}}

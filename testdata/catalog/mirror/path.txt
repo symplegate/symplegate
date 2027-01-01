@@ -1,4 +1,4 @@
-added platform/definitions/gwr-client-contract/1.0.0.yaml
-added platform/definitions/gwr-jwt/1.0.0.yaml
-added platform/definitions/gwr-oas-validation/1.0.0.yaml
-3 definitions added, 0 errors, 0 warnings (catalog of this version of gwr)
+added platform/definitions/spg-client-contract/1.0.0.yaml
+added platform/definitions/spg-jwt/1.0.0.yaml
+added platform/definitions/spg-oas-validation/1.0.0.yaml
+3 definitions added, 0 errors, 0 warnings (catalog of this version of spg)

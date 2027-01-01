@@ -1,8 +1,8 @@
 billing:inline in prod from 2027-01-15
 labels
-  gatewright.org/api      inline
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      inline
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding text  plain rules
 exemptions

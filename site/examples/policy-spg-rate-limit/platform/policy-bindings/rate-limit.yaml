@@ -1,0 +1,13 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: rate-limit
+spec:
+  reason: Protects the backends from floods of requests
+  selector: {}
+  require:
+    - ref: spg-rate-limit@1
+      config:
+        requests: 1000
+        per: 1s
+        burst: 1000

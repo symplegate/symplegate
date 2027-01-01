@@ -5,8 +5,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // The defaults of spec 011, Memory and CPU: CPU in thousandths of a CPU,

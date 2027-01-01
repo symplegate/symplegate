@@ -6,7 +6,7 @@
       "file": "platform/policy-definitions/answer.yaml",
       "line": 10,
       "column": 27,
-      "message": "implementation.type: gwr cannot render extAuthz yet; use extProc"
+      "message": "implementation.type: spg cannot render extAuthz yet; use extProc"
     }
   ],
   "summary": {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // visit calls f for every subschema of a parsed schema file, with its JSON
@@ -112,7 +112,7 @@ func TestNoOneOfOrAnyOf(t *testing.T) {
 
 // open are the objects that accept any field: those of spec 001 (Common
 // envelope), which have rules of their own, and what stands below the kind
-// of a volume, which gwr passes on (spec 011).
+// of a volume, which spg passes on (spec 011).
 var open = []string{
 	"contract.json#/properties/spec/properties/overrides",
 	"gateway.json#/$defs/volume/properties/configMap",
@@ -233,7 +233,7 @@ func inCondition(ptr string) bool {
 	return false
 }
 
-// Every pattern has a description for messages, every format is one gwr
+// Every pattern has a description for messages, every format is one spg
 // describes, and no description is left over.
 func TestFormsDescribeEveryPattern(t *testing.T) {
 	used := map[string]bool{}

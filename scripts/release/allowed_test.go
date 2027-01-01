@@ -29,15 +29,15 @@ func TestCheckLicenses(t *testing.T) {
 		{"a second license", map[string]string{"other/LICENSE": mit, "other/COPYING": "GPL"}, "example.com/other/COPYING"},
 		{"a license below the root", map[string]string{"other/LICENSE": mit, "other/data/LICENCE": "GPL"}, "example.com/other/data/LICENCE"},
 		{"files without terms", map[string]string{"other/LICENSE": mit, "other/NOTICE": "Ada", "other/PATENTS": "none", "other/LICENSE.docs": "CC", "other/license.go": "package other\n"}, ""},
-		{"a copy in this module", map[string]string{"other/LICENSE": mit, "third_party/copy/LICENSE": "GPL"}, "github.com/andreaseri/gatewright/third_party/copy/LICENSE"},
+		{"a copy in this module", map[string]string{"other/LICENSE": mit, "third_party/copy/LICENSE": "GPL"}, "github.com/symplegate/symplegate/third_party/copy/LICENSE"},
 		{"a license that is not allowed in the list", map[string]string{"other/LICENSE": mit, "third_party/licenses.txt": list + licenseHash("GPL") + " GPL-3.0-only example.com/two\n"}, `GPL-3.0-only example.com/two" does not name one of`},
 		{"a line without a license", map[string]string{"other/LICENSE": mit, "third_party/licenses.txt": licenseHash(mit)}, "does not name one of"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			files := map[string]string{
-				"go.mod":                   "module github.com/andreaseri/gatewright\n\ngo 1.27\n\nrequire example.com/other v1.0.0\n\nreplace example.com/other => ./other\n",
-				"cmd/x/main.go":            "package main\n\nimport (\n\t_ \"example.com/other/data\"\n\t_ \"github.com/andreaseri/gatewright/third_party/copy\"\n)\n\nfunc main() {}\n",
+				"go.mod":                   "module github.com/symplegate/symplegate\n\ngo 1.27\n\nrequire example.com/other v1.0.0\n\nreplace example.com/other => ./other\n",
+				"cmd/x/main.go":            "package main\n\nimport (\n\t_ \"example.com/other/data\"\n\t_ \"github.com/symplegate/symplegate/third_party/copy\"\n)\n\nfunc main() {}\n",
 				"third_party/copy/x.go":    "package copy\n",
 				"third_party/licenses.txt": list,
 				"other/go.mod":             "module example.com/other\n\ngo 1.27\n",

@@ -119,8 +119,8 @@ func (m mapping) MarshalYAML() (any, error) {
 
 const (
 	// ownerService prepares volumes for their users and ends.
-	ownerService   = "gwr-volumes"
-	serviceNetwork = "gwr-services"
+	ownerService   = "spg-volumes"
+	serviceNetwork = "spg-services"
 
 	// machineOnly is where the ports are published: a listener without TLS
 	// must not face a network by default.
@@ -227,7 +227,7 @@ func socketOwners(services []Container) string {
 	var b strings.Builder
 	b.WriteString("find " + procPath + " -type s \\( ")
 	for _, c := range services {
-		// GWR_PROC_SERVICE, with the name of the service, comes first.
+		// SPG_PROC_SERVICE, with the name of the service, comes first.
 		fmt.Fprintf(&b, "-name %s.sock -exec chown -h %d {} + -o ", c.Env[0].Value, c.SecurityContext.RunAsUser)
 	}
 	b.WriteString("-delete \\)")

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/andreaseri/gatewright/internal/report"
+	"github.com/symplegate/symplegate/internal/report"
 )
 
-// List is what gwr gateway list prints: the bundles of every gateway per
+// List is what spg gateway list prints: the bundles of every gateway per
 // environment (spec 011, List for the pipeline).
 type List []Entry
 

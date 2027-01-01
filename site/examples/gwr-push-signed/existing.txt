@@ -1,2 +1,0 @@
-platform/environments/prod.yaml:22:7: error PUSH_SIGNATURE_INVALID trust.verify.bundle: prod-3f2c1ab9e0d4 has no signature; it needs one from config-pipeline-prod for sha256:4c418db40df08e64b8d65571b94647276e9f70d06c4c8fbc88e540111a1dff9e
-1 error, 0 warnings in 1 file

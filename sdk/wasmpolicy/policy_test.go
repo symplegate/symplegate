@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
-	"github.com/andreaseri/gatewright/sdk/wasmpolicy/policytest"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/wasmpolicy"
+	"github.com/symplegate/symplegate/sdk/wasmpolicy/policytest"
 )
 
 // document returns a document for an instance with some directions.
@@ -57,11 +57,11 @@ func TestStart(t *testing.T) {
 		document  []byte
 		want      string
 	}{
-		"no document":       {handler(pass), nil, "the document is none of gwr"},
-		"no JSON":           {handler(pass), []byte(`{"config":MARKER}`), "the document is none of gwr"},
-		"another document":  {handler(pass), []byte(`{"a":"MARKER"}`), "the document is none of gwr"},
-		"unknown level":     {handler(pass), document(t, "trace", "request"), "the document is none of gwr"},
-		"no direction":      {handler(pass), document(t, "error"), "the document is none of gwr"},
+		"no document":       {handler(pass), nil, "the document is none of spg"},
+		"no JSON":           {handler(pass), []byte(`{"config":MARKER}`), "the document is none of spg"},
+		"another document":  {handler(pass), []byte(`{"a":"MARKER"}`), "the document is none of spg"},
+		"unknown level":     {handler(pass), document(t, "trace", "request"), "the document is none of spg"},
+		"no direction":      {handler(pass), document(t, "error"), "the document is none of spg"},
 		"unknown direction": {handler(pass), document(t, "error", "request", "MARKER"), "the module does not know a direction of the document"},
 		"refused": {func(*policylog.Document) (wasmpolicy.Policy, error) {
 			return wasmpolicy.Policy{}, errors.New("no document of the API")
@@ -83,7 +83,7 @@ func TestStart(t *testing.T) {
 	}
 }
 
-// A policy starts with the document of a newer gwr.
+// A policy starts with the document of a newer spg.
 func TestUnknownFields(t *testing.T) {
 	h := policytest.Start(handler(pass), []byte(`{"new":1,"config":{},"context":{"new":{},"definition":"tested@1.2.3","directions":["request"],"logLevel":"info"}}`), policylog.Request{})
 	defer h.Close()

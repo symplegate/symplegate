@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -11,37 +11,37 @@ spec:
       plans:
         basic: { rateLimit: { requests: 10, per: 1s } }
       policies:
-        - { ref: gwr-client-contract@1 }
+        - { ref: spg-client-contract@1 }
       routes:
         - path: /import
           policies:
-            - { ref: gwr-rate-limit@1, id: limit-01, config: { requests: 1, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-02, config: { requests: 2, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-03, config: { requests: 3, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-04, config: { requests: 4, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-05, config: { requests: 5, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-06, config: { requests: 6, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-07, config: { requests: 7, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-08, config: { requests: 8, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-09, config: { requests: 9, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-10, config: { requests: 10, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-11, config: { requests: 11, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-12, config: { requests: 12, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-13, config: { requests: 13, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-14, config: { requests: 14, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-15, config: { requests: 15, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-16, config: { requests: 16, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-17, config: { requests: 17, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-18, config: { requests: 18, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-19, config: { requests: 19, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-20, config: { requests: 20, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-21, config: { requests: 21, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-22, config: { requests: 22, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-23, config: { requests: 23, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-24, config: { requests: 24, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-25, config: { requests: 25, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-26, config: { requests: 26, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-27, config: { requests: 27, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-28, config: { requests: 28, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-29, config: { requests: 29, per: 1s } }
-            - { ref: gwr-rate-limit@1, id: limit-30, config: { requests: 30, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-01, config: { requests: 1, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-02, config: { requests: 2, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-03, config: { requests: 3, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-04, config: { requests: 4, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-05, config: { requests: 5, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-06, config: { requests: 6, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-07, config: { requests: 7, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-08, config: { requests: 8, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-09, config: { requests: 9, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-10, config: { requests: 10, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-11, config: { requests: 11, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-12, config: { requests: 12, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-13, config: { requests: 13, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-14, config: { requests: 14, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-15, config: { requests: 15, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-16, config: { requests: 16, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-17, config: { requests: 17, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-18, config: { requests: 18, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-19, config: { requests: 19, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-20, config: { requests: 20, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-21, config: { requests: 21, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-22, config: { requests: 22, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-23, config: { requests: 23, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-24, config: { requests: 24, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-25, config: { requests: 25, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-26, config: { requests: 26, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-27, config: { requests: 27, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-28, config: { requests: 28, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-29, config: { requests: 29, per: 1s } }
+            - { ref: spg-rate-limit@1, id: limit-30, config: { requests: 30, per: 1s } }

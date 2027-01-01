@@ -106,24 +106,24 @@ func TestImages(t *testing.T) {
 		notice string
 		check  func(t *testing.T, image string)
 	}{
-		{"v0.1.0", "gwr-agent", "gwr-agent", "0.1.0", "golang.org/x/crypto/x509roots/fallback v", func(t *testing.T, image string) {
-			if got := r.run("docker", "run", "--pull", "never", "--rm", "--read-only", "--network", "none", "--user", "65532", image, "--version"); got != "gwr-agent v0.1.0" {
+		{"v0.1.0", "spg-agent", "spg-agent", "0.1.0", "golang.org/x/crypto/x509roots/fallback v", func(t *testing.T, image string) {
+			if got := r.run("docker", "run", "--pull", "never", "--rm", "--read-only", "--network", "none", "--user", "65532", image, "--version"); got != "spg-agent v0.1.0" {
 				t.Errorf("the agent prints %q", got)
 			}
 			// The test of the root certificates, in a file system without any.
 			test := filepath.Join(t.TempDir(), "agent.test")
 			build := *r
 			build.env = []string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + arch}
-			build.run("go", "test", "-c", "-o", test, "./cmd/gwr-agent")
-			out := r.run("docker", "run", "--pull", "never", "--rm", "--read-only", "--network", "none", "-e", "GWR_NO_CERTIFICATES=1",
+			build.run("go", "test", "-c", "-o", test, "./cmd/spg-agent")
+			out := r.run("docker", "run", "--pull", "never", "--rm", "--read-only", "--network", "none", "-e", "SPG_NO_CERTIFICATES=1",
 				"-v", test+":/agent.test:ro", "--entrypoint", "/agent.test", image, "-test.run=^TestRoots$", "-test.v")
 			if !strings.Contains(out, "--- PASS: TestRoots") {
 				t.Errorf("TestRoots did not run in the image: %s", out)
 			}
 		}},
-		{"validators/gwr-oas-validation/v1.0.0", "gwr-oas-validation", "validators/gwr-oas-validation", "1.0.0", "github.com/getkin/kin-openapi", func(t *testing.T, image string) {
-			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777", "--health-interval", "1s",
-				"-e", "GWR_PROC_SERVICE=oas", "-e", "GWR_PROC_LISTEN=127.0.0.1:9000", "-e", "GWR_PROC_MEMORY_LIMIT=268435456", image)
+		{"validators/spg-oas-validation/v1.0.0", "spg-oas-validation", "validators/spg-oas-validation", "1.0.0", "github.com/getkin/kin-openapi", func(t *testing.T, image string) {
+			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/spg/proc:mode=1777", "--health-interval", "1s",
+				"-e", "SPG_PROC_SERVICE=oas", "-e", "SPG_PROC_LISTEN=127.0.0.1:9000", "-e", "SPG_PROC_MEMORY_LIMIT=268435456", image)
 			t.Cleanup(func() { r.run("docker", "rm", "-f", id) })
 			var out string
 			for range 50 {
@@ -137,9 +137,9 @@ func TestImages(t *testing.T) {
 			}
 			healthy(t, r, id)
 		}},
-		{"validators/gwr-wsdl-validation/v1.0.0", "gwr-wsdl-validation", "validators/gwr-wsdl-validation", "1.0.0", "internal/wsdl/envelope11.xsd", func(t *testing.T, image string) {
-			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/gwr/proc:mode=1777", "--health-interval", "1s",
-				"-e", "GWR_PROC_SERVICE=wsdl", "-e", "GWR_PROC_LISTEN=127.0.0.1:9000", "-e", "GWR_PROC_MEMORY_LIMIT=268435456", image)
+		{"validators/spg-wsdl-validation/v1.0.0", "spg-wsdl-validation", "validators/spg-wsdl-validation", "1.0.0", "internal/wsdl/envelope11.xsd", func(t *testing.T, image string) {
+			id := r.run("docker", "run", "--pull", "never", "-d", "--read-only", "--network", "none", "--user", "65532", "--tmpfs", "/var/run/spg/proc:mode=1777", "--health-interval", "1s",
+				"-e", "SPG_PROC_SERVICE=wsdl", "-e", "SPG_PROC_LISTEN=127.0.0.1:9000", "-e", "SPG_PROC_MEMORY_LIMIT=268435456", image)
 			t.Cleanup(func() { r.run("docker", "rm", "-f", id) })
 			var out string
 			for range 50 {
@@ -170,7 +170,7 @@ func TestImages(t *testing.T) {
 			var index ocispec.Index
 			fetch(t, layout, digest.Digest(d), &index)
 			names := map[string]string{
-				ocispec.AnnotationSource: "https://github.com/andreaseri/gatewright", ocispec.AnnotationVersion: tt.version, ocispec.AnnotationRevision: r.git("rev-parse", "HEAD"),
+				ocispec.AnnotationSource: "https://github.com/symplegate/symplegate", ocispec.AnnotationVersion: tt.version, ocispec.AnnotationRevision: r.git("rev-parse", "HEAD"),
 			}
 			for k, want := range names {
 				if got := index.Annotations[k]; got != want {
@@ -222,10 +222,10 @@ func TestImages(t *testing.T) {
 				if want := map[string]int64{tt.name: 0o755, "licenses/": 0o755, "licenses/LICENSE": 0o644, "licenses/NOTICE": 0o644, "licenses/THIRD_PARTY_NOTICES": 0o644}; !reflect.DeepEqual(modes, want) {
 					t.Errorf("the image for %s holds %v, want %v", m.Platform.Architecture, modes, want)
 				}
-				if tt.name == "gwr-agent" { // whoever builds it at the tag gets this file
+				if tt.name == "spg-agent" { // whoever builds it at the tag gets this file
 					agent, build := filepath.Join(t.TempDir(), "agent"), *r
 					build.env = []string{"GOOS=linux", "GOARCH=" + m.Platform.Architecture}
-					build.run("sh", "scripts/build.sh", agent, "./cmd/gwr-agent")
+					build.run("sh", "scripts/build.sh", agent, "./cmd/spg-agent")
 					if r.read(agent) != files[tt.name].text {
 						t.Errorf("the agent for %s is not what scripts/build.sh writes", m.Platform.Architecture)
 					}
@@ -245,7 +245,7 @@ func TestImages(t *testing.T) {
 
 			// Docker Desktop does not pull from a port of the machine, so the image for
 			// this system goes to Docker as a file.
-			loaded := "gwr-release-test/" + tt.name + ":" + strings.TrimPrefix(reg.host, "localhost:") // of this run only
+			loaded := "spg-release-test/" + tt.name + ":" + strings.TrimPrefix(reg.host, "localhost:") // of this run only
 			manifest := manifests[arch]
 			about, err := json.Marshal([]map[string]any{{"RepoTags": []string{loaded}, "Config": blob(manifest.Config.Digest), "Layers": []string{blob(manifest.Layers[0].Digest)}}})
 			if err != nil {

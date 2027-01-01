@@ -1,14 +1,14 @@
 kind: Contract
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: 'Grants one client access to one API with one plan. A contract has no name: its client and api identify it.'
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"Contract"'
@@ -49,7 +49,7 @@ levels:
     type:
     - text: string
     required: true
-    description: The name of a plan of the API. Its rate limit applies to the client on the routes that run gwr-contract-rate-limit.
+    description: The name of a plan of the API. Its rate limit applies to the client on the routes that run spg-contract-rate-limit.
   - name: environments
     type:
     - text: list of string
@@ -59,7 +59,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The last day of access, as YYYY-MM-DD in UTC. gwr validate warns from 30 days before it.
+    description: The last day of access, as YYYY-MM-DD in UTC. spg validate warns from 30 days before it.
   - name: suspended
     type:
     - text: boolean
@@ -74,4 +74,4 @@ levels:
     type:
     - text: object
     required: false
-    description: 'Settings of the rate limit for this client in place of those of the plan, such as { requests: 250 }. Each key is a setting of the gwr-rate-limit policy.'
+    description: 'Settings of the rate limit for this client in place of those of the plan, such as { requests: 250 }. Each key is a setting of the spg-rate-limit policy.'

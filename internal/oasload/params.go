@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"slices"
 
-	counted "github.com/andreaseri/gatewright/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // Patterns holds the patterns of the schemas of the parameters, compiled

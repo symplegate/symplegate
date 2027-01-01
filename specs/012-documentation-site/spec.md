@@ -2,7 +2,7 @@
 
 Status: draft
 
-A website with the documentation for the users of Gatewright: teams that provide or call APIs, platform teams, and developers of policies. Its pages are Markdown files in this repository, a static site generator builds them, and GitHub Pages publishes them. This spec defines the structure of the site, the form of its pages, what each page contains, how reference pages are generated from the sources, and how the site is built, checked and published.
+A website with the documentation for the users of Symplegate: teams that provide or call APIs, platform teams, and developers of policies. Its pages are Markdown files in this repository, a static site generator builds them, and GitHub Pages publishes them. This spec defines the structure of the site, the form of its pages, what each page contains, how reference pages are generated from the sources, and how the site is built, checked and published.
 
 Background: [docs/concept.md](../../docs/concept.md), section "Documentation" of the platform wishlist, and open decision 30. `docs/` and `specs/` keep their purpose: decisions, and what gets built. The site tells users what exists and how to use it.
 
@@ -37,7 +37,7 @@ In scope:
 Out of scope:
 
 - The texts themselves. They are written with the features (see What is published).
-- A portal for the APIs behind a gateway. The site documents Gatewright, not the APIs of an organization.
+- A portal for the APIs behind a gateway. The site documents Symplegate, not the APIs of an organization.
 - Documentation of each Go function. The only public Go API is the SDK of spec 019, and the page SDK lists its packages and what each covers.
 - `docs/concept.md`, `docs/runtime/` and the specs. They stay in the repository and are not part of the site.
 - A blog and translations (see Open questions).
@@ -50,7 +50,7 @@ Out of scope:
 | Client team | register a client, get access, understand the answers of the gateway | Guides, For client teams |
 | Platform team | set up repository and pipeline, set rules, deploy and operate gateways | Guides, For platform teams and Operate a gateway |
 | Policy developer | build a policy that Envoy does not offer | Guides, Write your own policies |
-| Someone who evaluates Gatewright | see what it is and whether it fits | Home, Overview |
+| Someone who evaluates Symplegate | see what it is and whether it fits | Home, Overview |
 
 Contributors are not readers of this site yet. The README and the specs serve them. Pages for them come with the open-source release (open decision 8).
 
@@ -70,7 +70,7 @@ Docs
     ├── For platform teams
     ├── Operate a gateway
     └── Write your own policies
-Policies                      one page per policy that Gatewright ships
+Policies                      one page per policy that Symplegate ships
 Reference                     commands, resources, findings, formats
 ```
 
@@ -79,7 +79,7 @@ Reference                     commands, resources, findings, formats
 - **Policies are an area of their own,** not a part of Reference. Teams look them up most, and the catalog grows.
 - **The sidebar has at most three levels.**
 - **An address is the path of the page,** in lower case with hyphens, e.g. `/docs/concepts/policies/`. A page keeps its address. A page that moves leaves a redirect.
-- **Later:** an area "Project" with releases, roadmap, contributing and security, when Gatewright becomes open source.
+- **Later:** an area "Project" with releases, roadmap, contributing and security, when Symplegate becomes open source.
 
 ## Layout
 
@@ -134,23 +134,23 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 107 pages. 38 were written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 107 pages. 38 were written first, because specs 001 and 002 are implemented and `spg gateway list` and `spg schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| What is Gatewright | `docs/overview/what-is-gatewright` | concept | now | What Gatewright is, who it is for and what it leaves to other tools. | concept: Vision; README |
+| What is Symplegate | `docs/overview/what-is-symplegate` | concept | now | What Symplegate is, who it is for and what it leaves to other tools. | concept: Vision; README |
 | How it works | `docs/overview/how-it-works` | concept | now | The way of a change from a pull request to a running gateway. | concept: Delivery |
-| Terms | `docs/overview/terms` | reference | now | Every term of Gatewright on one page. | concept: Resource Model; spec 001 |
+| Terms | `docs/overview/terms` | reference | now | Every term of Symplegate on one page. | concept: Resource Model; spec 001 |
 | Project status | `docs/overview/status` | concept | now | What works today, what is being built and what is planned. | concept: feature tables with phases; status line of every spec |
 
 **Documentation / Get started**
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Install gwr | `docs/get-started/install` | guide | now | Get the gwr binary for your machine or your pipeline. | README; concept: Versions and Releases; spec 007 |
-| Validate your first configuration | `docs/get-started/first-configuration` | tutorial | now | Write one environment and one API, check them with gwr validate and read the result of gwr explain. | spec 001; spec 002 |
+| Install spg | `docs/get-started/install` | guide | now | Get the spg binary for your machine or your pipeline. | README; concept: Versions and Releases; spec 007 |
+| Validate your first configuration | `docs/get-started/first-configuration` | tutorial | now | Write one environment and one API, check them with spg validate and read the result of spg explain. | spec 001; spec 002 |
 | Run a gateway locally | `docs/get-started/local-gateway` | tutorial | with the feature | Start Envoy and the agent on your machine and send a first request. | concept: R-03; specs 003, 004, 005, 016 |
 | Deploy a first gateway to Kubernetes | `docs/get-started/kubernetes` | tutorial | with the feature | Bring the gateway of the tutorial into a cluster. | specs 004, 011, 016 |
 
@@ -158,7 +158,7 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Configuration and inputs | `docs/concepts/configuration` | concept | now | What a configuration consists of and how gwr finds it. | spec 001: Inputs, Files; concept: Explicit Inputs Instead of a Fixed Layout |
+| Configuration and inputs | `docs/concepts/configuration` | concept | now | What a configuration consists of and how spg finds it. | spec 001: Inputs, Files; concept: Explicit Inputs Instead of a Fixed Layout |
 | Groups, APIs and clients | `docs/concepts/groups-apis-clients` | concept | now | How a configuration is divided among teams and how its parts refer to each other. | spec 001: Group, Groups and references |
 | Contracts and plans | `docs/concepts/contracts-and-plans` | concept | now | How a client gets access to an API and at which service level. | spec 001: Contract, Plans and contracts; spec 002: time slices; concept: Relationships |
 | Policies | `docs/concepts/policies` | concept | now | What a policy is, how an API uses one and in which order policies run. | concept: Draft: Standard Policy Format, Names of Policies; specs 001, 002 |
@@ -183,8 +183,8 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 | Set CORS and headers | `docs/guides/api-teams/cors-and-headers` | guide | with the feature | Allow browsers to call the API and control which headers pass. | spec 003; V-07, V-08, X-01 |
 | Set values per environment | `docs/guides/api-teams/environment-values` | guide | now | Use another backend or limit in production. | spec 001: GroupOverride |
 | Approve and manage access | `docs/guides/api-teams/approve-access` | guide | now | Decide which clients may call your API. | spec 001: Contract; concept: Suspending, Revoking and Expiring Contracts |
-| See which policies apply to an API | `docs/guides/api-teams/explain-policies` | guide | now | Use gwr explain to see the policies of an API or route, where each one comes from and what changes over time. | spec 002: explain |
-| Fix validation findings | `docs/guides/api-teams/fix-findings` | guide | now | Read what gwr validate reports and correct it. | spec 001: Validation rules, Output |
+| See which policies apply to an API | `docs/guides/api-teams/explain-policies` | guide | now | Use spg explain to see the policies of an API or route, where each one comes from and what changes over time. | spec 002: explain |
+| Fix validation findings | `docs/guides/api-teams/fix-findings` | guide | now | Read what spg validate reports and correct it. | spec 001: Validation rules, Output |
 | Deprecate and retire an API | `docs/guides/api-teams/retire-an-api` | guide | with the feature (V1) | Announce the end of an API and name its successor. | spec 008: lifecycle |
 
 **Documentation / Guides / For client teams**
@@ -215,7 +215,7 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 | Run a policy service of its own | `docs/guides/platform/services-of-their-own` | guide | with the feature | Reach a policy service outside the pod, with or without TLS. | spec 019: A service of its own, A service of its own on the library; spec 001: Environment |
 | Sign and verify bundles | `docs/guides/platform/sign-and-verify` | guide | with the feature | Let the gateway accept only what your pipeline signed. | spec 007 |
 | Roll back a change | `docs/guides/platform/rollback` | guide | with the feature | Return to the previous version in a minute. | concept: Delivery; spec 005 |
-| Upgrade Gatewright and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
+| Upgrade Symplegate and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
 | Set rules for API definitions | `docs/guides/platform/governance-rules` | guide | with the feature (V1) | Check APIs and their documents against your guidelines. | spec 008 |
 
 **Documentation / Guides / Operate a gateway**
@@ -244,32 +244,32 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| gwr-client-contract | `policies/gwr-client-contract` | generated | with the feature | Identifies the calling client by ID and secret and checks its contract. | spec 003; A-02, A-03 |
-| gwr-jwt | `policies/gwr-jwt` | generated | with its source | Checks a JSON Web Token: signature, issuer, audience and expiry. | spec 003: jwt_authn; A-01 |
-| gwr-ip-allow-list | `policies/gwr-ip-allow-list` | generated | with the feature | Lets only callers from the listed networks in. | spec 003; A-05 |
-| gwr-rate-limit | `policies/gwr-rate-limit` | generated | with the feature | Limits the requests per time for an API or a route. | spec 003; T-01 |
-| gwr-contract-rate-limit | `policies/gwr-contract-rate-limit` | generated | with the feature | Applies the limit of the plan that the client's contract names. | spec 003; T-01 |
-| gwr-size-limit | `policies/gwr-size-limit` | generated | with the feature | Rejects requests whose body is too large. | spec 003; V-05 |
-| gwr-oas-validation | `policies/gwr-oas-validation` | generated | with the feature | Checks requests against the OpenAPI document of the API. | spec 010; V-01 |
-| gwr-wsdl-validation | `policies/gwr-wsdl-validation` | generated | with the feature | Checks SOAP messages against the WSDL of the API, including MTOM. | spec 010; V-02 |
-| gwr-cors | `policies/gwr-cors` | generated | with the feature | Answers the cross-origin requests of browsers. | spec 003; V-08 |
-| gwr-header-mutation | `policies/gwr-header-mutation` | generated | with the feature | Sets, changes and removes headers. | spec 003; X-01, V-07 |
-| gwr-access-log | `policies/gwr-access-log` | generated | with the feature | Writes one log line per request, with selected headers. | spec 003; O-01 |
-| gwr-soap-fault | `policies/gwr-soap-fault` | generated | with the feature | Turns every error response into a valid SOAP fault. | spec 003; O-09 |
+| spg-client-contract | `policies/spg-client-contract` | generated | with the feature | Identifies the calling client by ID and secret and checks its contract. | spec 003; A-02, A-03 |
+| spg-jwt | `policies/spg-jwt` | generated | with its source | Checks a JSON Web Token: signature, issuer, audience and expiry. | spec 003: jwt_authn; A-01 |
+| spg-ip-allow-list | `policies/spg-ip-allow-list` | generated | with the feature | Lets only callers from the listed networks in. | spec 003; A-05 |
+| spg-rate-limit | `policies/spg-rate-limit` | generated | with the feature | Limits the requests per time for an API or a route. | spec 003; T-01 |
+| spg-contract-rate-limit | `policies/spg-contract-rate-limit` | generated | with the feature | Applies the limit of the plan that the client's contract names. | spec 003; T-01 |
+| spg-size-limit | `policies/spg-size-limit` | generated | with the feature | Rejects requests whose body is too large. | spec 003; V-05 |
+| spg-oas-validation | `policies/spg-oas-validation` | generated | with the feature | Checks requests against the OpenAPI document of the API. | spec 010; V-01 |
+| spg-wsdl-validation | `policies/spg-wsdl-validation` | generated | with the feature | Checks SOAP messages against the WSDL of the API, including MTOM. | spec 010; V-02 |
+| spg-cors | `policies/spg-cors` | generated | with the feature | Answers the cross-origin requests of browsers. | spec 003; V-08 |
+| spg-header-mutation | `policies/spg-header-mutation` | generated | with the feature | Sets, changes and removes headers. | spec 003; X-01, V-07 |
+| spg-access-log | `policies/spg-access-log` | generated | with the feature | Writes one log line per request, with selected headers. | spec 003; O-01 |
+| spg-soap-fault | `policies/spg-soap-fault` | generated | with the feature | Turns every error response into a valid SOAP fault. | spec 003; O-09 |
 
 **Reference / CLI**
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| gwr validate | `reference/cli/gwr-validate` | generated | now | Check a configuration against the resource model and the platform's rules. | spec 001: Command |
-| gwr explain | `reference/cli/gwr-explain` | generated | now | Show the policies of an API and where they come from. | spec 002: explain |
-| gwr gateway list | `reference/cli/gwr-gateway-list` | generated | now | List the bundles of every gateway per environment. | spec 011 |
-| gwr schema export | `reference/cli/gwr-schema-export` | generated | now | Write the JSON Schemas into a directory. | spec 001 |
-| gwr render | `reference/cli/gwr-render` | generated | with the feature | Produce the Envoy configuration as files. | spec 003 |
-| gwr bundle | `reference/cli/gwr-bundle` | generated | with the feature | Pack rendered files into a bundle. | spec 005 |
-| gwr push | `reference/cli/gwr-push` | generated | with the feature | Upload a bundle and move the tag of the environment. | specs 005, 007 |
-| gwr workload render | `reference/cli/gwr-workload-render` | generated | with the feature | Produce the workload of a gateway. | spec 011 |
-| gwr catalog import | `reference/cli/gwr-catalog-import` | generated | with the feature | Copy the standard definitions of a release into a configuration. | spec 014 |
+| spg validate | `reference/cli/spg-validate` | generated | now | Check a configuration against the resource model and the platform's rules. | spec 001: Command |
+| spg explain | `reference/cli/spg-explain` | generated | now | Show the policies of an API and where they come from. | spec 002: explain |
+| spg gateway list | `reference/cli/spg-gateway-list` | generated | now | List the bundles of every gateway per environment. | spec 011 |
+| spg schema export | `reference/cli/spg-schema-export` | generated | now | Write the JSON Schemas into a directory. | spec 001 |
+| spg render | `reference/cli/spg-render` | generated | with the feature | Produce the Envoy configuration as files. | spec 003 |
+| spg bundle | `reference/cli/spg-bundle` | generated | with the feature | Pack rendered files into a bundle. | spec 005 |
+| spg push | `reference/cli/spg-push` | generated | with the feature | Upload a bundle and move the tag of the environment. | specs 005, 007 |
+| spg workload render | `reference/cli/spg-workload-render` | generated | with the feature | Produce the workload of a gateway. | spec 011 |
+| spg catalog import | `reference/cli/spg-catalog-import` | generated | with the feature | Copy the standard definitions of a release into a configuration. | spec 014 |
 
 **Reference / Resources**
 
@@ -292,7 +292,7 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Findings | `reference/findings` | generated | with its source | Every code that gwr reports, with its severity and meaning. | specs 001, 002, 003, 011: rule tables; internal/finding |
+| Findings | `reference/findings` | generated | with its source | Every code that spg reports, with its severity and meaning. | specs 001, 002, 003, 011: rule tables; internal/finding |
 | Gateway error responses | `reference/error-responses` | reference | with the feature | The answers that the gateway creates itself. | spec 003: Error format |
 | Log formats | `reference/log-formats` | reference | with the feature | The fields of every log line. | spec 003: Logging of custom policies; spec 004 |
 | Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; specs 003, 019 |
@@ -312,7 +312,7 @@ Decided (Andreas, 2026-12-27): the texts follow the principles of William Zinsse
 - **Active verbs and concrete nouns.** Few adjectives and adverbs.
 - **Unity.** The reader is "you". The tense is the present. A page makes one point, and its first sentence says which.
 - **No summary at the end.** A page ends when everything is said. Links to the next steps are no summary.
-- **For a reader without knowledge of Gatewright.** One step after the other, in the order in which the reader does them.
+- **For a reader without knowledge of Symplegate.** One step after the other, in the order in which the reader does them.
 - **Rewritten.** Every text is cut after it is written.
 
 Rules for this site beyond the book:
@@ -321,7 +321,7 @@ Rules for this site beyond the book:
 - **One term per thing,** used as the page Terms defines it.
 - **What the reader sees and does, not how it is built.** Envoy's configuration appears on no page. The names of Envoy's filters appear on policy pages ("carried out by") and in the concept "How a request passes the gateway", nowhere else.
 - **One sample organization on all pages:** the groups `billing` and `sales/orders`, the API `invoices`, the client `orders-app`, hosts below `example.com`, in the example arrangement of spec 001. No name, host or data of a real organization (open decision 8).
-- **Examples are real.** Every command, every output and every file that a command writes comes from a run (see Checks). A YAML example passes `gwr validate`, or the page calls it an excerpt.
+- **Examples are real.** Every command, every output and every file that a command writes comes from a run (see Checks). A YAML example passes `spg validate`, or the page calls it an excerpt.
 - **No secrets,** also none that only look real.
 - **No announcements.** Only the page Project status says what is planned.
 - **Statements about Envoy's behaviour** come from the specs and only if they are tested or documented there.
@@ -341,14 +341,14 @@ A reference page consists of text written by hand and of tables generated from t
 
 | Pages | Source | Generated |
 | --- | --- | --- |
-| Commands | the commands of `gwr` (cobra) | synopsis, options with defaults |
+| Commands | the commands of `spg` (cobra) | synopsis, options with defaults |
 | Resources | `schemas/v1alpha1/<kind>.json` | fields with type, required, default and description |
 | Findings | the registry of codes in `internal/finding` | code, severity, meaning |
 | Policies | `catalog/policy-definitions/<name>/<version>.yaml` | badges and summary from `interface` and `implementation`, settings from `configSchema` with what a lower level may do, versions |
 
-**A policy page names what carries the policy out:** the filter of Envoy, the image of a Wasm module, or a service by its name and, if it runs in the pod of the gateway, its image. A filter whose name starts with `gwr.` is no filter of Envoy, so the page names the part of Envoy that gwr renders for it: `envoy.filters.http.local_ratelimit` for `gwr.contract_rate_limit`, `envoy.filters.http.custom_response` and the local replies of Envoy for `gwr.soap_fault`, and the access log `envoy.access_loggers.stdout` for `gwr.access_log`. The summary and the settings come from the highest version.
+**A policy page names what carries the policy out:** the filter of Envoy, the image of a Wasm module, or a service by its name and, if it runs in the pod of the gateway, its image. A filter whose name starts with `spg.` is no filter of Envoy, so the page names the part of Envoy that spg renders for it: `envoy.filters.http.local_ratelimit` for `spg.contract_rate_limit`, `envoy.filters.http.custom_response` and the local replies of Envoy for `spg.soap_fault`, and the access log `envoy.access_loggers.stdout` for `spg.access_log`. The summary and the settings come from the highest version.
 
-**The site serves the JSON Schemas** (G-02). The build serves the files of `schemas/` at `/schemas/v1alpha1/`, the kinds and below them `adapters/`, so an editor can load `<site>/schemas/v1alpha1/group.json`. These are the files that `gwr schema export` writes, byte for byte, and a check compares them with its output. The schemas refer to each other with relative `$ref`, so they work from that address as they are.
+**The site serves the JSON Schemas** (G-02). The build serves the files of `schemas/` at `/schemas/v1alpha1/`, the kinds and below them `adapters/`, so an editor can load `<site>/schemas/v1alpha1/group.json`. These are the files that `spg schema export` writes, byte for byte, and a check compares them with its output. The schemas refer to each other with relative `$ref`, so they work from that address as they are.
 
 ## Changes needed in other specs
 
@@ -405,19 +405,19 @@ What the preview showed:
 
 ## Checks
 
-`make site` builds the site, `make site-serve` shows it locally with drafts. The Hugo version stands in `.tool-versions`. CI runs on every pull request that touches `site/`, `schemas/`, `catalog/`, `examples/` or `cmd/gwr/`:
+`make site` builds the site, `make site-serve` shows it locally with drafts. The Hugo version stands in `.tool-versions`. CI runs on every pull request that touches `site/`, `schemas/`, `catalog/`, `examples/` or `cmd/spg/`:
 
 1. **Build.** Without network access and without warnings.
 2. **Links.** Every internal link of the built site leads to a file of the site. In the preview all 21,297 did (tested with a script).
 3. **Generated data.** `make site-data` changes no file.
-4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `gwr push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `gwr push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28). The fourteen pages that spec 019 lists under Documentation go further (spec 019, The documentation tests itself). They type no command, file or output. A test of the site fails for a fenced block on them that is no diagram. The shortcode `example` also shows the files of `examples/policies/` in the root of the repository. So a page shows the scripts that the trial of spec 019 runs, not a copy. The trial records its answers and the lines of the policies below `site/examples/external-policies/`. It fails if one differs from the committed file. The commands of `gwr` against `examples/policies/configuration/` stand in `site/examples/external-policies/commands.yaml` and run with the others. They run in a copy of `examples/policies/configuration/`, and the files that the trial records count as read. A test of the site also fails for an example policy that no published page shows, and for one of these pages that names an example policy but shows none of its files. The two tutorials with a gateway run the released images. So a test also checks that their examples hold the definitions that `gwr catalog import` writes, and that the page copies the Wasm module that the definition names.
+4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `spg` does. A command can run in the files that an earlier command of its example left, so that a page shows `spg render`, `spg bundle` and `spg push` one after another. `spg push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `spg push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `spg push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28). The fourteen pages that spec 019 lists under Documentation go further (spec 019, The documentation tests itself). They type no command, file or output. A test of the site fails for a fenced block on them that is no diagram. The shortcode `example` also shows the files of `examples/policies/` in the root of the repository. So a page shows the scripts that the trial of spec 019 runs, not a copy. The trial records its answers and the lines of the policies below `site/examples/external-policies/`. It fails if one differs from the committed file. The commands of `spg` against `examples/policies/configuration/` stand in `site/examples/external-policies/commands.yaml` and run with the others. They run in a copy of `examples/policies/configuration/`, and the files that the trial records count as read. A test of the site also fails for an example policy that no published page shows, and for one of these pages that names an example policy but shows none of its files. The two tutorials with a gateway run the released images. So a test also checks that their examples hold the definitions that `spg catalog import` writes, and that the page copies the Wasm module that the definition names.
 5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page. A published policy page shows the badges, the summary, the settings and the versions of its own policy. The outline of a policy page may come before its definition, the published page may not.
 6. **No other host.** No script, style, font or image of the built site comes from another host.
 
 ## Publishing
 
 - **A workflow deploys.** `.github/workflows/site.yml` builds the site, uploads it with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages`. The source of the Pages site is "GitHub Actions" (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)). A push to `main` deploys. A pull request only builds and checks.
-- **Address.** `https://andreaseri.github.io/gatewright/` as a project site, or a domain of its own (see Open questions). `baseURL` in `hugo.yaml` names it.
+- **Address.** Decided (Andreas, 2027-01-01): `https://symplegate.org/`, the root of the project's domain (spec 013, Home of the project). `baseURL` in `hugo.yaml` names it. Rejected: the address of a project site below `github.io`, which names the owner of the repository. The error types begin with `https://symplegate.org/error` (spec 003), so `/error/` leads to the page Error responses.
 - **State on 2026-12-27** (read through the GitHub API): the repository is private, belongs to a user account and has no Pages site.
 - **A private repository needs a paid plan.** GitHub Pages is available for public repositories with GitHub Free, and for private ones with GitHub Pro, Team or Enterprise (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)).
 - **The site is public either way.** A Pages site is reachable from the internet also if its repository is private (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)). Only an organization with GitHub Enterprise Cloud can restrict who reads a site (documented, [GitHub Docs](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)).
@@ -437,17 +437,16 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 4. No script, style, font or image of the built site comes from another host.
 5. After `make site-data` the working tree has no changes.
 6. The commands of every tutorial, run against its files under `site/examples/`, give exactly the output that the page shows.
-7. Every sample configuration passes `gwr validate` with exit code 0. One that shows a mistake gives exactly the findings that its page shows.
+7. Every sample configuration passes `spg validate` with exit code 0. One that shows a mistake gives exactly the findings that its page shows.
 8. A test fails if a kind, a command, a finding code or a policy of the catalog has no page.
-9. The files below `/schemas/v1alpha1/` equal the output of `gwr schema export`.
+9. The files below `/schemas/v1alpha1/` equal the output of `spg schema export`.
 10. A pull request builds the site and deploys nothing. A push to `main` deploys, once publishing is switched on.
 11. The home page, a tutorial, a policy page and a resource page are readable in the light and the dark form and at a width of 390 px, without scrolling sideways. Checked by eye before the first publication.
 
 ## Open questions
 
 1. **When to publish.** With the open-source release, as proposed, or earlier from the private repository, which needs GitHub Pro? (open decision 30)
-2. **Address.** `andreaseri.github.io/gatewright`, or a domain of its own? The addresses of the JSON Schemas depend on it and should not change later.
-3. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
-4. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
-5. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
-6. **Logo.** The preview uses a placeholder.
+2. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
+3. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
+4. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
+5. **Logo.** The preview uses a placeholder.

@@ -1,10 +1,10 @@
 {{- /*
   Shows the use lines of a command as a code block:
 
-    {{< synopsis "gwr-validate" >}}
+    {{< synopsis "spg-validate" >}}
 
   The argument names a file of data/cli without .yaml, which make site-data
-  writes from the commands of gwr. A name without a file fails the build.
+  writes from the commands of spg. A name without a file fails the build.
 
   A long line wraps between words with a hanging indent. A browser may
   break a line after a hyphen, so every word stands in a span that does not
@@ -13,16 +13,16 @@
 */ -}}
 {{- $name := .Get 0 | default "" -}}
 {{- if not $name -}}
-  {{- errorf "synopsis needs the name of a command, such as gwr-validate (%s)" .Position -}}
+  {{- errorf "synopsis needs the name of a command, such as spg-validate (%s)" .Position -}}
 {{- end -}}
 {{- $cmd := index (site.Data.cli | default dict) $name -}}
 {{- if not $cmd -}}
   {{- errorf "synopsis %q: there is no data/cli/%s.yaml; run make site-data (%s)" $name $name .Position -}}
 {{- end -}}
-<div class="gwr-synopsis hextra-code-block hx:mt-6 hx:first:mt-0">
+<div class="spg-synopsis hextra-code-block hx:mt-6 hx:first:mt-0">
 <pre><code>
 {{- range $cmd.use -}}
-<span class="gwr-use">
+<span class="spg-use">
   {{- range $i, $word := split . " " }}{{ if $i }} {{ end }}<span>{{ $word }}</span>{{ end -}}
 </span>
 {{- end -}}

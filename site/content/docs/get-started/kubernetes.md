@@ -10,9 +10,9 @@ You bring the gateway from [Run a gateway locally](/docs/get-started/local-gatew
 
 ### Log in to both registries
 
-This page pushes to the repository `registry.example.com/gatewright/bundles/main`. Write one in its place that you may push to, such as `ghcr.io/<your-account>/bundles/main`.
+This page pushes to the repository `registry.example.com/symplegate/bundles/main`. Write one in its place that you may push to, such as `ghcr.io/<your-account>/bundles/main`.
 
-The cluster loads the images of Gatewright from `ghcr.io` and your [bundle](/docs/overview/terms/#bundle) from your own registry. Keep the logins for both in one file, which you later give to the cluster. Run this in the directory `first-configuration`:
+The cluster loads the images of Symplegate from `ghcr.io` and your [bundle](/docs/overview/terms/#bundle) from your own registry. Keep the logins for both in one file, which you later give to the cluster. Run this in the directory `first-configuration`:
 
 ```sh
 export DOCKER_CONFIG="$PWD/registry-login"
@@ -22,7 +22,7 @@ oras login registry.example.com
 
 For `ghcr.io`, use the token of the last tutorial. If your own registry is `ghcr.io` too, log in only once, with a token that has the scopes `read:packages` and `write:packages`.
 
-The logins now lie in `registry-login/config.json`. gwr and Helm read them there too, as long as you stay in this shell. Keep the directory out of Git.
+The logins now lie in `registry-login/config.json`. spg and Helm read them there too, as long as you stay in this shell. Keep the directory out of Git.
 
 ### Start a backend
 
@@ -59,7 +59,7 @@ Add the block `kubernetes` to `platform/gateways/main.yaml`, and name your repos
 - `registrySecret` is the Secret with your logins. Kubernetes loads the images with it, and the agent loads the bundle and the Wasm module.
 - `credentialsVolume` is the volume with the hashes of the clients' secrets. `path` puts the hash of `orders-app` where the agent looks for it: the path of the group, then the name of the client.
 
-For a cluster, gwr ignores the block `compose`, so the same file still describes the gateway on your machine. Check the configuration:
+For a cluster, spg ignores the block `compose`, so the same file still describes the gateway on your machine. Check the configuration:
 
 {{< output "kubernetes/validate" >}}
 
@@ -75,7 +75,7 @@ rm -r out bundle
 
 {{< output "kubernetes/bundle" >}}
 
-In a cluster, the agent loads the bundle from a registry. gwr push uploads it to the repository that `bundle.repository` names:
+In a cluster, the agent loads the bundle from a registry. spg push uploads it to the repository that `bundle.repository` names:
 
 {{< output "kubernetes/push" >}}
 
@@ -87,14 +87,14 @@ Create a namespace for the gateway, and in it the Secret with the logins:
 
 ```sh
 kubectl create namespace gateways
-kubectl create secret generic gatewright-registry --namespace gateways \
+kubectl create secret generic symplegate-registry --namespace gateways \
   --type kubernetes.io/dockerconfigjson \
   --from-file .dockerconfigjson=registry-login/config.json
 ```
 
 ```text
 namespace/gateways created
-secret/gatewright-registry created
+secret/symplegate-registry created
 ```
 
 The second Secret holds the hash of the client's secret:
@@ -111,14 +111,14 @@ secret/gateway-credentials created
 
 ### Install the gateway
 
-gwr workload render writes the containers of the gateway as values for the chart:
+spg workload render writes the containers of the gateway as values for the chart:
 
 {{< output "kubernetes/helm-values" >}}
 
 Install the chart with them:
 
 ```sh
-helm upgrade --install gatewright-main oci://ghcr.io/andreaseri/gatewright/charts/gatewright \
+helm upgrade --install symplegate-main oci://ghcr.io/symplegate/charts/symplegate \
   --version 0.1.0-rc.1 --namespace gateways -f values.yaml --wait
 ```
 
@@ -128,20 +128,20 @@ Helm returns when the pod is ready. By then the agent has loaded the bundle and 
 kubectl get pods --namespace gateways
 ```
 
-- `Init:ImagePullBackOff`: the login for `ghcr.io` is wrong. Log in again, delete the Secret `gatewright-registry` and create it again.
+- `Init:ImagePullBackOff`: the login for `ghcr.io` is wrong. Log in again, delete the Secret `symplegate-registry` and create it again.
 - `Pending`: no node has room for the pod. It asks for 1.1 CPUs and 832 MiB of memory.
 - `Init:0/1`: the agent is not ready yet. Its log says why:
 
 ```sh
-kubectl logs deployment/gatewright-main --container gateway-agent --namespace gateways
+kubectl logs deployment/symplegate-main --container gateway-agent --namespace gateways
 ```
 
 ### Call the API
 
-If the gateway of the last tutorial still runs on your machine, stop it first, because it answers on the same port. The Service `gatewright-main` is reachable only inside the cluster. Forward its port to your machine, and let the command run:
+If the gateway of the last tutorial still runs on your machine, stop it first, because it answers on the same port. The Service `symplegate-main` is reachable only inside the cluster. Forward its port to your machine, and let the command run:
 
 ```sh
-kubectl port-forward service/gatewright-main 8080 --namespace gateways
+kubectl port-forward service/symplegate-main 8080 --namespace gateways
 ```
 
 In another terminal, in the same directory, call the API as before:
@@ -186,7 +186,7 @@ Stop the port-forward with Ctrl+C and go on in the first terminal, which knows y
 The second command deletes both namespaces with everything in them:
 
 ```sh
-helm uninstall gatewright-main --namespace gateways
+helm uninstall symplegate-main --namespace gateways
 kubectl delete namespace gateways billing
 ```
 

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
-	"github.com/andreaseri/gatewright/internal/tabletest"
+	"github.com/symplegate/symplegate/internal/oasload"
+	"github.com/symplegate/symplegate/internal/tabletest"
 )
 
 // The tables of spec 010, plan, Testing: every directory below testdata/oas
@@ -23,7 +23,7 @@ import (
 // "load <name>" loads <name>-3.0.yaml and <name>-3.1.yaml; the requests
 // after it run against both, and both must give the verdict that the
 // request expects (acceptance criterion 4). A line "# want CODE" in a
-// document that loads is the place of a warning of gwr validate. A line
+// document that loads is the place of a warning of spg validate. A line
 // "refuse <name>" expects both documents to fail at load with the findings
 // that their "# want CODE" lines name.
 //

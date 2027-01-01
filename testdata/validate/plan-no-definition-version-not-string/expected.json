@@ -6,12 +6,12 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 7,
-      "message": "apis.invoices.plans: plans need a gwr-rate-limit definition, and none exists"
+      "message": "apis.invoices.plans: plans need a definition of spg-rate-limit, and none exists"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 5,
       "column": 12,
       "message": "metadata.version: must be a string"

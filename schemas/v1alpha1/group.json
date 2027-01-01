@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: Group.", "const": "Group" },
     "metadata": { "description": "The name of the group, which is its group path, such as sales/orders, and labels for information.", "$ref": "policy.json#/$defs/metadata", "properties": { "name": { "description": "The group path, such as sales/orders: at most four segments, separated by /. A segment has lower-case letters, digits and hyphens, at most 63 characters, without two hyphens in a row. The group above must exist." } } },
     "spec": {
@@ -154,21 +154,21 @@
           }
         },
         "labels": {
-          "description": "Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix gatewright.org/ is reserved for the built-in labels.",
+          "description": "Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix symplegate.org/ is reserved for the built-in labels.",
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/labelKey" },
           "additionalProperties": { "$ref": "#/$defs/name" }
         },
         "plans": {
-          "description": "The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run gwr-contract-rate-limit.",
+          "description": "The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run spg-contract-rate-limit.",
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
               "rateLimit": {
-                "description": "The rate limit for each client with this plan, in the settings of the gwr-rate-limit policy, such as { requests: 100, per: 1s }.",
-                "$comment": "Checked against the configSchema of the gwr-rate-limit definition by PLAN_RATE_LIMIT.",
+                "description": "The rate limit for each client with this plan, in the settings of the spg-rate-limit policy, such as { requests: 100, per: 1s }.",
+                "$comment": "Checked against the configSchema of the spg-rate-limit definition by PLAN_RATE_LIMIT.",
                 "type": "object"
               }
             }
@@ -207,7 +207,7 @@
           "type": "array",
           "items": { "$ref": "policy.json#/$defs/entry" }
         },
-        "drop": { "description": "The ids of the API's policies that the route leaves out, such as gwr-jwt; policies that a binding requires stay. An override cannot change the list.", "$ref": "policy.json#/$defs/strings" }
+        "drop": { "description": "The ids of the API's policies that the route leaves out, such as spg-jwt; policies that a binding requires stay. An override cannot change the list.", "$ref": "policy.json#/$defs/strings" }
       }
     },
     "name": {
@@ -216,7 +216,7 @@
     },
     "labelKey": {
       "type": "string",
-      "pattern": "^(?:gatewright\\.org/)?[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$"
+      "pattern": "^(?:symplegate\\.org/)?[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$"
     },
     "httpUrl": {
       "description": "An http or https URL with a host of at most 253 characters, an optional port and an optional path.",

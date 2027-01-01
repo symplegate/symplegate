@@ -1,5 +1,5 @@
 // Package registry is the client for one repository of an OCI registry (spec
-// 005, Registry access). Of the packages behind gwr only this one imports
+// 005, Registry access). Of the packages behind spg only this one imports
 // net/http or oras-go.
 package registry
 
@@ -23,7 +23,7 @@ import (
 	"oras.land/oras-go/v2/registry/remote"
 	"oras.land/oras-go/v2/registry/remote/auth"
 
-	"github.com/andreaseri/gatewright/internal/imageref"
+	"github.com/symplegate/symplegate/internal/imageref"
 )
 
 // maxManifest is the longest manifest that the client reads to compare it.
@@ -38,7 +38,7 @@ type Repository struct {
 	opt   Options
 }
 
-// Options are what the agent needs; gwr sets none of it.
+// Options are what the agent needs; spg sets none of it.
 type Options struct {
 	// CAs are certificates in PEM that count besides those of the system.
 	CAs []byte

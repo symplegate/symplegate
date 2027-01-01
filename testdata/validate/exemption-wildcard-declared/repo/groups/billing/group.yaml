@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -11,6 +11,6 @@ spec:
       routes:
         - path: /files/*
   policyBindings:
-    baseline: { selector: {}, require: [{ ref: gwr-oas-validation@1 }], reason: An example }
+    baseline: { selector: {}, require: [{ ref: spg-oas-validation@1 }], reason: An example }
   exemptions:
-    declared: { ref: gwr-oas-validation, binding: baseline, mode: skip, scope: { api: files, routes: [{ path: "/files/*" }] }, reason: An example, expires: 2027-09-30 }
+    declared: { ref: spg-oas-validation, binding: baseline, mode: skip, scope: { api: files, routes: [{ path: "/files/*" }] }, reason: An example, expires: 2027-09-30 }

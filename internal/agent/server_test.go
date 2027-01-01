@@ -18,10 +18,10 @@ import (
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // newAgent returns an agent next to an Envoy that a test starts.
@@ -61,8 +61,8 @@ func TestReadiness(t *testing.T) {
 	// Nobody has to probe Envoy for this gauge.
 	live := func(n string) {
 		t.Helper()
-		if body := get(h, "/metrics").Body.String(); !strings.Contains(body, "\ngwr_agent_envoy_live "+n+"\n") {
-			t.Errorf("gwr_agent_envoy_live is not %s in\n%s", n, body)
+		if body := get(h, "/metrics").Body.String(); !strings.Contains(body, "\nspg_agent_envoy_live "+n+"\n") {
+			t.Errorf("spg_agent_envoy_live is not %s in\n%s", n, body)
 		}
 	}
 	want("/healthz", 200)
@@ -103,17 +103,17 @@ func TestReadiness(t *testing.T) {
 // versions is an answer of /stats with those of lds.yaml and of the routes of
 // the public listener.
 func versions(listeners, routes string) string {
-	return fmt.Sprintf(`{"stats":[{"name":"listener_manager.lds.version_text","value":%q},{"name":"http.gwr---ingress.rds.gwr---ingress.version_text","value":%q}]}`, listeners, routes)
+	return fmt.Sprintf(`{"stats":[{"name":"listener_manager.lds.version_text","value":%q},{"name":"http.spg---ingress.rds.spg---ingress.version_text","value":%q}]}`, listeners, routes)
 }
 
-// The filter matches the names that Envoy builds from the files of gwr.
+// The filter matches the names that Envoy builds from the files of spg.
 func TestServed(t *testing.T) {
 	data, err := os.ReadFile("../../testdata/render/no-api/bundle.out/envoy/lds.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	value := func(key string) string {
-		m := regexp.MustCompile(`"` + key + `": "(gwr---[^"]*)"`).FindSubmatch(data)
+		m := regexp.MustCompile(`"` + key + `": "(spg---[^"]*)"`).FindSubmatch(data)
 		if m == nil {
 			t.Fatalf("lds.yaml has no %s", key)
 		}
@@ -172,8 +172,8 @@ func TestReadinessOfABusyEnvoy(t *testing.T) {
 	check("busy after a caller who left", 200)
 	live := func(want string) {
 		t.Helper()
-		if body := get(h, "/metrics").Body.String(); !strings.Contains(body, "\ngwr_agent_envoy_live "+want+"\n") {
-			t.Errorf("gwr_agent_envoy_live is not %s", want)
+		if body := get(h, "/metrics").Body.String(); !strings.Contains(body, "\nspg_agent_envoy_live "+want+"\n") {
+			t.Errorf("spg_agent_envoy_live is not %s", want)
 		}
 	}
 	live("1")

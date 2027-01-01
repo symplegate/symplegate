@@ -21,8 +21,8 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 	}
 }
 
-const env = "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata:\n  name: prod\n"
-const billing = "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: billing\n"
+const env = "apiVersion: symplegate.org/v1alpha1\nkind: Environment\nmetadata:\n  name: prod\n"
+const billing = "apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata:\n  name: billing\n"
 
 func paths(r *Result) map[string]*File {
 	m := map[string]*File{}

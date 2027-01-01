@@ -3,7 +3,7 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.yaml",
       "line": 5,
       "column": 12,
       "message": "metadata.version: must be a version MAJOR.MINOR.PATCH of digits without leading zeros"

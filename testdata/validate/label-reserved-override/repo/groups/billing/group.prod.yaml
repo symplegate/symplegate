@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GroupOverride
 metadata:
   group: billing
@@ -6,4 +6,4 @@ metadata:
 spec:
   apis:
     invoices-v2:
-      labels: { gatewright.org/zone: x }
+      labels: { symplegate.org/zone: x }

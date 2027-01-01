@@ -1,14 +1,14 @@
 kind: LabelDefinition
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: Restricts the values of an API label and can make every API set it. Its metadata.name is the label key.
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"LabelDefinition"'
@@ -44,7 +44,7 @@ levels:
     type:
     - text: string
     required: true
-    description: What the label means, in a few words. gwr explain shows it next to the label.
+    description: What the label means, in a few words. spg explain shows it next to the label.
   - name: values
     type:
     - text: list of string

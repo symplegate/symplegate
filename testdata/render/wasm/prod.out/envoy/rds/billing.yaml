@@ -16,22 +16,22 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-audit@1.0.0"
                     "slot-02": "acme-hmac@1.0.0"
-                    "slot-03": "gwr-client-contract@1.0.0"
+                    "slot-03": "spg-client-contract@1.0.0"
           - "match":
               "path_separated_prefix": "/basic"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-audit@1.0.0"
                     "slot-02": "acme-hmac@1.0.0"
-                    "slot-03": "gwr-client-contract@1.0.0"
+                    "slot-03": "spg-client-contract@1.0.0"
             "name": "billing:invoices /basic"
             "route":
               "append_x_forwarded_host": true
@@ -43,34 +43,34 @@
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-client-contract"
+                    - "name": "spg-client-contract"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                         "config":
                           "configuration":
                             "@type": "type.googleapis.com/google.protobuf.StringValue"
-                            "value": "{\"config\":{\"header\":\"x-other\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"warning\"},\"contracts\":[{\"client\":\"sales/orders:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:sales.orders.orders-app}\",\"status\":\"active\"},{\"client\":\"sales/orders:orders-batch\",\"clientId\":\"batch 2024\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:sales.orders.orders-batch}\",\"status\":\"suspended\"}]}"
+                            "value": "{\"config\":{\"header\":\"x-other\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"warning\"},\"contracts\":[{\"client\":\"sales/orders:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:sales.orders.orders-app}\",\"status\":\"active\"},{\"client\":\"sales/orders:orders-batch\",\"clientId\":\"batch 2024\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:sales.orders.orders-batch}\",\"status\":\"suspended\"}]}"
                           "failure_policy": "FAIL_RELOAD"
-                          "name": "gwr-client-contract"
+                          "name": "spg-client-contract"
                           "reload_config":
                             "backoff":
                               "base_interval": "0.100s"
                           "vm_config":
                             "code":
                               "local":
-                                "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                                "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
-                            "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                            "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-audit@1.0.0"
                     "slot-02": "acme-hmac@1.0.0"
-                    "slot-03": "gwr-client-contract@1.0.0"
+                    "slot-03": "spg-client-contract@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -110,7 +110,7 @@
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"factor\":2.5,\"key\":\"${gwr:credential:path/e89590c6a388}\",\"limit\":9007199254740993,\"note\":\"Z\\u00fcrich <b> \\\"x\\\" \\ud83d\\ude00 100%\\n\\u2028\",\"rules\":[{\"secret\":\"${gwr:credential:path/e89590c6a388}\"},{\"secret\":\"${gwr:credential:path/83f172ab5170}\"}]},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-hmac@1.0.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-hmac\",\"logLevel\":\"debug\"}}"
+                        "value": "{\"config\":{\"factor\":2.5,\"key\":\"${spg:credential:path/e89590c6a388}\",\"limit\":9007199254740993,\"note\":\"Z\\u00fcrich <b> \\\"x\\\" \\ud83d\\ude00 100%\\n\\u2028\",\"rules\":[{\"secret\":\"${spg:credential:path/e89590c6a388}\"},{\"secret\":\"${spg:credential:path/83f172ab5170}\"}]},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"acme-hmac@1.0.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"acme-hmac\",\"logLevel\":\"debug\"}}"
                       "failure_policy": "FAIL_RELOAD"
                       "name": "acme-hmac"
                       "reload_config":
@@ -126,24 +126,24 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"warning\"},\"contracts\":[{\"client\":\"sales/orders:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:sales.orders.orders-app}\",\"status\":\"active\"},{\"client\":\"sales/orders:orders-batch\",\"clientId\":\"batch 2024\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:sales.orders.orders-batch}\",\"status\":\"suspended\"}]}"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"warning\"},\"contracts\":[{\"client\":\"sales/orders:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:sales.orders.orders-app}\",\"status\":\"active\"},{\"client\":\"sales/orders:orders-batch\",\"clientId\":\"batch 2024\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:sales.orders.orders-batch}\",\"status\":\"suspended\"}]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
-                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
       - "domains":
           - "payments.example.com"
         "name": "billing---payments"
@@ -157,7 +157,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
                   "policies":
                     "slot-03": "acme-audit@1.0.0"
@@ -177,7 +177,7 @@
               "path_separated_prefix": "/split"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
                   "policies":
                     "slot-02": "acme-seal@1.0.0"
@@ -199,12 +199,6 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
@@ -253,7 +247,7 @@
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-rate-limit"
+                    - "name": "spg-rate-limit"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                         "filter_enabled":
@@ -294,6 +288,12 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "headers":
                 - "name": ":method"
@@ -310,7 +310,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
                   "policies":
                     "slot-03": "acme-audit@1.0.0"
@@ -329,7 +329,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_origin_string_match":
@@ -339,7 +339,7 @@
               "path_separated_prefix": "/split"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
                   "policies":
                     "slot-02": "acme-seal@1.0.0"
@@ -361,12 +361,6 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
@@ -415,7 +409,7 @@
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-rate-limit"
+                    - "name": "spg-rate-limit"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                         "filter_enabled":
@@ -456,11 +450,17 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:payments"
                   "policies":
                     "slot-03": "acme-audit@1.0.0"
@@ -479,7 +479,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": false
                 "allow_origin_string_match":
@@ -490,7 +490,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
           "slot-03":

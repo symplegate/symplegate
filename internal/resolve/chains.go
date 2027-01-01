@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // API is an API as resolved in one environment.
@@ -31,7 +31,7 @@ type API struct {
 	Uses     []*Use
 	Problems []*Problem
 	// Plans are its plans, sorted by name, and Contracts those that grant
-	// access to it. Slices fills them in; gwr validate sets Contracts itself,
+	// access to it. Slices fills them in; spg validate sets Contracts itself,
 	// for the document of a service.
 	Plans     []*Plan
 	Contracts []*Contract

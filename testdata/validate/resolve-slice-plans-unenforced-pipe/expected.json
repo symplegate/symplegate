@@ -6,7 +6,7 @@
       "file": "platform/exemptions/plans.yaml",
       "line": 10,
       "column": 12,
-      "message": "expires: after this date, no policy applies the limits of the plans, such as gwr-contract-rate-limit, so plans limit nothing on billing:invoices default from 2027-10-01 (in prod, test)"
+      "message": "expires: after this date, no policy applies the limits of the plans, such as spg-contract-rate-limit, so plans limit nothing on billing:invoices default from 2027-10-01 (in prod, test)"
     }
   ],
   "summary": {

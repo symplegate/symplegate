@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/validate.yaml",
       "line": 4,
       "column": 40,
-      "message": "require[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default from 2027-07-01 (in prod, test)"
+      "message": "require[0].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default from 2027-07-01 (in prod, test)"
     }
   ],
   "summary": {

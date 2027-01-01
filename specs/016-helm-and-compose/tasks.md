@@ -19,7 +19,7 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 
 ## The chart
 
-- [x] `deploy/helm/gatewright/` with `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md` and `LICENSE`
+- [x] `deploy/helm/symplegate/` with `Chart.yaml`, `values.yaml`, `values.schema.json`, the templates, `README.md` and `LICENSE`
 - [x] Test: the chart with its defaults equals `--format kubernetes` for every golden case, with Helm 3 and Helm 4 (criterion 1)
 - [x] Test: schema and Kubernetes version (criterion 2)
 - [x] Test: every option, the two failures and `extraObjects` (criterion 3)
@@ -33,7 +33,7 @@ Work through in order, after the tasks of specs 004 and 011. The release tasks n
 
 ## Probe
 
-- [x] `gwr-agent --probe` (criterion 14)
+- [x] `spg-agent --probe` (criterion 14)
 - [x] `--probe` in the library of spec 010, and in the helper of the workload tests
 - [x] The health check in `scripts/release-image.sh`; `make compose` runs the images as a release builds them, without a stand-in
 

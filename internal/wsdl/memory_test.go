@@ -30,8 +30,8 @@ import (
 // document and builds the message at the default, which at GOGC=1 would
 // take half a second.
 const (
-	memoryRowEnv = "GWR_WSDL_MEMORY_ROW"
-	memoryGCEnv  = "GWR_WSDL_MEMORY_GOGC"
+	memoryRowEnv = "SPG_WSDL_MEMORY_ROW"
+	memoryGCEnv  = "SPG_WSDL_MEMORY_GOGC"
 )
 
 // memoryRow is one row of the table: a request against one of the

@@ -1,0 +1,15 @@
+{{- $g := .Values.symplegate }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ toYaml $g.name }}
+  labels: {{- include "symplegate.labels" . | nindent 4 }}
+  {{- with .Values.service.annotations }}
+  annotations: {{- include "symplegate.yaml" (list "service.annotations" .) | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "symplegate.yaml" (list "symplegate.labels" $g.labels) | nindent 4 }}
+  ports:
+    - port: {{ .Values.service.port | default $g.service.port | toYaml }}
+      targetPort: {{ toYaml $g.service.port }}

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: team-rate-limit
@@ -13,4 +13,4 @@ spec:
     configSchema: { type: object, additionalProperties: false }
   implementation:
     type: envoy
-    filter: gwr.contract_rate_limit
+    filter: spg.contract_rate_limit

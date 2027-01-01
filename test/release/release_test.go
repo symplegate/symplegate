@@ -19,7 +19,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("GWR_RELEASE_REGISTRY") == "" {
+	if os.Getenv("SPG_RELEASE_REGISTRY") == "" {
 		os.Exit(0)
 	}
 	// Git sets GIT_DIR for a hook, and a clone would then be this repository.
@@ -162,15 +162,15 @@ func sum(t *testing.T, path string) string {
 func TestReproducible(t *testing.T) {
 	const build = `set -eu
 tag=$1 out=$2
-sh scripts/release-gwr.sh "$tag" "$out/gwr"
+sh scripts/release-spg.sh "$tag" "$out/spg"
 . scripts/release-source.sh
-sh scripts/release-module.sh gwr-client-contract 1.0.0 "$out/layout"
-sh scripts/release-image.sh ./cmd/gwr-agent 0.1.0 "$out/layout"
+sh scripts/release-module.sh spg-client-contract 1.0.0 "$out/layout"
+sh scripts/release-image.sh ./cmd/spg-agent 0.1.0 "$out/layout"
 sh scripts/release-chart.sh 0.1.0 "$out/charts"
 "$ORAS" resolve --oci-layout "$out/layout:1.0.0" >"$out/module"
 "$ORAS" resolve --oci-layout "$out/charts:0.1.0" >"$out/chart"
 "$ORAS" resolve --oci-layout "$out/layout:0.1.0" >"$out/image"`
-	files := []string{"gwr/checksums.txt", "module", "image", "chart"} // the last three hold a digest
+	files := []string{"spg/checksums.txt", "module", "image", "chart"} // the last three hold a digest
 
 	a, b := clone(t), clone(t)
 	b.git("tag", "v0.0.9", "HEAD^")
@@ -206,7 +206,7 @@ sh scripts/release-chart.sh 0.1.0 "$out/charts"
 			built[name] = s
 		}
 		if i == 0 {
-			t.Run("archives", func(t *testing.T) { archives(t, r, filepath.Join(out, "gwr")) })
+			t.Run("archives", func(t *testing.T) { archives(t, r, filepath.Join(out, "spg")) })
 		}
 	}
 	for _, name := range files {

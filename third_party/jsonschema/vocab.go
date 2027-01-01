@@ -88,7 +88,7 @@ func (ctx *ValidatorContext) EvaluatedItem(index int) {
 // may go on; once it may not, the value fails, and ValidateFirstWithin
 // returns the error of the limit. Without a limit it does nothing.
 //
-// Changed for gatewright: new, see ValidateFirstWithin.
+// Changed for symplegate: new, see ValidateFirstWithin.
 func (ctx *ValidatorContext) Take(n int) bool {
 	return ctx.vd.take(n)
 }
@@ -98,7 +98,7 @@ func (ctx *ValidatorContext) Take(n int) bool {
 // that a keyword of a vocabulary can read the values that the caller of
 // the check puts into it.
 //
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 func (ctx *ValidatorContext) Context() context.Context {
 	if l := ctx.vd.limit; l != nil && l.ctx != nil {
 		return l.ctx

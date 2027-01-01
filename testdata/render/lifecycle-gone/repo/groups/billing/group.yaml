@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -12,11 +12,11 @@ spec:
       docs: https://developer.example.com/invoices
       lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone, successor: payments }
       policies:
-        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/keys" } }
+        - { ref: spg-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/keys" } }
       routes:
         - path: /soap
           policies:
-            - { ref: gwr-soap-fault@1 }
+            - { ref: spg-soap-fault@1 }
     payments:
       host: payments.example.com
       upstream: http://payments.internal

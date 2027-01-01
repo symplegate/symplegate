@@ -5,8 +5,8 @@ package main
 import (
 	"os"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/wasmpolicy"
 )
 
 func main() {}

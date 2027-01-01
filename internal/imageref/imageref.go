@@ -1,5 +1,5 @@
 // Package imageref reads the names of OCI images and says which sources cover a
-// repository (spec 011, Sources). gwr checks a configuration with it and the
+// repository (spec 011, Sources). spg checks a configuration with it and the
 // agent a bundle, so it depends on nothing.
 package imageref
 

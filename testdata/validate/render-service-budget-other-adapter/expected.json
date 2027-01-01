@@ -19,7 +19,7 @@
     {
       "code": "DEF_ADAPTER_SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit.yaml",
       "line": 9,
       "column": 5,
       "message": "interface.configSchema: the adapter envoy.filters.http.local_ratelimit needs per, so it must be required or have a default"

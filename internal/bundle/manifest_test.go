@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 func TestEncodeAndDecode(t *testing.T) {
 	version := int64(8)
 	m := &Manifest{
-		FormatVersion: 1, Gateway: "main", Environment: "prod", Generator: Generator{Name: "gwr"}, Agent: Agent{"0.1.0"}, Envoy: Envoy{"1.40.2"},
+		FormatVersion: 1, Gateway: "main", Environment: "prod", Generator: Generator{Name: "spg"}, Agent: Agent{"0.1.0"}, Envoy: Envoy{"1.40.2"},
 		ReferenceTime: "2027-06-01T00:00:00Z",
 		Files:         []File{{"files/billing/@73129ce64f94/preise-ü.yaml", TypeData, "0a"}},
 		Credentials:   []Credential{{ID: "sales.app", Path: "sales/app", Version: &version, Format: FormatHashes}},
@@ -21,7 +21,7 @@ func TestEncodeAndDecode(t *testing.T) {
 	}
 	const want = `{"agent":{"minVersion":"0.1.0"},"artifacts":[],"credentials":[{"files":[],"format":"sha256-hex-list","id":"sales.app","path":"sales/app","version":8}],` +
 		`"environment":"prod","envoy":{"version":"1.40.2"},"files":[{"path":"files/billing/@73129ce64f94/preise-\u00fc.yaml","sha256":"0a","type":"data"}],` +
-		`"formatVersion":1,"gateway":"main","generator":{"name":"gwr"},"partial":false,"referenceTime":"2027-06-01T00:00:00Z",` +
+		`"formatVersion":1,"gateway":"main","generator":{"name":"spg"},"partial":false,"referenceTime":"2027-06-01T00:00:00Z",` +
 		`"schedule":[{"at":"2027-08-01T00:00:00Z","files":[],"remove":[],"slice":1}],"services":[],"signature":{"required":false}}`
 	if got := string(m.Encode()); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
@@ -36,7 +36,7 @@ func TestEncodeAndDecode(t *testing.T) {
 	m.Bundle, m.Revision, m.Generator.Version = "finance", "3f2c1ab9e0d4", "1.4.0-rc.1"
 	m.Status = &Status{Mode: "warn"}
 	got := string(m.Encode())
-	for _, part := range []string{`"bundle":"finance"`, `"revision":"3f2c1ab9e0d4"`, `"generator":{"name":"gwr","version":"1.4.0-rc.1"}`, `"status":{"mode":"warn","signers":[]}`} {
+	for _, part := range []string{`"bundle":"finance"`, `"revision":"3f2c1ab9e0d4"`, `"generator":{"name":"spg","version":"1.4.0-rc.1"}`, `"status":{"mode":"warn","signers":[]}`} {
 		if !strings.Contains(got, part) {
 			t.Errorf("%s is missing in %s", part, got)
 		}

@@ -4,10 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 type fit struct {
@@ -48,9 +48,9 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 	if a == nil {
 		switch im.Type.V {
 		case model.TypeExtAuthz:
-			add(schema.CodeDefAdapterUnknown, im.Type.Node, im.Type.Path+": gwr cannot render extAuthz yet; use extProc")
+			add(schema.CodeDefAdapterUnknown, im.Type.Node, im.Type.Path+": spg cannot render extAuthz yet; use extProc")
 		case model.TypeEnvoy:
-			add(schema.CodeDefAdapterUnknown, im.Filter.Node, im.Filter.Path+": no adapter has this name; gwr knows: "+strings.Join(schema.Filters(), ", "))
+			add(schema.CodeDefAdapterUnknown, im.Filter.Node, im.Filter.Path+": no adapter has this name; spg knows: "+strings.Join(schema.Filters(), ", "))
 		}
 		return nil, out
 	}
@@ -95,18 +95,18 @@ func (ix *Index) adapter(d *model.PolicyDefinition) (*schema.Adapter, []finding.
 
 // RateLimitName is the standard policy whose configSchema describes the
 // limits of plans and contracts (spec 001, Plans and contracts).
-const RateLimitName = "gwr-rate-limit"
+const RateLimitName = "spg-rate-limit"
 
 // The adapter that limits every client by its plan or contract, and the one
 // whose definition describes these limits (spec 003, What DEF_ADAPTER_SCHEMA
 // compares).
 const (
-	contractLimit = "gwr.contract_rate_limit"
+	contractLimit = "spg.contract_rate_limit"
 	requestLimit  = "envoy.filters.http.local_ratelimit"
 )
 
 // LimitsPlans reports whether a definition names the adapter that limits every
-// client by its plan or contract, or may name it: an error keeps gwr from
+// client by its plan or contract, or may name it: an error keeps spg from
 // knowing how the policy runs.
 func LimitsPlans(d *model.PolicyDefinition) bool {
 	im := d.Implementation.V

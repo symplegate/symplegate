@@ -1,5 +1,5 @@
-// Package pack reads a directory that gwr render wrote and reports what is
-// wrong with it (spec 005, Command: gwr bundle).
+// Package pack reads a directory that spg render wrote and reports what is
+// wrong with it (spec 005, Command: spg bundle).
 package pack
 
 import (
@@ -12,16 +12,16 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
-// CodeFormat is reported by gwr push as well.
-var CodeFormat = finding.Define("BUNDLE_FORMAT", finding.Error, "The `bundle.json` of a bundle, or a file it lists, is not in the form that gwr writes.")
+// CodeFormat is reported by spg push as well.
+var CodeFormat = finding.Define("BUNDLE_FORMAT", finding.Error, "The `bundle.json` of a bundle, or a file it lists, is not in the form that spg writes.")
 
 var codes = map[string]finding.Code{
 	bundle.KindPath:     finding.Define("BUNDLE_PATH", finding.Error, "A bundle holds a link or another entry that is neither a file nor a directory, or `bundle.json` lists a path that no bundle has, or a path below `schedule/` in `files`."),
-	bundle.KindName:     finding.Define("BUNDLE_NAME", finding.Error, "A file below `envoy/` has a wrong name, or holds a name or a field that gwr render never writes."),
+	bundle.KindName:     finding.Define("BUNDLE_NAME", finding.Error, "A file below `envoy/` has a wrong name, or holds a name or a field that spg render never writes."),
 	bundle.KindUnlisted: finding.Define("BUNDLE_UNLISTED_FILE", finding.Error, "The directory holds a file that `bundle.json` does not list."),
 	bundle.KindDigest:   finding.Define("BUNDLE_DIGEST", finding.Error, "A file that `bundle.json` lists is missing or has another content, or the files of a directory `@<digest>` do not give that digest."),
 	bundle.KindSchedule: finding.Define("BUNDLE_SCHEDULE", finding.Error, "The time slices in `bundle.json` are out of order, or one writes or removes a file it may not."),
@@ -36,9 +36,9 @@ type Dir struct {
 }
 
 // Open returns the directory with a name. An error is one of exit code 2: the
-// name is not that of a directory that gwr render finished.
+// name is not that of a directory that spg render finished.
 func Open(name string) (*Dir, error) {
-	// "." and ".." are resolved in the text, as gwr render does in -o. Behind a
+	// "." and ".." are resolved in the text, as spg render does in -o. Behind a
 	// link the system would find another directory.
 	path := filepath.Clean(name)
 	fail := func(what string, err error) (*Dir, error) {
@@ -63,7 +63,7 @@ func Open(name string) (*Dir, error) {
 	// Bundle.json for it.
 	switch i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == bundle.ManifestFile }); {
 	case i < 0:
-		return fail(name, fmt.Errorf("it holds no %s, which gwr render writes last", bundle.ManifestFile))
+		return fail(name, fmt.Errorf("it holds no %s, which spg render writes last", bundle.ManifestFile))
 	case !entries[i].Type().IsRegular():
 		return fail(d.at(bundle.ManifestFile), errors.New("not a regular file"))
 	}
@@ -108,7 +108,7 @@ func (d *Dir) Read(revision string) (*Bundle, error) {
 		m.Revision = revision
 		switch {
 		case given:
-			problems = []bundle.Problem{{Kind: bundle.KindFormat, Text: "revision is set, but only gwr bundle sets it"}}
+			problems = []bundle.Problem{{Kind: bundle.KindFormat, Text: "revision is set, but only spg bundle sets it"}}
 		case len(m.Encode()) > bundle.MaxManifest:
 			problems = []bundle.Problem{{Kind: bundle.KindFormat, Text: fmt.Sprintf("the manifest with its revision has more than %d MiB", bundle.MaxManifest>>20)}}
 		}

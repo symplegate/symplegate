@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v9
+apiVersion: symplegate.org/v9
 kind: PolicyDefinition
 metadata: { name: zeta, version: 1.0.0 }
 spec:

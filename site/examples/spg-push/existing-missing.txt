@@ -1,0 +1,1 @@
+spg: cannot push to registry.example.com/gateway/bundles/main: there is no tag test-3f2c1ab9e0d4

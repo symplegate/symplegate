@@ -1,1 +1,0 @@
-gwr: cannot write -o bundle/: the directory is not empty

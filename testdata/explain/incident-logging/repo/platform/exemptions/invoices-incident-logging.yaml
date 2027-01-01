@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: invoices-incident-logging
 spec:
-  ref: gwr-message-logging
+  ref: spg-message-logging
   binding: prod-baseline
   scope:
     api: billing:invoices

@@ -7,9 +7,9 @@
         {
           "api": "billing:inline",
           "labels": {
-            "gatewright.org/api": "inline",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "inline",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "text"

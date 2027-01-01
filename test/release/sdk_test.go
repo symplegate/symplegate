@@ -29,7 +29,7 @@ esac
 	r.git("update-ref", "refs/remotes/origin/main", "HEAD")
 	// No release has this version, so go cannot find it on GitHub.
 	const version = "v0.0.0-test.1"
-	for _, tag := range []string{"sdk/" + version, "sdk/v2.0.0", "v0.1.0-rc.1", "wasm/gwr-client-contract/v1.0.0-rc.9"} {
+	for _, tag := range []string{"sdk/" + version, "sdk/v2.0.0", "v0.1.0-rc.1", "wasm/spg-client-contract/v1.0.0-rc.9"} {
 		r.git("tag", "-a", "-m", "x", tag)
 	}
 	r.git("tag", "sdk/v0.0.0-test.2")
@@ -38,7 +38,7 @@ esac
 	r.write("sdk/go.mod", "no module\n")
 	r.write("test/consumer/word-check/main.go", "no Go\n")
 	proxy := t.TempDir()
-	versions := filepath.Join(proxy, "github.com/andreaseri/gatewright/sdk/@v")
+	versions := filepath.Join(proxy, "github.com/symplegate/symplegate/sdk/@v")
 	if err := os.MkdirAll(versions, 0o755); err != nil {
 		t.Fatal(err)
 	}

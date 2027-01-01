@@ -2,27 +2,27 @@
   "catalog": "",
   "added": [
     {
-      "name": "gwr-size-limit",
+      "name": "spg-size-limit",
       "version": "1.1.0",
-      "file": "platform/definitions/gwr-size-limit/1.1.0.yaml"
+      "file": "platform/definitions/spg-size-limit/1.1.0.yaml"
     }
   ],
   "findings": [
     {
       "code": "CATALOG_MODIFIED",
       "severity": "warning",
-      "file": "platform/definitions/gwr-header-guard/1.0.0.yaml",
+      "file": "platform/definitions/spg-header-guard/1.0.0.yaml",
       "line": 4,
       "column": 19,
-      "message": "gwr-header-guard@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change"
+      "message": "spg-header-guard@1.0.0 differs from the definition of this version of spg; a newer version will not have the change"
     },
     {
       "code": "CATALOG_MODIFIED",
       "severity": "warning",
-      "file": "platform/definitions/gwr-size-limit/1.0.0.yaml",
+      "file": "platform/definitions/spg-size-limit/1.0.0.yaml",
       "line": 4,
       "column": 19,
-      "message": "gwr-size-limit@1.0.0 differs from the definition of this version of gwr; a newer version will not have the change"
+      "message": "spg-size-limit@1.0.0 differs from the definition of this version of spg; a newer version will not have the change"
     }
   ],
   "summary": {

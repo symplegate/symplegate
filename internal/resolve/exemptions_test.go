@@ -601,9 +601,9 @@ func TestRequirements(t *testing.T) {
 	forbidA := bindingFile("no", "  forbid: { definitions: [a] }\n") + exemptionFile("over", exempt("allow a", "expires: 2027-05-31"))
 	login := definitionFile("login", "    directions: [request, response]\n    capabilities: []\n    provides: [client-identity]\n    configSchema: {}\n")
 	limit := definitionFile("limit", "    directions: [request, response]\n    capabilities: []\n    provides: [plan-limits]\n    configSchema: {}\n")
-	// copied is a definition with the filter of gwr-contract-rate-limit, and
+	// copied is a definition with the filter of spg-contract-rate-limit, and
 	// known an API whose clients login tells.
-	copied := strings.NewReplacer("type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:"+strings.Repeat("0", 64), "type: envoy, filter: gwr.contract_rate_limit").
+	copied := strings.NewReplacer("type: wasm, image: registry.internal/policy:1.0.0, digest: sha256:"+strings.Repeat("0", 64), "type: envoy, filter: spg.contract_rate_limit").
 		Replace(definitionFile("copied", "    directions: [request]\n    capabilities: []\n    configSchema: {}\n"))
 	known := func(policies, routes string) string {
 		return login + limit + copied + theAPI("", plans+"      policies: [{ ref: login@1 }"+policies+"]\n"+routes)
@@ -642,7 +642,7 @@ func TestRequirements(t *testing.T) {
 		{"an item with an error leaves it out", oneOf("auth", "a@1, logs@1") + oneOf("too", "a@1, c@1") + theAPI("", ""), nil},
 		{"an item of a definition whose category is not known", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "nonsense") + theAPI("", ""), nil},
 		{"an item of a definition with a version that is left out", oneOf("auth", "login@1") + strings.ReplaceAll(login, "traffic", "authentication") +
-			strings.NewReplacer("traffic", "authentication", "1.0.0", "1.1.0", "gatewright.org/v1alpha1", "gatewright.org/v9").Replace(login) + theAPI("", ""), nil},
+			strings.NewReplacer("traffic", "authentication", "1.0.0", "1.1.0", "symplegate.org/v1alpha1", "symplegate.org/v9").Replace(login) + theAPI("", ""), nil},
 		{"not in an incomplete chain", oneOf("auth", "a@1") + theAPI("", "      policies: [{ ref: c@1 }]\n"), nil},
 		{"after a skip", oneOf("auth", "a@1") + base + exemptionFile("e", exempt("skip a")) + theAPI("", ""), []string{unmet + "a@1 for the category authentication"}},
 		{"a replacement takes over", oneOf("auth", "a@1") + base + exemptionFile("e", exempt("replace a", "replacement: { ref: b@1 }")) + theAPI("", ""), nil},
@@ -737,7 +737,7 @@ func TestRequirements(t *testing.T) {
 		{"plans after a skip of the limit", bindingFile("base", "  require: [{ ref: copied@1 }]\n") + exemptionFile("e", exempt("skip copied")) + known("", ""), nil},
 		{"plans after a replacement of the limit", bindingFile("base", "  require: [{ ref: copied@1 }]\n") + exemptionFile("e", exempt("replace copied", "replacement: { ref: b@1 }")) + known("", ""), nil},
 		{"plans after a skip of another policy than the limit", bindingFile("base", "  require: [{ ref: b@1 }]\n") + exemptionFile("e", exempt("skip b")) + known("", ""), []string{"RESOLVE_PLANS_UNENFORCED | group apis.x.plans"}},
-		{"plans with a policy whose implementation has an error", strings.Replace(known(", { ref: copied@1 }", ""), "filter: gwr.contract_rate_limit", "filter: 5", 1), nil},
+		{"plans with a policy whose implementation has an error", strings.Replace(known(", { ref: copied@1 }", ""), "filter: spg.contract_rate_limit", "filter: 5", 1), nil},
 		{"plans without a limit in an incomplete chain", known(", { ref: c@1 }", ""), nil},
 		{"no plans and no limit", login + theAPI("", "      plans: {}\n      policies: [{ ref: login@1 }]\n"), nil},
 		{"plans in an incomplete chain", theAPI("", plans+"      policies: [{ ref: c@1 }]\n"), nil},

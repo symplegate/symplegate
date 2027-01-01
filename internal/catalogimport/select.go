@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // choose returns the definitions that the import adds, sorted as the catalog

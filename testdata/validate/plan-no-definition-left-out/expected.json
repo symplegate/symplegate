@@ -3,10 +3,10 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     }
   ],
   "summary": {

@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // The agent and Envoy restart, and Envoy refuses the new value. The old one lies
@@ -191,7 +191,7 @@ func TestNeverReady(t *testing.T) {
 
 		p.stop()
 		p.envoyEnds()
-		if err := os.WriteFile(p.root+"/var/lib/gwr/state.json", []byte("x"), 0o600); err != nil {
+		if err := os.WriteFile(p.root+"/var/lib/spg/state.json", []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		p.registryGone()

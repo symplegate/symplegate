@@ -8,9 +8,9 @@
           "api": "billing:invoices",
           "labels": {
             "exposure": "external",
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "validate"
@@ -22,8 +22,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-wsdl-validation",
-                  "definition": "gwr-wsdl-validation@1.0.0",
+                  "id": "spg-wsdl-validation",
+                  "definition": "spg-wsdl-validation@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -47,7 +47,7 @@
                 }
               ],
               "request": [
-                "gwr-wsdl-validation"
+                "spg-wsdl-validation"
               ],
               "response": []
             }

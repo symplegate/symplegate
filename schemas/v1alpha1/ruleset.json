@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Ruleset",
-  "description": "Rules for the definition of the APIs that its selector matches. gwr validate checks the form of a ruleset, the environments it names and the files its rules name, but evaluates no rule.",
-  "$comment": "Defined in spec 008; gwr validate checks it as spec 001 states.",
+  "description": "Rules for the definition of the APIs that its selector matches. spg validate checks the form of a ruleset, the environments it names and the files its rules name, but evaluates no rule.",
+  "$comment": "Defined in spec 008; spg validate checks it as spec 001 states.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: Ruleset.", "const": "Ruleset" },
     "metadata": { "description": "The name of the ruleset, and labels for information.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
@@ -40,7 +40,7 @@
       "properties": {
         "check": { "description": "An expression in the Common Expression Language (CEL) that must be true for each target, such as api.host.endsWith(\".example.com\").", "type": "string" },
         "openapi": { "description": "A ruleset file in the Spectral format for the OpenAPI document of each API. The path is relative to the file that names it.", "type": "string" },
-        "builtin": { "description": "A rule built into gwr: openapi-breaking for incompatible changes of the OpenAPI document, document-immutable for changed content under the same stable version.", "enum": ["openapi-breaking", "document-immutable"] },
+        "builtin": { "description": "A rule built into spg: openapi-breaking for incompatible changes of the OpenAPI document, document-immutable for changed content under the same stable version.", "enum": ["openapi-breaking", "document-immutable"] },
         "target": { "description": "What check tests, one at a time: api, route, plan, contract, client or removed-api. Default api; only with check.", "enum": ["api", "route", "plan", "contract", "client", "removed-api"] },
         "message": { "description": "What to do about a violation, not only what is wrong. Needed with check and builtin.", "type": "string" },
         "enforce": { "description": "How violations of this rule count, instead of enforce of the ruleset.", "$ref": "#/$defs/enforce" },

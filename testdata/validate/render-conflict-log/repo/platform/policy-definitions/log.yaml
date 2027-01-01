@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: log, version: 1.0.0 }
 spec:
@@ -7,4 +7,4 @@ spec:
     directions: [response]
     capabilities: []
     configSchema: { type: object, properties: { includeHeaders: { type: boolean } } }
-  implementation: { type: envoy, filter: gwr.access_log }
+  implementation: { type: envoy, filter: spg.access_log }

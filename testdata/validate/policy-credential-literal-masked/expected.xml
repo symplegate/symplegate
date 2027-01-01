@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr validate" tests="5" failures="2">
-  <testcase name="groups/billing/group.prod.yaml" classname="gwr validate">
+<testsuite name="spg validate" tests="5" failures="2">
+  <testcase name="groups/billing/group.prod.yaml" classname="spg validate">
     <failure type="POLICY_CREDENTIAL_LITERAL" message="12:18: apis.invoices.policies[0].config.key: must be a reference { credential: &lt;path&gt; } to the secret store (in prod)"/>
     <failure type="SCHEMA" message="16:55: policies.keyed.config.key.&lt;key&gt;[0]: must not be null"/>
     <failure type="OVERRIDE_STRUCTURE" message="19:28: policies.changed.config.key.&lt;key&gt;: must be a single value, as in the Group"/>
   </testcase>
-  <testcase name="groups/billing/group.yaml" classname="gwr validate">
+  <testcase name="groups/billing/group.yaml" classname="spg validate">
     <failure type="SCHEMA" message="27:27: policies.infinite.config.key.&lt;key&gt;: the value cannot be represented in JSON"/>
   </testcase>
-  <testcase name="platform/environments/prod.yaml" classname="gwr validate"/>
-  <testcase name="platform/policy-definitions/api-key/1.0.0.yaml" classname="gwr validate"/>
-  <testcase name="platform/policy-definitions/rate-limit/1.0.0.yaml" classname="gwr validate"/>
+  <testcase name="platform/environments/prod.yaml" classname="spg validate"/>
+  <testcase name="platform/policy-definitions/api-key/1.0.0.yaml" classname="spg validate"/>
+  <testcase name="platform/policy-definitions/rate-limit/1.0.0.yaml" classname="spg validate"/>
 </testsuite>

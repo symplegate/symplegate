@@ -1,4 +1,4 @@
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 
 //go:build race
 
