@@ -154,7 +154,7 @@ What an author without the helpers builds alone:
 | --- | --- |
 | Wasm | reads the JSON document from the plugin configuration; acts only in the directions of `context.directions`; keeps the IDs of the request for later lines; answers a rejection with status and code; refuses a document it cannot use; writes the log lines of spec 003 with all fixed fields; catches its own crashes |
 | Service | reads the document from `x-spg-config`; holds its answer to the headers until the verdict; enforces `context.timeoutMs` and its memory budget; never ends a stream with OK before its last answer; writes the log lines to standard output |
-| Service in the pod, in addition | opens `/var/run/spg/proc/<service>.sock` with mode 0660 and removes an old one first; answers `/ready` and `/healthz` on `SPG_PROC_LISTEN`; stops on `SIGTERM` |
+| Service in the pod, in addition | opens `/var/run/spg/proc/<service>.sock` with mode 0660 and removes an old one first; answers `/ready`, `/healthz` and `/metrics` on `SPG_PROC_LISTEN`; stops on `SIGTERM` within 10 seconds |
 
 These lists are the contract of specs 003 and 010, not new rules. A mistake in the second lets requests pass unchecked or hang (tested, spec 003).
 
@@ -340,9 +340,9 @@ Five small policies lie in the tool repository (decided, point 12), each built a
 
 | Policy | Way | Built on | What it does |
 | --- | --- | --- | --- |
-| `country-allow-list` | Wasm | `sdk/wasmpolicy` | passes only callers whose header `x-country` is on its list, else `403 country_not_allowed` |
+| `country-allow-list` | Wasm | `sdk/wasmpolicy` | passes only callers whose header `x-country` is on its list, else `403 country_not_allowed`; with `reject: false` it only logs the others |
 | `response-stamp` | Wasm | the contract alone | sets the response header `x-demo-stamp` to a value of its settings |
-| `json-depth-limit` | service in the pod | `sdk/extproc` | rejects a JSON body nested deeper than `maxDepth` with `400 json_too_deep` |
+| `json-depth-limit` | service in the pod | `sdk/extproc` | rejects a body whose JSON is nested deeper than `maxDepth` with `400 json_too_deep` |
 | `request-tag` | service in the pod | the contract alone | adds the request header `x-demo-tag` for the backend |
 | `word-filter` | service of its own, with TLS | `sdk/extproc` | rejects a body that holds a word of its list with `400 word_not_allowed` |
 
@@ -351,33 +351,40 @@ examples/policies/
 ├── <policy>/
 │   ├── go.mod, *.go            # a module example.com/policies/<policy>, without a replace
 │   ├── build.sh, test.sh       # the commands of an author, a few lines each
-│   ├── pack.sh                 # a module: oras push; a service: the image
+│   ├── pack.sh                 # a module: oras push; a service: the image; its arguments say where to
 │   ├── definition/<policy>/1.0.0.yaml
-│   └── deploy/                 # word-filter: the Deployment, the Service and the Compose service
+│   └── deploy/                 # word-filter: kubernetes.yaml with the Deployment and the Service, compose.yaml
 └── configuration/              # platform/ and groups/: one API that uses all five
 ```
 
 - **Two keep the contract by their own code,** to prove that the helpers are optional. They import no package of Symplegate, and each does something the helpers do not cover.
 - **They are not part of the root module.** Each has its own `go.mod`, whose path does not start with that of the tool repository, and names the SDK by a published version.
-- **The definitions hold the digests of a real run.** The demo replaces them with those of its own builds.
+- **The definitions hold the digests of a real run.** The trial and the demo work on a copy and write the digests of their own builds into it.
+- **`configuration/` holds no copy of a definition.** `spg` reads them where they lie, with one `--platform` for each example.
+- **`country-allow-list` is the definition that Write a policy definition shows** (spec 012). That page is published with an invented digest; part D lets it show the file of the example.
+- **A compressed body** would pass both checks of a body unseen. `json-depth-limit` and `word-filter` therefore answer `415 media_type_unsupported`, as the validators do (spec 010).
 
 ### The consumer check
 
 A check in the tool repository runs on every commit.
 
-- A script copies `examples/policies/` to a directory outside the clone. It packs `sdk/` of the working tree as a version into a directory in the form of a module proxy and points `GOPROXY` at it, before the public proxy. The three examples on the SDK then build and run their log tests against this version. This is how the tests of this spec ran.
-- The copy drops the lines of the SDK from each `go.sum`, because the hash of a published version does not fit the working tree (assessed). `go` adds the new ones with `-mod=mod`. The check runs no `go mod tidy`: that fetches the modules of the tests of every library, which no other check needs, so the check would need a network (tested). Each run starts with an empty module cache, so that no run meets the version an earlier run packed.
+- A script copies `examples/policies/` to a directory outside the clone. It packs `sdk/` of the working tree as a version into a directory in the form of a module proxy and points `GOPROXY` at it, before the public proxy. All five then run `build.sh` and `test.sh`, the three on the SDK against this version. This is how the tests of this spec ran.
+- The packed version has a name of its own, which no release has. So the hashes of the published version in a `go.sum` do not stand against it, and `go` adds the new ones with `-mod=mod` (tested). The check runs no `go mod tidy`: that fetches the modules of the tests of every library, which no other check needs, so the check would need a network (tested). Each run starts with an empty module cache, so that no run meets the version an earlier run packed.
 - The check fails for an exported name with an internal type, for a `replace` in `sdk/go.mod`, for a requirement on the root module anywhere in the graph of an example, and for a `go` line in `sdk/go.mod` that the test does not expect. It fails when the `go.sum` of a Wasm example names a gRPC module, or that of a service example a proxy-wasm module. It runs in `make check`.
-- It builds both Wasm examples for `wasip1` and runs `CheckWasm` against the file of `country-allow-list`. `response-stamp` imports nothing of Symplegate, so the trial alone tests its file. With warm caches the check takes about 15 s, `CheckWasm` included (measured with two policies).
+- It builds both Wasm examples for `wasip1` and runs `CheckWasm` against the file of `country-allow-list`. `response-stamp` imports nothing of Symplegate, so the trial alone tests its file. With warm caches the check takes about 17 s, `CheckWasm` included (measured with all five).
 
 ### The trial
 
-A test sends requests through a gateway that runs all five policies. It runs with the binary of Envoy, like the acceptance of spec 003, on every pull request that changes code.
+A test sends requests through a gateway that runs all five policies. `make e2e-validators` runs it on every pull request that changes code, in the container of the Envoy image that also serves the validators (spec 010, plan).
 
-1. Run `build.sh`, `test.sh` and `pack.sh` of every example, into an OCI image layout.
-2. `spg validate` and `spg render --wasm-dir` for `configuration/`.
-3. Start Envoy, the two services of the pod on their sockets, and `word-filter` on a TCP port with TLS.
+1. Run `build.sh` of every example for Linux, and `pack.sh` of the two modules into an OCI image layout.
+2. `spg validate`, and `spg render` with `--validation-dir` and `--wasm-dir`, for `configuration/`.
+3. Start Envoy, the two services of the pod on their sockets, each as a user of its own, and `word-filter` on a TCP port with TLS.
 4. Send the requests of the table and compare.
+
+- **Why in that container.** A service opens its socket below `/var/run/spg/proc/` and nowhere else, which is the contract. The container has the paths, the users and the group of a pod. It also runs on a Mac.
+- **The SDK is that of the working tree,** packed as for the consumer check. So a change of the SDK meets all three ways before it is merged, and CI needs no access to a published version while the repository is private. The demo takes the published version.
+- **The trial builds no image.** It starts the binaries; `pack.sh` of a service runs in the demo.
 
 | Request | Expected |
 | --- | --- |
@@ -388,7 +395,7 @@ A test sends requests through a gateway that runs all five policies. It runs wit
 | the first request, with `json-depth-limit` stopped | `503 policy_unavailable` |
 | the first request, with `word-filter` stopped, then started again | `503 policy_unavailable`, then `200` without a new configuration |
 
-For the first request, each of the five policies writes its line with the same request ID.
+For the first request, each of the five policies writes its line with the same request ID. Tested, 2027-01-01, with Envoy 1.40.2 on arm64: all six results and the five lines. The test takes about 9 s, and building and packing 20 s before it.
 
 ### The demo
 
@@ -434,7 +441,7 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 Decided: the documentation tests itself against the examples. Spec 012 already runs the commands of `spg` that a page shows and compares their output (Checks, 4). These rules extend that to builds, packing and requests.
 
 1. **A page types nothing.** Every command, file and output on the pages of this spec comes from a file, through the shortcodes `example`, `output` and `written`. A test of the site fails for a fenced block on these pages that is no diagram.
-2. **Commands are scripts.** What a reader types stands in `build.sh`, `test.sh` and `pack.sh` of an example, and the page shows the script. The trial runs these files and no copy of them.
+2. **Commands are scripts.** What a reader types stands in `build.sh`, `test.sh` and `pack.sh` of an example, and the page shows the script. The checks run these files as they are: the consumer check `build.sh` and `test.sh`, the trial `build.sh` and `pack.sh` of the modules, the demo `build.sh` and every `pack.sh`.
 3. **Answers are recorded.** The trial writes each answer of its table, and the line of each policy for the first request, into files below `site/examples/external-policies/`, with times and IDs replaced by fixed values. It fails if a file differs from the committed one. `make golden-update` rewrites them.
 4. **`spg` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `spg` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request.
 5. **Nothing is left over.** Every example is shown by a published page, and every page of the table above that names an example shows a file of it. A test of the site checks both.

@@ -22,9 +22,11 @@ internal/validate/               # ENV_SERVICE_TLS, ENV_SERVICE_UNUSED
 internal/schema/, internal/index/    # DEF_ADAPTER_SCHEMA for a file without local
 internal/render/clusters.go      # TLS and the client certificate, for backends and services
 internal/render/extproc.go       # service---<name>---<hash> from an address; authority in the filter
-scripts/consumer.sh              # the consumer check: copy, module proxy, build, test
+scripts/author.sh                # the workplace of an author outside the clone: copies, module proxy, settings of go
+scripts/consumer.sh              # the consumer check: build, test, compare
+scripts/e2e-validators.sh        # builds and packs the examples for the trial as well
 scripts/demo.sh                  # the demo with Docker Compose and a registry
-test/e2e/policies/               # the trial, with $ENVOY
+test/e2e/render/policies_external_test.go   # the trial; make e2e-validators runs it
 test/site/                       # no typed block, nothing left over
 site/examples/external-policies/ # commands.yaml and the recorded answers
 site/layouts/_shortcodes/example.html   # reads examples/policies/ as well
@@ -79,9 +81,11 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 - `StartWasm` starts a VM of its own for the host. `CheckWasm` keeps one VM for all cases, as each worker of Envoy keeps one for all instances of a module, and starts a new one only after a case that stopped it. To compile the module takes about 0.9 s (measured with the 5 MB of `spg-client-contract`) and nearly all the time of a start. It cannot be cached: the proxy-wasm SDK starts its runtime without options. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
 - `sdk/go.mod` asks for wazero 1.12.0. The proxy-wasm SDK asks for 1.7.2, whose compiled code calls the `memmove` of Go and expects the register RDX to survive. `memmove` overwrites it when it copies 2 KB or more on an Intel processor with the features ERMS and FSRM. The module then stops with an error of its garbage collector, such as `found pointer to free object` (tested in CI, and with QEMU as such a processor). wazero releases the register since 1.9.0. Envoy runs modules in V8 and has no part in this.
 - The emulator keeps pointers into the memory of the module, which the module uses again. The helper copies the answer, the headers and the properties after each call. A line can be lost before that, if the policy logs a step and then needs a few MB (tested). So the helper reads the lines where the emulator prints them. Two limits stay, and the doc comment names them. A header or a property can be lost in the same way as a line. Bodies, callouts, queues and the names of metrics are not copied.
-- The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
+- The scripts of an example are a few lines each, so that a page can show them whole. Only `pack.sh` takes arguments, those that say where to: `sh pack.sh registry.example.com/policies/x:1.0.0`, or `--oci-layout <directory>:<policy>` in the trial, which packs both modules into one layout.
+- `author.sh` makes the copy a Git repository with one commit, because `pack.sh` takes the date of the commit. With a fixed date and author, each run gives the same commit.
+- The libraries of an example can be older than those of `sdk/`, because its `go.mod` names a published version of the SDK. The consumer check therefore accepts a hash that stands in the committed `go.sum` of the example or in `sdk/go.sum`.
 - The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.
-- The trial reuses the helpers of `test/e2e/render`: the start of Envoy, the backend, the reader of logs.
+- The trial lies in `test/e2e/render`, as the tests of the validators do, because it uses the same helpers: the gateway, the agent, the backend, a service as the pod starts it. They are test files, which another package cannot import.
 - `scripts/demo.sh` follows `scripts/compose.sh`: a project name of its own, a registry on the machine, removal after a signal. It writes the digests into a copy of the definitions, never into the clone.
 
 ## The pages and their checks
@@ -124,9 +128,10 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 | 7 to 9 | table tests of `internal/validate` and golden files of `spg render` |
 | 10 | `test/e2e/render`, one case per row |
 | 11 | tests of `sdk/extproc`, with a client that speaks as Envoy does; two tests in `test/e2e/render`, with Envoy |
-| 12 | `test/e2e/policies` |
+| 12 | `make e2e-validators`, `TestExternalPolicies` |
 | 13 | `make demo`, a step of the job `pod` |
-| 14, 15 | `site/examples/external-policies/commands.yaml`, and a test that reads the imports of the two examples |
+| 14 | `cmd/spg`, `TestExamplePolicies`; with part D also `site/examples/external-policies/commands.yaml` |
+| 15 | `scripts/consumer.sh`: no module of Symplegate in the graph of the two, so they can import none |
 | 16 | `make check`, `scripts/catalog-digests.sh` |
 | 17, 18 | `test/site` |
 | 19 | a test of `sdk/wasmpolicy/policytest` with three built files, and `scripts/consumer.sh` |
