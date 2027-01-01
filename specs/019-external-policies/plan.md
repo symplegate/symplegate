@@ -99,7 +99,7 @@ A Go module needs no artifact: the tag is the release. So the checks run before 
 1. A maintainer creates the tag `sdk/v…` in a clone and does not push it.
 2. `scripts/release-check.sh` runs for that tag: the commit is on `main`, and `ci` is green.
 3. The consumer check runs against that tag, fetched by `go` from the clone.
-4. The maintainer pushes the tag, on its own (spec 015, Order of a release).
+4. If both pass, the maintainer pushes the tag, on its own (spec 015, The SDK).
 
 One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets one.
 
@@ -114,7 +114,7 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `gwr` that writes them (spec 015, Order of a release).
 6. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
 7. The demo, with that candidate, then part D.
-8. The first release, which waits for this spec (decided, Andreas, 2026-12-31). `sdk/v0.1.0` comes first in it, and the examples then name that version.
+8. The first release, which waits for this spec (decided, Andreas, 2026-12-31). `sdk/v0.1.0` comes first in it (decided, Andreas, 2027-01-01), and the examples then name that version.
 
 ## Testing
 
