@@ -123,7 +123,7 @@ oras cp --from-oci-layout bundle:local --to-oci-layout bundles/main:local
 The bundle names the Wasm module but does not hold it. Copy it into the same directory, with the image and the digest from `platform/policy-definitions/spg-client-contract/1.0.0.yaml`:
 
 ```sh
-oras cp ghcr.io/symplegate/policies/spg-client-contract@sha256:0858dd5ae2e7a658417ac7c845a254edccf6c450994f29821e17c9fdc17a050e --to-oci-layout bundles/main
+oras cp ghcr.io/symplegate/policies/spg-client-contract@sha256:416ce383a10c6d08ec3246e2e7c8965b8580b524cb3f3399a9a56d97139c1f86 --to-oci-layout bundles/main
 ```
 
 ### Write the Compose files

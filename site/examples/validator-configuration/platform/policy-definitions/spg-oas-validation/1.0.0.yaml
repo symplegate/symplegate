@@ -89,7 +89,7 @@ spec:
     service: spg-oas-validation-1-0-0
     local:
       image: ghcr.io/symplegate/validators/spg-oas-validation:1.0.0-rc.1
-      digest: sha256:fc7f2b56af6b294e20a06216412c0552f1d553e138e614e6237e34eef13da4a0
+      digest: sha256:52e6c321c6ede55f888d709a8e20d93ff9889439590a8ae85f457dde1b2a3569
       resources: { cpu: "1", memory: 512Mi }
     needs: [requestHeaders, requestBody]
     timeout: 5s

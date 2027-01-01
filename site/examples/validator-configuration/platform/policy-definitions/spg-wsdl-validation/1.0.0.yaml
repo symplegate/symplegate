@@ -67,7 +67,7 @@ spec:
     service: spg-wsdl-validation-1-0-0
     local:
       image: ghcr.io/symplegate/validators/spg-wsdl-validation:1.0.0-rc.1
-      digest: sha256:aabfab18d5617f65172462d3858613bd1dccc007b0597b79cb011e3356fbdd4e
+      digest: sha256:f2db1e226ef1b444b222881c28529a024cf7c0281aefdb76816b023e27cfa6b4
       resources: { cpu: "1", memory: 1Gi }
     needs: [requestHeaders, requestBody]
     timeout: 5s

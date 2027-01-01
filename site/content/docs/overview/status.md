@@ -65,7 +65,7 @@ spg render also renders custom policies, built as a Wasm module, as a [local ser
 
 These parts are published as candidates for the first release. Until then, their names, files and settings can still change.
 
-The candidates in the table still carry the old name of the project. Only the release on GitHub is where the table says, and none of them works with these pages. New ones follow.
+The module and the two images carry the name Symplegate. The candidates of `spg`, the agent and the Helm chart still carry the old name of the project. Of these three, only the release on GitHub is where the table says, and none works with these pages. New ones follow.
 
 | Part | Version | Where |
 | --- | --- | --- |
