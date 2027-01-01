@@ -1,8 +1,8 @@
-// Command consumer checks what an author gets from the SDK of this tree, and packs
-// it as a version of the module into a directory in the form of a module proxy
-// (spec 019, The consumer check):
+// Command consumer checks what an author gets from the SDK of this tree. With a
+// directory and a version, it also packs the SDK as this version into the directory,
+// in the form of a module proxy (spec 019, The consumer check):
 //
-//	consumer <directory> <version>
+//	consumer [<directory> <version>]
 package main
 
 import (
@@ -30,41 +30,46 @@ const (
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: consumer <directory> <version>")
+	if len(os.Args) != 1 && len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: consumer [<directory> <version>]")
 		os.Exit(2)
 	}
-	if err := run(os.Args[1], os.Args[2]); err != nil {
+	gomod, err := check()
+	if err == nil && len(os.Args) == 3 {
+		err = pack(os.Args[1], module.Version{Path: sdk, Version: os.Args[2]}, gomod)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "consumer:", err)
 		os.Exit(1)
 	}
 }
 
-func run(proxy, version string) error {
+// check returns sdk/go.mod, or an error with everything that is wrong in the SDK.
+func check() ([]byte, error) {
 	ours, err := os.ReadFile("sdk/go.mod")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	theirs := map[string][]byte{}
 	for _, name := range []string{"go.mod", "wasm/go.mod"} {
 		if theirs[name], err = os.ReadFile(name); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	problems, err := checkModule(ours, theirs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(problems) == 0 { // with a wrong go.mod, go list fails for reasons that do not help
 		problems, err = internalTypes("sdk")
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if len(problems) > 0 {
-		return errors.New(strings.Join(problems, "\n"))
+		return nil, errors.New(strings.Join(problems, "\n"))
 	}
-	return pack(proxy, module.Version{Path: sdk, Version: version}, ours)
+	return ours, nil
 }
 
 // checkModule returns what is wrong with sdk/go.mod. Only the main module can use a

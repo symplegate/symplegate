@@ -35,7 +35,7 @@ Until version 1.0, only the latest release gets security fixes.
 
 ## What counts
 
-Everything this repository releases: `gwr`, the agent, the validators, the Wasm modules, the policy catalog and the Helm chart. The Envoy configuration that `gwr` renders counts too.
+Everything this repository releases: `gwr`, the agent, the validators, the Wasm modules, the policy catalog, the Helm chart and the SDK for policies. The Envoy configuration that `gwr` renders counts too.
 
 Examples:
 

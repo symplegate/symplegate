@@ -1,8 +1,13 @@
 #!/bin/sh
 # Builds two policies outside the clone against a version of the SDK, as an author
-# does (spec 019, The consumer check). The version is made from the working tree
-# and lies in a directory in the form of a module proxy. scripts/consumer checks
-# sdk/go.mod and the exported names before it packs them.
+# does (spec 019, The consumer check):
+#
+#   consumer.sh [<tag>]
+#
+# Without a tag, the version is made from the working tree and lies in a directory in
+# the form of a module proxy. With one, such as sdk/v0.1.0, go fetches the version by
+# the tag, and this repository stands in for the one on GitHub. scripts/consumer
+# checks sdk/go.mod and the exported names first.
 #
 # Every run starts with an empty module cache, because an earlier run has packed the
 # same version from another tree. The other modules come from the download cache of
@@ -11,7 +16,7 @@
 # needs, so only a machine with a network could run this one.
 set -eu
 
-version=v0.1.0-consumer
+tag=${1:-}
 own=github.com/andreaseri/gatewright
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
@@ -23,12 +28,19 @@ fail() {
 
 # A version manager chooses Go by the directory, and there is none outside the clone.
 PATH=$(go env GOROOT)/bin:$PATH
-go run ./scripts/consumer "$dir/proxy" "$version"
+if [ -n "$tag" ]; then
+	version=${tag#sdk/} direct=$own
+	go run ./scripts/consumer
+	export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$(git rev-parse --show-toplevel).insteadOf" GIT_CONFIG_VALUE_0="https://$own"
+else
+	version=v0.1.0-consumer direct=none
+	go run ./scripts/consumer "$dir/proxy" "$version"
+fi
 cp -R test/consumer "$dir/policies"
 hashes=$PWD/sdk/go.sum
 
 GOPROXY="file://$dir/proxy,file://$(go env GOMODCACHE)/cache/download,$(go env GOPROXY)"
-export GOPROXY GOMODCACHE="$dir/cache" GOFLAGS="-mod=mod -modcacherw -trimpath" GOPRIVATE= GONOPROXY=none GOSUMDB=off GOWORK=off
+export GOPROXY GOMODCACHE="$dir/cache" GOFLAGS="-mod=mod -modcacherw -trimpath" GOPRIVATE= GONOPROXY=$direct GOSUMDB=off GOWORK=off
 
 # The directory of a policy, the module that only the other kind of policy needs, and
 # the command that builds the policy. Its tests can use what this command builds.
@@ -55,4 +67,4 @@ author word-check '^github\.com/(proxy-wasm|tetratelabs)/' go build -o service .
 code=0
 GWR_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
 [ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"
-echo "two policies outside the clone build and pass their tests against the SDK"
+echo "two policies outside the clone build and pass their tests against ${tag:-the SDK}"
