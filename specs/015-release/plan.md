@@ -52,6 +52,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **Result of `ci`.** `gh api repos/<repository>/actions/workflows/ci.yml/runs?head_sha=<sha>&event=push&branch=main` gives the run of a commit, and `…/actions/runs/<id>/jobs` its jobs. If one was skipped, the script asks for the first parent, too.
 - **The release before.** `scripts/catalog-unchanged.sh` compares with the newest release and takes the tag of the run as an argument, to leave it out. Otherwise the check for `v0.2.0` would compare that release with itself.
 - **A release is found by its number.** `gh release view <tag>` says "release not found" also if GitHub fails to answer one of its two requests (its source). So `release-publish.sh` reads the list of releases, deletes every draft of the tag and publishes the new one by its number.
+- **The files of a release.** The API of GitHub gives the state and the SHA-256 of each file of a release (read on `v0.1.0-rc.1`). `release-publish.sh` compares them with the files of the build: before it publishes a draft, and when a repeated run finds the release published.
 - **Two notes on the workflow.** The steps that the jobs share are YAML anchors (documented, [GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#yaml-anchors-and-aliases)). A second run of a tag waits for the first (`concurrency`).
 - **The SDK by its tag.** `scripts/consumer.sh` packs `sdk/` of the working tree, or takes a tag. With a tag, `go` fetches the module as from GitHub, and a setting of Git puts the clone in the place of the repository there (`url.<clone>.insteadOf`). `scripts/release-sdk.sh` runs it in the clone that `scripts/release-source.sh` makes, so the scripts and the examples are those of the tag.
 - **The cluster test** (`scripts/cluster.sh`) builds its images with `scripts/release-image.sh`, for the architecture of the machine only.
@@ -62,7 +63,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **Reproducible builds:** a test clones the repository twice into two directories and compares the module, both binaries and the archives. The second clone also has other tags, changed files and other settings for Go. The clones hold the state of the working tree, so the test needs no commit first.
 - **Against the registry for tests:** the criteria 1, 2, 5 and 8 of the spec. No test reaches `ghcr.io`.
 - **The checks** of `release-check.sh` get a table of tags and repositories made in the test: a commit beside `main`, a missing golden bundle, a wrong form. A program named `gh` answers with the runs of the table.
-- **The release on GitHub:** the same way. A stand-in for `gh` keeps the releases in a directory, and the test publishes a candidate, repeats it and verifies it.
+- **The release on GitHub:** the same way. A stand-in for `gh` keeps the releases in a directory, and the test publishes a candidate, repeats it and verifies it. The stand-in can also damage or lose a file, and the release must then stay a draft.
 - **The SDK:** a clone with the tag, in which a later change breaks the working tree. The stand-in for `gh` says that `ci` has passed.
 - **After a candidate:** one job with the network, criterion 9. It is part of `release.yml`, not of `ci`.
 
