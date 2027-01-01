@@ -56,7 +56,7 @@ helm registry login ghcr.io
 Then install it:
 
 ```bash
-helm upgrade --install symplegate-main--finance oci://ghcr.io/symplegate/charts/symplegate --version 0.1.0-rc.1 --namespace gateways -f finance.yaml
+helm upgrade --install symplegate-main--finance oci://ghcr.io/symplegate/charts/symplegate --version 0.1.0-rc.2 --namespace gateways -f finance.yaml
 ```
 
 You get a ServiceAccount, a Deployment, a Service and a NetworkPolicy, all called `symplegate-main--finance`.

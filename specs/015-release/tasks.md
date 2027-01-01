@@ -46,8 +46,8 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] A candidate of the module of `spg-client-contract`, before the rename; then its definition in the catalog (the open task of spec 014)
 - [x] The candidates of the two validators, before the rename, and their definitions (tasks of spec 010)
 - [x] `v0.1.0-rc.1`, and `chart/v0.1.0-rc.1` (tasks of spec 016)
-- [ ] (owner) After the rename (spec 013): new candidates of every artifact, in the order of spec 019 (plan, Release)
-- [ ] After `v0.1.0-rc.2`: `README.md` and the pages Install spg and Project status name the new candidates, and their sentences about the old name go
+- [x] (owner) After the rename (spec 013): new candidates of every artifact, in the order of spec 019 (plan, Release)
+- [x] After `v0.1.0-rc.2`: `README.md` and the pages Install spg and Project status name the new candidates, and their sentences about the old name go
 - [ ] (owner) Once spec 019 is built: `sdk/v0.1.0`, the tags of the module and the validators as `1.0.0`, one pull request with their digests in the catalog and the new version of the SDK in the examples, `chart/v0.1.0`, then `v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 
