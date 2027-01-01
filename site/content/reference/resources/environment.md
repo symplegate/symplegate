@@ -30,11 +30,13 @@ The type of the secret store decides which other fields it takes:
 | `file` | `pathPrefix`, required |
 | `env` | no other field |
 
-Every credential path in groups and policies is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) connects a Vault.
+Every credential path in groups, policies and `services` is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) connects a Vault.
 
 `trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Only a signer with a public key makes a signature valid, for gwr push and for the agent. [Signatures and trust](/docs/concepts/signing/#the-trust-of-an-environment) explains the fields and the [modes](/docs/concepts/signing/#modes). [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) adds `trust` to an environment whose gateways run already.
 
-The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change here needs new pods. Without `trust` the agent checks no signature.
+The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change to them needs new pods. Without `trust` the agent checks no signature.
+
+`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. gwr checks the entries, but this version cannot render such a service. It reports each use as [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
 
 {{% fields "environment" %}}
 
@@ -51,7 +53,10 @@ gwr validate reports these codes for an environment. Any resource can also get `
 | `TRUST_SIGNER_UNKNOWN` | error | A class under `verify` names a signer that `signers` does not define. |
 | `TRUST_SIGNERS_MISSING` | error | A class under `verify` asks for signatures, with `mode` `enforce` or `warn` or by default, but lists no signer. |
 | `TRUST_ROOT_MISSING` | error | `keyless.trustedRoot` names no file, or the file is no Sigstore trusted root. |
-| `FILE_LOCATION` | error | `keyless.trustedRoot` starts with `/`, holds `://` or a backslash, leads out of the platform input, or goes through a symbolic link or a name that starts with `.`. |
+| `ENV_SERVICE_TLS` | error | A service has `tls` with an `http` URL, a certificate version below 1 or in a store other than `vault`, or a `ca` that is no file of CA certificates. |
+| `FILE_LOCATION` | error | `keyless.trustedRoot` or `tls.ca` of a service starts with `/`, holds `://` or a backslash, leads out of the platform input, or goes through a symbolic link or a name that starts with `.`. |
+| `POLICY_FILE_NOT_FOUND` | error | `tls.ca` of a service names no file. |
+| `ENV_SERVICE_UNUSED` | warning | No policy definition without `local` names the service, so its address has no effect. |
 | `TRUST_SIGNER_UNUSED` | warning | `trust` declares the signer but uses it nowhere. |
 | `TRUST_CLASS_UNVERIFIED` | warning | A class other than `bundle` asks for signatures, which this release of gwr does not check. |
 

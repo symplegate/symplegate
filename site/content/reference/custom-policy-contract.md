@@ -85,7 +85,7 @@ In the bundle, `secretHashes` holds a [placeholder](/reference/bundle/#placehold
 | `x-type` of a setting | In `config` |
 | --- | --- |
 | `credential` | Wasm: the value from the secret store, as a string. A service gets no credentials: gwr reports [`RENDER_CREDENTIAL_TARGET`](/reference/findings/#RENDER_CREDENTIAL_TARGET). |
-| `file` | Service: the absolute path of the file on the gateway, `/etc/gwr/files/<group-path>/@<digest>/<path>`. See [Rendered directory](/reference/bundle/#rendered-directory). A module reads no files: gwr reports [`DEF_ADAPTER_SCHEMA`](/reference/findings/#DEF_ADAPTER_SCHEMA). |
+| `file` | Service: the absolute path of the file on the gateway, `/etc/gwr/files/<group-path>/@<digest>/<path>`. See [Rendered directory](/reference/bundle/#rendered-directory). A module reads no files, and neither does a service without `local`: gwr reports [`DEF_ADAPTER_SCHEMA`](/reference/findings/#DEF_ADAPTER_SCHEMA). |
 | `duration`, `cidr` | The value as a string, such as `5s` or `10.0.0.0/8`. |
 
 ### Form

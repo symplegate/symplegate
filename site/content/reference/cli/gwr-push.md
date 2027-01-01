@@ -120,7 +120,7 @@ A preview holds only part of the configuration. The summary lines of gwr render 
 With `--existing`, gwr push also needs the [environment](/reference/resources/environment/) of the bundle, for its signers:
 
 - It takes the name of the environment from the bundle, and the `Environment` of that name from the `--platform` inputs. If they lack it, gwr push ends with exit code 2 and names the environments that they hold.
-- It reports the findings that gwr validate has for that `Environment`, and no others. A mistake in another resource does not stop a rollback. A file that is no valid YAML does (`LOAD_YAML`), because it could hold the `Environment`.
+- It reports the findings that gwr validate has for that `Environment`, except [`ENV_SERVICE_UNUSED`](/reference/findings/#ENV_SERVICE_UNUSED), which depends on the policy definitions. It reports no others. A mistake in another resource does not stop a rollback. A file that is no valid YAML does (`LOAD_YAML`), because it could hold the `Environment`.
 - It accepts `--source` and does not read it, so a pipeline can pass the same inputs to every command.
 
 gwr reads the files below a platform input as [gwr validate](/reference/cli/gwr-validate/#inputs) does.
