@@ -159,7 +159,7 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 - **Exit code 2:** a table test, one row per case, asserting empty standard output and one line `gwr: …` on standard error.
 - **Leak test:** a marker value under a credential property and through every schema error kind is absent from text, JSON and JUnit.
 - **Schema export:** a test exports the schemas to a temporary directory, compiles them from disk with the same library and checks that they accept every resource without a `SCHEMA` finding and reject every resource with one, except those for an unknown or missing `kind` and for a value that cannot be represented in JSON (criterion 11).
-- **Performance:** a plain test generates 50 groups in up to three levels, 200 clients, 100 APIs and 500 contracts and fails above 2 seconds; it is skipped with `-short` and under the race detector.
+- **Performance:** a plain test generates 50 groups in up to three levels, 200 clients, 100 APIs and 500 contracts and fails above 2 seconds; it is skipped with `-short` and under the race detector. It judges the fastest of at most three runs, because the other packages of `go test ./...` share the machine, and one slow run can measure their load.
 
 ## CI
 
@@ -178,5 +178,5 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 - The `test-offline` job also traces the sockets and the programs that the tests of `cmd/gwr` and `internal/registry` start.
 - The job `smoke` checks the commits of a pull request: `scripts/check-signoff.sh` for the sign-off and `scripts/check-secrets.sh` for secrets (spec 013, plan). For these it fetches the whole history.
 - The job `smoke` also builds `gwr` and runs `gwr validate --platform platform/ --source groups/ --now 2027-06-01` inside `testdata/validate/valid-examples/repo`, and once more on a copy in a temporary directory outside the checkout, with `env -i PATH=/nonexistent`, so without Git and outside a Git repository (criterion 19, also `TestWithoutGit`). It also runs `make envoy-validate` (spec 003, plan) and `make cosign`, which signs with the real `cosign` (spec 007, plan). Each of the two takes less than a minute, and both run also if another step has failed (decided, Andreas, 2026-12-28). `make release-test` runs the scripts of a release (spec 015, plan).
-- The job `e2e` runs `make e2e` (spec 003, plan), and the job `pod` runs `make pod` (spec 004, plan).
+- The job `e2e` runs `make e2e` (spec 003, plan) and `make e2e-validators`. For a pull request it also runs `make fuzz` on the fuzz targets of the validators that the change reaches, so it checks out the merge commit with its first parent (spec 010, plan). The job `pod` runs `make pod` (spec 004, plan).
 - The job `test-offline` runs `go mod download` and builds `gwr`, proves that its sandbox has no network, then runs `go test -count=1 ./...` and the smoke test inside `sudo unshare --net` as the runner user with `GOPROXY=off`. Fallback if that fails on the hosted runner: `docker run --network none`.

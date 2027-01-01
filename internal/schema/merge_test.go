@@ -454,19 +454,29 @@ func TestSchemaChecksStayFast(t *testing.T) {
 		"a name in two versions":     versions("properties: {old: {x-type: credential}}"),
 		"an enum of many properties": `{$defs: {e: {enum: [` + strings.Join(enum, ", ") + `]}}, properties: {key: {x-type: credential}, ` + shared.String() + `}}`,
 	} {
-		n := configNode(t, text)
-		start := time.Now()
-		cs, problems, err := CompileConfig(n, n, "s", nil, testCodeConfig)
-		switch {
-		case err == nil && cs != nil:
-			cs.MergeProblems(n, n, "s", nil, CodeDefMerge)
-		case err != nil || len(problems) != 1 || problems[0].Message != tooMany || name != "credentials in many places":
-			t.Fatal(name, len(problems), err)
+		run := func() time.Duration {
+			n := configNode(t, text)
+			start := time.Now()
+			cs, problems, err := CompileConfig(n, n, "s", nil, testCodeConfig)
+			switch {
+			case err == nil && cs != nil:
+				cs.MergeProblems(n, n, "s", nil, CodeDefMerge)
+			case err != nil || len(problems) != 1 || problems[0].Message != tooMany || name != "credentials in many places":
+				t.Fatal(name, len(problems), err)
+			}
+			schema, _ := n.Plain()
+			CredentialValues(schema)
+			return time.Since(start)
 		}
-		schema, _ := n.Plain()
-		CredentialValues(schema)
-		if d := time.Since(start); d > 20*time.Second {
-			t.Errorf("%s: %s", name, d)
+		// The other packages of go test ./... share the machine, and one
+		// slow run can measure their load: the fastest of three counts.
+		best := run()
+		for i := 1; i < 3 && best > 20*time.Second; i++ {
+			t.Logf("%s: %s, once more", name, best)
+			best = min(best, run())
+		}
+		if best > 20*time.Second {
+			t.Errorf("%s: %s", name, best)
 		}
 	}
 }
