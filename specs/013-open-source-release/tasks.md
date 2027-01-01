@@ -53,7 +53,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 ## Release
 
 - [x] (owner) The domain `symplegate.org` verified for the organization, in its Pages settings (2027-01-01). Its TXT record stays
-- [ ] Immutable releases on, before `v0.1.0-rc.2`
+- [x] Immutable releases on, before `v0.1.0-rc.2` (2027-01-01)
 - [ ] (owner) Settings before the switch: Dependabot alerts, Discussions, description, topics, address of the site; public packages allowed in the organization
 - [ ] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release, tags and packages, after the owner has agreed to the list
 - [ ] Delete the merged branches, after the owner has agreed to the list
