@@ -6,7 +6,7 @@ weight: 10
 
 The chart `symplegate` runs one bundle of a gateway in Kubernetes 1.29 or newer. It takes the containers from the values file of [spg workload render](/reference/cli/spg-workload-render/) and adds what your cluster decides. [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/) installs a gateway with it.
 
-The chart lies at `oci://ghcr.io/symplegate/charts/symplegate`. Its newest version is the [candidate](/docs/overview/status/#candidates) `0.1.0-rc.2`. Helm does not choose a candidate by itself, so name it with `--version`. The chart is private, so log in with `helm registry login ghcr.io` first. Helm 3 and Helm 4 give the same result.
+The chart lies at `oci://ghcr.io/symplegate/charts/symplegate`. Its newest version is the [candidate](/docs/overview/status/#candidates) `0.1.0-rc.2`. Helm does not choose a candidate by itself, so name it with `--version`. Helm 3 and Helm 4 give the same result.
 
 ## Two kinds of values
 

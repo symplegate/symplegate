@@ -76,6 +76,15 @@ params:
   # The description of the home page, word for word: llms.txt shows this
   # one, the home page its own. TestSiteDescription compares them.
   description: Describe APIs, clients, contracts and policies as YAML in Git, and let spg check every change and write the configuration for Envoy.
+  # Name and address of the provider, one line each. They stay out of Git:
+  # the published site gets them from HUGO_PARAMS_PROVIDER (spec 012, Legal
+  # pages).
+  provider: ""
+  # Until the first release (spec 012, Publishing). The browser remembers
+  # under the key that a reader has closed it.
+  banner:
+    key: banner-in-development
+    message: Symplegate is in development. Everything may still change. [See what works today](/docs/overview/status/)
   navbar:
     displayTitle: true
     displayLogo: true

@@ -6,8 +6,8 @@
 # examples. TestDemo in test/e2e/compose starts the gateway and sends the requests.
 #
 # It needs Docker with Compose, oras (scripts/oras.sh), cosign (scripts/cosign-binary.sh),
-# and gh. While the repository is private, gh needs the right to read it, and Docker a
-# login at ghcr.io. SPG_DEMO_SPG and SPG_DEMO_AGENT name a binary of spg and an
+# and gh with a login at GitHub, of any account: gh release view refuses to work without
+# one. SPG_DEMO_SPG and SPG_DEMO_AGENT name a binary of spg and an
 # image of the agent with its digest that take the place of the release.
 set -eu
 
@@ -60,12 +60,12 @@ case $SPG_DEMO_SPG in
 esac
 if [ -z "$SPG_DEMO_SPG" ]; then
 	archive=spg_${release#v}_$(go env GOHOSTOS)_$(go env GOHOSTARCH).tar.gz
-	gh release download "$release" --pattern "$archive" --dir "$dir"
+	gh release download "$release" --repo symplegate/symplegate --pattern "$archive" --dir "$dir"
 	tar -xzf "$dir/$archive" -C "$dir" spg
 	SPG_DEMO_SPG=$dir/spg
 fi
 if [ -z "$SPG_DEMO_AGENT" ]; then
-	gh release view "$release" --json body --jq .body >"$dir/notes"
+	gh release view "$release" --repo symplegate/symplegate --json body --jq .body >"$dir/notes"
 	SPG_DEMO_AGENT=$(grep -o -E '[^` ]+/spg-agent:[^` ]+@sha256:[0-9a-f]{64}' "$dir/notes" | head -1)
 	[ -n "$SPG_DEMO_AGENT" ] || { echo "demo: the notes of $release name no spg-agent"; exit 1; }
 	docker pull --quiet "$SPG_DEMO_AGENT" >/dev/null

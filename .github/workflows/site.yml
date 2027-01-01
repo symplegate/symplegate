@@ -79,7 +79,19 @@ jobs:
           mkdir "$RUNNER_TEMP/hugo"
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
-      - run: make site
+      # Spec 012, Legal pages: name and address are a secret, because a public
+      # log shows a variable. Only a build that goes online gets them, because
+      # anyone can download the artifact of every other one.
+      - name: make site
+        env:
+          HUGO_PARAMS_PROVIDER: ${{ github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true' && secrets.SITE_PROVIDER || '' }}
+          DEPLOY: ${{ github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true' }}
+        run: |
+          if [ "$DEPLOY" = true ] && [ -z "$HUGO_PARAMS_PROVIDER" ]; then
+            echo "::error::the site needs the name and the address of its provider: set the secret SITE_PROVIDER, one line each"
+            exit 1
+          fi
+          make site
       - run: make site-check
       # Every run keeps the site, so a reviewer can download what a pull
       # request builds. The deploy job publishes this artifact.
@@ -88,12 +100,10 @@ jobs:
           path: site/public
           retention-days: 7
 
-  # Spec 012, Publishing: the site goes online when the repository becomes
-  # public (open decision 8). Until then the repository variable PAGES_DEPLOY
-  # stays unset, and nothing is deployed. A Pages site is public even if its
-  # repository is private, and a private repository needs a paid plan for it.
-  # A manual run on main deploys too, so the site goes online when the
-  # variable is set, without waiting for a push.
+  # Spec 012, Publishing: nothing is deployed until the repository variable
+  # PAGES_DEPLOY is true, so a fork deploys nothing. A manual run on main
+  # deploys too, so the site goes online when the variable is set, without
+  # waiting for a push.
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.PAGES_DEPLOY == 'true'

@@ -65,8 +65,8 @@ func run(m *testing.M) int {
 // The builds, made once each: the site as it is published, and the site with
 // its drafts.
 var (
-	published  = sync.OnceValues(func() (string, error) { return build("published") })
-	withDrafts = sync.OnceValues(func() (string, error) { return build("drafts", "--buildDrafts") })
+	published  = sync.OnceValues(func() (string, error) { return build("published", nil) })
+	withDrafts = sync.OnceValues(func() (string, error) { return build("drafts", nil, "--buildDrafts") })
 )
 
 // built returns the directory of a build. Without Hugo it skips the test.
@@ -86,12 +86,12 @@ func built(t *testing.T, b func() (string, error)) string {
 var warning = regexp.MustCompile(`(?m)^(WARN|ERROR)\b`)
 
 // build builds the site into a directory below dir, as make site does, with
-// more arguments. The build gets no network and an empty cache, so it shows
+// more settings in the environment and more arguments. The build gets no network and an empty cache, so it shows
 // that it needs neither. It writes nothing into the site directory. Hugo
 // runs in the root of the repository, as for hugoVersion: a version manager
 // such as asdf picks the version of Hugo from .tool-versions above the
 // working directory.
-func build(name string, more ...string) (string, error) {
+func build(name string, settings []string, more ...string) (string, error) {
 	if err := hugoVersion(); err != nil {
 		return "", err
 	}
@@ -109,6 +109,7 @@ func build(name string, more ...string) (string, error) {
 	env := slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "HUGO_") })
 	cmd.Env = append(env, "HUGO_MODULE_PROXY=off", "GOPROXY=off", "HUGO_SECURITY_HTTP_URLS=none",
 		"HUGO_CACHEDIR="+cache, "HUGO_RESOURCEDIR="+filepath.Join(dir, name, "resources"))
+	cmd.Env = append(cmd.Env, settings...)
 	text, err := cmd.CombinedOutput()
 	switch {
 	case err != nil:

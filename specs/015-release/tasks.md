@@ -39,7 +39,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] The tag family `sdk/v…` (criterion 11; spec 019)
 - [x] A failed copy into the registry is repeated (criterion 2)
 - [x] A gateway may run the agent of a candidate (specs 004, 005 and 011 first)
-- [ ] (owner) Two rulesets, one for creating and one for moving and deleting (spec 013), for the tags `v*`, `wasm/**/*`, `validators/**/*`, `chart/*` and `sdk/*`, once the repository is public. There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
+- [ ] Two rulesets, one for creating and one for moving and deleting (spec 013), for the tags `v*`, `wasm/**/*`, `validators/**/*`, `chart/*` and `sdk/*`, once the repository is public. There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
 
 ## The first release
 
@@ -56,8 +56,8 @@ The rest waits until the repository and its packages are public and the rulesets
 - [ ] One pull request: the three digests in the catalog and in what the site copies from it, the new version of the SDK in the examples, and a `README.md` that no longer says the first release is not out
 - [ ] (owner) On its merge commit: `chart/v0.1.0`, then `v0.1.0`
 - [ ] Check the release: `scripts/release-verify.sh`, and the tutorial Run a gateway locally, both without a login at the registry
-- [ ] One pull request: the final versions on the pages, in the two examples with a gateway and in `scripts/demo.sh`, the page Compatibility (spec 012), and what spec 013 lists under To change at the switch
-- [ ] Once the site is online (spec 013): the introduction on top of the notes of `v0.1.0`
+- [ ] One pull request: the final versions on the pages, in the two examples with a gateway and in `scripts/demo.sh`, and the page Compatibility. The banner of the site goes, and the page Privacy no longer names it (spec 012)
+- [ ] The introduction on top of the notes of `v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 
 ## Documentation

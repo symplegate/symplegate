@@ -1,0 +1,11 @@
+{{- /* The name and the address of the provider, one line each, and the country
+       (spec 012, Legal pages). They come from HUGO_PARAMS_PROVIDER, which only
+       the build of the published site has. */ -}}
+<p>
+  {{- with strings.TrimSpace site.Params.provider -}}
+    {{- range split . "\n" }}{{ strings.TrimSpace . }}<br>{{ end -}}
+  {{- else -}}
+    <em>The published site shows the name and the address here.</em><br>
+  {{- end -}}
+  {{- .Get 0 -}}
+</p>

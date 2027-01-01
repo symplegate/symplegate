@@ -4,19 +4,9 @@ description: "Start Envoy and the agent on your machine and send a first request
 weight: 3
 ---
 
-You run the API `invoices` behind a gateway on your machine, call it as a client and raise the client's limit while the gateway runs. You need spg, the directory `first-configuration` from [Validate your first configuration](/docs/get-started/first-configuration/), [oras](https://oras.land/docs/installation), curl, OpenSSL, and Docker Engine 28 or newer with Docker Compose 2.36 or newer. You also need a GitHub account that can read the [repository](https://github.com/symplegate/symplegate) of Symplegate.
+You run the API `invoices` behind a gateway on your machine, call it as a client and raise the client's limit while the gateway runs. You need spg, the directory `first-configuration` from [Validate your first configuration](/docs/get-started/first-configuration/), [oras](https://oras.land/docs/installation), curl, OpenSSL, and Docker Engine 28 or newer with Docker Compose 2.36 or newer.
 
 {{% steps %}}
-
-### Log in to the registry
-
-The images and the Wasm module of Symplegate lie in the registry `ghcr.io`. They are private [candidates](/docs/overview/status/#candidates), so Docker and oras need a login. Create a [classic token](https://github.com/settings/tokens) of your GitHub account with the scope `read:packages`. Then log in with the name of the account, and with the token as the password:
-
-```sh
-docker login ghcr.io
-```
-
-oras uses the login of Docker.
 
 ### Import the standard policies
 

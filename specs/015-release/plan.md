@@ -69,7 +69,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 
 ## The first release
 
-It waits for the public repository (spec, Candidates). Spec 013 names the steps before it. The builds were tried on 2027-01-01 with the commit `31f45cc2` in a throwaway clone, without a push: the consumer check passed for `sdk/v0.1.0`, every artifact built under its final version, and the `spg` of the archive imported its catalog and validated it without a finding. Not tried: `release-check.sh` with these tags.
+It waits for the word of the owner, and the repository is public before it (spec, Candidates). Spec 013 names the steps before it. The builds were tried on 2027-01-01 with the commit `31f45cc2` in a throwaway clone, without a push: the consumer check passed for `sdk/v0.1.0`, every artifact built under its final version, and the `spg` of the archive imported its catalog and validated it without a finding. Not tried: `release-check.sh` with these tags.
 
 **Three checks before the first tag.** Run them in a fresh clone of `main`.
 
@@ -114,7 +114,7 @@ DOCKER_CONFIG=$(mktemp -d) sh scripts/release-verify.sh v0.1.0
 
 > Symplegate is a GitOps-driven API gateway built on Envoy, and this is its first release. [Install spg](https://symplegate.org/docs/get-started/install/) shows how to download and check it. [Project status](https://symplegate.org/docs/overview/status/) says what works today and what is planned.
 
-It does not say that everything may still change: the promises of the spec hold from `v0.1.0` on. The links work once the site is online, so it is added then. `gh release view v0.1.0 --json body --jq .body` prints the notes, and `gh release edit v0.1.0 --notes-file <file>` writes them. A repeated run of the workflow leaves them as they are.
+It does not say that everything may still change: the promises of the spec hold from `v0.1.0` on. `gh release view v0.1.0 --json body --jq .body` prints the notes, and `gh release edit v0.1.0 --notes-file <file>` writes them. A repeated run of the workflow leaves them as they are.
 
 ## Minutes of GitHub Actions
 

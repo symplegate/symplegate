@@ -193,3 +193,22 @@
     grid-template-columns: 3fr 2fr;
   }
 }
+
+/* Hextra shows a link in the banner like the text around it. */
+.hextra-banner a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* The links at the foot of every page. */
+.spg-legal {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.spg-legal a:hover {
+  text-decoration: underline;
+}

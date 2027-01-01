@@ -9,7 +9,7 @@ spg is one binary. It runs the same on your machine and in a pipeline.
 ## What you need
 
 - Linux or macOS, on amd64 or arm64
-- [gh](https://cli.github.com), the command line of GitHub, logged in with an account that can read the [repository](https://github.com/symplegate/symplegate). The repository is private, so every download needs a login.
+- [gh](https://cli.github.com) 2.96 or newer, the command line of GitHub. The download needs no login. Linux distributions often ship an older gh, which asks for one: `gh --version` prints yours.
 
 ## Steps
 
@@ -67,7 +67,7 @@ sudo mv spg /usr/local/bin/
 ```
 {{< /tab >}}
 {{< tab name="A pipeline" >}}
-Download spg in the job with the steps above, or put the binary into the image that your jobs use. In a job, gh takes the login from the variable `GH_TOKEN`: a token that can read the repository.
+Download spg in the job with the steps above, or put the binary into the image that your jobs use. Without a login, GitHub answers only 60 requests per hour from one address, and runners can share theirs. So give gh a token of GitHub in the variable `GH_TOKEN`, no matter of which account.
 
 To check and render, a job needs only the binary and the files of your configuration: no network, no Git, no other program.
 {{< /tab >}}

@@ -10,8 +10,7 @@
 # the form of a module proxy. With one, such as sdk/v0.1.0, go fetches the version by
 # the tag, and this repository stands in for the one on GitHub. scripts/consumer
 # checks sdk/go.mod and the exported names first. With published, each example keeps the
-# version that it names, and go fetches it from GitHub, with the login of gh while the
-# repository is private.
+# version that it names, and go fetches it from GitHub.
 #
 # The module cache starts empty, because an earlier run has packed the same version
 # from another tree. The other modules come from the download cache of this machine, and
@@ -26,8 +25,6 @@ own=github.com/symplegate/symplegate
 PATH=$(go env GOROOT)/bin:$PATH
 if [ "$tag" = published ]; then
 	version='' direct=$own
-	export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.https://github.com.helper GIT_CONFIG_VALUE_0= \
-		GIT_CONFIG_KEY_1=credential.https://github.com.helper GIT_CONFIG_VALUE_1='!gh auth git-credential' GIT_TERMINAL_PROMPT=0
 	mkdir "$dir/proxy"
 elif [ -n "$tag" ]; then
 	version=${tag#sdk/} direct=$own

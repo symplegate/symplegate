@@ -27,7 +27,7 @@ In scope:
 - What a release holds, and under which names and tags.
 - How each artifact is built, so that two builds of one commit give the same bytes.
 - The order of a release, and what the workflow checks before it publishes.
-- Releases while the repository is private.
+- Who can read what a release publishes.
 
 Out of scope:
 
@@ -156,7 +156,7 @@ Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag wit
 
 - **The archives are reproducible too:** the files in a fixed order, with the date of the commit, without the name of a user.
 - **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `spg` (`agent.minVersion`, spec 004) and how to check a download. Those of a candidate add that a release includes its candidates. From the second release on they also say whether the bootstrap of Envoy has changed, because such a release restarts every gateway pod (spec 011, Rollout and bundle).
-- **No changelog.** The notes on GitHub are the record of what a release changes (decided, Andreas, 2027-01-01). The title and the notes of an immutable release can still be edited (documented, [GitHub Docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)). So the first release gets an introduction on top of its notes, once the site is online (plan, The first release).
+- **No changelog.** The notes on GitHub are the record of what a release changes (decided, Andreas, 2027-01-01). The title and the notes of an immutable release can still be edited (documented, [GitHub Docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)). So the first release gets an introduction on top of its notes (plan, The first release).
 - **The agent has no archive.** It runs in a pod. Binaries for VMs follow with R-04 (V1).
 - **The site** tells a user to download a release instead of building `spg` (spec 012, Install spg).
 
@@ -181,7 +181,7 @@ git tag v0.1.0
 sh scripts/release-check.sh v0.1.0 && sh scripts/catalog-digests.sh && git push origin v0.1.0
 ```
 
-The first script needs a login with `gh`. Only a tag `v…` needs the second, which compares the checked-out catalog with the registry. While the packages are private, it needs `docker login ghcr.io` with a token that may read packages. If a check refuses the tag, delete it in the clone with `git tag -d`.
+The first script needs a login with `gh`. Only a tag `v…` needs the second, which compares the checked-out catalog with the registry. If a check refuses the tag, delete it in the clone with `git tag -d`.
 
 Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `spg`.
 
@@ -212,7 +212,7 @@ One workflow, `release.yml`, starts for a tag of one of the five forms. Its step
 - **A repeat is possible for 30 days**, and always with the same commit (documented, [GitHub Docs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)). If the mistake lies in the commit, the version is lost, and the next one follows.
 - **A tag `v1.2.3` freezes the catalog, even without a release.** `scripts/catalog-unchanged.sh` knows only tags and takes it for the newest release. To correct a definition then takes a new version of it (tested). Until the run has pushed the agent, the owner may delete the tag instead (proposal): switch off the ruleset that protects it, delete it, switch the ruleset on again. The next tag takes the next number, because Go's module mirror can keep the commit of the old one.
 - **A failed copy is repeated.** `oras` sends the manifests of amd64 and arm64 at the same time. On the first push of a validator, ghcr.io took one and denied the other. The same run, started again, pushed the rest (observed, 2026-12-31). According to a report about the same error, the registry creates a package with its first manifest and denies others until the repository has access to it ([NVIDIA/aicr #3518](https://github.com/NVIDIA/aicr/pull/3518)). So the workflow copies up to four times, with 30 seconds of waiting in all. A copy skips what the registry already holds.
-- **Who may tag** is a setting of the repository: one ruleset lets only maintainers create tags of the five forms, and a second lets nobody move or delete one (spec 013, Repository settings). GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). Until the repository is public, everyone with write access can set and move a tag.
+- **Who may tag** is a setting of the repository: one ruleset lets only maintainers create tags of the five forms, and a second lets nobody move or delete one (spec 013, Repository settings). GitHub offers rulesets for a private repository only in a paid plan (tested: its API refuses one). While the repository was private, everyone with write access could set and move a tag.
 - **Signatures** are further steps of this workflow, after the push and before the release is published (spec 007, V1).
 
 ## Candidates
@@ -226,12 +226,12 @@ A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/spg-client-con
 - **Spec 019 needs new candidates.** It moves code of the module and the validators into the SDK, which changes their bytes, and `spg` learns the service of its own. Its plan names the order of all candidates after the rename: the SDK, the module and the validators, the chart, then `spg`.
 - **The rename needs new candidates, too** (spec 013, What the rename changes). The names stand in the bytes of every artifact, so no artifact can be copied to the new prefix. Those published before the rename are deleted before the repository becomes public (decided, Andreas, 2027-01-01; spec 013, Order of the steps).
 - **The first release** then tags `sdk/v0.1.0` first (decided, Andreas, 2027-01-01), publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `chart/v0.1.0` and `v0.1.0`. The plan names the steps.
-- **The first release waits until the repository and its packages are public** (decided, Andreas, 2027-01-01). No date is set. Three promises start with `v0.1.0`: no definition of the catalog changes any more (spec 014, rule 7), every later agent reads its bundles (spec 004, Upgrades and versions), and the contract for custom policies only grows (spec 019, Versions). Before the switch they would bind the project, and nobody could download the release. Until then `v0.1.0-rc.2` is the newest version. If code changes after it, a further candidate comes before the first release (proposal).
+- **The first release comes after the repository and its packages are public** (decided, Andreas, 2027-01-01). No date is set: the repository becomes public with the candidates (spec 013, Order of the steps). Three promises start with `v0.1.0`: no definition of the catalog changes any more (spec 014, rule 7), every later agent reads its bundles (spec 004, Upgrades and versions), and the contract for custom policies only grows (spec 019, Versions). Before the switch they would bind the project, and nobody could download the release. Until then `v0.1.0-rc.2` is the newest version. If code changes after it, a further candidate comes before the first release (proposal).
 
 ## Private and public
 
-- **A package starts private.** A package takes the access rules of the repository it is connected to, but not its visibility (documented, GitHub Docs as above). While the repository is private, the agent pulls modules with `registry.authFile` (spec 004) and the cluster pulls images with `pod.imagePullSecrets` (spec 011). The files of a release need a token as well.
-- **Public is for good.** A public package can be pulled without a login, and it cannot be made private again (documented, as above). The workflow never changes the visibility. The owner does it when the repository becomes public (spec 013, Order of the steps).
+- **A package starts private.** A package takes the access rules of the repository it is connected to, but not its visibility (documented, GitHub Docs as above). So the first package of a new policy needs the owner, who makes it public. Until then the agent pulls the module with `registry.authFile` (spec 004) and the cluster the image with `pod.imagePullSecrets` (spec 011).
+- **Public is for good.** A public package can be pulled without a login, and it cannot be made private again (documented, as above). The workflow never changes the visibility. The owner does it, for the packages of the candidates on the day on which the repository becomes public (spec 013, Order of the steps).
 
 ## Acceptance criteria
 
@@ -271,7 +271,7 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 | 014 | The first release and its two open tasks point here for the order and the check | in this pull request |
 | 007 | its release workflow is the one of this spec; spec 007 adds the signing steps (V1) | in this pull request |
 | 010 | the task for the images of the validators points here | open: a CLI session is changing the files of spec 010 |
-| 013 | the first release of its step 8 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
+| 013 | the first release of its step 9 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
 | 004, 005, 011 | a `Gateway` may name the agent of a candidate, and `agent.minVersion` of a release stands for its candidates too | with the implementation |
 | 001 | `spg --version` | with the implementation |
 | 004 | `spg-agent --version` | with the implementation |

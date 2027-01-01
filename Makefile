@@ -118,7 +118,7 @@ compose: go-version
 
 # The demo of spec 019: the example policies as their author publishes them, in a
 # gateway with the published spg, agent and SDK. It needs Docker with Compose, the
-# ports 5003, 8081 and 18080, and logins that scripts/demo.sh names.
+# ports 5003, 8081 and 18080, and gh with a login at GitHub.
 demo: go-version
 	@sh scripts/demo.sh
 

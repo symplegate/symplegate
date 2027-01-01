@@ -26,7 +26,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [ ] (owner) In the organization: a payment method, and a budget for Actions as the need grows
 - [x] (owner) Transfer the repository as `symplegate/symplegate`, before the rename (2027-01-01)
 - [x] Rename in one pull request: owner, API group, namespace of the SOAP faults, module path, prose, the short name, golden files (plan, Renaming)
-- [ ] Publish new candidates under the new names (spec 015)
+- [x] Publish new candidates under the new names (spec 015)
 - [x] Test that the tree no longer holds the old name, short name, owner or domain
 - [ ] Convert the branches of the drafts #129 and #132 (plan, A branch that was open)
 - [x] Update specs 001, 007, 012, 014 and 015 where they name the owner, the module path or an address
@@ -61,20 +61,23 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] Delete the merged branches, after the owner has agreed to the list (2027-01-01)
 - [ ] Right before the switch, repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`. Scan the logs of the runs of GitHub Actions as well, because they become public too, and the script reads only commits
 - [ ] (owner) Switch the repository to public, on a date that the owner chooses
-- [ ] (owner) Right after it: private vulnerability reporting, secret scanning with push protection, approval for workflows from forks
-- [ ] (owner) The ruleset for `main` and the two for tags (spec 015)
+- [ ] Right after it: private vulnerability reporting, secret scanning with push protection, Dependabot security updates, approval for workflows from forks
+- [ ] The ruleset for `main` and the two for tags (spec 015)
 - [ ] (owner) Make the packages public, each on its own
 - [ ] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10)
 - [ ] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg`
+- [ ] The pull request below, To change at the switch
+- [ ] (owner) The secret `SITE_PROVIDER`, and a mail to `info@symplegate.org` that arrives (spec 012, Legal pages)
+- [ ] GitHub Pages on, with the domain `symplegate.org` (spec 012); (owner) its DNS records
+- [ ] Once the site is online: its address in the settings of the repository and in `README.md`
 - [ ] (owner) First release, `v0.1.0` (spec 015)
-- [ ] Dependabot security updates on
-- [ ] (owner) GitHub Pages on, with the domain `symplegate.org` (spec 012); then the address of the site in the settings of the repository
 
 ## To change at the switch
 
 One pull request, merged once the packages are public as well: without a login, `make demo` needs both (collected 2027-01-01 on `31f45cc2`). `release.yml` keeps its login: it writes to the registry, and the first package of a new policy starts private.
 
-- [ ] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart, SDK, and Compatibility if it names one by then. In the tutorial for Kubernetes, the login to the reader's own registry stays
-- [ ] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
-- [ ] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
-- [ ] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)
+- [x] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart and SDK. In the tutorial for Kubernetes, the login to the reader's own registry stays
+- [x] Every page of the site says that Symplegate is in development (spec 012, Publishing)
+- [x] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
+- [x] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
+- [x] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)

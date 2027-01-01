@@ -31,7 +31,7 @@ The fix is prepared in private and released. Then the advisory is published. It 
 
 ## Supported versions
 
-Until version 1.0, only the latest release gets security fixes.
+Until the first release, only the newest candidate gets security fixes. From then on until version 1.0, only the latest release does.
 
 ## What counts
 
