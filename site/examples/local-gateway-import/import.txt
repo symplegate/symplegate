@@ -1,4 +1,4 @@
-added platform/policy-definitions/gwr-client-contract/1.0.0.yaml
-added platform/policy-definitions/gwr-contract-rate-limit/1.0.0.yaml
-added platform/policy-definitions/gwr-rate-limit/1.0.0.yaml
-3 definitions added, 0 errors, 0 warnings (catalog of this version of gwr)
+added platform/policy-definitions/spg-client-contract/1.0.0.yaml
+added platform/policy-definitions/spg-contract-rate-limit/1.0.0.yaml
+added platform/policy-definitions/spg-rate-limit/1.0.0.yaml
+3 definitions added, 0 errors, 0 warnings (catalog of this version of spg)

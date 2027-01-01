@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // format is that of state.json. An agent reads no other one.

@@ -42,14 +42,14 @@ func example() (*Manifest, map[string][]byte) {
 	}
 	version := int64(1)
 	return &Manifest{
-		FormatVersion: 1, Gateway: "main", Environment: "prod", Generator: Generator{Name: "gwr"}, Agent: Agent{"0.1.0"}, Envoy: Envoy{"1.40.2"},
+		FormatVersion: 1, Gateway: "main", Environment: "prod", Generator: Generator{Name: "spg"}, Agent: Agent{"0.1.0"}, Envoy: Envoy{"1.40.2"},
 		Status: &Status{Mode: "enforce"}, ReferenceTime: "2027-06-01T00:00:00Z",
 		Files: list("envoy/cds.yaml", "envoy/lds.yaml", "envoy/rds/billing.yaml", "envoy/sds/billing.yaml", data),
 		Artifacts: []Artifact{
 			{TypeWasm, "acme-x", "registry.internal/x:1", digest, ModulePath("acme-x", digest)},
 			{TypeWasm, "acme-y", "registry.internal/y", digest, ModulePath("acme-y", digest)},
 		},
-		Services: []Service{{"acme-tools", "registry.internal/tools", digest}, {"gwr-xsd-validation", "registry.internal/xsd", digest}},
+		Services: []Service{{"acme-tools", "registry.internal/tools", digest}, {"spg-xsd-validation", "registry.internal/xsd", digest}},
 		Credentials: []Credential{
 			{ID: "path/83f172ab5170", Path: "shared/key", Format: FormatString, Files: []string{"envoy/rds/billing.yaml", "envoy/sds/billing.yaml"}},
 			{ID: "sales.app", Path: "sales/app", Version: &version, Format: FormatHashes, Files: []string{"envoy/rds/billing.yaml", "schedule/3/envoy/rds/other.yaml"}},
@@ -278,7 +278,7 @@ func TestRead(t *testing.T) {
 		{"no JSON", good[1:], "no valid JSON"},
 		{"another version", strings.Replace(good, `"formatVersion":1`, `"formatVersion":2,"x":1`, 1), "formatVersion must be 1"},
 		{"unknown fields", strings.Replace(good, `"files":[{`, `"b":1,"files":[{"a":1,`, 1), "unknown fields: b, files.a"},
-		{"another form", good + "\n", "the manifest is not in the form in which gwr writes it"},
+		{"another form", good + "\n", "the manifest is not in the form in which spg writes it"},
 		{"a key twice", strings.Replace(good, `"gateway":"main"`, `"gateway":"x","gateway":"main"`, 1), "gateway stands twice"},
 	} {
 		m, problems := Read([]byte(c.text))
@@ -426,8 +426,8 @@ func TestPlaceholders(t *testing.T) {
 		`{"x":"` + a + `","y":["` + b + `",1.50]}`: {[]string{"a.b", "path/0"}, true, `{"x":["a.b"],"y":[["path/0"],1.50]}`},
 		`{"x":"ü"}`: {nil, true, `{"x":"ü"}`},
 		// Nobody reads the text behind an escape as a placeholder.
-		`{"h":"\u0024{gwr:credential:a.b}"}`:                    {nil, true, `{"h":"\u0024{gwr:credential:a.b}"}`},
-		`{"h":"` + a + `","x":"\u0024{gwr:credential:path/0}"}`: {nil, false, nil},
+		`{"h":"\u0024{spg:credential:a.b}"}`:                    {nil, true, `{"h":"\u0024{spg:credential:a.b}"}`},
+		`{"h":"` + a + `","x":"\u0024{spg:credential:path/0}"}`: {nil, false, nil},
 		`{"h":"` + a + `","h":[]}`:                              {nil, false, nil},
 		`{"y":1,"x":"` + a + `"}`:                               {nil, false, nil},
 		`{ "h":"` + a + `"}`:                                    {nil, false, nil},

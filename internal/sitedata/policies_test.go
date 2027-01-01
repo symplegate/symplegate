@@ -8,13 +8,13 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/andreaseri/gatewright/catalog"
+	"github.com/symplegate/symplegate/catalog"
 )
 
 const policiesDir = "../../site/data/policies"
 
 // TestSiteDataPolicies compares site/data/policies with the data of the
-// catalog; GWR_UPDATE_GOLDEN=1 writes it, as make site-data does. It fails
+// catalog; SPG_UPDATE_GOLDEN=1 writes it, as make site-data does. It fails
 // for every setting without a description, also after writing, because the
 // policy pages show the descriptions.
 func TestSiteDataPolicies(t *testing.T) {
@@ -22,7 +22,7 @@ func TestSiteDataPolicies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if os.Getenv("GWR_UPDATE_GOLDEN") == "1" {
+	if os.Getenv("SPG_UPDATE_GOLDEN") == "1" {
 		if err := Write(policiesDir, data); err != nil {
 			t.Fatal(err)
 		}
@@ -42,7 +42,7 @@ func TestSiteDataPolicies(t *testing.T) {
 
 // definitionFile is a PolicyDefinition with the given parts of its spec.
 func definitionFile(name, version, spec string) string {
-	return "apiVersion: gatewright.org/v1alpha1\nkind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: " + version + "\nspec:\n" + spec
+	return "apiVersion: symplegate.org/v1alpha1\nkind: PolicyDefinition\nmetadata:\n  name: " + name + "\n  version: " + version + "\nspec:\n" + spec
 }
 
 const sizeLimit = `  interface:
@@ -113,7 +113,7 @@ func TestPoliciesVersions(t *testing.T) {
 	}
 }
 
-// A feature of gwr is named by the part of Envoy that carries it out, a
+// A feature of spg is named by the part of Envoy that carries it out, a
 // module by its image, and a service by its name and, in the pod, its image. A policy without properties has no
 // settings.
 func TestPoliciesCarriedBy(t *testing.T) {
@@ -121,9 +121,9 @@ func TestPoliciesCarriedBy(t *testing.T) {
 		return "  interface:\n    category: logging\n    directions: [response]\n    configSchema: {type: object, additionalProperties: false}\n  implementation:\n" + impl
 	}
 	files := fstest.MapFS{
-		"log/1.0.0.yaml":     {Data: []byte(definitionFile("log", "1.0.0", spec("    type: envoy\n    filter: gwr.access_log\n")))},
+		"log/1.0.0.yaml":     {Data: []byte(definitionFile("log", "1.0.0", spec("    type: envoy\n    filter: spg.access_log\n")))},
 		"module/1.0.0.yaml":  {Data: []byte(definitionFile("module", "1.0.0", spec("    type: wasm\n    image: example.com/module:1.0.0\n")))},
-		"fault/1.0.0.yaml":   {Data: []byte(definitionFile("fault", "1.0.0", spec("    type: envoy\n    filter: gwr.soap_fault\n")))},
+		"fault/1.0.0.yaml":   {Data: []byte(definitionFile("fault", "1.0.0", spec("    type: envoy\n    filter: spg.soap_fault\n")))},
 		"service/1.0.0.yaml": {Data: []byte(definitionFile("service", "1.0.0", spec("    type: extProc\n    service: check\n    timeout: 1s\n    local:\n      image: example.com/service:1.0.0\n      digest: sha256:"+strings.Repeat("0", 64)+"\n")))},
 		"remote/1.0.0.yaml":  {Data: []byte(definitionFile("remote", "1.0.0", spec("    type: extAuthz\n    service: decide\n    timeout: 1s\n")))},
 	}
@@ -142,8 +142,8 @@ func TestPoliciesCarriedBy(t *testing.T) {
 			t.Errorf("%s: settings %+v", name, p.Settings)
 		}
 	}
-	files["other/1.0.0.yaml"] = &fstest.MapFile{Data: []byte(definitionFile("other", "1.0.0", spec("    type: envoy\n    filter: gwr.unknown\n")))}
-	if _, _, err := Policies(files); err == nil || !strings.Contains(err.Error(), "gwr.unknown") {
+	files["other/1.0.0.yaml"] = &fstest.MapFile{Data: []byte(definitionFile("other", "1.0.0", spec("    type: envoy\n    filter: spg.unknown\n")))}
+	if _, _, err := Policies(files); err == nil || !strings.Contains(err.Error(), "spg.unknown") {
 		t.Errorf("an unknown feature: %v", err)
 	}
 }
@@ -213,7 +213,7 @@ func TestPoliciesMerge(t *testing.T) {
 	if types["duration"] != "duration" || types["networks"] != "list of network" || types["locked"] != "string" {
 		t.Errorf("types: %v", types)
 	}
-	// A date keeps its text, as gwr reads it.
+	// A date keeps its text, as spg reads it.
 	for _, f := range p.Settings[0].Fields {
 		if f.Name == "since" && f.Default != `"2026-01-01"` {
 			t.Errorf("the default of since is %q", f.Default)

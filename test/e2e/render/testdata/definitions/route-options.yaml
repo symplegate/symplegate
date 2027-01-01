@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: route-options, version: 1.0.0 }
 spec:
@@ -16,4 +16,4 @@ spec:
         retries: { type: object, required: [max], properties: { max: { type: integer } } }
         rewrite: { type: object }
         redirect: { type: object }
-  implementation: { type: envoy, filter: gwr.route }
+  implementation: { type: envoy, filter: spg.route }

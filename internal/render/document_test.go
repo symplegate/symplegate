@@ -16,10 +16,10 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // documentOf returns the document of a policy on the API g:a.
@@ -70,8 +70,8 @@ func TestDocumentContracts(t *testing.T) {
 		{nil, contracts, `}}`},
 		{[]string{"contracts"}, func(*resolve.API) {}, `},"contracts":[]}`},
 		{[]string{"contracts"}, contracts, `},"contracts":[{"client":"sales/orders:app","clientId":"app 1","plan":"gold","status":"active"},{"client":"sales:late","clientId":"late","plan":"basic","status":"suspended"}]}`},
-		{[]string{"credentialHashes", "contracts"}, contracts, `},"contracts":[{"client":"sales/orders:app","clientId":"app 1","plan":"gold","secretHashes":"${gwr:credential:sales.orders.app}","status":"active"},` +
-			`{"client":"sales:late","clientId":"late","plan":"basic","secretHashes":"${gwr:credential:sales.late}","status":"suspended"}]}`},
+		{[]string{"credentialHashes", "contracts"}, contracts, `},"contracts":[{"client":"sales/orders:app","clientId":"app 1","plan":"gold","secretHashes":"${spg:credential:sales.orders.app}","status":"active"},` +
+			`{"client":"sales:late","clientId":"late","plan":"basic","secretHashes":"${spg:credential:sales.late}","status":"suspended"}]}`},
 	} {
 		b := testBuilder()
 		if got := documentOf(b, test.needs, config(t, "{}"), test.change); !strings.HasSuffix(got, test.want) || b.err != nil {
@@ -87,9 +87,9 @@ func TestPlaceholders(t *testing.T) {
 	eight, again := int64(8), int64(8)
 	b := testBuilder()
 	for got, want := range map[string]string{
-		b.credential("billing/hmac"):                    "${gwr:credential:path/e89590c6a388}",
-		b.clientHashes(app("shared/app", value(eight))): "${gwr:credential:sales.orders.app}",
-		b.credential("billing/hmac") + "2":              "${gwr:credential:path/e89590c6a388}2",
+		b.credential("billing/hmac"):                    "${spg:credential:path/e89590c6a388}",
+		b.clientHashes(app("shared/app", value(eight))): "${spg:credential:sales.orders.app}",
+		b.credential("billing/hmac") + "2":              "${spg:credential:path/e89590c6a388}2",
 	} {
 		if got != want {
 			t.Errorf("got %s, want %s", got, want)
@@ -159,9 +159,9 @@ func TestDocumentRoundTrip(t *testing.T) {
 }
 
 // The agent replaces only whole values, so a placeholder anywhere else, or
-// one that nothing recorded, must not leave gwr.
+// one that nothing recorded, must not leave spg.
 func TestCheckPlaceholders(t *testing.T) {
-	const good, unknown = "${gwr:credential:g.app}", "${gwr:credential:g.other}"
+	const good, unknown = "${spg:credential:g.app}", "${spg:credential:g.other}"
 	const problem = "internal error: envoy/f: resource r has text that looks like a placeholder"
 	named := func(text string) *route.RouteConfiguration {
 		return &route.RouteConfiguration{Name: "r", ResponseHeadersToRemove: []string{text}}
@@ -188,7 +188,7 @@ func TestCheckPlaceholders(t *testing.T) {
 		{named(unknown), problem},
 		{named(good + " "), problem},
 		{named(good + good), problem},
-		{named("${gwr:credential:"), problem},
+		{named("${spg:credential:"), problem},
 		{metadata(map[string]any{"a": good}), ""},
 		{metadata(map[string]any{good: "a"}), "internal error: envoy/f: resource r has a placeholder in a key"},
 		{packed(good), ""},
@@ -207,7 +207,7 @@ func TestCheckPlaceholders(t *testing.T) {
 }
 
 func TestWithTestValues(t *testing.T) {
-	const document = `{"a":9007199254740993,"b":["${gwr:credential:path/e89590c6a388}"],"c":"${gwr:credential:sales.app}","d":"x"}`
+	const document = `{"a":9007199254740993,"b":["${spg:credential:path/e89590c6a388}"],"c":"${spg:credential:sales.app}","d":"x"}`
 	want := `{"a":9007199254740993,"b":["test"],"c":["` + strings.Repeat("0", 64) + `"],"d":"x"}`
 	if got := withTestValues(document); got != want {
 		t.Errorf("got %s, want %s", got, want)

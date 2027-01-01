@@ -1,8 +1,8 @@
 sales:tighter in prod from 2027-01-15
 labels
-  gatewright.org/api      tighter
-  gatewright.org/group    sales
-  gatewright.org/version  v1
+  symplegate.org/api      tighter
+  symplegate.org/group    sales
+  symplegate.org/version  v1
 bindings
   platform binding baseline  An example
 exemptions

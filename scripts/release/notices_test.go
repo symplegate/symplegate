@@ -36,11 +36,11 @@ func TestNoticesOf(t *testing.T) {
 		pkg, arch string
 		want      []string
 	}{
-		{"./cmd/gwr", "amd64", []string{"Go 1.", ", PATENTS\n---", "\ngithub.com/spf13/pflag v", lucent, sun, google, simonov, metaschemas, w3c, "\ninternal/wsdl/envelope11.xsd\n", "\ngithub.com/jacoelho/xsd v", "\ngithub.com/getkin/kin-openapi v"}},
-		{"./cmd/gwr-agent", "amd64", []string{"Go 1.", "\ngithub.com/prometheus/client_golang v", lucent, sun, google, simonov, mozilla}},
-		{"./cmd/gwr-agent", "arm64", []string{sun, google, simonov, mozilla}},
-		{"./cmd/gwr-oas-validation", "amd64", []string{"Go 1.", "\ngithub.com/getkin/kin-openapi v", lucent, sun, google, simonov, metaschemas}},
-		{"./cmd/gwr-wsdl-validation", "amd64", []string{"Go 1.", "\ngithub.com/jacoelho/xsd v", lucent, sun, google, w3c, "\ninternal/wsdl/envelope11.xsd\n"}},
+		{"./cmd/spg", "amd64", []string{"Go 1.", ", PATENTS\n---", "\ngithub.com/spf13/pflag v", lucent, sun, google, simonov, metaschemas, w3c, "\ninternal/wsdl/envelope11.xsd\n", "\ngithub.com/jacoelho/xsd v", "\ngithub.com/getkin/kin-openapi v"}},
+		{"./cmd/spg-agent", "amd64", []string{"Go 1.", "\ngithub.com/prometheus/client_golang v", lucent, sun, google, simonov, mozilla}},
+		{"./cmd/spg-agent", "arm64", []string{sun, google, simonov, mozilla}},
+		{"./cmd/spg-oas-validation", "amd64", []string{"Go 1.", "\ngithub.com/getkin/kin-openapi v", lucent, sun, google, simonov, metaschemas}},
+		{"./cmd/spg-wsdl-validation", "amd64", []string{"Go 1.", "\ngithub.com/jacoelho/xsd v", lucent, sun, google, w3c, "\ninternal/wsdl/envelope11.xsd\n"}},
 	} {
 		t.Run(tt.pkg+" "+tt.arch, func(t *testing.T) {
 			t.Setenv("GOARCH", tt.arch)
@@ -58,13 +58,13 @@ func TestNoticesOf(t *testing.T) {
 					t.Errorf("%q is there without its code", text)
 				}
 			}
-			if tt.pkg == "./cmd/gwr-agent" && !strings.Contains(b.String(), "/gddo/LICENSE\n") {
+			if tt.pkg == "./cmd/spg-agent" && !strings.Contains(b.String(), "/gddo/LICENSE\n") {
 				t.Error("a license below the root of a module is missing")
 			}
-			if tt.pkg == "./cmd/gwr-agent" && !regexp.MustCompile(`(?s)\ngithub\.com/prometheus/client_golang v\S+, NOTICE\n.*\ngolang\.org/x/sys v\S+, PATENTS\n`).MatchString(b.String()) {
+			if tt.pkg == "./cmd/spg-agent" && !regexp.MustCompile(`(?s)\ngithub\.com/prometheus/client_golang v\S+, NOTICE\n.*\ngolang\.org/x/sys v\S+, PATENTS\n`).MatchString(b.String()) {
 				t.Error("a NOTICE or a PATENTS file is missing")
 			}
-			if strings.Contains(b.String(), "\ngithub.com/andreaseri/gatewright") {
+			if strings.Contains(b.String(), "\ngithub.com/symplegate/symplegate") {
 				t.Error("the notices name this module")
 			}
 		})
@@ -94,7 +94,7 @@ func TestLicenses(t *testing.T) {
 // TestNoticesMissing builds notices for a module that links another one.
 func TestNoticesMissing(t *testing.T) {
 	files := map[string]string{
-		"go.mod":              "module github.com/andreaseri/gatewright\n\ngo 1.27\n\nrequire example.com/other v1.0.0\n\nreplace example.com/other => ./other\n",
+		"go.mod":              "module github.com/symplegate/symplegate\n\ngo 1.27\n\nrequire example.com/other v1.0.0\n\nreplace example.com/other => ./other\n",
 		"cmd/x/main.go":       "package main\n\nimport _ \"example.com/other/data\"\n\nfunc main() {}\n",
 		"other/go.mod":        "module example.com/other\n\ngo 1.27\n",
 		"other/data/x.go":     "package data\n\nimport _ \"embed\"\n\n//go:embed list.txt\nvar List string\n",

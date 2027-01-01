@@ -4,11 +4,11 @@
     {{< output "sample/validate" >}}
 
   The first part names the example below site/examples, the second a command
-  of its commands.yaml. The first block holds "gwr" with the arguments of
+  of its commands.yaml. The first block holds "spg" with the arguments of
   the command, and "< <file>" if it reads standard input. It has no prompt,
   so its copy button copies a command that runs. The second block holds the
   output in validate.txt; a command without output has none. TestSiteExamples
-  in cmd/gwr runs the command and compares the output with that file.
+  in cmd/spg runs the command and compares the output with that file.
   hugo.yaml mounts the examples below assets, so that hugo server shows the
   output again when it changes.
 */ -}}
@@ -29,11 +29,11 @@
   {{- if not $command -}}
     {{- errorf "%s: output %q: site/%s has no command %s" .Position $arg $file (index $parts 1) -}}
   {{- else if not (resources.Get $txt) -}}
-    {{- errorf "%s: output %q: site/%s does not exist; GWR_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/gwr writes it" .Position $arg $txt -}}
+    {{- errorf "%s: output %q: site/%s does not exist; SPG_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/spg writes it" .Position $arg $txt -}}
   {{- else -}}
     {{- /* An argument that a shell would split or expand is quoted. zsh
       expands a word that starts with =. */ -}}
-    {{- $words := slice "gwr" -}}
+    {{- $words := slice "spg" -}}
     {{- range $command.args -}}
       {{- $word := . -}}
       {{- if or (eq $word "") (findRE `[^A-Za-z0-9_@%+=:,./-]|^=` $word) -}}
@@ -57,6 +57,6 @@
     {{- with $output -}}
       {{- $markdown = printf "%s\n%stext\n%s\n%s\n" $markdown $fence . $fence -}}
     {{- end -}}
-    <div class="gwr-output">{{ .Page.RenderString (dict "display" "block") $markdown }}</div>
+    <div class="spg-output">{{ .Page.RenderString (dict "display" "block") $markdown }}</div>
   {{- end -}}
 {{- end -}}

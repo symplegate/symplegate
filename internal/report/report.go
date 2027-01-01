@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
 // Summary is the last part of a report.
@@ -25,30 +25,30 @@ type Summary struct {
 	// Scope is the parenthesis of the text summary, nil when neither
 	// --group, -f, --changed-files nor --env is given.
 	Scope *Scope
-	// Rendered takes the place of Scope for gwr render and gwr bundle.
+	// Rendered takes the place of Scope for spg render and spg bundle.
 	Rendered *Rendered
-	// Pushed takes the place of both for gwr push.
+	// Pushed takes the place of both for spg push.
 	Pushed *Pushed
 }
 
-// Pushed says what gwr push set or found in the registry (spec 005, Command:
-// gwr push, Output).
+// Pushed says what spg push set or found in the registry (spec 005, Command:
+// spg push, Output).
 type Pushed struct {
 	Digest string // of the bundle
 	Tags   []string
 }
 
-// Rendered says what gwr render rendered (spec 003, Command, Output) or gwr
-// bundle packed (spec 005, Command: gwr bundle, Output).
+// Rendered says what spg render rendered (spec 003, Command, Output) or spg
+// bundle packed (spec 005, Command: spg bundle, Output).
 type Rendered struct {
 	Gateway     string
 	Bundle      string // "" for a gateway without bundles
 	Environment string
 	Partial     bool // a preview
-	// Revision and Digest are "" for gwr render.
+	// Revision and Digest are "" for spg render.
 	Revision string
 	Digest   string // of the bundle as an OCI artifact
-	// Overrides are the files of the GatewayOverrides that gwr workload
+	// Overrides are the files of the GatewayOverrides that spg workload
 	// render merged, in the order of merging.
 	Overrides []string
 }

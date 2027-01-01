@@ -1,7 +1,7 @@
 package sitedata
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
 // findingCode is a row of the page Findings, written to
@@ -18,7 +18,7 @@ type findingCode struct {
 // Findings returns the data of the page Findings, by file name: codes.yaml
 // with every code of codes, in their order, with its severity and meaning
 // from the registry (spec 012, Generated pages). Only a binary that links
-// every package of gwr knows every code, so the caller passes them.
+// every package of spg knows every code, so the caller passes them.
 func Findings(codes []finding.Code) (map[string][]byte, error) {
 	rows := make([]findingCode, 0, len(codes))
 	for _, c := range codes {

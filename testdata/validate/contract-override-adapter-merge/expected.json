@@ -11,7 +11,7 @@
     {
       "code": "DEF_MERGE",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit.yaml",
       "line": 9,
       "column": 187,
       "message": "interface.configSchema.properties.burst.x-merge: intersect needs type: array"

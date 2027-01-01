@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 const kindsDir = "../../site/data/kinds"
 
 // TestSiteDataKinds compares site/data/kinds with the data of the kind
-// schemas; GWR_UPDATE_GOLDEN=1 writes it, as make site-data does. It fails
+// schemas; SPG_UPDATE_GOLDEN=1 writes it, as make site-data does. It fails
 // for every field without a description, also after writing, because the
 // resource pages show the descriptions.
 func TestSiteDataKinds(t *testing.T) {
@@ -24,7 +24,7 @@ func TestSiteDataKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if os.Getenv("GWR_UPDATE_GOLDEN") == "1" {
+	if os.Getenv("SPG_UPDATE_GOLDEN") == "1" {
 		if err := Write(kindsDir, data); err != nil {
 			t.Fatal(err)
 		}
@@ -393,7 +393,7 @@ func TestKindsOutput(t *testing.T) {
 			"title": "LabelDefinition",
 			"description": "Restricts a label.",
 			"properties": {
-				"apiVersion": {"const": "gatewright.org/v1alpha1", "description": "The version."},
+				"apiVersion": {"const": "symplegate.org/v1alpha1", "description": "The version."},
 				"spec": {"description": "What the label allows.", "type": "object", "required": ["values"], "properties": {
 					"values": {"description": "The values: a | b.", "type": "array", "items": {"type": "string"}, "default": []},
 					"phase": {"description": "A phase.", "type": ["string", "object"], "properties": {"request": {"description": "Its request.", "type": "string"}}}
@@ -407,14 +407,14 @@ func TestKindsOutput(t *testing.T) {
 	}
 	expect(t, string(out["labeldefinition.yaml"]), `
 kind: LabelDefinition
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: Restricts a label.
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: false
     description: The version.
   - name: spec

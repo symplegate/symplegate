@@ -54,7 +54,7 @@
       "file": "platform/policy-definitions/unknown.yaml",
       "line": 10,
       "column": 42,
-      "message": "implementation.filter: no adapter has this name; gwr knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, gwr.access_log, gwr.contract_rate_limit, gwr.route, gwr.soap_fault"
+      "message": "implementation.filter: no adapter has this name; spg knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, spg.access_log, spg.contract_rate_limit, spg.route, spg.soap_fault"
     }
   ],
   "summary": {

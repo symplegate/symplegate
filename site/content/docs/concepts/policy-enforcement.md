@@ -16,15 +16,15 @@ A binding is a rule for every API that its selector matches. There are two kinds
 A binding does one or more of these things:
 
 - **`require`** inserts policies into every route of the APIs it matches. Its entries look like those of an API: a definition with `ref` and its settings, or a named policy with `policy`. The API team can neither remove a required policy nor change its order.
-- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [gwr-client-contract@1, gwr-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which, as [Protect an API](/docs/guides/api-teams/protect-an-api/#check-what-the-platform-requires) shows.
-- **`forbid`** names capabilities or definitions that no API it matches may use. gwr judges a policy by the capabilities it has with its settings. [`message-log`](/docs/concepts/policies/#definition) logs headers only with `includeHeaders: true`. Only then does a binding that forbids `logs-headers` forbid it.
+- **`require` with a category** inserts nothing. `{ category: authentication, oneOf: [spg-client-contract@1, spg-jwt@1] }` requires every route to run one of the policies listed. The API team chooses which, as [Protect an API](/docs/guides/api-teams/protect-an-api/#check-what-the-platform-requires) shows.
+- **`forbid`** names capabilities or definitions that no API it matches may use. spg judges a policy by the capabilities it has with its settings. [`message-log`](/docs/concepts/policies/#definition) logs headers only with `includeHeaders: true`. Only then does a binding that forbids `logs-headers` forbid it.
 - **`place`** moves a policy to another phase wherever an API uses it, without inserting it, as [Phases](#phases) explains.
 
 `environments` limits a binding to some environments. `reason` says why it exists. This platform binding applies in `prod` to every API without the label `exposure: internal`:
 
 {{< example "policy-enforcement/platform/policy-bindings/prod-baseline.yaml" >}}
 
-It requires [`gwr-rate-limit`](/policies/gwr-rate-limit/) with at most 1000 requests per second and forbids every policy that logs headers or bodies.
+It requires [`spg-rate-limit`](/policies/spg-rate-limit/) with at most 1000 requests per second and forbids every policy that logs headers or bodies.
 
 ## Selectors
 
@@ -37,11 +37,11 @@ A selector names the labels that an API must have for the binding to apply. All 
 | `NotIn [internal]` | does not have the label, or has it with another value |
 | `Exists` | has the label, with any value |
 | `DoesNotExist` | does not have the label |
-| `Under [sales]` | belongs to the group or to a group below it; only for `gatewright.org/group` |
+| `Under [sales]` | belongs to the group or to a group below it; only for `symplegate.org/group` |
 
 A binding that protects selects with `NotIn`. An API that lacks the label then gets the stricter policies, not the weaker ones. A label definition restricts the values of a label and can require every API to set it. So a typo fails validation instead of keeping an API out of a binding. See [Restrict labels](/docs/guides/platform/labels/).
 
-gwr explain lists the APIs that a binding matches, per environment:
+spg explain lists the APIs that a binding matches, per environment:
 
 {{< output "policy-enforcement/binding" >}}
 
@@ -71,28 +71,28 @@ The API's group and each group above it form levels of their own, from the top d
 | `intersect` | set a list that holds only values of the inherited list, not an empty one; for networks also smaller networks inside them |
 | `override` | set any value |
 
-The API `invoices` lists `gwr-rate-limit` again with 100 requests per second. That adds no second limit. It tightens the 1000 of `prod-baseline`, because `requests` has `x-merge: min`. The group `billing` requires its named policy `audit-log` for all its APIs:
+The API `invoices` lists `spg-rate-limit` again with 100 requests per second. That adds no second limit. It tightens the 1000 of `prod-baseline`, because `requests` has `x-merge: min`. The group `billing` requires its named policy `audit-log` for all its APIs:
 
 {{< example "policy-enforcement/groups/billing/group.yaml" >}}
 
-gwr explain shows where each policy comes from, in each environment:
+spg explain shows where each policy comes from, in each environment:
 
 {{< output "policy-enforcement/explain" >}}
 
-In `prod`, the line of `gwr-rate-limit` says `requests narrowed from platform binding prod-baseline`. In `test`, `prod-baseline` does not apply. The limit of the API is the only one.
+In `prod`, the line of `spg-rate-limit` says `requests narrowed from platform binding prod-baseline`. In `test`, `prod-baseline` does not apply. The limit of the API is the only one.
 
-**Prohibitions hold on every level.** A lower level cannot lift a prohibition. Only an [exemption](#exemptions) can. If the API raises its limit to 2000 and adds `message-log` with `includeHeaders: true`, gwr validate reports the higher limit as `RESOLVE_LOOSENED` and the forbidden policy as `RESOLVE_FORBIDDEN`:
+**Prohibitions hold on every level.** A lower level cannot lift a prohibition. Only an [exemption](#exemptions) can. If the API raises its limit to 2000 and adds `message-log` with `includeHeaders: true`, spg validate reports the higher limit as `RESOLVE_LOOSENED` and the forbidden policy as `RESOLVE_FORBIDDEN`:
 
 {{< output "policy-enforcement-mistakes/validate" >}}
 
-Both findings occur only in `prod`, because `prod-baseline` applies only there. They end with its reason. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. gwr never settles such a conflict. Validation fails until one of the bindings changes.
+Both findings occur only in `prod`, because `prod-baseline` applies only there. They end with its reason. A binding that forbids what another requires is `RESOLVE_REQUIRE_FORBID_CONFLICT`. spg never settles such a conflict. Validation fails until one of the bindings changes.
 
 ## Phases
 
 The API team cannot choose the phase of a policy. A policy runs in the default phase of its definition. So the order of the policies stays as the platform team designed it. A limit per client, for example, runs after the policy that identifies the client. Only a platform binding sets another phase, in two ways:
 
 - `phase` in a `require` entry sets the phase of the policy that the entry inserts.
-- `place` moves a policy wherever an API uses it, such as [`gwr-jwt`](/policies/gwr-jwt/) after [`gwr-client-contract`](/policies/gwr-client-contract/) for the APIs of `sales`.
+- `place` moves a policy wherever an API uses it, such as [`spg-jwt`](/policies/spg-jwt/) after [`spg-client-contract`](/policies/spg-client-contract/) for the APIs of `sales`.
 
 The phases decide the order of the policies on a route, as [Policies](/docs/concepts/policies/#order) explains. Two platform bindings that set different phases for one policy are `RESOLVE_CONFLICT`.
 
@@ -101,9 +101,9 @@ The phases decide the order of the policies on a route, as [Policies](/docs/conc
 An exemption lets one API deviate from a binding until a date.
 
 - **`skip`** removes a required policy, **`replace`** puts another policy in its place, and **`allow`** permits a forbidden one.
-- **The level that issued the rule grants the exemption,** so the team that set a rule approves every deviation from it. An exemption from a platform binding is a resource of the kind `Exemption`, which gwr accepts only from a platform input. One from a group binding stands under `exemptions` in that group.
+- **The level that issued the rule grants the exemption,** so the team that set a rule approves every deviation from it. An exemption from a platform binding is a resource of the kind `Exemption`, which spg accepts only from a platform input. One from a group binding stands under `exemptions` in that group.
 - **It covers one API,** all its routes or some of them, in all environments or some.
-- **It always expires.** `expires` lies at most 180 days after the reference date. gwr validate also checks the configuration after that date. It marks what fails then with `from <date>`. gwr explain lists the change under `changes`.
+- **It always expires.** `expires` lies at most 180 days after the reference date. spg validate also checks the configuration after that date. It marks what fails then with `from <date>`. spg explain lists the change under `changes`.
 - **A binding with `exemptible: false`** allows no exemption.
 
 A route cannot `drop` a required policy. That takes an exemption as well.

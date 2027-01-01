@@ -22,10 +22,10 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // config reads a merged configuration.
@@ -63,7 +63,7 @@ func policies(t *testing.T, name string, texts ...string) *resolve.Chain {
 	}
 	for _, text := range texts {
 		parts := strings.SplitN(text, " ", 3)
-		if !strings.HasPrefix(parts[1], "gwr.") {
+		if !strings.HasPrefix(parts[1], "spg.") {
 			parts[1] = "envoy.filters.http." + parts[1]
 		}
 		if definitions[parts[1]] == nil {
@@ -141,7 +141,7 @@ func TestFill(t *testing.T) {
 // routes than the default one have it, so that a client has one quota.
 func TestFillContractLimit(t *testing.T) {
 	const (
-		limit = "clients gwr.contract_rate_limit {}"
+		limit = "clients spg.contract_rate_limit {}"
 		cors  = "cors cors { allowOrigins: [https://a.example.com] }"
 	)
 	a := api(func(a *resolve.API) {
@@ -509,8 +509,8 @@ func TestRandomRoutes(t *testing.T) {
 func corsAPI(t *testing.T) *resolve.API {
 	return api(func(a *resolve.API) {
 		cors := "cors cors { allowOrigins: ['https://a.example.com'] }"
-		log := "log gwr.access_log {}"
-		x := policies(t, "/x", cors, log, "slow gwr.route { timeout: 60s }")
+		log := "log spg.access_log {}"
+		x := policies(t, "/x", cors, log, "slow spg.route { timeout: 60s }")
 		x.Route.Methods = value([]model.Value[string]{value("POST")})
 		a.Chains = []*resolve.Chain{x, policies(t, "", cors, "jwt jwt_authn { issuer: a, audiences: [b], jwksUri: 'https://idp.example.com/keys' }", log)}
 	})

@@ -1,0 +1,26 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-jwt
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [issuer, audiences, jwksUri]
+      additionalProperties: false
+      properties:
+        issuer: { type: string }
+        jwksUri: { type: string }
+        audiences:
+          type: array
+          minItems: 1
+          items: { type: string }
+          x-merge: intersect
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.jwt_authn

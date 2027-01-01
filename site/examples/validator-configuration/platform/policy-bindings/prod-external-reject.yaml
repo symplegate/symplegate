@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: prod-external-reject
@@ -8,7 +8,7 @@ spec:
   selector:
     exposure: external
   require:
-    - ref: gwr-oas-validation@1
+    - ref: spg-oas-validation@1
       config:
         mode: reject
         rules:

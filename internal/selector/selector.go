@@ -6,13 +6,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // The built-in labels, which every API has and no team can set.
 const (
 	// Prefix is the prefix of their keys, which no other label may have.
-	Prefix = "gatewright.org/"
+	Prefix = "symplegate.org/"
 	// Group is the path of the group that owns the API.
 	Group = Prefix + "group"
 	// API is the name of the API.

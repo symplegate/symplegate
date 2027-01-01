@@ -3,6 +3,6 @@ platform
 --to
 platform/new/directory
 --policy
-gwr-soap-fault,gwr-ip-allow-list
+spg-soap-fault,spg-ip-allow-list
 --policy
-gwr-jwt
+spg-jwt

@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/catalog"
-	names "github.com/andreaseri/gatewright/internal/catalog"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/validate"
+	"github.com/symplegate/symplegate/catalog"
+	names "github.com/symplegate/symplegate/internal/catalog"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/validate"
 )
 
 const definitions = "policy-definitions"
@@ -31,7 +31,7 @@ func TestRules(t *testing.T) {
 	}
 }
 
-// TestEmbedded checks that gwr carries every file of the directory, byte for
+// TestEmbedded checks that spg carries every file of the directory, byte for
 // byte.
 func TestEmbedded(t *testing.T) {
 	want, got := contents(t, os.DirFS(definitions)), contents(t, catalog.Definitions)
@@ -40,11 +40,11 @@ func TestEmbedded(t *testing.T) {
 	}
 	for name, data := range want {
 		if got[name] != data {
-			t.Errorf("gwr carries %s with other content or not at all", name)
+			t.Errorf("spg carries %s with other content or not at all", name)
 		}
 	}
 	if len(got) != len(want) {
-		t.Errorf("gwr carries %d files, the directory holds %d", len(got), len(want))
+		t.Errorf("spg carries %d files, the directory holds %d", len(got), len(want))
 	}
 }
 
@@ -68,7 +68,7 @@ func contents(t *testing.T, fsys fs.FS) map[string]string {
 // TestRulesFindMistakes checks that TestRules fails for each kind of mistake
 // (spec 014, acceptance criterion 15).
 func TestRulesFindMistakes(t *testing.T) {
-	const file = "gwr-size-limit/1.0.0.yaml"
+	const file = "spg-size-limit/1.0.0.yaml"
 	data, err := os.ReadFile(filepath.Join(definitions, file))
 	if err != nil {
 		t.Fatal(err)
@@ -94,20 +94,20 @@ func TestRulesFindMistakes(t *testing.T) {
 		want []string
 	}{
 		{"valid", file, valid, nil},
-		{"another directory", "gwr-cors/1.0.0.yaml", valid, []string{"rule 1: metadata.name"}},
-		{"another file name", "gwr-size-limit/1.0.1.yaml", valid, []string{"rule 1: metadata.version"}},
-		{"another ending", "gwr-size-limit/1.0.0.yml", valid, []string{"rule 1: want the form"}},
+		{"another directory", "spg-cors/1.0.0.yaml", valid, []string{"rule 1: metadata.name"}},
+		{"another file name", "spg-size-limit/1.0.1.yaml", valid, []string{"rule 1: metadata.version"}},
+		{"another ending", "spg-size-limit/1.0.0.yml", valid, []string{"rule 1: want the form"}},
 		{"no directory", "1.0.0.yaml", valid, []string{"rule 1: want the form"}},
-		{"too deep", "gwr-size-limit/old/1.0.0.yaml", valid, []string{"rule 1: want the form"}},
-		{"a dot file", "gwr-size-limit/.1.0.0.yaml", valid, []string{"rule 1: want the form"}},
+		{"too deep", "spg-size-limit/old/1.0.0.yaml", valid, []string{"rule 1: want the form"}},
+		{"a dot file", "spg-size-limit/.1.0.0.yaml", valid, []string{"rule 1: want the form"}},
 		{"two documents", file, valid + "---\n" + replace(t, valid, "version: 1.0.0", "version: 1.1.0"), []string{"rule 1: holds 2 documents"}},
-		{"another kind", file, "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: gwr-size-limit }\nspec: { secretStore: { type: env } }\n", []string{"rule 1: kind"}},
-		{"no standard policy", "gwr-geo/1.0.0.yaml", replace(t, valid, "name: gwr-size-limit", "name: gwr-geo"), []string{"rule 2: ", "POLICY_NAME_RESERVED"}},
-		{"no prefix", "size-limit/1.0.0.yaml", replace(t, valid, "name: gwr-size-limit", "name: size-limit"), []string{"rule 2: "}},
+		{"another kind", file, "apiVersion: symplegate.org/v1alpha1\nkind: Environment\nmetadata: { name: spg-size-limit }\nspec: { secretStore: { type: env } }\n", []string{"rule 1: kind"}},
+		{"no standard policy", "spg-geo/1.0.0.yaml", replace(t, valid, "name: spg-size-limit", "name: spg-geo"), []string{"rule 2: ", "POLICY_NAME_RESERVED"}},
+		{"no prefix", "size-limit/1.0.0.yaml", replace(t, valid, "name: spg-size-limit", "name: size-limit"), []string{"rule 2: "}},
 		{"a finding", file, replace(t, valid, "envoy.filters.http.buffer", "envoy.filters.http.none"), []string{"DEF_ADAPTER_UNKNOWN"}},
 		{"a module from the release", file, wasm(image), nil},
 		{"a module from elsewhere", file, wasm(replace(t, image, "ghcr.io", "registry.internal")), []string{"rule 5: implementation.image"}},
-		{"a module next to the release", file, wasm(replace(t, image, "gatewright/", "gatewright-x/")), []string{"rule 5: implementation.image"}},
+		{"a module next to the release", file, wasm(replace(t, image, "symplegate/", "symplegate-x/")), []string{"rule 5: implementation.image"}},
 		{"a service from the release", file, local(image), nil},
 		{"a service from elsewhere", file, local(replace(t, image, "ghcr.io", "registry.internal")), []string{"rule 5: implementation.local.image"}},
 		{"no description", file, replace(t, wasm(image), "        maxRequestBytes:\n          description:", "        maxRequestBytes:\n          title:"), []string{"rule 6: configSchema.properties.maxRequestBytes"}},
@@ -135,7 +135,7 @@ func TestRulesFindMistakes(t *testing.T) {
 		text := replace(t, local(image), "      properties:\n",
 			"      properties:\n        extra: { description: x, type: array, items: { type: string, x-type: file }, default: [rules.txt] }\n")
 		write(t, filepath.Join(dir, file), text)
-		write(t, filepath.Join(dir, "gwr-size-limit", "rules.txt"), "x")
+		write(t, filepath.Join(dir, "spg-size-limit", "rules.txt"), "x")
 		got := broken(t, dir)
 		if want := []string{"rule 4: configSchema.properties.extra.default.0", "rule 1: want the form"}; !slices.EqualFunc(got, want, strings.Contains) {
 			t.Errorf("%q, want one problem with each of %q", got, want)

@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseDocumentsAndPositions(t *testing.T) {
-	in := "apiVersion: gatewright.org/v1alpha1\n" +
+	in := "apiVersion: symplegate.org/v1alpha1\n" +
 		"kind: Group\n" +
 		"metadata:\n" +
 		"  name: billing\n" +

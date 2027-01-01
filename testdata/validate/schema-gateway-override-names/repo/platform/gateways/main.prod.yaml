@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: 5 }
 spec: { listener: { port: 8081 } }

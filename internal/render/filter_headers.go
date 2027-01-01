@@ -9,7 +9,7 @@ import (
 	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	headermutation "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_mutation/v3"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // headerChanges are the options of header_mutation for one direction.

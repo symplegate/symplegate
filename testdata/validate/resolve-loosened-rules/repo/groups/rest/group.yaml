@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: rest
@@ -10,26 +10,26 @@ spec:
       upstream: https://loosened.internal
       openapi: files/api-specs/orders.yaml
       policies:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config: { rules: { alias: allow } }  # the platform sets reject
     empty:
       host: empty.example.com
       upstream: https://empty.internal
       openapi: files/api-specs/orders.yaml
       policies:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config: { rules: {} }
     tightened:
       host: tightened.example.com
       upstream: https://tightened.internal
       openapi: files/api-specs/orders.yaml
       policies:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config: { rules: { undeclaredField: reject } }
     repeated:
       host: repeated.example.com
       upstream: https://repeated.internal
       openapi: files/api-specs/orders.yaml
       policies:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config: { rules: { repeated: allow } }  # the platform leaves it to the team

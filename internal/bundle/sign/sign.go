@@ -1,5 +1,5 @@
 // Package sign verifies the signatures of OCI artifacts that cosign writes
-// with a key (spec 007). gwr and the agent use it. It depends on nothing but
+// with a key (spec 007). spg and the agent use it. It depends on nothing but
 // the standard library, asks no service of Sigstore and signs nothing.
 package sign
 

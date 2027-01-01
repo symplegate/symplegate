@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: GatewayOverride.", "const": "GatewayOverride" },
     "metadata": {
       "description": "Which gateway the override changes, and for which environment, bundle or both. An override has no name of its own.",

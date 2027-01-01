@@ -23,8 +23,8 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/canonical"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/canonical"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // noopModule is the policy of noop.wat.
@@ -155,7 +155,7 @@ func (s *State) Bootstrap(modules Modules) ([]byte, error) {
 	out := &bootstrap.Bootstrap{
 		StaticResources: static,
 		LayeredRuntime: &bootstrap.LayeredRuntime{Layers: []*bootstrap.RuntimeLayer{{
-			Name: "gwr",
+			Name: "spg",
 			LayerSpecifier: &bootstrap.RuntimeLayer_StaticLayer{StaticLayer: &structpb.Struct{Fields: map[string]*structpb.Value{
 				// The methods of a route can need more than Envoy's 100.
 				"re2.max_program_size.error_level": structpb.NewNumberValue(1000),

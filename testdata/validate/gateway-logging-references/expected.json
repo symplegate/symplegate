@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 4,
       "column": 32,
-      "message": "logging.policies: definition \"gwr-jtw\" does not exist (in prod)"
+      "message": "logging.policies: definition \"spg-jtw\" does not exist (in prod)"
     },
     {
       "code": "REF_NOT_FOUND",
@@ -14,7 +14,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 11,
       "column": 7,
-      "message": "logging.policies: definition \"gwr-jwtt\" does not exist"
+      "message": "logging.policies: definition \"spg-jwtt\" does not exist"
     },
     {
       "code": "REF_FORM",

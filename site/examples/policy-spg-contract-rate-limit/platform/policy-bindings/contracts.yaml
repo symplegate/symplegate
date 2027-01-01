@@ -1,0 +1,10 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: contracts
+spec:
+  reason: Every client needs a contract and keeps to its plan
+  selector: {}
+  require:
+    - ref: spg-client-contract@1
+    - ref: spg-contract-rate-limit@1

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
-	counted "github.com/andreaseri/gatewright/third_party/regexp"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )

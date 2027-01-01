@@ -15,7 +15,7 @@ import (
 )
 
 // rootFS writes files to a temporary directory and returns it through
-// os.Root, the file system of gwr validate.
+// os.Root, the file system of spg validate.
 func rootFS(t *testing.T, files map[string]string) fs.FS {
 	t.Helper()
 	dir := t.TempDir()
@@ -75,7 +75,7 @@ func TestLocationsOutOfTheDirectory(t *testing.T) {
 		{"a%00.xsd", "is no valid URI reference"},
 		{"a%zz.xsd", "is no valid URI reference"},
 		{"a%23b.xsd", refusalReserved},
-		{"gwr%3Aenvelope11.xsd", refusalReserved},
+		{"spg%3Aenvelope11.xsd", refusalReserved},
 		{"sub%5Ca.xsd", "holds a backslash"},
 		{"x%5C..%5Coutside.xsd", "holds a backslash"},
 	}
@@ -88,7 +88,7 @@ func TestLocationsOutOfTheDirectory(t *testing.T) {
 						"a.xsd":                xsdFile("urn:t", ""),
 						"sub/a.xsd":            xsdFile("urn:t", ""),
 						"a#b.xsd":              xsdFile("urn:t", ""),
-						"gwr:envelope11.xsd":   xsdFile("urn:t", ""),
+						"spg:envelope11.xsd":   xsdFile("urn:t", ""),
 						"a.xsd#part":           xsdFile("urn:t", ""),
 						"outside.xsd":          xsdFile("urn:t", ""),
 						"example.com/a.xsd":    xsdFile("urn:t", ""),
@@ -229,7 +229,7 @@ func TestWellKnownLocations(t *testing.T) {
 		for _, loc := range w.locations {
 			cases = append(cases, mapped{w.namespace, loc, w.name})
 		}
-		cases = append(cases, mapped{w.namespace, "copies/" + strings.TrimPrefix(w.name, "gwr:"), w.name})
+		cases = append(cases, mapped{w.namespace, "copies/" + strings.TrimPrefix(w.name, "spg:"), w.name})
 	}
 	cases = append(cases,
 		mapped{nsXSD, "http://www.w3.org/2001/XMLSchema.xsd", ByNamespace},

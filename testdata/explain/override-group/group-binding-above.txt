@@ -5,4 +5,4 @@ test: 2 APIs
   billing/sub:reports
 
 findings
-groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

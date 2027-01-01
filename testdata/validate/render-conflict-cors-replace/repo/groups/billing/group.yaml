@@ -1,26 +1,26 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
   owner: team-billing@example.com
   exemptions:
     partner:
-      ref: gwr-cors
+      ref: spg-cors
       scope: { api: invoices }
       mode: replace
-      replacement: { ref: gwr-cors@1, config: { allowOrigins: ["https://partner.example.net"], allowCredentials: true } }
+      replacement: { ref: spg-cors@1, config: { allowOrigins: ["https://partner.example.net"], allowCredentials: true } }
       expires: 2027-06-30
       reason: An example
   policyBindings:
     browser-pages:
       reason: Only our pages, and without cookies
-      selector: { gatewright.org/api: "NotIn [open]" }
+      selector: { symplegate.org/api: "NotIn [open]" }
       exemptible: true
       require:
-        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowCredentials: false } }
+        - { ref: spg-cors@1, config: { allowOrigins: ["https://app.example.com"], allowCredentials: false } }
   apis:
     invoices:
       host: invoices.example.com
       upstream: https://invoices.internal
       policies:
-        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowCredentials: false } }
+        - { ref: spg-cors@1, config: { allowOrigins: ["https://app.example.com"], allowCredentials: false } }

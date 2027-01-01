@@ -1,5 +1,5 @@
 // Package catalogimport copies the definitions of the standard policies from
-// the catalog that gwr carries into a configuration repository, for gwr
+// the catalog that spg carries into a configuration repository, for spg
 // catalog import (spec 014).
 package catalogimport
 
@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Definition is one version of a policy in the catalog.

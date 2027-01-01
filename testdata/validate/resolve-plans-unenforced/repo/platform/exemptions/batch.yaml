@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: batch
 spec:
-  ref: gwr-contract-rate-limit
+  ref: spg-contract-rate-limit
   mode: skip
   scope:
     api: billing:exempt

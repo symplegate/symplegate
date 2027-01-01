@@ -10,8 +10,8 @@ import (
 	matcher "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 // corsPolicy returns what the filter reads from every route itself: what a

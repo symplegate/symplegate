@@ -8,7 +8,7 @@ A `Policy` gives a policy definition and its settings a name, such as `partner-l
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `Policy` |
 | Identity | `metadata.name`, such as `partner-limit` |
 | Input | `--platform`; in the arrangement of these pages `platform/policies/<name>.yaml` |
@@ -37,14 +37,14 @@ An entry looks for the name in its own group, then in each group above it, then 
 
 ## Findings
 
-gwr validate reports these codes for a named policy, on the platform and under `policies` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate reports these codes for a named policy, on the platform and under `policies` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
 | `LOAD_NAME` | error | The name is not a valid name. |
 | `LOAD_DUPLICATE` | error | Another named policy of the platform has the same name. |
 | `SOURCE_KIND` | error | A source holds the `Policy`; only a platform input may. A group writes its named policies under `policies`. |
-| `POLICY_NAME_RESERVED` | error | The name starts with `gwr-`. |
+| `POLICY_NAME_RESERVED` | error | The name starts with `spg-`. |
 | `REF_NOT_FOUND` | error | The definition that `ref` names does not exist. |
 | `REF_VERSION` | error | The definition exists, but no version matches `ref`. |
 | `REF_FORM` | error | `ref` has no version: it names a definition as `<name>@<major>` or `<name>@<major>.<minor>.<patch>`. |

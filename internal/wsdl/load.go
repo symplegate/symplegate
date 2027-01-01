@@ -17,7 +17,7 @@ import (
 	"unicode/utf8"
 )
 
-// The codes of a load, as in internal/oas (spec 010, gwr validate).
+// The codes of a load, as in internal/oas (spec 010, spg validate).
 const (
 	CodeDocumentInvalid     = "API_DOCUMENT_INVALID"
 	CodeDocumentUnsupported = "DOCUMENT_UNSUPPORTED"
@@ -82,7 +82,7 @@ func (d *Document) Version() string { return "" }
 // Bytes estimates the memory that the document holds.
 func (d *Document) Bytes() int64 { return d.bytes }
 
-// Warnings returns the DOCUMENT_UNCHECKED findings, for gwr validate.
+// Warnings returns the DOCUMENT_UNCHECKED findings, for spg validate.
 func (d *Document) Warnings() []Finding { return slices.Clone(d.warnings) }
 
 // The limits of a load. A file and a schema source may hold 64 MiB, and all
@@ -261,7 +261,7 @@ func (x *schemaIndex) sourceBytes(gen []generated) int64 {
 // Go's default GOGC lets the heap grow to 16 times the sources for R0's
 // shape, 25 times for chains of 3 and 53 times for chains of 20, but the
 // soft memory limit collects that garbage before the pod runs out. Above
-// maxLoadPeak, a quarter of the 1 GiB of gwr-wsdl-validation, a document is
+// maxLoadPeak, a quarter of the 1 GiB of spg-wsdl-validation, a document is
 // refused before the compile.
 const (
 	peakPerSourceByte     = 13
@@ -1155,13 +1155,13 @@ func kindOf(t fs.FileMode) string {
 }
 
 // refusalReserved is the refusal of a path that could stand for a source of
-// the validator: "<path>#<n>" names an inline schema and "gwr:<name>" an
+// the validator: "<path>#<n>" names an inline schema and "spg:<name>" an
 // embedded or generated one.
-const refusalReserved = "names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas"
+const refusalReserved = "names a path with \"#\" or that starts with \"spg:\", which the validator reserves for its own schemas"
 
 // refusalAbove is the refusal of a location above the directory of the
 // loader. The loader cannot tell a location that leaves the input from one
-// that names a missing file above the files that gwr found, so it names
+// that names a missing file above the files that spg found, so it names
 // both.
 const refusalAbove = "names a file that the bundle does not carry, such as one outside the input of the resource that names the document, behind a link, in another letter case or missing"
 
@@ -1197,7 +1197,7 @@ func resolveLocation(file, location string) (p, refusal string) {
 	if !fs.ValidPath(p) {
 		return "", refusalAbove
 	}
-	if strings.Contains(p, "#") || strings.HasPrefix(p, "gwr:") {
+	if strings.Contains(p, "#") || strings.HasPrefix(p, "spg:") {
 		return "", refusalReserved
 	}
 	return p, ""

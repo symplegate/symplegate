@@ -6,7 +6,7 @@
       "file": "groups/billing/group.prod.yaml",
       "line": 9,
       "column": 17,
-      "message": "apis.invoices-v2.labels.gatewright.org/zone: does not exist in the Group; an override cannot add it"
+      "message": "apis.invoices-v2.labels.symplegate.org/zone: does not exist in the Group; an override cannot add it"
     }
   ],
   "summary": {

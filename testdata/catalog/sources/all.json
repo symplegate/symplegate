@@ -2,9 +2,9 @@
   "catalog": "",
   "added": [
     {
-      "name": "gwr-jwt",
+      "name": "spg-jwt",
       "version": "1.0.0",
-      "file": "platform/definitions/gwr-jwt/1.0.0.yaml"
+      "file": "platform/definitions/spg-jwt/1.0.0.yaml"
     }
   ],
   "findings": [],

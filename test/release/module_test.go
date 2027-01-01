@@ -21,7 +21,7 @@ import (
 
 	"github.com/opencontainers/go-digest"
 
-	"github.com/andreaseri/gatewright/catalog"
+	"github.com/symplegate/symplegate/catalog"
 )
 
 // registry stands in front of the registry of scripts/release-test.sh.
@@ -38,7 +38,7 @@ type registry struct {
 
 func newRegistry(t *testing.T) *registry {
 	t.Helper()
-	target, err := url.Parse(os.Getenv("GWR_RELEASE_REGISTRY"))
+	target, err := url.Parse(os.Getenv("SPG_RELEASE_REGISTRY"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func sections(t *testing.T, module string) map[string]string {
 func TestModule(t *testing.T) {
 	oras := os.Getenv("ORAS")
 	r, reg := clone(t), newRegistry(t)
-	const policy, tag = "gwr-client-contract", "wasm/gwr-client-contract/v1.0.0"
+	const policy, tag = "spg-client-contract", "wasm/spg-client-contract/v1.0.0"
 	repository := reg.repository("policies/" + policy)
 	r.git("tag", tag)
 	image, pinned, err := r.release(tag, reg.host)
@@ -153,10 +153,10 @@ func TestModule(t *testing.T) {
 		"mediaType": "application/vnd.oci.image.manifest.v1+json",
 		"artifactType": "application/vnd.wasm.config.v0+json",
 		"config": { "mediaType": "application/vnd.wasm.config.v0+json", "digest": "sha256:ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356", "size": 3 },
-		"layers": [{ "mediaType": "application/wasm", "digest": "$layer", "annotations": { "org.opencontainers.image.title": "gwr-client-contract.wasm" } }],
+		"layers": [{ "mediaType": "application/wasm", "digest": "$layer", "annotations": { "org.opencontainers.image.title": "spg-client-contract.wasm" } }],
 		"annotations": {
 			"org.opencontainers.image.created": "$date",
-			"org.opencontainers.image.source": "https://github.com/andreaseri/gatewright",
+			"org.opencontainers.image.source": "https://github.com/symplegate/symplegate",
 			"org.opencontainers.image.version": "1.0.0",
 			"org.opencontainers.image.revision": "$commit"
 		}
@@ -179,17 +179,17 @@ func TestModule(t *testing.T) {
 		}
 	}
 
-	// gwr reads the module from the copy.
-	gwr := filepath.Join(t.TempDir(), "gwr")
-	r.run("sh", "scripts/build.sh", gwr, "./cmd/gwr")
-	const example = "testdata/render/example/repo/platform/policy-definitions/gwr-client-contract/1.3.0.yaml"
+	// spg reads the module from the copy.
+	spg := filepath.Join(t.TempDir(), "spg")
+	r.run("sh", "scripts/build.sh", spg, "./cmd/spg")
+	const example = "testdata/render/example/repo/platform/policy-definitions/spg-client-contract/1.3.0.yaml"
 	r.write(example, strings.Replace(r.read(example), "sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa", pinned, 1))
 	render := func(modules string) (string, error) {
-		return r.try(gwr, "render", "--platform", "testdata/render/example/repo/platform", "--source", "testdata/render/example/repo/groups",
+		return r.try(spg, "render", "--platform", "testdata/render/example/repo/platform", "--source", "testdata/render/example/repo/groups",
 			"--gateway", "main", "--env", "prod", "--now", "2027-06-01", "-o", t.TempDir(), "--validation-dir", t.TempDir(), "--wasm-dir", modules)
 	}
 	if out, err := render(layout); err != nil {
-		t.Errorf("gwr render --wasm-dir: %v\n%s", err, out)
+		t.Errorf("spg render --wasm-dir: %v\n%s", err, out)
 	}
 
 	t.Run("again", func(t *testing.T) {
@@ -208,10 +208,10 @@ func TestModule(t *testing.T) {
 		}
 	})
 	t.Run("another digest under the tag", func(t *testing.T) {
-		r.git("tag", "wasm/gwr-client-contract/v1.0.1")
+		r.git("tag", "wasm/spg-client-contract/v1.0.1")
 		r.run(oras, "tag", image, "1.0.1")
 		before := reg.writes.Load()
-		if _, d, err := r.release("wasm/gwr-client-contract/v1.0.1", reg.host); err == nil || !strings.Contains(err.Error(), "exists with the digest "+pinned) {
+		if _, d, err := r.release("wasm/spg-client-contract/v1.0.1", reg.host); err == nil || !strings.Contains(err.Error(), "exists with the digest "+pinned) {
 			t.Errorf("the script gives %s, %v", d, err)
 		}
 		if n := reg.writes.Load() - before; n > 0 {
@@ -219,10 +219,10 @@ func TestModule(t *testing.T) {
 		}
 	})
 	t.Run("a registry that does not say", func(t *testing.T) {
-		r.git("tag", "wasm/gwr-client-contract/v1.0.2")
+		r.git("tag", "wasm/spg-client-contract/v1.0.2")
 		reg.closed.Store(true)
 		defer reg.closed.Store(false)
-		if _, d, err := r.release("wasm/gwr-client-contract/v1.0.2", reg.host); err == nil || !strings.Contains(err.Error(), "does not say") {
+		if _, d, err := r.release("wasm/spg-client-contract/v1.0.2", reg.host); err == nil || !strings.Contains(err.Error(), "does not say") {
 			t.Errorf("the script gives %s, %v", d, err)
 		}
 	})
@@ -235,10 +235,10 @@ func TestModule(t *testing.T) {
 	}
 	hasty.env = []string{"PATH=" + bin + ":" + os.Getenv("PATH")}
 	t.Run("a manifest that is denied at first", func(t *testing.T) {
-		r.git("tag", "wasm/gwr-client-contract/v1.0.3")
+		r.git("tag", "wasm/spg-client-contract/v1.0.3")
 		reg.denials.Store(1)
 		defer reg.denials.Store(0)
-		image, d, err := hasty.release("wasm/gwr-client-contract/v1.0.3", reg.host)
+		image, d, err := hasty.release("wasm/spg-client-contract/v1.0.3", reg.host)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -247,10 +247,10 @@ func TestModule(t *testing.T) {
 		}
 	})
 	t.Run("a push that is denied for good", func(t *testing.T) {
-		r.git("tag", "wasm/gwr-client-contract/v1.0.4")
+		r.git("tag", "wasm/spg-client-contract/v1.0.4")
 		reg.denials.Store(math.MaxInt32)
 		defer reg.denials.Store(0)
-		if _, d, err := hasty.release("wasm/gwr-client-contract/v1.0.4", reg.host); err == nil || strings.Count(err.Error(), "denied: requested") != 4 {
+		if _, d, err := hasty.release("wasm/spg-client-contract/v1.0.4", reg.host); err == nil || strings.Count(err.Error(), "denied: requested") != 4 {
 			t.Errorf("the script gives %s, %v", d, err)
 		}
 	})

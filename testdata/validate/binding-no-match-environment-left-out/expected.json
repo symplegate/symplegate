@@ -6,7 +6,7 @@
       "file": "platform/environments/prod.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "BINDING_NO_MATCH",
@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/group.yaml",
       "line": 6,
       "column": 37,
-      "message": "selector.gatewright.org/group: group \"saels\" does not exist"
+      "message": "selector.symplegate.org/group: group \"saels\" does not exist"
     }
   ],
   "summary": {

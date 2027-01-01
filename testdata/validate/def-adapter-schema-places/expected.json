@@ -6,7 +6,7 @@
       "file": "platform/policy-definitions/faults.yaml",
       "line": 7,
       "column": 18,
-      "message": "interface.directions[0]: the adapter gwr.soap_fault acts only on the response"
+      "message": "interface.directions[0]: the adapter spg.soap_fault acts only on the response"
     },
     {
       "code": "DEF_ADAPTER_SCHEMA",
@@ -14,7 +14,7 @@
       "file": "platform/policy-definitions/faults.yaml",
       "line": 9,
       "column": 49,
-      "message": "interface.configSchema.properties.version: the adapter gwr.soap_fault does not know this property; it knows: none"
+      "message": "interface.configSchema.properties.version: the adapter spg.soap_fault does not know this property; it knows: none"
     },
     {
       "code": "DEF_ADAPTER_SCHEMA",

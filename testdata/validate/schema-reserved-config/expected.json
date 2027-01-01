@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 39,
-      "message": "apis.orders.policies[0].config.a: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "apis.orders.policies[0].config.a: must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 62,
-      "message": "apis.orders.policies[0].config: the name must not contain ${gwr:credential:, which only gwr writes"
+      "message": "apis.orders.policies[0].config: the name must not contain ${spg:credential:, which only spg writes"
     },
     {
       "code": "SCHEMA",
@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 100,
-      "message": "apis.orders.policies[0].config.list[1]: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "apis.orders.policies[0].config.list[1]: must not contain ${spg:credential:, which only spg writes"
     }
   ],
   "summary": {

@@ -8,7 +8,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02
 - [x] Spec 003: How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
 - [x] Spec 010: the library is `sdk/extproc`, also in the plan and the tasks
-- [x] Spec 010: the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`
+- [x] Spec 010: the variables `SPG_PROC_ADDRESS` and `SPG_PROC_TLS_*`
 - [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
 - [x] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
 - [x] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
@@ -22,7 +22,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] `sdk/NOTICE`, compared with the root's by `make licenses` (criterion 20)
 - [x] `policytest.StartWasm` and `CheckWasm`, with a test on three built files (criterion 19)
 - [x] Root module: the requirement and the `replace`; `wasm/go.mod` requires only the SDK
-- [x] `gwr-client-contract`, the probe module and both validators import the SDK (criterion 4)
+- [x] `spg-client-contract`, the probe module and both validators import the SDK (criterion 4)
 - [x] `scripts/guard-imports.sh`: no proxy-wasm module in `go.mod`, `go.sum` and the binaries of the root module, nothing of the root module below `sdk/` (criteria 3 and 5)
 - [x] Test: the versions of the shared libraries in `go.mod` and `sdk/go.mod` are equal
 - [x] `make check` enters `sdk/`; Dependabot reads `/sdk`
@@ -38,7 +38,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
 - [x] `connection_keepalive` on these clusters: a question before a call after 10 s of silence
 - [x] Tests with Envoy: every row of the table, a connection that dies silently, and a new address (criterion 10)
-- [x] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode; half a configuration is refused, and the files are read again every minute; `handshake_failed`; the end of a connection after 5 minutes (criterion 11); the server accepts the questions of `connection_keepalive`
+- [x] `sdk/extproc`: `SPG_PROC_ADDRESS`, `SPG_PROC_TLS_CERT`, `SPG_PROC_TLS_KEY`, `SPG_PROC_TLS_CLIENT_CA`; no data files in this mode; half a configuration is refused, and the files are read again every minute; `handshake_failed`; the end of a connection after 5 minutes (criterion 11); the server accepts the questions of `connection_keepalive`
 - [x] Generated pages: the findings and the schema of `Environment`
 
 ## C: examples, trial, demo
@@ -48,14 +48,14 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] `examples/policies/json-depth-limit`, `request-tag` and `word-filter`, with tests, scripts, definitions and `deploy/`
 - [ ] `examples/policies/configuration/`: one API that uses all five
 - [ ] The consumer check builds the examples and runs `CheckWasm` against the file of `country-allow-list`; `test/consumer/` goes
-- [ ] Test: `response-stamp` and `request-tag` import no package of Gatewright (criterion 15)
+- [ ] Test: `response-stamp` and `request-tag` import no package of Symplegate (criterion 15)
 - [ ] `test/e2e/policies`: the trial (criterion 12)
 - [ ] `scripts/code-changed.sh`: `examples/` and `site/examples/external-policies/` count as code
 - [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
-- [ ] Owner: the tags of the new candidates of `gwr-client-contract` and both validators, each pushed on its own
+- [ ] Owner: the tags of the new candidates of `spg-client-contract` and both validators, each pushed on its own
 - [ ] The digests of the new candidates in the catalog (criterion 16)
-- [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `gwr` that writes them
-- [ ] Owner: a further candidate of `gwr`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
+- [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them
+- [ ] Owner: a further candidate of `spg`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
 - [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] Write the results of the demo into the spec, marked as tested
 

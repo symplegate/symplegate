@@ -6,7 +6,7 @@
       "file": "platform/policy-bindings/in.yaml",
       "line": 7,
       "column": 27,
-      "message": "selector.gatewright.org/group: group \"saels\" does not exist"
+      "message": "selector.symplegate.org/group: group \"saels\" does not exist"
     },
     {
       "code": "REF_NOT_FOUND",
@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/short.yaml",
       "line": 7,
       "column": 37,
-      "message": "selector.gatewright.org/group: group \"billing/orders\" does not exist"
+      "message": "selector.symplegate.org/group: group \"billing/orders\" does not exist"
     },
     {
       "code": "BINDING_NO_MATCH",
@@ -30,7 +30,7 @@
       "file": "platform/policy-bindings/under.yaml",
       "line": 6,
       "column": 37,
-      "message": "selector.gatewright.org/group: groups \"saels\", \"oders\" do not exist"
+      "message": "selector.symplegate.org/group: groups \"saels\", \"oders\" do not exist"
     }
   ],
   "summary": {

@@ -42,7 +42,7 @@ The gateway also names the repository of its bundles and the images of Envoy and
 
 {{< example "gateways/platform/gateways/internal.yaml" >}}
 
-Two gateways may not share a repository, nor may one lie below the other. gwr appends the name of a bundle to the repository, so `edge` has the repositories `…/bundles/edge/finance` and `…/bundles/edge/sales`.
+Two gateways may not share a repository, nor may one lie below the other. spg appends the name of a bundle to the repository, so `edge` has the repositories `…/bundles/edge/finance` and `…/bundles/edge/sales`.
 
 [Gateway](/reference/resources/gateway/) lists every field. Values that differ per environment or per bundle go into a [GatewayOverride](/reference/resources/gateway-override/).
 
@@ -50,7 +50,7 @@ Two gateways may not share a repository, nor may one lie below the other. gwr ap
 
 {{< output "gateways/validate" >}}
 
-gwr gateway list prints a line per gateway, environment and bundle. A pipeline can run [gwr render](/reference/cli/gwr-render/) once per line:
+spg gateway list prints a line per gateway, environment and bundle. A pipeline can run [spg render](/reference/cli/spg-render/) once per line:
 
 {{< output "gateways/list" >}}
 
@@ -66,9 +66,9 @@ A new top-level group needs a line in `bundles`. Here the team `support` adds an
 
 {{< output "gateways-mistakes/validate" >}}
 
-- **No bundle holds `support`.** gwr reports an error, because the pods of no bundle would serve the API. Add `support` to an entry, or give it one of its own.
-- **`sales/orders` is in two bundles.** gwr warns, because this is mostly a forgotten `except`. While a group moves it is what you want: add the new bundle, point the load balancer at its pods, then take the group out of the old one with `except`.
+- **No bundle holds `support`.** spg reports an error, because the pods of no bundle would serve the API. Add `support` to an entry, or give it one of its own.
+- **`sales/orders` is in two bundles.** spg warns, because this is mostly a forgotten `except`. While a group moves it is what you want: add the new bundle, point the load balancer at its pods, then take the group out of the old one with `except`.
 
 ## Related pages
 
-{{< next-steps "docs/guides/platform/deploy-kubernetes" "docs/concepts/gateways" "reference/cli/gwr-gateway-list" >}}
+{{< next-steps "docs/guides/platform/deploy-kubernetes" "docs/concepts/gateways" "reference/cli/spg-gateway-list" >}}

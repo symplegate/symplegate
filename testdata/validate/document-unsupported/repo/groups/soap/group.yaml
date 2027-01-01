@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: soap }
 spec:
@@ -127,7 +127,7 @@ spec:
     reserved:
       host: reserved.soap.example.com
       upstream: https://reserved.internal
-      wsdl: wsdl/reserved.wsdl  # a location that starts with gwr:
+      wsdl: wsdl/reserved.wsdl  # a location that starts with spg:
       wsdlVersion: 1.0.0
     hash:
       host: hash.soap.example.com

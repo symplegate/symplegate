@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/canonical"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/canonical"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // This file builds the JSON document that a custom policy receives (spec 003,
@@ -18,7 +18,7 @@ import (
 
 // filesDir is the directory in which the agent writes the files that configs
 // name.
-const filesDir = "/etc/gwr/files/"
+const filesDir = "/etc/spg/files/"
 
 // document returns the document of a filter.
 func (b *builder) document(in input) string {

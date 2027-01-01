@@ -4,18 +4,18 @@ request
   none
 response
   none
-dropped gwr-contract-rate-limit ← route
-dropped gwr-rate-limit ← route
-skipped gwr-client-contract ← exemption invoices-health (until 2027-03-31)
+dropped spg-contract-rate-limit ← route
+dropped spg-rate-limit ← route
+skipped spg-client-contract ← exemption invoices-health (until 2027-03-31)
 
 billing:invoices in prod from 2027-04-01
 route GET /health
 request
-  auth  gwr-client-contract@1.3.0  ← platform binding client-contract
+  auth  spg-client-contract@1.3.0  ← platform binding client-contract
 response
   none
-dropped gwr-contract-rate-limit ← route
-dropped gwr-rate-limit ← route
+dropped spg-contract-rate-limit ← route
+dropped spg-rate-limit ← route
 
 billing:invoices in prod from 2027-07-01
 unchanged

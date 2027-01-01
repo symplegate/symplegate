@@ -16,13 +16,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:full"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:full"
             "name": "billing:full default"
             "route":
@@ -103,13 +103,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:ipv6"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:ipv6"
             "name": "billing:ipv6 default"
             "route":
@@ -122,13 +122,13 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-ip-allow-list"
+                - "name": "spg-ip-allow-list"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
                     "rules":
                       "action": "DENY"
                       "policies":
-                        "gwr-ip-allow-list/allow":
+                        "spg-ip-allow-list/allow":
                           "permissions":
                             - "any": true
                           "principals":
@@ -165,13 +165,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:small"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:small"
             "name": "billing:small default"
             "route":
@@ -184,13 +184,13 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-ip-allow-list"
+                - "name": "spg-ip-allow-list"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.rbac.v3.RBAC"
                     "rules":
                       "action": "DENY"
                       "policies":
-                        "gwr-ip-allow-list/deny":
+                        "spg-ip-allow-list/deny":
                           "permissions":
                             - "any": true
                           "principals":

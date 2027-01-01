@@ -4,11 +4,11 @@ description: "Requires, forbids or moves policies for every API that its selecto
 weight: 7
 ---
 
-A `PolicyBinding` sets rules for every API that its selector matches. It can require policies, which gwr adds to every route. It can require a category, so that every route needs one of the policies that the binding lists. It can also forbid policies by definition or by capability, and move a policy to another phase. This kind holds the bindings of the platform, which reach all groups. A group writes its own under `policyBindings` in `group.yaml`, without `phase` and `place`. A group's bindings reach the APIs of the group and the groups below it. [How policies are enforced](/docs/concepts/policy-enforcement/) explains bindings. [Require and forbid policies](/docs/guides/platform/require-and-forbid/) shows how to write one.
+A `PolicyBinding` sets rules for every API that its selector matches. It can require policies, which spg adds to every route. It can require a category, so that every route needs one of the policies that the binding lists. It can also forbid policies by definition or by capability, and move a policy to another phase. This kind holds the bindings of the platform, which reach all groups. A group writes its own under `policyBindings` in `group.yaml`, without `phase` and `place`. A group's bindings reach the APIs of the group and the groups below it. [How policies are enforced](/docs/concepts/policy-enforcement/) explains bindings. [Require and forbid policies](/docs/guides/platform/require-and-forbid/) shows how to write one.
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `PolicyBinding` |
 | Identity | `metadata.name`, such as `partner-baseline` |
 | Input | `--platform`; in the arrangement of these pages `platform/policy-bindings/<name>.yaml` |
@@ -16,7 +16,7 @@ A `PolicyBinding` sets rules for every API that its selector matches. It can req
 
 ## Example
 
-In `prod`, the binding `partner-baseline` matches every API whose label `exposure` is not `internal`, including an API without the label. It adds [`gwr-rate-limit`](/policies/gwr-rate-limit/) with 1000 requests per second, requires [`gwr-client-contract`](/policies/gwr-client-contract/) for authentication, and forbids every policy that logs bodies:
+In `prod`, the binding `partner-baseline` matches every API whose label `exposure` is not `internal`, including an API without the label. It adds [`spg-rate-limit`](/policies/spg-rate-limit/) with 1000 requests per second, requires [`spg-client-contract`](/policies/spg-client-contract/) for authentication, and forbids every policy that logs bodies:
 
 {{< example "resource-policy-binding/platform/policy-bindings/partner-baseline.yaml" >}}
 
@@ -39,7 +39,7 @@ The keys of `selector` are label keys. Each value is one of these expressions. A
 | `NotIn [internal]` | does not have the label, or has it with another value |
 | `Exists` | has the label, with any value |
 | `DoesNotExist` | does not have the label |
-| `Under [sales]` | belongs to `sales` or a group below it; only for `gatewright.org/group` |
+| `Under [sales]` | belongs to `sales` or a group below it; only for `symplegate.org/group` |
 
 In a flow mapping, quote an expression with brackets: `{ exposure: "NotIn [internal]" }`.
 
@@ -47,7 +47,7 @@ In a flow mapping, quote an expression with brackets: `{ exposure: "NotIn [inter
 
 ## Findings
 
-gwr validate reports these codes for a binding, on the platform and under `policyBindings` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate reports these codes for a binding, on the platform and under `policyBindings` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
@@ -57,10 +57,10 @@ gwr validate reports these codes for a binding, on the platform and under `polic
 | `BINDING_EMPTY` | error | The binding has none of `require`, `forbid` and `place`, or only empty ones. |
 | `BINDING_PHASE` | error | A `phase` in `require` or `place` does not exist for a direction of the policy, or names a direction that the definition lacks. |
 | `BINDING_ONEOF_CATEGORY` | error | A definition in `oneOf` has another category than `category`. |
-| `BINDING_NO_MATCH` | warning | The binding matches no API in any of its environments, or its selector names a group that does not exist. gwr does not report it with `--context platform`. |
-| `SELECTOR_SYNTAX` | error | An expression is not a value, `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or uses `Under` with a key other than `gatewright.org/group`. |
+| `BINDING_NO_MATCH` | warning | The binding matches no API in any of its environments, or its selector names a group that does not exist. spg does not report it with `--context platform`. |
+| `SELECTOR_SYNTAX` | error | An expression is not a value, `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or uses `Under` with a key other than `symplegate.org/group`. |
 | `SELECTOR_VALUE` | error | The expression names a value that the label definition does not list. |
-| `LABEL_RESERVED` | error | A key starts with `gatewright.org/` but is no built-in label. |
+| `LABEL_RESERVED` | error | A key starts with `symplegate.org/` but is no built-in label. |
 | `REF_NOT_FOUND` | error | An environment, definition or named policy that the binding names does not exist. |
 | `REF_VERSION` | error | The definition exists, but no version matches the reference. |
 | `REF_FORM` | error | A reference has a form that its field does not allow. Entries and `oneOf` take `<name>@<major>` or `<name>@<major>.<minor>.<patch>`; `forbid.definitions` and `place` take `<name>` or `<name>@<major>`. |

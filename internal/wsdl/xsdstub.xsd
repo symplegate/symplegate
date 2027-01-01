@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Gatewright's stand-in for the element schema of XML Schema.
+<!-- Symplegate's stand-in for the element schema of XML Schema.
 
      ASMX and WCF describe a .NET DataSet as <s:element ref="s:schema"/>
      followed by <s:any/>. The XSD library knows no element schema in the

@@ -8,7 +8,7 @@ A `LabelDefinition` lists the values that a label of an API may take. A misspell
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `LabelDefinition` |
 | Identity | `metadata.name`, the label key, such as `exposure` |
 | Input | `--platform`; in the arrangement of these pages `platform/label-definitions/<name>.yaml` |
@@ -22,17 +22,17 @@ The label `exposure` takes one of three values. Every API must set it:
 
 ## Fields
 
-Without `values`, the label takes any value. `values: []` allows none. The selectors of bindings may name only the values that the definition lists. The built-in labels `gatewright.org/group`, `gatewright.org/api` and `gatewright.org/version` have no definition.
+Without `values`, the label takes any value. `values: []` allows none. The selectors of bindings may name only the values that the definition lists. The built-in labels `symplegate.org/group`, `symplegate.org/api` and `symplegate.org/version` have no definition.
 
 {{% fields "labeldefinition" %}}
 
 ## Findings
 
-gwr validate reports the first three codes at the definition, and the others at the APIs and selectors that break it. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate reports the first three codes at the definition, and the others at the APIs and selectors that break it. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
-| `LOAD_NAME` | error | The name is not a valid name, such as a key with the prefix `gatewright.org/`. Such a definition defines no label. |
+| `LOAD_NAME` | error | The name is not a valid name, such as a key with the prefix `symplegate.org/`. Such a definition defines no label. |
 | `LOAD_DUPLICATE` | error | Another label definition has the same name. |
 | `SOURCE_KIND` | error | A source holds the definition; only a platform input may. |
 | `LABEL_VALUE` | error | An API sets the label to a value that `values` does not list. |

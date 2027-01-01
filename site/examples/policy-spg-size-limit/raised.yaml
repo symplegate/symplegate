@@ -1,0 +1,24 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      routes:
+        - path: /invoices
+          methods: [POST]
+          policies:
+            - ref: spg-size-limit@1
+              config:
+                maxRequestBytes: 65536
+        - path: /imports
+          methods: [POST]
+          policies:
+            - ref: spg-size-limit@1
+              config:
+                maxRequestBytes: 52428800

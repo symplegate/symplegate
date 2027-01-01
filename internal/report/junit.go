@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
-// WriteJUnit writes the report of a command, e.g. gwr validate, as JUnit XML
+// WriteJUnit writes the report of a command, e.g. spg validate, as JUnit XML
 // (spec 001, Output): one testsuite, one testcase per counted file and per
 // other file a finding points to, in path order, a failure per error, and
 // warnings and info in system-out, one line each. There is no time, so the

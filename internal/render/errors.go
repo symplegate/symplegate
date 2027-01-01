@@ -18,7 +18,7 @@ const (
 )
 
 // detailFormat gives what a policy says about an error.
-const detailFormat = "%DYNAMIC_METADATA(gatewright:detail)%"
+const detailFormat = "%DYNAMIC_METADATA(symplegate:detail)%"
 
 // errorRow maps response code details of Envoy to the code of an error
 // answer (spec 003, Error format).
@@ -62,7 +62,7 @@ var errorRows = []errorRow{
 	{code: "idle_timeout", exact: []string{"stream_idle_timeout"}},
 	{code: "gateway_overloaded", exact: []string{"overload"}},
 	{code: upstreamError, exact: []string{upstreamError + "_4xx", upstreamError + "_5xx"}, onlySOAP: true},
-	{exact: []string{"", "direct_response", "ext_authz_denied"}, prefixes: []string{"gwr."}},
+	{exact: []string{"", "direct_response", "ext_authz_denied"}, prefixes: []string{"spg."}},
 	{code: "gateway_error"},
 }
 

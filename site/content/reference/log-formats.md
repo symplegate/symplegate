@@ -10,7 +10,7 @@ The access line, `policy_failed` and the lines of the policies and of the agent 
 
 | Line | `event` | Written by | Log |
 | --- | --- | --- | --- |
-| [Access line](#access-line) | `access` | Envoy, for the policy [`gwr-access-log`](/policies/gwr-access-log/) | standard output of the container `envoy` |
+| [Access line](#access-line) | `access` | Envoy, for the policy [`spg-access-log`](/policies/spg-access-log/) | standard output of the container `envoy` |
 | [Line of a policy](#lines-of-policies) | `policy`, `policy_step` and the [events](#events) of the life cycle | a Wasm module | standard error of `envoy`, behind a [prefix](#lines-of-a-wasm-module) |
 | | | a local service | standard output of its container `service-<service>` |
 | | | a service outside the pods | the log of that service |
@@ -21,7 +21,7 @@ A field without a value is left out. Only `details` in the access line can be an
 
 ## Access line
 
-`gwr-access-log` writes one line for every request on a route whose chain holds the policy, once the answer is sent. A request that never reaches a group gets no line: one for an unknown host, one that gets `410` because its API is past its sunset, one that the gateway refuses before it knows the API, such as `400` for `%2F` in the path or `gateway_overloaded`, and one that Envoy cannot read.
+`spg-access-log` writes one line for every request on a route whose chain holds the policy, once the answer is sent. A request that never reaches a group gets no line: one for an unknown host, one that gets `410` because its API is past its sunset, one that the gateway refuses before it knows the API, such as `400` for `%2F` in the path or `gateway_overloaded`, and one that Envoy cannot read.
 
 In this group, the route `/invoices/export` logs two headers of the request:
 
@@ -48,9 +48,9 @@ A call of `/invoices/export` in the environment `test`, with the header `accept:
 | `details` | string | Envoy's reason for the answer, see [Details](#details). |
 | `durationMs` | number | How long the request took, in whole milliseconds. |
 | `clientIp` | string | The address of the client. The gateway takes it from `X-Forwarded-For`, as `listener.trustedProxies` of the [gateway](/reference/resources/gateway/) says. |
-| `clientId` | string | The [client ID](/docs/overview/terms/#client-id), once a policy such as [`gwr-client-contract`](/policies/gwr-client-contract/) has identified the client. |
+| `clientId` | string | The [client ID](/docs/overview/terms/#client-id), once a policy such as [`spg-client-contract`](/policies/spg-client-contract/) has identified the client. |
 | `requestId` | string | The ID of the request. The [error answer](/reference/error-responses/#request-id) of the gateway, the lines of the policies and the header `x-request-id` to the backend carry the same ID. |
-| `headers` | object | The request headers that the setting `headers` of `gwr-access-log` lists, by name, if `includeHeaders` is `true`. |
+| `headers` | object | The request headers that the setting `headers` of `spg-access-log` lists, by name, if `includeHeaders` is `true`. |
 
 A value in `headers` is the one at the end of the request, after other policies have changed it. Of a header that the request has more than once, the line shows the first value. Envoy itself joins some headers with a comma, such as `user-agent`, `accept` and `referer`, so they show every value. A value has at most 256 bytes. If the cut falls inside a UTF-8 character, every byte above 127 of the value stands as a character of its own.
 
@@ -59,15 +59,15 @@ A value in `headers` is the one at the end of the request, after other policies 
 | `details` | What happened |
 | --- | --- |
 | `via_upstream` | The backend answered. |
-| empty | A Wasm policy answered, such as `gwr-client-contract` with `401`. |
-| `gwr.<code>` | A service answered with this code. |
-| `jwt_authn_access_denied{<reason>}` | [`gwr-jwt`](/policies/gwr-jwt/) rejected the request, for example with the reason `Jwt_is_missing`. |
-| `rbac_access_denied_matched_policy…` | [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) rejected the request. |
-| `local_rate_limited` | [`gwr-rate-limit`](/policies/gwr-rate-limit/) or [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) rejected the request. |
-| `request_payload_too_large` | The body was larger than [`gwr-size-limit`](/policies/gwr-size-limit/) allows. |
+| empty | A Wasm policy answered, such as `spg-client-contract` with `401`. |
+| `spg.<code>` | A service answered with this code. |
+| `jwt_authn_access_denied{<reason>}` | [`spg-jwt`](/policies/spg-jwt/) rejected the request, for example with the reason `Jwt_is_missing`. |
+| `rbac_access_denied_matched_policy…` | [`spg-ip-allow-list`](/policies/spg-ip-allow-list/) rejected the request. |
+| `local_rate_limited` | [`spg-rate-limit`](/policies/spg-rate-limit/) or [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/) rejected the request. |
+| `request_payload_too_large` | The body was larger than [`spg-size-limit`](/policies/spg-size-limit/) allows. |
 | `upstream_reset_before_response_started{<reason>}` | The gateway could not reach the backend. |
 | `response_timeout` | The backend did not answer within the timeout of the route. |
-| `upstream_error_4xx`, `upstream_error_5xx` | [`gwr-soap-fault`](/policies/gwr-soap-fault/) replaced an error of the backend by a fault. |
+| `upstream_error_4xx`, `upstream_error_5xx` | [`spg-soap-fault`](/policies/spg-soap-fault/) replaced an error of the backend by a fault. |
 | `wasm_fail_stream`, `ext_proc_error…` | A policy built as a Wasm module or a service could not run. Envoy also writes [`policy_failed`](#when-a-policy-cannot-run). |
 
 The text in braces has no limit and can hold values of the request.
@@ -76,16 +76,16 @@ The text in braces has no limit and can hold values of the request.
 
 A policy built as a Wasm module or a [service](/docs/guides/custom-policies/choose/#service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the package `wasmpolicy` or `extproc` of the [SDK](/reference/custom-policy-contract/). The package adds the other fields, so the lines of all these policies have the same fields.
 
-`gwr-client-contract` let this request pass. The request carried `x-correlation-id: order-4711` and a header `traceparent`. The line is shown as Envoy wrote it, with the digests shortened:
+`spg-client-contract` let this request pass. The request carried `x-correlation-id: order-4711` and a header `traceparent`. The line is shown as Envoy wrote it, with the digests shortened:
 
 ```text
-[2026-12-29 12:37:29.587][883][info][wasm] [source/extensions/common/wasm/context.cc:1151] wasm log gwr-client-contract sha256:1111…: {"time":"2026-12-29T12:37:29.587Z","level":"info","event":"policy","result":"passed","gateway":"main","environment":"test","group":"billing","api":"billing:invoices","route":"billing:invoices default","direction":"request","policy":"gwr-client-contract","version":"1.3.0","id":"gwr-client-contract","type":"wasm","runtime":"sha256:1111…","clientId":"orders-app","plan":"gold","requestId":"0c0d8dff-8805-4333-8e44-1bb6bb0ebb2f","correlationId":"order-4711","traceId":"4bf92f3577b34da6a3ce929d0e0e4736","durationMs":0.037}
+[2026-12-29 12:37:29.587][883][info][wasm] [source/extensions/common/wasm/context.cc:1151] wasm log spg-client-contract sha256:1111…: {"time":"2026-12-29T12:37:29.587Z","level":"info","event":"policy","result":"passed","gateway":"main","environment":"test","group":"billing","api":"billing:invoices","route":"billing:invoices default","direction":"request","policy":"spg-client-contract","version":"1.3.0","id":"spg-client-contract","type":"wasm","runtime":"sha256:1111…","clientId":"orders-app","plan":"gold","requestId":"0c0d8dff-8805-4333-8e44-1bb6bb0ebb2f","correlationId":"order-4711","traceId":"4bf92f3577b34da6a3ce929d0e0e4736","durationMs":0.037}
 ```
 
 A rejection of a wrong secret, without Envoy's prefix:
 
 ```json
-{"time":"2026-12-29T12:37:31.098Z","level":"warning","event":"policy","result":"rejected","message":"wrong secret","gateway":"main","environment":"test","group":"billing","api":"billing:invoices","route":"billing:invoices default","direction":"request","policy":"gwr-client-contract","version":"1.3.0","id":"gwr-client-contract","type":"wasm","runtime":"sha256:1111…","requestId":"c28c7ff8-1887-442f-8b61-93fd254e48c5","correlationId":"c28c7ff8-1887-442f-8b61-93fd254e48c5","code":"invalid_client","status":401,"durationMs":0.061,"data":{"client":"sales/orders:orders-app"}}
+{"time":"2026-12-29T12:37:31.098Z","level":"warning","event":"policy","result":"rejected","message":"wrong secret","gateway":"main","environment":"test","group":"billing","api":"billing:invoices","route":"billing:invoices default","direction":"request","policy":"spg-client-contract","version":"1.3.0","id":"spg-client-contract","type":"wasm","runtime":"sha256:1111…","requestId":"c28c7ff8-1887-442f-8b61-93fd254e48c5","correlationId":"c28c7ff8-1887-442f-8b61-93fd254e48c5","code":"invalid_client","status":401,"durationMs":0.061,"data":{"client":"sales/orders:orders-app"}}
 ```
 
 | Field | Type | Meaning |
@@ -149,7 +149,7 @@ If a policy crashes, the package `wasmpolicy` catches the crash. It writes a lin
 
 ### Lines of a service
 
-The package `extproc` writes the lines of a service through a buffer of 1 MiB, so that a slow log never holds a request. If the buffer is full, it drops the line and counts it in the metric `gwr_proc_log_dropped_total`. An error before the start, such as a missing variable or a certificate that the service cannot use, is plain text on standard error.
+The package `extproc` writes the lines of a service through a buffer of 1 MiB, so that a slow log never holds a request. If the buffer is full, it drops the line and counts it in the metric `spg_proc_log_dropped_total`. An error before the start, such as a missing variable or a certificate that the service cannot use, is plain text on standard error.
 
 ### Log level
 
@@ -161,13 +161,13 @@ The gateway sets the log level of the policies built as a Wasm module or a servi
 - `logging.policies` sets the level of one policy definition, by its name without a version. It wins over `logging.level`.
 - A [GatewayOverride](/reference/resources/gateway-override/) can set other levels for one environment or one bundle.
 
-The log levels are, from the highest: `error`, `warning`, `info` and `debug`. A policy writes the lines of its level and of every higher one. With this gateway, these policies write `warning` and `error`, and `gwr-client-contract` writes `info` too. The level does not apply to the lines of a service itself, to the access line or to `policy_failed`.
+The log levels are, from the highest: `error`, `warning`, `info` and `debug`. A policy writes the lines of its level and of every higher one. With this gateway, these policies write `warning` and `error`, and `spg-client-contract` writes `info` too. The level does not apply to the lines of a service itself, to the access line or to `policy_failed`.
 
 A new level needs no new pod. Envoy loads the policies of the group's routes again, so their rate limits start to count anew.
 
 ## When a policy cannot run
 
-A Wasm module that crashed or a service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `gwr-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection and a crash that the package `wasmpolicy` or `extproc` caught give no such line, because the policy writes its own.
+A Wasm module that crashed or a service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `spg-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection and a crash that the package `wasmpolicy` or `extproc` caught give no such line, because the policy writes its own.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -176,7 +176,7 @@ A Wasm module that crashed or a service that does not answer writes no line. Env
 | `event` | string | Always `policy_failed`. |
 | `status` | number | The status of the answer, such as `503`. |
 | `traceId` | string | The 32 hexadecimal digits behind the version in the header `traceparent`. This line can have one where the lines of the policies have none. |
-| `policies` | object | The policies of the route's chain that run as a Wasm module or a service, each as `<definition>@<version>` under the name of its [slot](/docs/concepts/request-flow/#slots), such as `"slot-01": "gwr-client-contract@1.3.0"`. |
+| `policies` | object | The policies of the route's chain that run as a Wasm module or a service, each as `<definition>@<version>` under the name of its [slot](/docs/concepts/request-flow/#slots), such as `"slot-01": "spg-client-contract@1.3.0"`. |
 | `details` | string | Envoy's reason up to the first `{`, such as `wasm_fail_stream`. |
 | `failedOpen` | object | For each slot with a service: `"1"` if the service failed and let the request pass, otherwise `"0"`. |
 | `calls` | object | For each slot with a service, what Envoy knows about its calls, as a list separated by commas. |

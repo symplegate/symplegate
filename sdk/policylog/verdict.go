@@ -3,7 +3,7 @@ package policylog
 import (
 	"strings"
 
-	"github.com/andreaseri/gatewright/sdk/internal/answer"
+	"github.com/symplegate/symplegate/sdk/internal/answer"
 )
 
 // Level is the level of a line, or the lowest one that a policy writes.

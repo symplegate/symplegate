@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: rest }
 spec:
-  selector: { gatewright.org/group: rest }
+  selector: { symplegate.org/group: rest }
   require:
-    - ref: gwr-oas-validation@1
+    - ref: spg-oas-validation@1
   reason: Every request is checked against its OpenAPI document

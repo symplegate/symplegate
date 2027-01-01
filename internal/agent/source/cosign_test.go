@@ -14,14 +14,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 // What cosign signs, the agent accepts, from a registry with and without the
 // referrers API, and nobody contacts another host (spec 007, acceptance criteria
-// 1 and 9; the tests of gwr have the other types of keys). make cosign runs this
+// 1 and 9; the tests of spg have the other types of keys). make cosign runs this
 // test.
 func TestCosign(t *testing.T) {
 	cosign := os.Getenv("COSIGN")

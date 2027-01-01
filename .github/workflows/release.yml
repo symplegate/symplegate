@@ -69,9 +69,9 @@ jobs:
       - *go
       - run: sh scripts/release-sdk.sh "$TAG"
 
-  # gwr and the agent. The agent is pushed before the release is published, whose
+  # spg and the agent. The agent is pushed before the release is published, whose
   # notes name its digest.
-  gwr:
+  spg:
     if: ${{ !contains(github.ref_name, '/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -85,17 +85,17 @@ jobs:
       - *check
       - *login
       - run: sh scripts/catalog-digests.sh
-      - run: sh scripts/release-gwr.sh "$TAG" "$RUNNER_TEMP/gwr"
+      - run: sh scripts/release-spg.sh "$TAG" "$RUNNER_TEMP/spg"
       - *publish
       - name: Publish the release
         run: |
           image=$(sed -n 's/^image: //p' "$RUNNER_TEMP/artifact")
           digest=$(sed -n 's/^digest: //p' "$RUNNER_TEMP/artifact")
-          sh scripts/release-publish.sh "$TAG" "$RUNNER_TEMP/gwr" "$image" "$digest"
+          sh scripts/release-publish.sh "$TAG" "$RUNNER_TEMP/spg" "$image" "$digest"
 
   # Spec 015, acceptance criterion 9: a platform can use what a candidate holds.
   candidate:
-    needs: gwr
+    needs: spg
     if: contains(github.ref_name, '-')
     runs-on: ubuntu-24.04
     timeout-minutes: 15

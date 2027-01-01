@@ -103,7 +103,7 @@ func TestUnreadableDirectory(t *testing.T) {
 			// The document below the locked directory stays, and so does
 			// its directory; the one of the removed group goes, unless the
 			// poll could not see that it went.
-			if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); n != c.loaded {
+			if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); n != c.loaded {
 				t.Errorf("%v loaded after a poll that could not read %s", n, c.locked)
 			}
 			ts.documents.mu.Lock()

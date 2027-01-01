@@ -17,7 +17,7 @@ import (
 
 	"google.golang.org/grpc/credentials"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // certificatesEvery is how often the library reads the files again and writes
@@ -25,7 +25,7 @@ import (
 var certificatesEvery = time.Minute
 
 // tlsVariables name the files, in the order of paths.
-var tlsVariables = [3]string{"GWR_PROC_TLS_CERT", "GWR_PROC_TLS_KEY", "GWR_PROC_TLS_CLIENT_CA"}
+var tlsVariables = [3]string{"SPG_PROC_TLS_CERT", "SPG_PROC_TLS_KEY", "SPG_PROC_TLS_CLIENT_CA"}
 
 // certificates is how a service outside the pod speaks TLS (spec 019, A
 // service of its own on the library). The platform may replace the files

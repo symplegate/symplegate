@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 16,
       "column": 34,
-      "message": "apis.invoices.policies[0].config.redirect: matches none of the forms that the adapter allows here (adapter gwr.route) on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].config.redirect: matches none of the forms that the adapter allows here (adapter spg.route) on billing:invoices default (in prod)"
     }
   ],
   "summary": {

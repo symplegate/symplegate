@@ -6,7 +6,7 @@
       "file": "platform/gateways/main.prod.finance.yaml",
       "line": 4,
       "column": 27,
-      "message": "policyContainers: names no definition with the service \"gwr-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod)"
+      "message": "policyContainers: names no definition with the service \"spg-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod)"
     }
   ],
   "summary": {

@@ -15,9 +15,9 @@ internal/agent/status     # sign status records with the key from the secret sto
 internal/workload/        # admission policy output, trust in the agent configuration (later spec)
 ```
 
-`gwr` and `gwr-agent` share `internal/trust` and `internal/bundle/sign`, so both verify the same way. The plans of specs 004 and 005 and the concept name the package `internal/bundle/sign`; it also verifies Wasm modules, status records and files. `internal/bundle` itself must not import it, because that package stays without dependencies (`make guard-imports`). `gwr` never signs (decided, open decision 20). The agent signs only its own status records (V1), with a key from the secret store, so neither binary needs KMS client libraries.
+`spg` and `spg-agent` share `internal/trust` and `internal/bundle/sign`, so both verify the same way. The plans of specs 004 and 005 and the concept name the package `internal/bundle/sign`; it also verifies Wasm modules, status records and files. `internal/bundle` itself must not import it, because that package stays without dependencies (`make guard-imports`). `spg` never signs (decided, open decision 20). The agent signs only its own status records (V1), with a key from the secret store, so neither binary needs KMS client libraries.
 
-`sign.Class` holds what an environment demands of one class: the mode, the signers with a key and the names of the keyless ones. `push` fills it from the `Environment`, the agent from `GWR_AGENT_CONFIG`. Its method decides for both what a missing or a wrong signature means under each mode, so that the two locks cannot drift apart (decided, Andreas, 2026-12-27).
+`sign.Class` holds what an environment demands of one class: the mode, the signers with a key and the names of the keyless ones. `push` fills it from the `Environment`, the agent from `SPG_AGENT_CONFIG`. Its method decides for both what a missing or a wrong signature means under each mode, so that the two locks cannot drift apart (decided, Andreas, 2026-12-27).
 
 `internal/bundle/sign` depends on nothing but the standard library, and `make guard-imports` holds this. It reads artifacts through an interface that the registry client implements, and with spec 004 the OCI layout (decided, Andreas, 2026-12-27).
 
@@ -42,7 +42,7 @@ Checked on 2026-12-27 with cosign 3.1.7, zot 2.1.24 and oras 1.5.0; the results 
 
 ## Trust in the agent
 
-`gwr workload render` writes the classes `bundle` and `wasm` of `trust` into `GWR_AGENT_CONFIG` as JSON, with every `trustedRoot` embedded as a JSON value instead of a path (spec 011). The agent hashes the trust configuration; cached verification results in the state carry this hash and are discarded when it changes.
+`spg workload render` writes the classes `bundle` and `wasm` of `trust` into `SPG_AGENT_CONFIG` as JSON, with every `trustedRoot` embedded as a JSON value instead of a path (spec 011). The agent hashes the trust configuration; cached verification results in the state carry this hash and are discarded when it changes.
 
 To verify the stored bundle after a restart, the state keeps the parts of the bundle as the registry gave them, each under its digest, next to the signature. The chain runs from the signature to the statement, to the digest of the manifest, and to the descriptors of the config blob and the layer. The agent goes it again as for a bundle from a registry (spec 004, Artifacts and state).
 
@@ -63,7 +63,7 @@ In an OCI image layout, `index.json` lists the signature manifests with their `a
 ## Testing
 
 - **Unit tests** for trust parsing and every `TRUST_*` finding with one fixture each.
-- **Interoperability:** `make cosign` pushes a bundle with `gwr push --hold`, signs it with the pinned `cosign` CLI, once per key type, and verifies it (acceptance criterion 1). cosign gets a proxy that fails the test if it is asked for any host (acceptance criterion 9). The binary comes from `$COSIGN` or is the release that `scripts/cosign-release.txt` pins by its SHA-256. It is no part of `make check`; the CI job `smoke` runs it. Only there the registry for tests listens on 127.0.0.1 (decided, Andreas, 2026-12-27).
+- **Interoperability:** `make cosign` pushes a bundle with `spg push --hold`, signs it with the pinned `cosign` CLI, once per key type, and verifies it (acceptance criterion 1). cosign gets a proxy that fails the test if it is asked for any host (acceptance criterion 9). The binary comes from `$COSIGN` or is the release that `scripts/cosign-release.txt` pins by its SHA-256. It is no part of `make check`; the CI job `smoke` runs it. Only there the registry for tests listens on 127.0.0.1 (decided, Andreas, 2026-12-27).
 - **Fixtures:** `internal/bundle/sign/testdata/` holds a signature by cosign 3.1.7 for each kind of key. A test that needs a signature of its own artifact makes it with `internal/bundle/sign/signtest` (decided, Andreas, 2026-12-27).
 - **Registry tests** against the registry for tests (spec 005, plan): valid, missing, wrong key, the signature of another digest as referrer, a statement with another predicate type, too many referrers.
 - **Agent tests** with a recording registry and a recording file writer for modes, rotation, Wasm cache and state re-check.

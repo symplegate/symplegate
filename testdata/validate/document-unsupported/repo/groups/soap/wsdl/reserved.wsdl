@@ -4,7 +4,7 @@
     xmlns:tns="urn:t" targetNamespace="urn:t">
   <types>
     <xs:schema targetNamespace="urn:t" elementFormDefault="qualified">
-      <xs:include schemaLocation="gwr%3Aenvelope11.xsd"/>
+      <xs:include schemaLocation="spg%3Aenvelope11.xsd"/>
       <xs:element name="getShipment"><xs:complexType><xs:sequence><xs:element name="id" type="xs:string"/></xs:sequence></xs:complexType></xs:element>
     </xs:schema>
   </types>

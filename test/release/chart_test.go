@@ -49,9 +49,9 @@ func TestChart(t *testing.T) {
 	for _, name := range []string{"HELM_CACHE_HOME", "HELM_CONFIG_HOME", "HELM_DATA_HOME"} {
 		t.Setenv(name, t.TempDir())
 	}
-	const dir, tag = "deploy/helm/gatewright", "chart/v0.1.0"
+	const dir, tag = "deploy/helm/symplegate", "chart/v0.1.0"
 	r, reg := clone(t), newRegistry(t)
-	repository := reg.repository("charts/gatewright")
+	repository := reg.repository("charts/symplegate")
 	r.git("tag", tag)
 	image, pinned, err := r.release(tag, reg.host)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestChart(t *testing.T) {
 	manifest, config, archive := r.chart(image)
 	if want := map[string]string{
 		"org.opencontainers.image.created":  r.committed().Format(time.RFC3339),
-		"org.opencontainers.image.source":   "https://github.com/andreaseri/gatewright",
+		"org.opencontainers.image.source":   "https://github.com/symplegate/symplegate",
 		"org.opencontainers.image.version":  "0.1.0",
 		"org.opencontainers.image.revision": r.git("rev-parse", "HEAD"),
 	}; !reflect.DeepEqual(manifest.Annotations, want) {
@@ -74,28 +74,28 @@ func TestChart(t *testing.T) {
 	}
 
 	// The archive holds the files of the chart, with the date of the commit.
-	file := filepath.Join(t.TempDir(), "gatewright-0.1.0.tgz")
+	file := filepath.Join(t.TempDir(), "symplegate-0.1.0.tgz")
 	r.run(oras, "blob", "fetch", repository+"@"+string(archive), "--output", file)
 	want := map[string]string{}
 	for _, name := range strings.Fields(r.git("ls-files", dir)) {
-		want["gatewright"+strings.TrimPrefix(name, dir)] = r.read(name)
+		want["symplegate"+strings.TrimPrefix(name, dir)] = r.read(name)
 	}
 	for _, name := range []string{"LICENSE", "NOTICE"} { // copies of those of the repository
-		want["gatewright/"+name] = r.read(name)
+		want["symplegate/"+name] = r.read(name)
 	}
 	got := r.unpack(file)
-	if v := got["gatewright/Chart.yaml"]; !strings.Contains(v, "\nversion: 0.1.0\n") {
+	if v := got["symplegate/Chart.yaml"]; !strings.Contains(v, "\nversion: 0.1.0\n") {
 		t.Errorf("Chart.yaml is\n%s", v)
 	}
-	delete(got, "gatewright/Chart.yaml") // Helm writes it anew, with the version
-	delete(want, "gatewright/Chart.yaml")
+	delete(got, "symplegate/Chart.yaml") // Helm writes it anew, with the version
+	delete(want, "symplegate/Chart.yaml")
 	if len(want) == 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("the archive holds\n%q\nwant\n%q", got, want)
 	}
 
 	// helm push writes the same config and the same layer.
 	r.run(helm4, "push", file, "oci://"+reg.repository("pushed"), "--plain-http")
-	pushed, pushedConfig, _ := r.chart(reg.repository("pushed/gatewright:0.1.0"))
+	pushed, pushedConfig, _ := r.chart(reg.repository("pushed/symplegate:0.1.0"))
 	if !reflect.DeepEqual(manifest.Layers, pushed.Layers) {
 		t.Errorf("the layers are %v, and those of helm push %v", manifest.Layers, pushed.Layers)
 	}

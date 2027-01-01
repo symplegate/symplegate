@@ -4,7 +4,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Gateway
 
-- [x] Schemas for `Gateway` and `GatewayOverride` as platform kinds, `secretStore.auth.audience` in `Environment`; `gwr schema export`
+- [x] Schemas for `Gateway` and `GatewayOverride` as platform kinds, `secretStore.auth.audience` in `Environment`; `spg schema export`
 - [x] `GatewayOverride` with the reference `metadata.gateway`, its merge, `REF_NOT_FOUND`, `OVERRIDE_ENVIRONMENT`, `apis` refused
 - [x] Quantities for memory, versions from image tags
 - [x] Defaults, quantities for CPU
@@ -15,13 +15,13 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 - [x] `--bundle` for `workload render`: scope, merged overrides on standard error
 - [x] The name of the bundle in the manifest (spec 005)
 - [x] The name of the bundle in the push receipt (`TestPushReceipt`) and the agent configuration (`TestNamedBundle`) (specs 004 and 005)
-- [x] `gwr gateway list` with bundles and hosts
+- [x] `spg gateway list` with bundles and hosts
 - [x] `logging` with levels, its references
 - [x] `logging` has no effect on the workload output
 - [x] `policyContainers`; finding `GATEWAY_POLICY_CONTAINER`
-- [x] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`; `gwr validate` checks every gateway in every environment, with each of its bundles
+- [x] Findings `GATEWAY_AGENT_VERSION`, `GATEWAY_PORT`, `GATEWAY_SERVICE_UNKNOWN`, `GATEWAY_ENVOY_MEMORY`; `spg validate` checks every gateway in every environment, with each of its bundles
 - [x] Findings `GATEWAY_SERVICE_MISSING`, `GATEWAY_SOURCE` from the resolved route chains, in every slice
-- [x] Scope options, summary line and `gwr explain` for both kinds (specs 001 and 002)
+- [x] Scope options, summary line and `spg explain` for both kinds (specs 001 and 002)
 
 ## Pod
 
@@ -41,7 +41,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Command and formats
 
-- [x] `gwr workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
+- [x] `spg workload render` with `--platform`, `--source`, `--gateway` (optional with a single `Gateway`, as in `render`), `--env`, `--format`, `-o`, `--findings`
 - [x] Format `containers`
 - [x] Format `helm-values`
 - [x] Test of `helm-values` with the template of the spec and Helm 3 and 4
@@ -60,7 +60,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 ## V1
 
 - [ ] `agent.status` in the agent configuration (spec 004)
-- [ ] `gwr workload verify` (C-10), with a spec of its own
+- [ ] `spg workload verify` (C-10), with a spec of its own
 - [ ] Format for the admission policy (I-08, spec 007)
 
 ## Acceptance
@@ -70,4 +70,4 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): `Gateway`, `GatewayOverride`, `gwr workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes, the two tutorials with a gateway
+- [x] Its pages on the documentation site (spec 012): `Gateway`, `GatewayOverride`, `spg workload render`, Gateways and workloads, Define gateways, Deploy to Kubernetes, the two tutorials with a gateway

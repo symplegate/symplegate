@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // slicesOf returns models of one gateway, a month apart.
@@ -44,7 +44,7 @@ func TestAssemble(t *testing.T) {
 		t.Errorf("%d files watched, slices %v", got.Watched, seen)
 	}
 	m := got.Manifest
-	if m.Bundle != "finance" || !m.Partial || m.Generator != (bundle.Generator{Name: "gwr", Version: "1.4.0-rc.1"}) || m.ReferenceTime != "2027-06-01T00:00:00Z" || len(m.Files) != 5 {
+	if m.Bundle != "finance" || !m.Partial || m.Generator != (bundle.Generator{Name: "spg", Version: "1.4.0-rc.1"}) || m.ReferenceTime != "2027-06-01T00:00:00Z" || len(m.Files) != 5 {
 		t.Errorf("%s", m.Encode())
 	}
 	if len(m.Schedule) != 3 || len(m.Schedule[0].Files) != 0 || m.Schedule[1].At != "2027-08-01T00:00:00Z" || !slices.Equal(m.Schedule[1].Remove, []string{"envoy/rds/b.yaml"}) {

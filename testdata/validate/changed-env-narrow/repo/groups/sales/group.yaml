@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales
@@ -6,5 +6,5 @@ spec:
   owner: Sales <team-sales@example.com>
   policies:
     std-jwt:
-      ref: gwr-jwt@1
+      ref: spg-jwt@1
       config: { issuer: https://login.example.com, audiences: [orders] }

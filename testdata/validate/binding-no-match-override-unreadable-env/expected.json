@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/baseline.yaml",
       "line": 6,
       "column": 37,
-      "message": "selector.gatewright.org/group: group \"biling\" does not exist"
+      "message": "selector.symplegate.org/group: group \"biling\" does not exist"
     }
   ],
   "summary": {

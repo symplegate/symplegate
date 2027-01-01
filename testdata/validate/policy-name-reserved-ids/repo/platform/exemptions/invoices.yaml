@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: invoices
@@ -6,6 +6,6 @@ spec:
   ref: headers
   scope: { api: "billing:invoices" }
   mode: replace
-  replacement: { ref: headers@1, id: gwr-instead }
+  replacement: { ref: headers@1, id: spg-instead }
   reason: An example
   expires: 2027-10-01

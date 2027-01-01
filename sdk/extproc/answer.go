@@ -12,7 +12,7 @@ import (
 const retryAfter = "1"
 
 // rejection is the answer of the library to a request that it rejects:
-// status, the code as the body, details gwr.<code>, and the detail as
+// status, the code as the body, details spg.<code>, and the detail as
 // dynamic metadata (spec 003, Custom policies and Error format). The only
 // header is Retry-After, which the renderer allows for every service that
 // may reject.
@@ -20,7 +20,7 @@ func rejection(status int, code, detail string, retry bool) *procv3.ProcessingRe
 	r := &procv3.ImmediateResponse{
 		Status:  &typev3.HttpStatus{Code: typev3.StatusCode(status)},
 		Body:    []byte(code),
-		Details: "gwr." + code,
+		Details: "spg." + code,
 	}
 	if retry {
 		r.Headers = &procv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
@@ -31,7 +31,7 @@ func rejection(status int, code, detail string, retry bool) *procv3.ProcessingRe
 	out := &procv3.ProcessingResponse{Response: &procv3.ProcessingResponse_ImmediateResponse{ImmediateResponse: r}}
 	if detail != "" {
 		// A detail is valid UTF-8 (validDetail), so this cannot fail.
-		out.DynamicMetadata, _ = structpb.NewStruct(map[string]any{"gatewright": map[string]any{"detail": detail}})
+		out.DynamicMetadata, _ = structpb.NewStruct(map[string]any{"symplegate": map[string]any{"detail": detail}})
 	}
 	return out
 }

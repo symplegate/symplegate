@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // maxName is the length of a label of Kubernetes, the most that a name may

@@ -12,12 +12,12 @@ import (
 	setfilterstate "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // pathFilter keeps the path of the request for the access log, because the
 // router replaces it.
-const pathFilter = "gwr-path"
+const pathFilter = "spg-path"
 
 // logged returns the headers in the access log line of a route chain, as its
 // metadata names them, false without a line.
@@ -57,7 +57,7 @@ func logLists(apis []*resolve.API) []string {
 // line with these headers. The line without headers also stands for a list
 // that the listener does not have yet: the agent writes the routes first.
 func logCondition(headers string, lists []string) string {
-	const list = "xds.route_metadata.filter_metadata['gatewright']['log']"
+	const list = "xds.route_metadata.filter_metadata['symplegate']['log']"
 	if headers != "" {
 		return list + " == '" + headers + "'"
 	}
@@ -77,7 +77,7 @@ func (b *builder) accessLog(listener, group, headers string, lists []string) *ac
 		"level":      "info",
 		"event":      "access",
 		"method":     "%REQ(:METHOD)%",
-		"path":       "%FILTER_STATE(gwr.path:PLAIN)%",
+		"path":       "%FILTER_STATE(spg.path:PLAIN)%",
 		"details":    "%RESPONSE_CODE_DETAILS%",
 		"durationMs": "%DURATION%",
 		"clientIp":   "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
@@ -102,7 +102,7 @@ func (b *builder) logLine(listener, group string, filter *accesslog.AccessLogFil
 		"gateway":     b.gateway.ID.Name,
 		"environment": b.environment.ID.Name,
 		"group":       group,
-		"api":         "%METADATA(ROUTE:gatewright:api)%",
+		"api":         "%METADATA(ROUTE:symplegate:api)%",
 		"route":       "%ROUTE_NAME%",
 		"status":      "%RESPONSE_CODE%",
 		"requestId":   "%REQ(x-request-id)%",
@@ -127,7 +127,7 @@ func (b *builder) logLine(listener, group string, filter *accesslog.AccessLogFil
 // its query.
 func keepPath() *setfilterstate.Config {
 	return &setfilterstate.Config{OnRequestHeaders: []*filterstate.FilterStateValue{{
-		Key:        &filterstate.FilterStateValue_ObjectKey{ObjectKey: "gwr.path"},
+		Key:        &filterstate.FilterStateValue_ObjectKey{ObjectKey: "spg.path"},
 		FactoryKey: "envoy.string",
 		Value:      &filterstate.FilterStateValue_FormatString{FormatString: text("%PATH(NQ:PATH):1024%")},
 	}}}

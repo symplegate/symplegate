@@ -1,6 +1,6 @@
 // Package schemas holds the JSON Schemas of the resource kinds of spec 001,
 // one file per kind, named by the kind in lower case. They are the source of
-// truth: gwr validate checks resources against them, and gwr schema export
+// truth: spg validate checks resources against them, and spg schema export
 // writes them out for editors. The files refer to each other with relative
 // $ref and have no $id.
 //

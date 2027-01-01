@@ -1,0 +1,8 @@
+billing:invoices in prod from 2027-01-01
+route default
+request
+  none
+response
+  pre-client  spg-soap-fault@1.0.0  ← api
+changes
+  none

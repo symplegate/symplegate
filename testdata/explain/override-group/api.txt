@@ -3,9 +3,9 @@ not resolved, see findings
 
 billing/sub:reports in test from 2027-01-15
 labels
-  gatewright.org/api      reports
-  gatewright.org/group    billing/sub
-  gatewright.org/version  v1
+  symplegate.org/api      reports
+  symplegate.org/group    billing/sub
+  symplegate.org/version  v1
 bindings
   group binding billing:own      An example
   group binding billing/sub:own  An example
@@ -22,4 +22,4 @@ changes
   none
 
 findings
-groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/billing/group.prod.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

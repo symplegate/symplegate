@@ -35,7 +35,7 @@ for arch; do
 	mkdir "$at"
 	(
 		export GOOS=linux GOARCH="$arch"
-		if [ "$package" = ./cmd/gwr-agent ]; then
+		if [ "$package" = ./cmd/spg-agent ]; then
 			sh scripts/build.sh "$at/$name" "$package"
 		else
 			# The tag of a validator is no version of the Go module, so Go does not

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: route-export, version: 1.0.0 }
 spec:
@@ -7,4 +7,4 @@ spec:
     directions: [request]
     capabilities: []
     configSchema: { type: object, properties: { timeout: { type: string, default: 20s }, idleTimeout: { type: string }, retries: { type: object, required: [max], properties: { max: { type: integer } } }, rewrite: { type: object, properties: { path: { type: string }, host: { type: string } } }, redirect: { type: object } } }
-  implementation: { type: envoy, filter: gwr.route }
+  implementation: { type: envoy, filter: spg.route }

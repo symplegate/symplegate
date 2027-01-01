@@ -8,7 +8,7 @@ Work through in order, after the tasks of specs 001 to 003. Tick off each task w
 - [x] Test for rules 1 to 6 of The catalog; it replaces the comparison planned in spec 002
 - [x] The definitions of the adapter policies of spec 003, from its test data, with a `description` for every property
 - [x] `scripts/catalog-unchanged.sh`, its test and its step in CI
-- [x] The definition of `gwr-client-contract`, once its module is published (The first release; the module is published by the workflow of spec 015)
+- [x] The definition of `spg-client-contract`, once its module is published (The first release; the module is published by the workflow of spec 015)
 
 The definitions of the two validators are tasks of spec 010.
 
@@ -18,7 +18,7 @@ The definitions of the two validators are tasks of spec 010.
 - [x] `--to`: platform input, dot names and links, creation, no overwrite, undo after a failed write
 - [x] `--mirror`
 - [x] `CATALOG_MODIFIED`, with its entry in the registry of codes (spec 001)
-- [x] Command `gwr catalog import`: options, order of usage errors, text and JSON output, exit codes
+- [x] Command `spg catalog import`: options, order of usage errors, text and JSON output, exit codes
 
 ## Acceptance
 
@@ -29,4 +29,4 @@ The definitions of the two validators are tasks of spec 010.
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): gwr catalog import, Import and adapt the policy catalog
+- [x] Its pages on the documentation site (spec 012): spg catalog import, Import and adapt the policy catalog

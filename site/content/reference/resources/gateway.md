@@ -4,11 +4,11 @@ description: "A gateway: its APIs, images, bundles and resources."
 weight: 11
 ---
 
-A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. [gwr render](/reference/cli/gwr-render/) writes a bundle of it. gwr workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
+A `Gateway` describes one gateway: which APIs it serves, how they split into bundles, and what runs in its pods. [spg render](/reference/cli/spg-render/) writes a bundle of it. spg workload render writes its pods, or the same containers for Docker Compose. [Gateways and workloads](/docs/concepts/gateways/) explains how the two fit together.
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `Gateway` |
 | Identity | `metadata.name`, such as `main` |
 | Input | `--platform`; in the arrangement of these pages `platform/gateways/<gateway>.yaml` |
@@ -27,16 +27,16 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 - **APIs.** `apis.selector` chooses the APIs by their labels, as a binding does. `{}` matches every API. `apis.groups` limits the gateway to some groups; an API that the selector matches outside them is an error.
 - **Bundles.** Without `bundles`, the gateway has one bundle with every API it serves. Each entry of `bundles` is a bundle with pods of its own. `groups` lists the groups whose APIs it holds, each with its subgroups. `except` takes subgroups out again. Every API that the gateway serves must be in a bundle.
 - **Images.** `envoy` and `agent` name an image and its digest. The tag of `envoy.image` is the version of Envoy, such as `v1.40.2`. The tag of `agent.image` is the version of the agent, such as `0.1.0`, or `0.1.0-rc.1` for a candidate.
-- **Repository.** The agent follows `bundle.repository`. With `bundles`, it follows the repository with the name of its bundle appended, such as `registry.example.com/gatewright/bundles/main/finance`.
+- **Repository.** The agent follows `bundle.repository`. With `bundles`, it follows the repository with the name of its bundle appended, such as `registry.example.com/symplegate/bundles/main/finance`.
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
-- **Docker Compose.** `compose` holds paths on the machine that runs the containers. Only the format `compose` of [gwr workload render](/reference/cli/gwr-workload-render/#docker-compose) reads it, so it usually stands in the override of one environment. `layout` names the bundle on the disk. Without it the agent follows `bundle.repository`.
+- **Docker Compose.** `compose` holds paths on the machine that runs the containers. Only the format `compose` of [spg workload render](/reference/cli/spg-workload-render/#docker-compose) reads it, so it usually stands in the override of one environment. `layout` names the bundle on the disk. Without it the agent follows `bundle.repository`.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
-- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a service, such as [`gwr-client-contract`](/policies/gwr-client-contract/). [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
+- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a service, such as [`spg-client-contract`](/policies/spg-client-contract/). [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
 - **Agent.** `agent.ca` names a PEM file with the certificates of the authorities that signed the registry and the secret store, besides the public ones. Its path is relative to the file of the gateway. An excerpt:
 
 ```yaml
 agent:
-  image: registry.example.com/gatewright/gateway-agent:0.1.0
+  image: registry.example.com/symplegate/gateway-agent:0.1.0
   digest: sha256:77aa010000000000000000000000000000000000000000000000000000000000
   ca: files/internal-ca.pem
 ```
@@ -47,7 +47,7 @@ The defaults of memory and CPU are in [Deploy to Kubernetes](/docs/guides/platfo
 
 ## Findings
 
-gwr validate, gwr render and gwr workload render report these codes for a gateway. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate, spg render and spg workload render report these codes for a gateway. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |

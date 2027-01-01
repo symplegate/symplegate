@@ -9,16 +9,16 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/schemas"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/schemas"
 )
 
 // The codes of a definition that the renderer has no adapter for, or that
 // does not fit it (spec 003, Adapters).
 var (
-	CodeDefAdapterUnknown = finding.Define("DEF_ADAPTER_UNKNOWN", finding.Error, "A policy definition names a filter that gwr does not know, or the type `extAuthz`, which gwr cannot render.")
+	CodeDefAdapterUnknown = finding.Define("DEF_ADAPTER_UNKNOWN", finding.Error, "A policy definition names a filter that spg does not know, or the type `extAuthz`, which spg cannot render.")
 	CodeDefAdapterSchema  = finding.Define("DEF_ADAPTER_SCHEMA", finding.Error, "A policy definition does not fit the filter or type that carries it out, for example in its settings or directions.")
 	// A credential in a policy that must not receive one (spec 003,
 	// Placeholders).
@@ -50,10 +50,10 @@ var adapters = sync.OnceValue(func() map[string]*Adapter {
 		{Name: "envoy.filters.http.buffer", Directions: request},
 		{Name: "envoy.filters.http.cors", Directions: both},
 		{Name: "envoy.filters.http.header_mutation", Directions: both, Single: true},
-		{Name: "gwr.contract_rate_limit", Directions: request},
-		{Name: "gwr.route", Directions: request},
-		{Name: "gwr.access_log", Directions: response},
-		{Name: "gwr.soap_fault", Directions: response},
+		{Name: "spg.contract_rate_limit", Directions: request},
+		{Name: "spg.route", Directions: request},
+		{Name: "spg.access_log", Directions: response},
+		{Name: "spg.soap_fault", Directions: response},
 	} {
 		a.Config = adapterConfig(a.Name)
 		out[a.Name] = a

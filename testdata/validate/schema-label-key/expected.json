@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 17,
-      "message": "apis.invoices.labels: key \"Tier\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+      "message": "apis.invoices.labels: key \"Tier\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/"
     }
   ],
   "summary": {

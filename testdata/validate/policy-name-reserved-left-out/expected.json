@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 34,
-      "message": "policies.gwr-audit.phase: unknown field"
+      "message": "policies.spg-audit.phase: unknown field"
     },
     {
       "code": "POLICY_ENTRY_FORM",
@@ -27,23 +27,23 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policies/gwr-audit.yaml",
+      "file": "platform/policies/spg-audit.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "POLICY_NAME_RESERVED",
       "severity": "error",
-      "file": "platform/policies/gwr-log.yaml",
+      "file": "platform/policies/spg-log.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-log\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "metadata.name: \"spg-log\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policies/gwr-log.yaml",
+      "file": "platform/policies/spg-log.yaml",
       "line": 7,
       "column": 3,
       "message": "id: unknown field"
@@ -51,10 +51,10 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-geo-block/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-geo-block/1.0.0.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     }
   ],
   "summary": {

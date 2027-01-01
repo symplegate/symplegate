@@ -1,0 +1,17 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-hmac-signature
+  version: 1.0.0
+spec:
+  interface:
+    category: authentication
+    directions: [request]
+    defaultPhase: { request: auth }
+    capabilities: [can-reject, reads-body]
+    provides: [client-identity]
+    configSchema: { type: object, additionalProperties: false }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/spg-hmac-signature:1.0.0
+    digest: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

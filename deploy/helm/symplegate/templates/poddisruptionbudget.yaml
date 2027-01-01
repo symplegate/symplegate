@@ -1,0 +1,12 @@
+{{- if .Values.podDisruptionBudget.create }}
+{{- $g := .Values.symplegate }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ toYaml $g.name }}
+  labels: {{- include "symplegate.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ toYaml .Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels: {{- include "symplegate.yaml" (list "symplegate.labels" $g.labels) | nindent 6 }}
+{{- end }}

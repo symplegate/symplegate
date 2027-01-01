@@ -25,9 +25,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/sdk/extproc"
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/extproc"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 // tested is a policy that gives every result: a body with "bad" violates
@@ -183,7 +183,7 @@ func callOutside(address string, document []byte, messages []*procv3.ProcessingR
 		return nil, err
 	}
 	defer conn.Close()
-	ctx, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(context.Background(), "x-gwr-config", string(document)), 10*time.Second)
+	ctx, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(context.Background(), "x-spg-config", string(document)), 10*time.Second)
 	defer cancel()
 	stream, err := procv3.NewExternalProcessorClient(conn).Process(ctx)
 	if err != nil {
@@ -258,7 +258,7 @@ func answerTo(c *procv3.CommonResponse) *procv3.ProcessingResponse {
 func TestSender(t *testing.T) {
 	r := policylog.Request{Route: "billing:invoices default", RequestID: "1e639755-0000-4000-8000-000000000000"}
 	if _, _, err := sender(Service{Configure: configure})([]byte(`{"context":{}}`), logtest.Case{Direction: "request"}, r); err == nil || !strings.Contains(err.Error(), "ended the stream with") {
-		t.Errorf("a document that is none of gwr: %v", err)
+		t.Errorf("a document that is none of spg: %v", err)
 	}
 	// A service that answers the headers and ends the stream at once.
 	early := func(s procv3.ExternalProcessor_ProcessServer) error {
@@ -297,8 +297,8 @@ func TestJudge(t *testing.T) {
 		{"a piece after the end", []*procv3.ProcessingResponse{headers, piece("{}", false), piece("", true), piece("", false)}, "{}"},
 		{"a piece that is too large", []*procv3.ProcessingResponse{headers, piece(strings.Repeat("x", largest+1), false), piece("", true)}, strings.Repeat("x", largest+1)},
 		{"a rejection with other details", []*procv3.ProcessingResponse{reject("other")}, "{}"},
-		{"a rejection after the headers", []*procv3.ProcessingResponse{headers, reject("gwr.request_invalid")}, "{}"},
-		{"an answer after a rejection", []*procv3.ProcessingResponse{reject("gwr.request_invalid"), piece("", true)}, "{}"},
+		{"a rejection after the headers", []*procv3.ProcessingResponse{headers, reject("spg.request_invalid")}, "{}"},
+		{"an answer after a rejection", []*procv3.ProcessingResponse{reject("spg.request_invalid"), piece("", true)}, "{}"},
 		{"headers that change", []*procv3.ProcessingResponse{answerTo(&procv3.CommonResponse{HeaderMutation: &procv3.HeaderMutation{RemoveHeaders: []string{"x-a"}}}), piece("{}", false), piece("", true)}, "{}"},
 		{"headers that replace", []*procv3.ProcessingResponse{answerTo(&procv3.CommonResponse{Status: procv3.CommonResponse_CONTINUE_AND_REPLACE}), piece("{}", false), piece("", true)}, "{}"},
 		{"a body in the answer to the headers", []*procv3.ProcessingResponse{answerTo(&procv3.CommonResponse{BodyMutation: &procv3.BodyMutation{Mutation: &procv3.BodyMutation_Body{Body: []byte("{}")}}}), piece("{}", false), piece("", true)}, "{}"},
@@ -461,14 +461,14 @@ func TestDoWithContracts(t *testing.T) {
 func TestRead(t *testing.T) {
 	reject := func(metadata map[string]any) *procv3.ProcessingResponse {
 		r := &procv3.ProcessingResponse{Response: &procv3.ProcessingResponse_ImmediateResponse{ImmediateResponse: &procv3.ImmediateResponse{
-			Status: &typev3.HttpStatus{Code: 400}, Body: []byte("request_invalid"), Details: "gwr.request_invalid",
+			Status: &typev3.HttpStatus{Code: 400}, Body: []byte("request_invalid"), Details: "spg.request_invalid",
 		}}}
 		if metadata != nil {
 			r.DynamicMetadata, _ = structpb.NewStruct(metadata)
 		}
 		return r
 	}
-	detail := map[string]any{"gatewright": map[string]any{"detail": "body /a: enum"}}
+	detail := map[string]any{"symplegate": map[string]any{"detail": "body /a: enum"}}
 	if a, err := read([]*procv3.ProcessingResponse{reject(detail)}, true); err != nil || a.status != 400 || a.code != "request_invalid" || a.detail != "body /a: enum" || a.passed != nil {
 		t.Errorf("a rejection with a detail: %+v, %v", a, err)
 	}
@@ -476,10 +476,10 @@ func TestRead(t *testing.T) {
 		t.Errorf("a rejection without a detail: %+v, %v", a, err)
 	}
 	for _, m := range []map[string]any{
-		{"gatewright": map[string]any{"detail": "x", "other": "y"}},
-		{"gatewright": map[string]any{"detail": "x"}, "other": map[string]any{}},
-		{"gatewright": map[string]any{"detail": 1}},
-		{"gatewright": map[string]any{"detail": ""}},
+		{"symplegate": map[string]any{"detail": "x", "other": "y"}},
+		{"symplegate": map[string]any{"detail": "x"}, "other": map[string]any{}},
+		{"symplegate": map[string]any{"detail": 1}},
+		{"symplegate": map[string]any{"detail": ""}},
 		{"other": map[string]any{"detail": "x"}},
 	} {
 		if _, err := read([]*procv3.ProcessingResponse{reject(m)}, true); err == nil {

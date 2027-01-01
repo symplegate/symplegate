@@ -1,6 +1,6 @@
 //go:build unix
 
-// Package pod_test runs gwr-agent as it runs in a pod: next to the real Envoy,
+// Package pod_test runs spg-agent as it runs in a pod: next to the real Envoy,
 // with a real registry and a real Vault (spec 004, End-to-end tests). All of them
 // are processes in one container that has no network. scripts/pod.sh builds it;
 // without it the tests are skipped.
@@ -43,11 +43,11 @@ import (
 	"oras.land/oras-go/v2/registry/remote"
 	"oras.land/oras-go/v2/registry/remote/auth"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
 )
 
 // tools is the directory with the programs and modules of scripts/pod.sh.
-var tools = os.Getenv("GWR_POD")
+var tools = os.Getenv("SPG_POD")
 
 // The users of spec 011. All are in the group of Envoy.
 const (
@@ -58,7 +58,7 @@ const (
 
 const (
 	bundles = "gateway/bundles/main"
-	policy  = "gateway/policies/gwr-client-contract"
+	policy  = "gateway/policies/spg-client-contract"
 	drain   = 3 * time.Second
 )
 
@@ -366,7 +366,7 @@ func (p *pod) startVault() {
 	sum := sha256.Sum256([]byte(text))
 	r, s, err := ecdsa.Sign(rand.Reader, key, sum[:])
 	p.must(err)
-	token := "/var/run/secrets/gwr/vault/token"
+	token := "/var/run/secrets/spg/vault/token"
 	p.must(os.MkdirAll(filepath.Dir(token), 0o755))
 	p.must(os.WriteFile(token, []byte(text+"."+base64.RawURLEncoding.EncodeToString(append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...))), 0o644))
 }
@@ -411,14 +411,14 @@ func (p *pod) secret(path string, value map[string]string) {
 	p.tell("kv/data/gateway/"+path, map[string]any{"data": value})
 }
 
-// gwr runs the CLI as the pipeline does.
-func (p *pod) gwr(args ...string) {
+// spg runs the CLI as the pipeline does.
+func (p *pod) spg(args ...string) {
 	p.Helper()
-	c := exec.Command(tools+"/gwr", args...)
+	c := exec.Command(tools+"/spg", args...)
 	c.Dir = p.dir
 	c.Env = []string{"HOME=" + p.dir, "SSL_CERT_FILE=" + p.dir + "/ca.pem", "DOCKER_CONFIG=" + p.dir}
 	if out, err := c.CombinedOutput(); err != nil {
-		p.Fatalf("gwr %q: %v\n%s", args, err, out)
+		p.Fatalf("spg %q: %v\n%s", args, err, out)
 	}
 }
 
@@ -426,13 +426,13 @@ func (p *pod) gwr(args ...string) {
 // returns the digest and the immutable tag.
 func (p *pod) build(apis string) (d, tag string) {
 	p.Helper()
-	p.file("groups/billing/group.yaml", []byte("apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: { name: billing }\nspec:\n  owner: team@example.com\n"+apis))
+	p.file("groups/billing/group.yaml", []byte("apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: { name: billing }\nspec:\n  owner: team@example.com\n"+apis))
 	for _, dir := range []string{"out", "layout"} {
 		p.must(os.RemoveAll(filepath.Join(p.dir, dir)))
 	}
-	p.gwr("render", "--platform", "platform", "--source", "groups", "--env", "prod", "--now", time.Now().UTC().Format(time.DateOnly), "-o", "out")
-	p.gwr("bundle", "out", "--revision", hash(apis)[:40], "-o", "layout")
-	p.gwr("push", "layout", "--to", "registry.internal:5000/"+bundles, "--hold")
+	p.spg("render", "--platform", "platform", "--source", "groups", "--env", "prod", "--now", time.Now().UTC().Format(time.DateOnly), "-o", "out")
+	p.spg("bundle", "out", "--revision", hash(apis)[:40], "-o", "layout")
+	p.spg("push", "layout", "--to", "registry.internal:5000/"+bundles, "--hold")
 	index := ocispec.Index{}
 	p.must(json.Unmarshal(must(os.ReadFile(p.dir+"/layout/index.json")), &index))
 	d = index.Manifests[0].Digest.String()
@@ -453,7 +453,7 @@ func (p *pod) deliver(apis string) string {
 	p.Helper()
 	d, tag := p.build(apis)
 	p.sign(d)
-	p.gwr("push", "--existing", tag, "--platform", "platform", "--to", "registry.internal:5000/"+bundles)
+	p.spg("push", "--existing", tag, "--platform", "platform", "--to", "registry.internal:5000/"+bundles)
 	return d
 }
 
@@ -462,9 +462,9 @@ func (p *pod) startAgent(env ...string) {
 	bootstrap := `{"node":{"id":"main","cluster":"main-prod"},"admin":{"address":{"pipe":{"path":"/var/run/envoy/admin.sock","mode":432}}},` +
 		`"bootstrap_extensions":[{"name":"envoy.bootstrap.internal_listener","typed_config":{"@type":"type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}],` +
 		`"typed_dns_resolver_config":{"name":"envoy.network.dns_resolver.cares","typed_config":{"@type":"type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig","query_timeout_seconds":2,"query_tries":2}},` +
-		`"layered_runtime":{"layers":[{"name":"gwr","static_layer":{"re2.max_program_size.error_level":1000}}]},` +
+		`"layered_runtime":{"layers":[{"name":"spg","static_layer":{"re2.max_program_size.error_level":1000}}]},` +
 		`"dynamic_resources":{"lds_config":{"resource_api_version":"V3","path_config_source":{"path":"/etc/envoy/generated/lds.yaml"}},"cds_config":{"resource_api_version":"V3","path_config_source":{"path":"/etc/envoy/generated/cds.yaml"}}}}`
-	p.agent = p.start(agentUser, append(p.environment, append(env, "GWR_AGENT_CONFIG="+p.config, "GWR_ENVOY_BOOTSTRAP="+bootstrap)...), tools+"/gwr-agent")
+	p.agent = p.start(agentUser, append(p.environment, append(env, "SPG_AGENT_CONFIG="+p.config, "SPG_ENVOY_BOOTSTRAP="+bootstrap)...), tools+"/spg-agent")
 	p.logs = append(p.logs, p.agent.log)
 }
 
@@ -551,7 +551,7 @@ func TestPod(t *testing.T) {
 	p.names()
 	p.environment = p.kubernetes()
 	// The volumes of the pod. Kubernetes gives an emptyDir the mode 0777.
-	for _, dir := range []string{"/etc/envoy/generated", "/etc/gwr/files", "/var/run/envoy", "/var/run/gwr/proc", "/var/lib/gwr"} {
+	for _, dir := range []string{"/etc/envoy/generated", "/etc/spg/files", "/var/run/envoy", "/var/run/spg/proc", "/var/lib/spg"} {
 		p.must(os.MkdirAll(dir, 0o777))
 		p.must(os.Chmod(dir, 0o777))
 	}
@@ -570,8 +570,8 @@ func TestPod(t *testing.T) {
 	p.file("ca.pem", p.ca.pem)
 	login := `{"auths":{"registry.internal:5000":{"auth":"` + base64.StdEncoding.EncodeToString([]byte("user:"+password)) + `"}}}`
 	p.file("config.json", []byte(login))
-	p.must(os.MkdirAll("/var/run/secrets/gwr/registry", 0o755))
-	p.must(os.WriteFile("/var/run/secrets/gwr/registry/config.json", []byte(login), 0o644))
+	p.must(os.MkdirAll("/var/run/secrets/spg/registry", 0o755))
+	p.must(os.WriteFile("/var/run/secrets/spg/registry/config.json", []byte(login), 0o644))
 
 	pinned := p.publish(policy, "1.3.0", tools+"/module")
 	p.secret("sales/shop", map[string]string{"sha256": hash(oldKey)})
@@ -579,8 +579,8 @@ func TestPod(t *testing.T) {
 	key := string(must(json.Marshal(p.signer.Public(t))))
 	trust := `{"signers":[{"name":"pipeline","publicKey":` + key + `}],"verify":{"bundle":{"signers":["pipeline"]}}}`
 	store := `{"type":"vault","address":"https://vault.internal:8200","auth":{"method":"kubernetes","role":"gateway-agent"},"pathPrefix":"kv/gateway"}`
-	p.file("platform/prod.yaml", []byte("apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: prod }\nspec: "+`{"secretStore":`+store+`,"trust":`+trust+"}\n"))
-	p.file("platform/main.yaml", []byte(`apiVersion: gatewright.org/v1alpha1
+	p.file("platform/prod.yaml", []byte("apiVersion: symplegate.org/v1alpha1\nkind: Environment\nmetadata: { name: prod }\nspec: "+`{"secretStore":`+store+`,"trust":`+trust+"}\n"))
+	p.file("platform/main.yaml", []byte(`apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: main }
 spec:
@@ -590,18 +590,18 @@ spec:
   agent: { image: "registry.internal:5000/gateway-agent:0.1.0", digest: "sha256:`+strings.Repeat("b", 64)+`" }
 `))
 	definition := strings.NewReplacer(
-		"registry.internal/gateway/policies/gwr-client-contract:1.3.0", "registry.internal:5000/"+policy+":1.3.0",
+		"registry.internal/gateway/policies/spg-client-contract:1.3.0", "registry.internal:5000/"+policy+":1.3.0",
 		"sha256:"+strings.Repeat("1", 64), pinned,
-	).Replace(string(must(os.ReadFile(tools + "/gwr-client-contract.yaml"))))
-	p.file("platform/gwr-client-contract.yaml", []byte(definition))
-	for _, name := range []string{"gwr-rate-limit.yaml", "gwr-contract-rate-limit.yaml"} {
+	).Replace(string(must(os.ReadFile(tools + "/spg-client-contract.yaml"))))
+	p.file("platform/spg-client-contract.yaml", []byte(definition))
+	for _, name := range []string{"spg-rate-limit.yaml", "spg-contract-rate-limit.yaml"} {
 		p.file("platform/"+name, must(os.ReadFile(tools+"/"+name)))
 	}
-	p.file("groups/sales/group.yaml", []byte("apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: { name: sales }\nspec:\n  owner: team@example.com\n  clients: { shop: {} }\n"))
-	p.file("groups/billing/contracts/shop.yaml", []byte("apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec: { client: \"sales:shop\", api: \"billing:invoices\", plan: gold }\n"))
+	p.file("groups/sales/group.yaml", []byte("apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: { name: sales }\nspec:\n  owner: team@example.com\n  clients: { shop: {} }\n"))
+	p.file("groups/billing/contracts/shop.yaml", []byte("apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec: { client: \"sales:shop\", api: \"billing:invoices\", plan: gold }\n"))
 	p.file("groups/billing/files/ca/ca.pem", root)
 	p.config = `{"gateway":"main","environment":"prod","envoy":{"version":"1.40.2"},"bundle":{"repository":"registry.internal:5000/` + bundles + `","pollInterval":"5s"},` +
-		`"registry":{"authFile":"/var/run/secrets/gwr/registry/config.json","allowedSources":["registry.internal:5000/` + bundles + `","registry.internal:5000/gateway/policies/"]},` +
+		`"registry":{"authFile":"/var/run/secrets/spg/registry/config.json","allowedSources":["registry.internal:5000/` + bundles + `","registry.internal:5000/gateway/policies/"]},` +
 		`"caBundle":` + string(must(json.Marshal(string(p.ca.pem)))) + `,"trust":` + trust + `,"secretStore":` + store + `,"drainTime":"` + drain.String() + `"}`
 
 	const api = `  apis:
@@ -610,7 +610,7 @@ spec:
       upstream: https://invoices.internal
       upstreamTls: { clientCertificate: { credential: tls/billing }, ca: files/ca/ca.pem }
       plans: { gold: { rateLimit: { requests: 1000, per: 1s } } }
-      policies: [ { ref: gwr-client-contract@1 } ]
+      policies: [ { ref: spg-client-contract@1 } ]
 `
 	const more = api + `    reports:
       host: reports.example.com
@@ -736,7 +736,7 @@ spec:
 	for i, l := range p.logs {
 		texts[fmt.Sprintf("log %d", i)] = l.String()
 	}
-	p.must(filepath.WalkDir("/var/lib/gwr", func(path string, e fs.DirEntry, err error) error {
+	p.must(filepath.WalkDir("/var/lib/spg", func(path string, e fs.DirEntry, err error) error {
 		if err != nil || e.IsDir() {
 			return err
 		}
@@ -744,7 +744,7 @@ spec:
 		texts[path] = string(data)
 		return err
 	}))
-	token := string(must(os.ReadFile("/var/run/secrets/gwr/vault/token")))
+	token := string(must(os.ReadFile("/var/run/secrets/spg/vault/token")))
 	private := strings.Split(client.private(t), "\n")[1]
 	for where, text := range texts {
 		if text == "" {

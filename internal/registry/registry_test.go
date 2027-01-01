@@ -25,9 +25,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 const (
@@ -343,8 +343,8 @@ func TestRepository(t *testing.T) {
 		{name: "a password that is wrong without a word", step: getManifest, fault: status(401, 1, "WWW-Authenticate", `Basic realm="x"`).then(status(401, 99)), want: "the registry answered 401 SOME_CODE" + from, requests: []string{get, get + " Basic"}},
 		{name: "two kinds of login", step: getManifest, fault: login("Negotiate", `Basic realm="x"`), want: "old", requests: []string{get, get + " Basic"}},
 		{name: "two kinds of login in one header", step: getManifest, fault: login(`Negotiate, Basic realm="x, Bearer \" y"`), want: "old", requests: []string{get, get + " Basic"}},
-		{name: "a login that gwr does not know", step: getManifest, fault: login("Negotiate"), want: "the registry answered 401 SOME_CODE and names no login that gwr knows", requests: []string{get}},
-		{name: "a login that the registry does not name", step: getManifest, fault: login(), want: "the registry answered 401 SOME_CODE and names no login that gwr knows", requests: []string{get}},
+		{name: "a login that spg does not know", step: getManifest, fault: login("Negotiate"), want: "the registry answered 401 SOME_CODE and names no login that spg knows", requests: []string{get}},
+		{name: "a login that the registry does not name", step: getManifest, fault: login(), want: "the registry answered 401 SOME_CODE and names no login that spg knows", requests: []string{get}},
 		{name: "a token service without TLS", step: getManifest, fault: bearer("http://auth.test/token"), want: "the registry sent an answer that is not valid", requests: []string{get}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -361,7 +361,7 @@ func TestRepository(t *testing.T) {
 				if q.Method == http.MethodGet && strings.Contains(q.Header.Get("Accept"), mediaType) != strings.Contains(q.URL.Path, "/manifests/") {
 					t.Errorf("%s: Accept %q", q.URL.Path, q.Header.Get("Accept"))
 				}
-				if q.Header.Get("User-Agent") != "gwr" {
+				if q.Header.Get("User-Agent") != "spg" {
 					t.Errorf("User-Agent %q", q.Header.Get("User-Agent"))
 				}
 				if q.Method == c.lost {
@@ -711,7 +711,7 @@ func TestTokenRunsOut(t *testing.T) {
 	}
 }
 
-// Of the logins that a registry names, gwr takes the one that can work.
+// Of the logins that a registry names, spg takes the one that can work.
 func TestLogins(t *testing.T) {
 	const basic, token = `Basic realm="x"`, `Bearer realm="https://auth.test/token",service="reg"`
 	for _, c := range []struct {
@@ -728,7 +728,7 @@ func TestLogins(t *testing.T) {
 		{[]string{basic, "Negotiate"}, "", "the registry asks for a password; <file> has no credentials for registry.test"},
 		{[]string{`Negotiate realm="a\", b", ` + token}, "", "old"},
 		{[]string{`Bearer realm="https://auth.test/token",service="reg",scope="aws"`}, "", "old"},
-		{[]string{`Negotiate realm="x, Basic y"`}, `"username":"u","password":"p"`, "the registry answered 401 SOME_CODE and names no login that gwr knows"},
+		{[]string{`Negotiate realm="x, Basic y"`}, `"username":"u","password":"p"`, "the registry answered 401 SOME_CODE and names no login that spg knows"},
 	} {
 		n, reg := registrytest.NewNet(t), registrytest.New()
 		reg.Put("x/main", "prod", mediaType, []byte("old"))
@@ -1454,8 +1454,8 @@ func TestCredentials(t *testing.T) {
 		{"username and password", `{"auths":{"registry.test":{"username":"a","password":"b:c"}}}`, "a:b:c"},
 		{"zeros behind the password", `{"auths":{"registry.test":` + entry("a:b\x00\x00") + `}}`, "a:b"},
 		{"no file", "", "the registry asks for a password; <file> has no credentials for registry.test"},
-		{"a store", `{"auths":{"registry.test":{}},"credsStore":"desktop"}`, "the registry asks for a password; <file> has no credentials for registry.test but names a credential helper, and gwr starts no program"},
-		{"a helper", `{"credHelpers":{"registry.test":"ecr-login"}}`, "the registry asks for a password; <file> has no credentials for registry.test but names a credential helper, and gwr starts no program"},
+		{"a store", `{"auths":{"registry.test":{}},"credsStore":"desktop"}`, "the registry asks for a password; <file> has no credentials for registry.test but names a credential helper, and spg starts no program"},
+		{"a helper", `{"credHelpers":{"registry.test":"ecr-login"}}`, "the registry asks for a password; <file> has no credentials for registry.test but names a credential helper, and spg starts no program"},
 		{"a helper for another host", `{"credHelpers":{"other.test":"ecr-login"}}`, "the registry asks for a password; <file> has no credentials for registry.test"},
 		{"more fields", `{"HttpHeaders":{"X":"y"},"auths":{"registry.test":{"email":"x","auth":"` + basic("a:b") + `"}}}`, "a:b"},
 		{"no colon", `{"auths":{"registry.test":` + entry(marker) + `}}`, "error: the entry for registry.test has no valid auth"},
@@ -1503,9 +1503,9 @@ func TestCredentials(t *testing.T) {
 func TestTokens(t *testing.T) {
 	for _, c := range []struct{ entry, answer, want, method, body string }{
 		{`"registrytoken":"A"`, "", "old", "", ""},
-		{`"auth":"eDo=","identitytoken":"R"`, `{"access_token":"A"}`, "old", "POST", "client_id=gwr&grant_type=refresh_token&refresh_token=R&scope=repository%3Ax%2Fmain%3Apull%2Cpush&service=reg"},
+		{`"auth":"eDo=","identitytoken":"R"`, `{"access_token":"A"}`, "old", "POST", "client_id=spg&grant_type=refresh_token&refresh_token=R&scope=repository%3Ax%2Fmain%3Apull%2Cpush&service=reg"},
 		// OAuth knows no field token.
-		{`"auth":"eDo=","identitytoken":"R"`, `{"token":"A"}`, "the token service auth.test sent an answer that is not valid", "POST", "client_id=gwr&grant_type=refresh_token&refresh_token=R&scope=repository%3Ax%2Fmain%3Apull%2Cpush&service=reg"},
+		{`"auth":"eDo=","identitytoken":"R"`, `{"token":"A"}`, "the token service auth.test sent an answer that is not valid", "POST", "client_id=spg&grant_type=refresh_token&refresh_token=R&scope=repository%3Ax%2Fmain%3Apull%2Cpush&service=reg"},
 	} {
 		n, reg := registrytest.NewNet(t), registrytest.New()
 		reg.Put("x/main", "prod", mediaType, []byte("old"))

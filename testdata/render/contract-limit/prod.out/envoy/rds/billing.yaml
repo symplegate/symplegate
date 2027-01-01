@@ -16,10 +16,10 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
           - "match":
               "headers":
                 - "name": ":method"
@@ -29,10 +29,10 @@
               "path_separated_prefix": "/invoices"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:invoices POST /invoices"
             "route":
               "append_x_forwarded_host": true
@@ -43,10 +43,10 @@
               "path_separated_prefix": "/health"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:invoices /health"
             "route":
               "append_x_forwarded_host": true
@@ -61,10 +61,10 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:invoices default"
             "route":
               "append_x_forwarded_host": true
@@ -76,29 +76,29 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:basic-app\",\"clientId\":\"basic-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.basic-app}\",\"status\":\"active\"},{\"client\":\"billing:gold-app\",\"clientId\":\"Gold 100%\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:billing.gold-app}\",\"status\":\"active\"},{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${gwr:credential:billing.orders-app}\",\"status\":\"active\"},{\"client\":\"billing:suspended-app\",\"clientId\":\"suspended-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.suspended-app}\",\"status\":\"suspended\"}]}"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:basic-app\",\"clientId\":\"basic-app\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:billing.basic-app}\",\"status\":\"active\"},{\"client\":\"billing:gold-app\",\"clientId\":\"Gold 100%\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:billing.gold-app}\",\"status\":\"active\"},{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"gold\",\"secretHashes\":\"${spg:credential:billing.orders-app}\",\"status\":\"active\"},{\"client\":\"billing:suspended-app\",\"clientId\":\"suspended-app\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:billing.suspended-app}\",\"status\":\"suspended\"}]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
-                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-contract-rate-limit"
+                - "name": "spg-contract-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "always_consume_default_token_bucket": false
@@ -183,18 +183,18 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:no-plans"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:no-plans"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:no-plans default"
             "route":
               "append_x_forwarded_host": true
@@ -206,29 +206,29 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:no-plans\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[]}"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:no-plans\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"info\"},\"contracts\":[]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
-                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-contract-rate-limit"
+                - "name": "spg-contract-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "always_consume_default_token_bucket": false
@@ -270,18 +270,18 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:places"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
           - "match":
               "path_separated_prefix": "/a-hook"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:places"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:places /a-hook"
             "route":
               "append_x_forwarded_host": true
@@ -325,10 +325,10 @@
               "path_separated_prefix": "/orders"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:places"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:places /orders"
             "route":
               "append_x_forwarded_host": true
@@ -369,10 +369,10 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:places"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:places default"
             "route":
               "append_x_forwarded_host": true
@@ -384,29 +384,29 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:places\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.orders-app}\",\"status\":\"active\"}]}"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:places\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:billing.orders-app}\",\"status\":\"active\"}]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
-                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
           "slot-03":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-contract-rate-limit"
+                - "name": "spg-contract-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "always_consume_default_token_bucket": false
@@ -457,10 +457,10 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:some-routes"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "typed_per_filter_config":
               "slot-02":
                 "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig"
@@ -472,10 +472,10 @@
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:some-routes"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:some-routes /a"
             "route":
               "append_x_forwarded_host": true
@@ -490,10 +490,10 @@
               "path_separated_prefix": "/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:some-routes"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:some-routes /b"
             "route":
               "append_x_forwarded_host": true
@@ -508,10 +508,10 @@
               "path_separated_prefix": "/c"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:some-routes"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:some-routes /c"
             "route":
               "append_x_forwarded_host": true
@@ -526,10 +526,10 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:some-routes"
                   "policies":
-                    "slot-01": "gwr-client-contract@1.0.0"
+                    "slot-01": "spg-client-contract@1.0.0"
             "name": "billing:some-routes default"
             "route":
               "append_x_forwarded_host": true
@@ -548,29 +548,29 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-client-contract"
+                - "name": "spg-client-contract"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.wasm.v3.Wasm"
                     "config":
                       "configuration":
                         "@type": "type.googleapis.com/google.protobuf.StringValue"
-                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:some-routes\",\"definition\":\"gwr-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"gwr-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":\"${gwr:credential:billing.orders-app}\",\"status\":\"active\"}]}"
+                        "value": "{\"config\":{\"header\":\"x-client-id\"},\"context\":{\"api\":\"billing:some-routes\",\"definition\":\"spg-client-contract@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-client-contract\",\"logLevel\":\"info\"},\"contracts\":[{\"client\":\"billing:orders-app\",\"clientId\":\"orders-app\",\"plan\":\"basic\",\"secretHashes\":\"${spg:credential:billing.orders-app}\",\"status\":\"active\"}]}"
                       "failure_policy": "FAIL_RELOAD"
-                      "name": "gwr-client-contract"
+                      "name": "spg-client-contract"
                       "reload_config":
                         "backoff":
                           "base_interval": "0.100s"
                       "vm_config":
                         "code":
                           "local":
-                            "filename": "/etc/envoy/generated/wasm/gwr-client-contract-6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f.wasm"
+                            "filename": "/etc/envoy/generated/wasm/spg-client-contract-7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
-                        "vm_id": "sha256:6777722d636c69656e742d636f6e74726163746777722d636c69656e742d636f"
+                        "vm_id": "sha256:7370672d636c69656e742d636f6e74726163747370672d636c69656e742d636f"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-contract-rate-limit"
+                - "name": "spg-contract-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "always_consume_default_token_bucket": false
@@ -612,7 +612,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-contract-rate-limit"
+                - "name": "spg-contract-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "always_consume_default_token_bucket": false

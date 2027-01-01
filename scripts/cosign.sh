@@ -1,5 +1,5 @@
 #!/bin/sh
-# Signs bundles with cosign and verifies them with gwr and the agent (spec 007,
+# Signs bundles with cosign and verifies them with spg and the agent (spec 007,
 # acceptance criteria 1 and 9), with the binary in $COSIGN, or without it with the pinned
 # release, which it downloads for Linux on amd64.
 set -eu
@@ -21,4 +21,4 @@ case $COSIGN in
 esac
 export COSIGN
 "$COSIGN" version 2>/dev/null | grep GitVersion
-go test -count=1 -v -run '^TestCosign' ./cmd/gwr ./internal/agent/source
+go test -count=1 -v -run '^TestCosign' ./cmd/spg ./internal/agent/source

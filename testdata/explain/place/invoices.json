@@ -7,9 +7,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [],
           "routes": [
@@ -19,8 +19,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-jwt",
-                  "definition": "gwr-jwt@1.0.0",
+                  "id": "spg-jwt",
+                  "definition": "spg-jwt@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -44,7 +44,7 @@
                 }
               ],
               "request": [
-                "gwr-jwt"
+                "spg-jwt"
               ],
               "response": []
             }

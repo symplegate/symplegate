@@ -15,7 +15,7 @@
 //   - release images prints a line for each module and image that the catalog of
 //     this tree names: the policy, its kind, the image and the digest.
 //   - release notes <image of the agent> <digest> prints the notes of a release of
-//     gwr, with the catalog of this tree.
+//     spg, with the catalog of this tree.
 package main
 
 import (
@@ -33,8 +33,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/andreaseri/gatewright/catalog"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/catalog"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 func main() {

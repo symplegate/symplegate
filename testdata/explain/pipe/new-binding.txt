@@ -1,9 +1,9 @@
 billing:invoices in prod from 2027-01-15
 labels
   exposure                partner
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding baseline  An example
   platform binding new       An example

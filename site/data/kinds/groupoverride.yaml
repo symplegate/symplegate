@@ -1,14 +1,14 @@
 kind: GroupOverride
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: The values of a group that differ in one environment. It changes values that the group sets, but adds no client, API or plan.
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"GroupOverride"'
@@ -157,13 +157,13 @@ levels:
     type:
     - text: map of string
     required: false
-    description: 'Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix gatewright.org/ is reserved for the built-in labels.'
+    description: 'Labels of the API, such as exposure: partner, that the selectors of bindings and gateways match. The prefix symplegate.org/ is reserved for the built-in labels.'
   - name: plans
     type:
     - text: map of object
       level: spec.apis.<name>.plans.<name>
     required: false
-    description: The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run gwr-contract-rate-limit.
+    description: The plans of the API, keyed by name. A contract gives a client one plan. Its rate limit applies to that client on the routes that run spg-contract-rate-limit.
   - name: policies
     type:
     - text: list of object
@@ -230,7 +230,7 @@ levels:
     type:
     - text: object
     required: false
-    description: 'The rate limit for each client with this plan, in the settings of the gwr-rate-limit policy, such as { requests: 100, per: 1s }.'
+    description: 'The rate limit for each client with this plan, in the settings of the spg-rate-limit policy, such as { requests: 100, per: 1s }.'
 - path: spec.apis.<name>.policies[]
   fields:
   - name: ref
@@ -242,7 +242,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The name of a named policy to use. gwr looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
+    description: The name of a named policy to use. spg looks for it in the group of the entry, then in the groups above it, then on the platform; an entry in a platform resource looks only on the platform.
   - name: config
     type:
     - text: object
@@ -257,7 +257,7 @@ levels:
     type:
     - text: string
     required: false
-    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with gwr-.
+    description: Gives the policy an instance of its own under this name, next to one of the same definition without id. The name must not start with spg-.
   - name: phase
     type:
     - text: string
@@ -299,7 +299,7 @@ levels:
     type:
     - text: list of string
     required: false
-    description: The ids of the API's policies that the route leaves out, such as gwr-jwt; policies that a binding requires stay. An override cannot change the list.
+    description: The ids of the API's policies that the route leaves out, such as spg-jwt; policies that a binding requires stay. An override cannot change the list.
 - path: spec.policies.<name>
   fields:
   - name: ref

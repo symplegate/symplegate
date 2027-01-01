@@ -75,13 +75,13 @@ func (o *outside) note(srv any, stream grpc.ServerStream, _ *grpc.StreamServerIn
 
 // environment gives the platform services, as the text of the field.
 func (r repository) environment(services string) repository {
-	r["platform/test.yaml"] = "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: test }\nspec:\n  secretStore: { type: env }\n  services:\n" + services
+	r["platform/test.yaml"] = "apiVersion: symplegate.org/v1alpha1\nkind: Environment\nmetadata: { name: test }\nspec:\n  secretStore: { type: env }\n  services:\n" + services
 	return r
 }
 
 // define adds a definition without a local block, whose service has its name.
 func (r repository) define(name, timeout, onFailure string) repository {
-	r["platform/definitions/"+name+".yaml"] = `apiVersion: gatewright.org/v1alpha1
+	r["platform/definitions/"+name+".yaml"] = `apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: ` + name + `, version: 1.0.0 }
 spec:
@@ -163,7 +163,7 @@ func TestServiceOutside(t *testing.T) {
 		}
 		services += fmt.Sprintf("    %s: { url: %q%s }\n", c.name, c.url, tls)
 		s.repo.define(c.name, "2s", onFailure)
-		apis += fmt.Sprintf("    %[1]s:\n      host: %[1]s.example.com\n      upstream: http://invoices.internal\n      policies: [ { ref: gwr-access-log@1 }, { ref: gwr-size-limit@1, config: { maxRequestBytes: 10485760 } }, { ref: %[1]s@1, config: { mark: %[1]s } } ]\n", c.name)
+		apis += fmt.Sprintf("    %[1]s:\n      host: %[1]s.example.com\n      upstream: http://invoices.internal\n      policies: [ { ref: spg-access-log@1 }, { ref: spg-size-limit@1, config: { maxRequestBytes: 10485760 } }, { ref: %[1]s@1, config: { mark: %[1]s } } ]\n", c.name)
 		if c.to == nil {
 			continue
 		}

@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 18,
       "column": 18,
-      "message": "apis.invoices.policies[0].ref: policy partner and policy gwr-cors both set the CORS headers on 2 routes (first: billing:invoices /x) (in prod)"
+      "message": "apis.invoices.policies[0].ref: policy partner and policy spg-cors both set the CORS headers on 2 routes (first: billing:invoices /x) (in prod)"
     },
     {
       "code": "RESOLVE_LOOSENED",

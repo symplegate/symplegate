@@ -4,7 +4,7 @@
   capabilities, the facts that it provides and requires, and its latest
   version.
 
-    {{< policy-summary "gwr-cors" >}}
+    {{< policy-summary "spg-cors" >}}
 
   The argument names a file of data/policies without .yaml, which make
   site-data writes from the catalog. A name without a file fails the
@@ -13,7 +13,7 @@
 
 {{- $name := .Get 0 | default "" -}}
 {{- if not $name -}}
-  {{- errorf "policy-summary needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+  {{- errorf "policy-summary needs the name of a policy, such as spg-cors (%s)" .Position -}}
 {{- end -}}
 {{- $p := index (site.Data.policies | default dict) $name -}}
 {{- if not $p -}}

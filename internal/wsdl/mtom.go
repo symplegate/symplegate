@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/mimeparts"
+	"github.com/symplegate/symplegate/internal/mimeparts"
 )
 
 // MTOM (spec 010, MTOM): the body is a multipart/related package whose first

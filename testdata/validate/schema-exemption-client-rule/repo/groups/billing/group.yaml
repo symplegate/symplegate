@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -14,7 +14,7 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
   exemptions:
     no-rate-limit:
-      ref: gwr-rate-limit
+      ref: spg-rate-limit
       mode: skip
       reason: Load test
       scope: { client: billing-app }

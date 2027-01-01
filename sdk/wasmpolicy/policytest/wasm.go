@@ -16,8 +16,8 @@ import (
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/proxytest"
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/types"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 // CheckWasm runs the cases as Check does, against the built file of a policy. All

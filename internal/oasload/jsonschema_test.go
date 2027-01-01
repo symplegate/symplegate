@@ -35,10 +35,10 @@ func compileWith(t *testing.T, schema string, engine jsonschema.RegexpEngine) *j
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.UseRegexpEngine(engine)
-	if err := c.AddResource("https://pin.gatewright.invalid/s.json", doc); err != nil {
+	if err := c.AddResource("https://pin.symplegate.invalid/s.json", doc); err != nil {
 		t.Fatal(err)
 	}
-	s, err := c.Compile("https://pin.gatewright.invalid/s.json")
+	s, err := c.Compile("https://pin.symplegate.invalid/s.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,10 +630,10 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	}
 	comp := jsonschema.NewCompiler()
 	comp.AssertFormat()
-	if err := comp.AddResource("https://pin.gatewright.invalid/f.json", doc); err != nil {
+	if err := comp.AddResource("https://pin.symplegate.invalid/f.json", doc); err != nil {
 		t.Fatal(err)
 	}
-	format, err := comp.Compile("https://pin.gatewright.invalid/f.json")
+	format, err := comp.Compile("https://pin.symplegate.invalid/f.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,10 +666,10 @@ func TestJSONSchemaValidateFirstWithin(t *testing.T) {
 	}
 	comp = jsonschema.NewCompiler()
 	comp.UseRegexpEngine(func(s string) (jsonschema.Regexp, error) { return anyRegexp(s), nil })
-	if err := comp.AddResource("https://pin.gatewright.invalid/e.json", doc); err != nil {
+	if err := comp.AddResource("https://pin.symplegate.invalid/e.json", doc); err != nil {
 		t.Fatal(err)
 	}
-	engine, err := comp.Compile("https://pin.gatewright.invalid/e.json")
+	engine, err := comp.Compile("https://pin.symplegate.invalid/e.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -890,7 +890,7 @@ func (e contextSeen) Validate(ctx *jsonschema.ValidatorContext, _ any) {
 func TestJSONSchemaContext(t *testing.T) {
 	var seen []any
 	vocab := &jsonschema.Vocabulary{
-		URL: "https://pin.gatewright.invalid/vocab/seen",
+		URL: "https://pin.symplegate.invalid/vocab/seen",
 		Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
 			if _, ok := obj["seen"]; !ok {
 				return nil, nil
@@ -906,10 +906,10 @@ func TestJSONSchemaContext(t *testing.T) {
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.RegisterVocabulary(vocab)
 	c.AssertVocabs()
-	if err := c.AddResource("https://pin.gatewright.invalid/s.json", doc); err != nil {
+	if err := c.AddResource("https://pin.symplegate.invalid/s.json", doc); err != nil {
 		t.Fatal(err)
 	}
-	s, err := c.Compile("https://pin.gatewright.invalid/s.json")
+	s, err := c.Compile("https://pin.symplegate.invalid/s.json")
 	if err != nil {
 		t.Fatal(err)
 	}

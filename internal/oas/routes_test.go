@@ -18,10 +18,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 )
 
-// gwr validate loads with internal/oasload, the validator with Load, which
+// spg validate loads with internal/oasload, the validator with Load, which
 // adds the checker of the document's servers (spec 010, The same check in
 // the pipeline). Both refuse an operation that no request reaches, so a
 // request reaches every operation of each document that oasload accepts,

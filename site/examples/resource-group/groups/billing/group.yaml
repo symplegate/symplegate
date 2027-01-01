@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -23,7 +23,7 @@ spec:
             requests: 100
             per: 1s
       policies:
-        - ref: gwr-rate-limit@1
+        - ref: spg-rate-limit@1
           config:
             requests: 500
             per: 1s
@@ -31,6 +31,6 @@ spec:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: gwr-rate-limit@1
+            - ref: spg-rate-limit@1
               config:
                 requests: 50

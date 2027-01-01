@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // other is what stands in the place of a hash for something that is not a file

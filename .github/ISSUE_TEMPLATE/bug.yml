@@ -7,10 +7,10 @@ body:
       value: |
         Do not report a security problem here. The [security policy](../security/policy) says how to report one in private.
   - type: input
-    id: gwr
+    id: spg
     attributes:
-      label: Version of gwr
-      description: What `gwr --version` prints.
+      label: Version of spg
+      description: What `spg --version` prints.
     validations:
       required: true
   - type: input

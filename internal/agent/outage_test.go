@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // boundary is when slice 1 begins.
@@ -64,7 +64,7 @@ func (p *pod) busy(busy bool) {
 // long for a socket on macOS, so it comes from a shorter one.
 func socket(t *testing.T, path string) {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "gwr")
+	dir, err := os.MkdirTemp("", "spg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestReadyBesideABusyEnvoy(t *testing.T) {
 		p.running(first)
 		p.stop()
 		p.busy(true)
-		if err := os.WriteFile(p.root+"/var/lib/gwr/state.json", []byte("x"), 0o600); err != nil {
+		if err := os.WriteFile(p.root+"/var/lib/spg/state.json", []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		p.registryGone()
@@ -1004,7 +1004,7 @@ func TestClientHash(t *testing.T) {
 		}
 		p.metric("credentials_missing 1")
 		denied := fmt.Sprint(p.key("tls-3"))
-		if strings.Contains(denied, hash("b")) || strings.Contains(denied, "gwr:") {
+		if strings.Contains(denied, hash("b")) || strings.Contains(denied, "spg:") {
 			t.Errorf("Envoy has %q", denied)
 		}
 

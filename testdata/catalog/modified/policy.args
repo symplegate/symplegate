@@ -3,4 +3,4 @@ platform
 --to
 platform/definitions
 --policy
-gwr-jwt
+spg-jwt

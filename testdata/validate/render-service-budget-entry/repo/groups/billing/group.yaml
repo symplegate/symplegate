@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,7 +8,7 @@ spec:
       host: orders.example.com
       upstream: https://orders.internal
       routes:
-        - { path: /a, policies: [{ ref: gwr-size-limit@1 }] }
+        - { path: /a, policies: [{ ref: spg-size-limit@1 }] }
       policies:
-        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 209715200 } }
+        - { ref: spg-size-limit@1, config: { maxRequestBytes: 209715200 } }
         - { ref: acme@1 }

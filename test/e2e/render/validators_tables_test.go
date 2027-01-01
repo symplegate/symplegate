@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/tabletest"
+	"github.com/symplegate/symplegate/internal/tabletest"
 )
 
 // envoyAnswers are the rows of the request tables that Envoy answers or
@@ -90,12 +90,12 @@ func TestValidatorTables(t *testing.T) {
 		}
 		name := "t" + strconv.Itoa(len(apis)+1)
 		apis[key] = name
-		policy, field := "gwr-oas-validation", "openapi: files/"+document
+		policy, field := "spg-oas-validation", "openapi: files/"+document
 		if kind == "wsdl" {
-			policy, field = "gwr-wsdl-validation", "wsdl: files/"+document+"\n      wsdlVersion: 1.0.0"
+			policy, field = "spg-wsdl-validation", "wsdl: files/"+document+"\n      wsdlVersion: 1.0.0"
 		}
 		fmt.Fprintf(&spec, "    %s:\n      %s\n      host: %s.example.com\n      upstream: http://tables.internal\n"+
-			"      policies: [ { ref: %s@1, config: { rules: %s } }, { ref: gwr-size-limit@1, config: { maxRequestBytes: 41943040 } } ]\n",
+			"      policies: [ { ref: %s@1, config: { rules: %s } }, { ref: spg-size-limit@1, config: { maxRequestBytes: 41943040 } } ]\n",
 			name, field, name, policy, rules)
 		return name
 	}
@@ -204,7 +204,7 @@ func TestValidatorTables(t *testing.T) {
 	lines := map[string]map[string]any{}
 	for kind, api := range map[string]string{"oas": rows[0].api, "wsdl": rows[len(rows)-1].api} {
 		v := g.validator(kind)
-		v.verdicts(g.send(request{host: api + ".example.com", path: "/gwr-flush"}).id)
+		v.verdicts(g.send(request{host: api + ".example.com", path: "/spg-flush"}).id)
 		for id, ls := range v.read() {
 			if len(ls) > 1 {
 				t.Errorf("%s wrote %d lines for %s", v.service, len(ls), id)

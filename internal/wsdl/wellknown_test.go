@@ -129,7 +129,7 @@ func TestWellKnownLookup(t *testing.T) {
 			t.Errorf("two schemas for %s", w.namespace)
 		}
 		seen[w.namespace] = true
-		if !strings.HasPrefix(w.name, "gwr:") {
+		if !strings.HasPrefix(w.name, "spg:") {
 			t.Errorf("%s: a name a document could have", w.name)
 		}
 		for _, loc := range w.locations {
@@ -180,14 +180,14 @@ func TestEmbeddedNotices(t *testing.T) {
 }
 
 // TestEmbeddedDigests pins the W3C parts of every embedded W3C file: the
-// file without the comments that Gatewright added and without the parts it
+// file without the comments that Symplegate added and without the parts it
 // changed has a fixed hash. The published file without the same parts, and
-// without what Gatewright removed, has the same hash (tested, 2026-12-28,
+// without what Symplegate removed, has the same hash (tested, 2026-12-28,
 // with the downloads of third_party/README.md; the line ends of envelope
 // 1.1 as LF).
 func TestEmbeddedDigests(t *testing.T) {
 	notice := []string{"<!-- The text of [1], as published at", "-->\n"}
-	changes := []string{"<!-- Changes made by Gatewright on 2026-12-28", "-->\n"}
+	changes := []string{"<!-- Changes made by Symplegate on 2026-12-28", "-->\n"}
 	tests := []struct {
 		name string
 		data []byte
@@ -195,7 +195,7 @@ func TestEmbeddedDigests(t *testing.T) {
 		want string
 	}{
 		{"envelope11.xsd", envelope11XSD, [][]string{
-			{"Changes made by Gatewright on 2026-12-28", "- line ends changed from CRLF to LF\n"},
+			{"Changes made by Symplegate on 2026-12-28", "- line ends changed from CRLF to LF\n"},
 			{"  <xs:complexType name=\"Body\" >\n    <xs:sequence>\n      <xs:any namespace=\"##any\" minOccurs=\"0\" maxOccurs=\"1\" processContents=\"strict\" />\n"},
 		}, "fe50b07b71f8e870ab4b4f108c32de95494581417c395492adcc7455f1156156"},
 		{"envelope12.xsd", envelope12XSD, [][]string{notice, changes,

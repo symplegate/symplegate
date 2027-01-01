@@ -16,13 +16,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
           - "match":
               "path_separated_prefix": "/a"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-01": "acme-x@1.9.0"
@@ -82,7 +82,7 @@
               "path_separated_prefix": "/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-03": "acme-x@1.10.0"
@@ -119,7 +119,7 @@
               "path_separated_prefix": "/c"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
                   "policies":
                     "slot-04": "acme-x@2.0.0"
@@ -156,7 +156,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices default"
             "route":

@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: shipments-without-validation
 spec:
-  ref: gwr-wsdl-validation
+  ref: spg-wsdl-validation
   scope:
     api: sales/shipping:shipments
   mode: skip

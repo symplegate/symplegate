@@ -10,7 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 // limit is what a rate limit states, that of a policy as well as that of a

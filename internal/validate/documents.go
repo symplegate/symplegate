@@ -11,14 +11,14 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/oasload"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/wsdl"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/oasload"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/wsdl"
 )
 
 // The checks of the documents that the validators load (spec 010, The same
@@ -40,7 +40,7 @@ var loadCodes = map[string]finding.Code{
 	wsdl.CodeDocumentUnchecked:   codeDocumentUnchecked,
 }
 
-// documentCode reports whether gwr validate alone reports a code, and gwr
+// documentCode reports whether spg validate alone reports a code, and spg
 // explain lists none of its findings (spec 010, The same check in the
 // pipeline).
 func documentCode(c finding.Code) bool {
@@ -69,7 +69,7 @@ var loaders = map[string]func(dir fs.FS, name string) ([]loadFinding, error){
 	"api.wsdl":    loadWSDL,
 }
 
-// loadOpenAPI loads a document with the load of gwr-oas-validation, which
+// loadOpenAPI loads a document with the load of spg-oas-validation, which
 // builds the router but checks no request: internal/oas checks requests,
 // which needs net/http, and oasload refuses an operation that no request
 // reaches (spec 010, The same check in the pipeline).
@@ -90,7 +90,7 @@ func loadOpenAPI(dir fs.FS, name string) ([]loadFinding, error) {
 	return out, nil
 }
 
-// loadWSDL loads a document with the loader of gwr-wsdl-validation.
+// loadWSDL loads a document with the loader of spg-wsdl-validation.
 func loadWSDL(dir fs.FS, name string) ([]loadFinding, error) {
 	d, err := wsdl.Load(dir, name)
 	var found []wsdl.Finding
@@ -190,7 +190,7 @@ func eachLoaded(v *resolve.Value, use func(*resolve.Value)) {
 // another, and returns the findings of the loads (spec 010, Findings of a
 // load). A finding holds wherever the document is used, so it names no
 // environment and no route, and it keeps the APIs that load the document,
-// for gwr render. An error means that a loader failed without a finding,
+// for spg render. An error means that a loader failed without a finding,
 // which is exit code 2.
 func loadDocuments(f *files, uses []*documentUse) ([]seen, error) {
 	type loadKey struct{ from, at string }

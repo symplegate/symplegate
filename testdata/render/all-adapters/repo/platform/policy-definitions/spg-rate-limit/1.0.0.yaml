@@ -1,0 +1,18 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-rate-limit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    defaultPhase: { request: custom }
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      required: [requests, per]
+      additionalProperties: false
+      properties:
+        requests: { type: integer, minimum: 1, x-merge: min }
+        per: { type: string, x-type: duration, x-merge: override }
+        burst: { type: integer, minimum: 1, x-merge: override }
+  implementation: { type: envoy, filter: envoy.filters.http.local_ratelimit }

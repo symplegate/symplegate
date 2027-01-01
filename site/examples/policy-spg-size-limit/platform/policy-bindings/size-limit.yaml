@@ -1,0 +1,11 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: size-limit
+spec:
+  reason: The gateway holds every request body in memory until it is complete
+  selector: {}
+  require:
+    - ref: spg-size-limit@1
+      config:
+        maxRequestBytes: 10485760

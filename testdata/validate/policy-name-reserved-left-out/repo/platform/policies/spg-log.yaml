@@ -1,0 +1,7 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Policy
+metadata:
+  name: spg-log
+spec:
+  ref: headers@1
+  id: spg-log

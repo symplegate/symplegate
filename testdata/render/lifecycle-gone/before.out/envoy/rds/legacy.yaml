@@ -16,14 +16,14 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "legacy:shipping"
                   "soap": true
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "legacy:shipping"
                   "soap": true
             "name": "legacy:shipping default"
@@ -37,7 +37,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-soap-fault"
+                - "name": "spg-soap-fault"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.custom_response.v3.CustomResponse"
                     "custom_response_matcher":

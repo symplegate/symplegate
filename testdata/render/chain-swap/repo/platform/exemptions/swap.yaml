@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata: { name: swap }
 spec:
-  ref: gwr-size-limit
+  ref: spg-size-limit
   mode: skip
   scope: { api: "orders:orders", routes: [{ path: /import }] }
   expires: 2027-09-30

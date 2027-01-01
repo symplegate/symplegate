@@ -1,4 +1,4 @@
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 package jsonschema
 
@@ -239,7 +239,7 @@ func (rr *roots) addSubschema(r *root, ptr jsonPointer) error {
 func (rr *roots) validate(r *root, v any, ptr jsonPointer) error {
 	dialect := r.resource(ptr).dialect
 	meta := dialect.getSchema(rr.assertVocabs, rr.vocabularies)
-	// Changed for gatewright: the arguments false and nil, see ValidateFirst
+	// Changed for symplegate: the arguments false and nil, see ValidateFirst
 	// and ValidateFirstWithin.
 	if err := meta.validate(v, rr.regexpEngine, meta, r.resources, rr.assertVocabs, rr.vocabularies, false, nil); err != nil {
 		up := urlPtr{r.url, ptr}

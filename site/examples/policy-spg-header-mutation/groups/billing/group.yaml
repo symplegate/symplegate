@@ -1,0 +1,26 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      policies:
+        - ref: spg-header-mutation@1
+          config:
+            response:
+              set:
+                cache-control: no-store
+        - ref: spg-header-mutation@1
+          id: no-cookies
+          directions: [request]
+          config:
+            request:
+              remove: [cookie]
+      routes:
+        - path: /invoices
+          methods: [GET, POST]

@@ -1,4 +1,4 @@
-module github.com/andreaseri/gatewright/sdk
+module github.com/symplegate/symplegate/sdk
 
 go 1.26.0
 

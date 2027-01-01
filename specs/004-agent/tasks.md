@@ -4,8 +4,8 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 ## Setup
 
-- [x] Add `cmd/gwr-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
-- [x] `GWR_AGENT_CONFIG` and `GWR_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
+- [x] Add `cmd/spg-agent` with configuration loading, signal handling and the HTTP server (no logic yet)
+- [x] `SPG_AGENT_CONFIG` and `SPG_ENVOY_BOOTSTRAP`: parse, defaults, checks; `AGENT_CONFIG`, `AGENT_BOOTSTRAP`
 - [x] Write the bootstrap by atomic rename
 
 ## Envoy admin client
@@ -18,7 +18,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [x] Resolve the environment tag by HEAD request; registry auth file; `allowedSources`; `AGENT_REGISTRY`, `AGENT_SOURCE`
 - [x] Local OCI image layout as source (`bundle.layout`)
 - [x] Checks of spec 005 steps 1 to 6 with the agent's status codes; `limits` while unpacking
-- [x] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `gwr_agent_signature_checks_total`
+- [x] Bundle signatures per `trust.verify.bundle`: `enforce`, `warn`, `off`, no referrers request without trust; also for `bundle.layout`; `AGENT_SIGNATURE`, `spg_agent_signature_checks_total`
 - [x] Store the valid signature in the state and verify it after a container restart; `AGENT_STATE_SIGNATURE`
 - [ ] Wasm module signatures per `trust.verify.wasm`, cached per digest (V1); `AGENT_ARTIFACT_SIGNATURE`
 
@@ -46,7 +46,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 
 - [x] Own version and supported `formatVersion`s compiled in; `agent.minVersion` check with `AGENT_VERSION`; unknown fields ignored with `AGENT_FORMAT_UNKNOWN_FIELD`; `AGENT_FORMAT` for unknown format versions
 - [x] `envoy.version` check before writing; `server_info` version parsing; `AGENT_ENVOY_VERSION`, `AGENT_ENVOY_MISMATCH`
-- [x] Agent version, formats and Envoy version in `/status` and `gwr_agent_build_info`
+- [x] Agent version, formats and Envoy version in `/status` and `spg_agent_build_info`
 - [x] Golden bundles of every release as test inputs; later agents must write byte-identical files for them
 - [ ] Presence record `<environment>-presence-<pod>` every `status.presenceInterval` (V1, optional, with status records)
 
@@ -60,11 +60,11 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 ## Running
 
 - [x] Sync loop with poll, refresh and drift ticks, jitter and backoff
-- [x] `429` with `Retry-After`, exponential backoff per remote, `gwr_agent_registry_throttled_total`
-- [x] State in `/var/lib/gwr/`; continue after an agent restart without the registry
+- [x] `429` with `Retry-After`, exponential backoff per remote, `spg_agent_registry_throttled_total`
+- [x] State in `/var/lib/spg/`; continue after an agent restart without the registry
 - [x] Credential rotation: rewrite only affected files
 - [x] Envoy restart detection via the modification time of `admin.sock`
-- [x] Drift check; `AGENT_DRIFT`; `gwr_agent_in_sync`
+- [x] Drift check; `AGENT_DRIFT`; `spg_agent_in_sync`
 - [x] `/envoy/drain` on `drainListen`: drain once, `/envoy/ready` 503, no more writes, answer after `drainTime` (acceptance criterion 24)
 
 ## Status
@@ -74,7 +74,7 @@ Work through in order. Tick off each task when its tests pass. Bundle reading an
 - [x] `/envoy/metrics` from `/stats/prometheus?usedonly`: streamed, gzip, 503 without the admin socket (acceptance criterion 29; its counters in the end-to-end tests)
 - [x] JSON logs without values
 - [ ] Status records in the status repository, with slice, agent, formats and Envoy version (V1, only with `status.repository`); `AGENT_STATUS_RECORD`
-- [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag (V1, only with status records); `AGENT_STATUS_SIGN`, `gwr_agent_status_records_total` (spec 007, I-14)
+- [ ] Signed status records with `status.signingKey`: key from the secret store, signature referrer before the tag (V1, only with status records); `AGENT_STATUS_SIGN`, `spg_agent_status_records_total` (spec 007, I-14)
 
 ## Acceptance
 

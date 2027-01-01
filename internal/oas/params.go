@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
-	counted "github.com/andreaseri/gatewright/third_party/regexp"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
@@ -1220,7 +1220,7 @@ type jsonNull struct{}
 // SetFormats sets the formats that the library checks in parameters to
 // those of the spec, checked as in bodies: byte, date, date-time, int32 and
 // int64 (spec 010, format). The library keeps them in global maps, so only
-// the service calls it, at its start and before it checks a request; gwr
+// the service calls it, at its start and before it checks a request; spg
 // loads documents and checks no request.
 func SetFormats() {
 	date, dateTime := jsonSchemaFormat("date"), jsonSchemaFormat("date-time")
@@ -1241,7 +1241,7 @@ func jsonSchemaFormat(name string) *jsonschema.Schema {
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.UseLoader(oasload.RefuseLoader{})
 	c.AssertFormat()
-	const url = "https://formats.gatewright.invalid/format.json"
+	const url = "https://formats.symplegate.invalid/format.json"
 	if err := c.AddResource(url, map[string]any{"format": name}); err != nil {
 		panic(err)
 	}

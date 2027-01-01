@@ -442,7 +442,7 @@ func rpcSources(wrappers []*rpcWrapper) []generated {
 	namespaces := slices.Sorted(maps.Keys(byNS))
 	out := make([]generated, 0, len(namespaces))
 	for i, ns := range namespaces {
-		out = append(out, rpcSchema(fmt.Sprintf("gwr:rpc/%d.xsd", i+1), ns, byNS[ns]))
+		out = append(out, rpcSchema(fmt.Sprintf("spg:rpc/%d.xsd", i+1), ns, byNS[ns]))
 	}
 	return out
 }

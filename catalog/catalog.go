@@ -1,5 +1,5 @@
 // Package catalog holds the definitions of the standard policies, one file
-// per version. gwr embeds them for gwr catalog import, which copies them into
+// per version. spg embeds them for spg catalog import, which copies them into
 // a configuration repository; no other command reads them (spec 014).
 package catalog
 
@@ -9,9 +9,9 @@ import (
 )
 
 // ImagePrefix begins every image that a definition names, before a "/". It is
-// the home of the images of a release, which gwr catalog import --mirror
+// the home of the images of a release, which spg catalog import --mirror
 // replaces (spec 014, The catalog and Mirror).
-const ImagePrefix = "ghcr.io/andreaseri/gatewright"
+const ImagePrefix = "ghcr.io/symplegate"
 
 //go:embed policy-definitions
 var files embed.FS

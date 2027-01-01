@@ -20,8 +20,8 @@ go-version:
 
 # With the flags of a release (spec 015, Builds).
 build: go-version
-	sh scripts/build.sh bin/gwr ./cmd/gwr
-	sh scripts/build.sh bin/gwr-agent ./cmd/gwr-agent
+	sh scripts/build.sh bin/spg ./cmd/spg
+	sh scripts/build.sh bin/spg-agent ./cmd/spg-agent
 
 # The tests of internal/oas took 191 s under make check on an Apple M4
 # (2026-12-30). A runner with two CPUs could reach the default limit of 10
@@ -55,7 +55,7 @@ wasm: go-version
 	@set -e; for p in $$(cd wasm && GOOS=wasip1 GOARCH=wasm go list -f '{{if eq .Name "main"}}{{.ImportPath}}{{end}}' ./...); do \
 		echo "build $$p for wasip1"; sh scripts/build.sh /dev/null "./wasm/$${p#*/wasm/}"; done
 
-# gwr starts no program, such as git, and only gwr push opens a socket: for
+# spg starts no program, such as git, and only spg push opens a socket: for
 # linux, darwin and windows on amd64 and arm64, and as go install builds it
 # here (spec 001, criteria 9 and 19; spec 005, plan, Network). The agent starts
 # no program either (spec 004, plan).
@@ -88,7 +88,7 @@ e2e-validators: go-version
 fuzz: go-version
 	@sh scripts/fuzz.sh
 
-# Signs bundles with cosign and lets gwr and the agent verify them. It needs the binary in
+# Signs bundles with cosign and lets spg and the agent verify them. It needs the binary in
 # $COSIGN, or downloads the pinned release.
 cosign: go-version
 	@sh scripts/cosign.sh
@@ -98,7 +98,7 @@ cosign: go-version
 pod: go-version
 	@sh scripts/pod.sh
 
-# Checks the reference chart and runs what gwr workload render writes in a kind
+# Checks the reference chart and runs what spg workload render writes in a kind
 # cluster, with the agent, a registry, Vault and stand-ins for the local
 # services (specs 011 and 016). It needs Docker.
 cluster: go-version
@@ -109,7 +109,7 @@ cluster: go-version
 release-test: go-version
 	@sh scripts/release-test.sh
 
-# Runs what gwr workload render --format compose writes with Docker Compose,
+# Runs what spg workload render --format compose writes with Docker Compose,
 # with the agent, stand-ins for the local services and a backend on the machine
 # (spec 016). It needs Docker with Compose, and the ports 5002, 8081,
 # 18080 and 18081.
@@ -118,16 +118,16 @@ compose: go-version
 
 # Rewrites the expected files of the golden tests below testdata.
 golden-update: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render|Workload)?Golden$$' ./cmd/gwr
+	SPG_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(Catalog|Explain|GatewayList|Render|Workload)?Golden$$' ./cmd/spg
 	@# They pack what the tests above have written.
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/gwr
+	SPG_UPDATE_GOLDEN=1 go test -count=1 -run 'Test(BundleGolden|BundleFindings|PushFindings)$$' ./cmd/spg
 
 # Downloads the W3C suite for XSD 1.0 and runs the XSD library of the WSDL
 # validator on it (spec 010, acceptance criterion 17). A run that passes
 # records the library in internal/wsdl/testdata/w3c/library; go test fails
 # while the build uses another one.
 xsd-suite: go-version
-	GWR_XSD_SUITE=1 go test -count=1 -run '^TestW3CSuite$$' ./internal/wsdl
+	SPG_XSD_SUITE=1 go test -count=1 -run '^TestW3CSuite$$' ./internal/wsdl
 
 check: lint test sdk consumer wasm guard-imports licenses
 
@@ -139,14 +139,14 @@ hugo-version:
 site: hugo-version
 	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO_BIN) --gc --minify --panicOnWarning
 
-# Shows the site with its drafts at http://localhost:1313/gatewright/.
+# Shows the site with its drafts at http://localhost:1313/.
 site-serve: hugo-version
 	cd site && HUGO_MODULE_PROXY=off GOPROXY=off $(HUGO_BIN) server --buildDrafts --panicOnWarning
 
 # Writes the generated data below site/data again. go test fails while a
 # file differs from what this writes.
 site-data: go-version
-	GWR_UPDATE_GOLDEN=1 go test -count=1 -run '^TestSiteData' ./cmd/gwr ./internal/sitedata
+	SPG_UPDATE_GOLDEN=1 go test -count=1 -run '^TestSiteData' ./cmd/spg ./internal/sitedata
 
 # Builds the site with Hugo and checks the result: drafts, links, hosts and
 # the schemas. Without HUGO these tests are skipped.

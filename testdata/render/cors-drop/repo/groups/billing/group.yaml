@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,9 +8,9 @@ spec:
       host: invoices.example.com
       upstream: http://orders.internal
       policies:
-        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com", "https://*.example.org"], allowMethods: [GET, POST], allowHeaders: [authorization, content-type], exposeHeaders: [x-total-count], maxAge: 10m, allowCredentials: true } }
-        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000 } }
+        - { ref: spg-cors@1, config: { allowOrigins: ["https://app.example.com", "https://*.example.org"], allowMethods: [GET, POST], allowHeaders: [authorization, content-type], exposeHeaders: [x-total-count], maxAge: 10m, allowCredentials: true } }
+        - { ref: spg-size-limit@1, config: { maxRequestBytes: 1000 } }
       routes:
         - path: /b
           methods: [POST]
-          drop: [gwr-cors]
+          drop: [spg-cors]

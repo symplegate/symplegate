@@ -1,4 +1,4 @@
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 /*
 Package jsonschema provides json-schema compilation and validation.
@@ -65,7 +65,7 @@ type Schema struct {
 	Required              []string
 	PropertyNames         *Schema
 	Properties            map[string]*Schema
-	propNames             []string // changed for gatewright: the names of Properties in order, see walkDeclared
+	propNames             []string // changed for symplegate: the names of Properties in order, see walkDeclared
 	PatternProperties     map[Regexp]*Schema
 	AdditionalProperties  any            // nil or bool or *Schema
 	Dependencies          map[string]any // value is []string or *Schema
@@ -100,8 +100,8 @@ type Schema struct {
 	ExclusiveMaximum *big.Rat
 	ExclusiveMinimum *big.Rat
 	MultipleOf       *big.Rat
-	floats           numFloats // changed for gatewright: the bounds as float64, see numValidate
-	constEnum        *Enum     // changed for gatewright: Const as an enum of one, see inEnum
+	floats           numFloats // changed for symplegate: the bounds as float64, see numValidate
+	constEnum        *Enum     // changed for symplegate: Const as an enum of one, see inEnum
 
 	Extensions []SchemaExt
 
@@ -265,7 +265,7 @@ type Enum struct {
 	Values []any
 	types  Types
 
-	// Changed for gatewright: the members by the type of value that can
+	// Changed for symplegate: the members by the type of value that can
 	// equal them, see inEnum.
 	strings map[string]bool  // the strings
 	floats  map[float64]bool // the numbers that a float64 can equal
@@ -281,7 +281,7 @@ func newEnum(arr []any) *Enum {
 		types.add(typeOf(item))
 	}
 	e := &Enum{Values: arr, types: types}
-	e.index() // changed for gatewright
+	e.index() // changed for symplegate
 	return e
 }
 

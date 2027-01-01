@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/selector"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/selector"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 func TestVersion(t *testing.T) {

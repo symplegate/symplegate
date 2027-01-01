@@ -2,9 +2,9 @@
   "catalog": "",
   "added": [
     {
-      "name": "gwr-client-contract",
+      "name": "spg-client-contract",
       "version": "1.0.0",
-      "file": "platform/definitions/gwr-client-contract/1.0.0.yaml"
+      "file": "platform/definitions/spg-client-contract/1.0.0.yaml"
     }
   ],
   "findings": [],

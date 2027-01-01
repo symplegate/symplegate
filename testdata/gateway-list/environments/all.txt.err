@@ -1,3 +1,3 @@
-platform/environments/prod.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/environments/prod.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1
 platform/environments/unnamed.yaml:4:9: error SCHEMA metadata.name: must be a string
 platform/environments/upper.yaml:4:9: error LOAD_NAME metadata.name: "Stage" is not a valid name (lower-case letters, digits and "-", at most 63 characters)

@@ -36,7 +36,7 @@
   meaning: A platform binding sets a phase that does not exist for a direction of the policy, or names a direction that the policy does not have.
 - code: BUNDLE_AGENT_BEHIND
   severity: warning
-  meaning: The agent in the gateway's `agent.image` is older than this gwr.
+  meaning: The agent in the gateway's `agent.image` is older than this spg.
 - code: BUNDLE_AGENT_VERSION
   severity: error
   meaning: The bundle needs a newer agent than the version in the gateway's `agent.image`.
@@ -45,10 +45,10 @@
   meaning: A file that `bundle.json` lists is missing or has another content, or the files of a directory `@<digest>` do not give that digest.
 - code: BUNDLE_FORMAT
   severity: error
-  meaning: The `bundle.json` of a bundle, or a file it lists, is not in the form that gwr writes.
+  meaning: The `bundle.json` of a bundle, or a file it lists, is not in the form that spg writes.
 - code: BUNDLE_NAME
   severity: error
-  meaning: A file below `envoy/` has a wrong name, or holds a name or a field that gwr render never writes.
+  meaning: A file below `envoy/` has a wrong name, or holds a name or a field that spg render never writes.
 - code: BUNDLE_PARTIAL
   severity: error
   meaning: The bundle is a preview, such as one rendered with `--group`, and cannot be pushed.
@@ -90,7 +90,7 @@
   meaning: A contract expires on the reference date or in the 30 days after it.
 - code: CONTRACT_OVERRIDE
   severity: error
-  meaning: A contract's `overrides` hold a setting that the `gwr-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.
+  meaning: A contract's `overrides` hold a setting that the `spg-rate-limit` definition does not declare, or the definition does not accept the rate limit that results for the client.
 - code: CONTRACT_PLAN
   severity: error
   meaning: A contract names a plan that its API does not offer.
@@ -102,7 +102,7 @@
   meaning: A policy definition does not fit the filter or type that carries it out, for example in its settings or directions.
 - code: DEF_ADAPTER_UNKNOWN
   severity: error
-  meaning: A policy definition names a filter that gwr does not know, or the type `extAuthz`, which gwr cannot render.
+  meaning: A policy definition names a filter that spg does not know, or the type `extAuthz`, which spg cannot render.
 - code: DEF_FACT_UNPROVIDED
   severity: warning
   meaning: A policy definition requires a fact that no policy definition provides.
@@ -177,7 +177,7 @@
   meaning: An exemption uses `*` in its API, client or route path instead of naming one.
 - code: FILE_LOCATION
   severity: error
-  meaning: A path leads outside the input of its resource, goes through a symbolic link, or has a form that gwr refuses, such as an absolute path.
+  meaning: A path leads outside the input of its resource, goes through a symbolic link, or has a form that spg refuses, such as an absolute path.
 - code: FILE_UNUSED
   severity: warning
   meaning: A YAML file below an input is no resource, and no resource refers to it, directly or through a document.
@@ -240,7 +240,7 @@
   meaning: An API lacks a label that a label definition requires.
 - code: LABEL_RESERVED
   severity: error
-  meaning: A label key of an API starts with `gatewright.org/`, or a selector names a key with this prefix that is no built-in label.
+  meaning: A label key of an API starts with `symplegate.org/`, or a selector names a key with this prefix that is no built-in label.
 - code: LABEL_VALUE
   severity: error
   meaning: An API label has a value that its label definition does not allow.
@@ -252,7 +252,7 @@
   meaning: A name breaks the rules for names, or the name of an environment ends like an immutable tag.
 - code: LOAD_YAML
   severity: error
-  meaning: A file of resources is no valid YAML, uses YAML that gwr does not accept, such as anchors, or holds no document although an input or `-f` names it.
+  meaning: A file of resources is no valid YAML, uses YAML that spg does not accept, such as anchors, or holds no document although an input or `-f` names it.
 - code: OVERRIDE_ENVIRONMENT
   severity: error
   meaning: A `GroupOverride` or `GatewayOverride` names an environment that does not exist.
@@ -261,10 +261,10 @@
   meaning: An override adds a key that its group lacks, changes the shape of a value, or changes a field that cannot differ per environment.
 - code: PLAN_NO_DEFINITION
   severity: error
-  meaning: An API offers plans, but no policy definition `gwr-rate-limit` exists to check their rate limits.
+  meaning: An API offers plans, but no policy definition `spg-rate-limit` exists to check their rate limits.
 - code: PLAN_RATE_LIMIT
   severity: error
-  meaning: The `gwr-rate-limit` definition does not accept the rate limit of a plan.
+  meaning: The `spg-rate-limit` definition does not accept the rate limit of a plan.
 - code: POLICY_CONFIG
   severity: error
   meaning: A setting of a policy entry breaks the `configSchema` of its policy definition.
@@ -285,7 +285,7 @@
   meaning: A resource names a data file that does not exist.
 - code: POLICY_NAME_RESERVED
   severity: error
-  meaning: The name of a policy definition or a named policy, or the `id` of a policy entry, starts with `gwr-`, which only standard policies may use.
+  meaning: The name of a policy definition or a named policy, or the `id` of a policy entry, starts with `spg-`, which only standard policies may use.
 - code: POLICY_PHASE_OUTSIDE_BINDING
   severity: error
   meaning: A policy entry sets `phase`, or a group binding sets `place`, which only a platform binding may do.
@@ -296,7 +296,7 @@
   meaning: The bundle has no valid signature from a signer that its environment lists under `trust.verify.bundle`, or the registry does not give its signatures and the mode is `warn`.
 - code: PUSH_SIGNATURE_REQUIRED
   severity: error
-  meaning: The environment requires a signed bundle, but gwr push runs without `--hold`.
+  meaning: The environment requires a signed bundle, but spg push runs without `--hold`.
 - code: PUSH_TAG_CONFLICT
   severity: error
   meaning: The registry already holds another bundle under the tag of this revision.
@@ -326,7 +326,7 @@
   meaning: The tag of a gateway's `envoy.image` is no version such as `v1.40.2`, or the version is older than 1.40.0.
 - code: RENDER_ORDER
   severity: error
-  meaning: A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.
+  meaning: A policy that must run in both directions, such as `spg-cors`, runs in only one of them on a route.
 - code: RENDER_SERVICE_ADDRESS
   severity: error
   meaning: A route uses a policy whose service has no `local` block, and the environment names no address for that service under `services`.
@@ -338,7 +338,7 @@
   meaning: Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` of the gateway allows, 60 by default.
 - code: RESOLVE_ALLOW_EXPIRED
   severity: warning
-  meaning: An exemption that allowed a forbidden policy has expired, so gwr leaves the policy entry out.
+  meaning: An exemption that allowed a forbidden policy has expired, so spg leaves the policy entry out.
 - code: RESOLVE_AMBIGUOUS
   severity: error
   meaning: A policy entry could belong to more than one instance, or two instances on a route get the same id.
@@ -347,7 +347,7 @@
   meaning: The merged settings of a policy on a route break the rules of its definition, for example a required setting is missing.
 - code: RESOLVE_CONFLICT
   severity: error
-  meaning: Entries on the same level set one setting to values that gwr cannot merge, or platform bindings set different phases for one policy.
+  meaning: Entries on the same level set one setting to values that spg cannot merge, or platform bindings set different phases for one policy.
 - code: RESOLVE_CONTRACTS_UNENFORCED
   severity: warning
   meaning: An API offers plans, but on a route no policy provides `client-identity`, so contracts grant nothing and plans limit nothing.
@@ -386,10 +386,10 @@
   meaning: A resource breaks the JSON Schema of its kind, for example a field is missing, unknown or of the wrong type.
 - code: SCOPE_UNCHECKED
   severity: info
-  meaning: With `--context platform`, gwr cannot check a reference into a group it has not loaded, or compare a host or a client ID with such groups.
+  meaning: With `--context platform`, spg cannot check a reference into a group it has not loaded, or compare a host or a client ID with such groups.
 - code: SELECTOR_SYNTAX
   severity: error
-  meaning: An expression in a selector has a form that gwr does not accept.
+  meaning: An expression in a selector has a form that spg does not accept.
 - code: SELECTOR_VALUE
   severity: error
   meaning: A selector names a label value that the label definition does not allow.
@@ -398,10 +398,10 @@
   meaning: A bound source holds a resource of a group that is neither the group of the source nor below it.
 - code: SOURCE_KIND
   severity: error
-  meaning: A source holds a platform resource, which gwr accepts only from a platform input.
+  meaning: A source holds a platform resource, which spg accepts only from a platform input.
 - code: TRUST_CLASS_UNVERIFIED
   severity: warning
-  meaning: A class under `trust.verify` asks for signatures that nothing in this release of gwr checks.
+  meaning: A class under `trust.verify` asks for signatures that nothing in this release of spg checks.
 - code: TRUST_ROOT_MISSING
   severity: error
   meaning: '`keyless.trustedRoot` names no file, or the file is no Sigstore trusted root.'
@@ -419,7 +419,7 @@
   meaning: No class under `trust.verify` lists the signer.
 - code: WORKLOAD_ENV_SIZE
   severity: error
-  meaning: '`GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.'
+  meaning: '`SPG_ENVOY_BOOTSTRAP` or `SPG_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.'
 - code: WORKLOAD_SECRET_STORE
   severity: error
   meaning: The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`.

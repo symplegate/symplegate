@@ -51,7 +51,7 @@ printf 'resources: []\n' >"$dir/generated/lds.yaml"
 printf 'resources: []\n' >"$dir/generated/cds.yaml"
 for f in testdata/workload/*/*.containers.yaml; do
 	count=$((count + 1))
-	sed -n "/- name: GWR_ENVOY_BOOTSTRAP/{n;s/^ *value: '\(.*\)'\$/\1/p;}" "$f" |
+	sed -n "/- name: SPG_ENVOY_BOOTSTRAP/{n;s/^ *value: '\(.*\)'\$/\1/p;}" "$f" |
 		sed -e 's/\$\$/$/g' -e "s#/etc/envoy/generated/#$dir/generated/#g" >"$dir/workload.yaml"
 	if [ ! -s "$dir/workload.yaml" ]; then
 		echo "envoy-validate: no bootstrap in $f"

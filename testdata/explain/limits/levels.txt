@@ -1,8 +1,8 @@
 sales/orders:orders in prod from 2027-01-15
 labels
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding limits            An example
   group binding sales:limits         An example
@@ -11,12 +11,12 @@ exemptions
   none
 route POST /orders
 request
-  custom  gwr-rate-limit@1.0.0  ← group binding sales:limits, group binding sales/orders:limits, api, route; requests narrowed from platform binding limits
+  custom  spg-rate-limit@1.0.0  ← group binding sales:limits, group binding sales/orders:limits, api, route; requests narrowed from platform binding limits
 response
   none
 route default
 request
-  custom  gwr-rate-limit@1.0.0  ← group binding sales:limits, group binding sales/orders:limits, api; requests narrowed from platform binding limits
+  custom  spg-rate-limit@1.0.0  ← group binding sales:limits, group binding sales/orders:limits, api; requests narrowed from platform binding limits
 response
   none
 contracts

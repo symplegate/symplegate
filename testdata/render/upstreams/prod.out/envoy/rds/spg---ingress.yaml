@@ -1,0 +1,114 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "spg---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "default-port.example.com"
+        "name": "up---default-port"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "ipv4.example.com"
+        "name": "up---ipv4"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "ipv4-mapped.example.com"
+        "name": "up---ipv4-mapped"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "ipv4-tls.example.com"
+        "name": "up---ipv4-tls"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "ipv6-tls.example.com"
+        "name": "up---ipv6-tls"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "localhost.example.com"
+        "name": "up---localhost"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "long.example.com"
+        "name": "up---long"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "other-default.example.com"
+        "name": "up---other-default"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "path.example.com"
+        "name": "up---path"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "path-escape.example.com"
+        "name": "up---path-escape"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "path-slashes.example.com"
+        "name": "up---path-slashes"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"
+      - "domains":
+          - "upper.example.com"
+        "name": "up---upper"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---up"
+              "timeout": "0s"

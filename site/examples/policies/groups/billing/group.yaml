@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -15,7 +15,7 @@ spec:
       host: invoices.example.com
       upstream: https://backend.example.com
       policies:
-        - ref: gwr-jwt@1
+        - ref: spg-jwt@1
           config:
             issuer: https://login.example.com
             audiences: [invoices]
@@ -25,10 +25,10 @@ spec:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: gwr-rate-limit@1
+            - ref: spg-rate-limit@1
               config:
                 requests: 5
                 per: 1s
         - path: /health
           methods: [GET]
-          drop: [gwr-jwt]
+          drop: [spg-jwt]

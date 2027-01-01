@@ -374,7 +374,7 @@
       "file": "groups/soap/wsdl/hash.wsdl",
       "line": 7,
       "column": 1,
-      "message": "the xs:include location \"a%23b.xsd\" names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas: rename the file"
+      "message": "the xs:include location \"a%23b.xsd\" names a path with \"#\" or that starts with \"spg:\", which the validator reserves for its own schemas: rename the file"
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",
@@ -438,7 +438,7 @@
       "file": "groups/soap/wsdl/reserved.wsdl",
       "line": 7,
       "column": 1,
-      "message": "the xs:include location \"gwr%3Aenvelope11.xsd\" names a path with \"#\" or that starts with \"gwr:\", which the validator reserves for its own schemas: rename the file"
+      "message": "the xs:include location \"spg%3Aenvelope11.xsd\" names a path with \"#\" or that starts with \"spg:\", which the validator reserves for its own schemas: rename the file"
     },
     {
       "code": "DOCUMENT_UNSUPPORTED",

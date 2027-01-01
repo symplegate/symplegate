@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: payments-import
 spec:
-  ref: gwr-oas-validation
+  ref: spg-oas-validation
   scope:
     api: billing:payments
     routes:
@@ -12,7 +12,7 @@ spec:
   environments: [prod]
   mode: replace
   replacement:
-    ref: gwr-oas-validation@1
+    ref: spg-oas-validation@1
     config:
       mode: report
   reason: The import client of the bank sends the amount as a string

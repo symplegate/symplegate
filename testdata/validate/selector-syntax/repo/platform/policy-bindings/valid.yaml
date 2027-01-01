@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: valid
@@ -6,7 +6,7 @@ spec:
   selector: 
     team: " NotIn[a,b ,c] "
     pci: DoesNotExist
-    gatewright.org/group: Under [/billing]
-    gatewright.org/version: v1
+    symplegate.org/group: Under [/billing]
+    symplegate.org/version: v1
   forbid: { capabilities: [logs-body] }
   reason: An example

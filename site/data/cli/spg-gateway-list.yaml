@@ -1,0 +1,22 @@
+command: spg gateway list
+use:
+- spg gateway list --platform <path>... [--source [<group-path>=]<path>]... [--env <env>[,<env>]...]... [flags]
+short: List the bundles of every gateway per environment
+options:
+- name: env
+  type: string
+  repeatable: true
+  usage: list only this environment; comma-separated, repeatable
+- name: format
+  type: string
+  repeatable: false
+  default: text
+  usage: 'output format: text, or json with the hosts'
+- name: platform
+  type: string
+  repeatable: true
+  usage: a file or directory with platform resources; repeatable, at least one
+- name: source
+  type: string
+  repeatable: true
+  usage: a file or directory with groups, overrides and contracts, as [<group-path>=]<path>; repeatable, needed for the hosts

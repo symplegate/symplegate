@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 // Package regexp is the part of Go's package regexp that MatchString needs:
 // Compile, the onepass, backtrack and NFA machines, and the choice between
@@ -11,7 +11,7 @@
 // MatchStringCounted counts the steps of a match and stops it in the middle
 // of the string once a Meter refuses them (spec 010, Memory).
 //
-// Changed for gatewright: the package documentation, and every function
+// Changed for symplegate: the package documentation, and every function
 // that MatchString does not need is left out.
 package regexp
 
@@ -25,7 +25,7 @@ import (
 // Regexp is the representation of a compiled regular expression.
 // A Regexp is safe for concurrent use by multiple goroutines.
 //
-// Changed for gatewright: without the fields that only the left-out
+// Changed for symplegate: without the fields that only the left-out
 // functions read (numSubexp, subexpNames, prefixBytes, prefixComplete and
 // longest, which stays false).
 type Regexp struct {
@@ -62,7 +62,7 @@ func Compile(expr string) (*Regexp, error) {
 	return compile(expr, syntax.Perl, false)
 }
 
-// Changed for gatewright: without the fields that only the left-out
+// Changed for symplegate: without the fields that only the left-out
 // functions read.
 func compile(expr string, mode syntax.Flags, longest bool) (*Regexp, error) {
 	re, err := syntax.Parse(expr, mode)
@@ -123,7 +123,7 @@ var (
 // It uses the re's machine cache if possible, to avoid
 // unnecessary allocation.
 //
-// Changed for gatewright: the machine keeps no captures, because
+// Changed for symplegate: the machine keeps no captures, because
 // MatchString needs none. The release gives the machine and every thread
 // in its pool room for the captures of re, here, where the pattern has more
 // of them than the last: after a match that left 2 million threads in the
@@ -212,7 +212,7 @@ type input interface {
 
 // inputString scans a string.
 //
-// Changed for gatewright: the only input; inputBytes and inputReader are
+// Changed for symplegate: the only input; inputBytes and inputReader are
 // left out.
 type inputString struct {
 	str string
@@ -253,7 +253,7 @@ func (i *inputString) context(pos int) lazyFlag {
 // MatchString reports whether the string s
 // contains any match of the regular expression re.
 //
-// Changed for gatewright: it counts its steps as MatchStringCounted does,
+// Changed for symplegate: it counts its steps as MatchStringCounted does,
 // for no Meter.
 func (re *Regexp) MatchString(s string) bool {
 	var c steps
@@ -268,7 +268,7 @@ func (re *Regexp) MatchString(s string) bool {
 // refuses a charge, the match stops in the middle of the string, and ok is
 // false.
 //
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 func (re *Regexp) MatchStringCounted(s string, m Meter) (matched, ok bool) {
 	c := steps{meter: m}
 	matched = re.doMatch(s, &c)

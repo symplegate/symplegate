@@ -3,7 +3,7 @@
   its category, its directions and "can reject". A policy page starts with
   them, before the paragraph that says what the policy does.
 
-    {{< policy-badges "gwr-cors" >}}
+    {{< policy-badges "spg-cors" >}}
 
   The argument names a file of data/policies without .yaml, which make
   site-data writes from the catalog. A name without a file fails the
@@ -12,7 +12,7 @@
 
 {{- $name := .Get 0 | default "" -}}
 {{- if not $name -}}
-  {{- errorf "policy-badges needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+  {{- errorf "policy-badges needs the name of a policy, such as spg-cors (%s)" .Position -}}
 {{- end -}}
 {{- $p := index (site.Data.policies | default dict) $name -}}
 {{- if not $p -}}
@@ -25,7 +25,7 @@
     {{- $canReject = true -}}
   {{- end -}}
 {{- end -}}
-<div class="gwr-badges">
+<div class="spg-badges">
   {{- partial "shortcodes/badge.html" (dict "content" $p.category "color" "blue" "border" true) -}}
   {{- range $p.runs -}}
     {{- partial "shortcodes/badge.html" (dict "content" .direction "color" "gray" "border" true) -}}

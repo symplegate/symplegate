@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Below an unknown key of trust or of a class, a string counts as a use

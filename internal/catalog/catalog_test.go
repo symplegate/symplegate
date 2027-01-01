@@ -43,15 +43,15 @@ func TestNamesAreThoseOfTheConcept(t *testing.T) {
 
 func TestReserved(t *testing.T) {
 	for name, want := range map[string][2]bool{
-		"gwr-jwt":     {true, true},
-		"gwr-geo":     {true, false},
-		"gwr-":        {true, false},
-		"gwr":         {false, false},
-		"gwrx":        {false, false},
-		"GWR-jwt":     {false, false},
+		"spg-jwt":     {true, true},
+		"spg-geo":     {true, false},
+		"spg-":        {true, false},
+		"spg":         {false, false},
+		"spgx":        {false, false},
+		"SPG-jwt":     {false, false},
 		"jwt":         {false, false},
-		"my-gwr-jwt":  {false, false},
-		"gwr-jwt-own": {true, false},
+		"my-spg-jwt":  {false, false},
+		"spg-jwt-own": {true, false},
 	} {
 		if got := [2]bool{Reserved(name), Standard(name)}; got != want {
 			t.Errorf("%q: reserved, standard = %v, want %v", name, got, want)

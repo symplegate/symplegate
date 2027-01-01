@@ -1,11 +1,11 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: sales-jwt-late
 spec:
   selector:
-    gatewright.org/group: Under [sales]
+    symplegate.org/group: Under [sales]
   place:
-    - ref: gwr-jwt
+    - ref: spg-jwt
       phase: { request: post-auth }
   reason: Sales checks JWTs only after the client contract

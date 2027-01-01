@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	chartDir  = "../../../deploy/helm/gatewright"
+	chartDir  = "../../../deploy/helm/symplegate"
 	chartPage = "../../../site/content/reference/helm-chart.md"
 	golden    = "../../../testdata/workload"
 	// kubeVersion is a version that the chart takes; helm template has no
@@ -174,10 +174,10 @@ func TestChartRefuses(t *testing.T) {
 			values  []string
 			want    []string
 		}{
-			"no values file":            {kubeVersion, nil, []string{"gatewright", "'name'", "'labels'", "'service'", "'networkPolicy'", "'pod'", "'initContainers'", "'envoy'", "'volumes'"}},
-			"no name":                   {kubeVersion, []string{without("\n  name: gatewright-main")}, []string{"gatewright", "'name'"}},
-			"a key of a newer gwr":      {kubeVersion, []string{valid, "gatewright:\n  sidecars: []\n"}, []string{"gatewright", "'sidecars'"}},
-			"a newer key below service": {kubeVersion, []string{valid, "gatewright:\n  service: { tlsPort: 8443 }\n"}, []string{"gatewright/service", "'tlsPort'"}},
+			"no values file":            {kubeVersion, nil, []string{"symplegate", "'name'", "'labels'", "'service'", "'networkPolicy'", "'pod'", "'initContainers'", "'envoy'", "'volumes'"}},
+			"no name":                   {kubeVersion, []string{without("\n  name: symplegate-main")}, []string{"symplegate", "'name'"}},
+			"a key of a newer spg":      {kubeVersion, []string{valid, "symplegate:\n  sidecars: []\n"}, []string{"symplegate", "'sidecars'"}},
+			"a newer key below service": {kubeVersion, []string{valid, "symplegate:\n  service: { tlsPort: 8443 }\n"}, []string{"symplegate/service", "'tlsPort'"}},
 			"an unknown option":         {kubeVersion, []string{valid, "autoscalling: { create: true }\n"}, []string{"'autoscalling'"}},
 			"an unknown option below":   {kubeVersion, []string{valid, "service: { ports: 80 }\n"}, []string{"service", "'ports'"}},
 			"a number as a label":       {kubeVersion, []string{valid, "pod: { labels: { cost: 7 } }\n"}, []string{"pod/labels/cost"}},
@@ -189,7 +189,7 @@ func TestChartRefuses(t *testing.T) {
 			// The second line would stand beside the template of the pods.
 			"a name with two lines": {kubeVersion, []string{valid, "pod:\n  priorityClassName: |-\n    template:\n     spec: {}\n"}, []string{"pod/priorityClassName"}},
 			// toYaml of Helm gives nothing for these, and no error.
-			"a control character from gwr":   {kubeVersion, []string{valid, "gatewright: { initContainers: [ { name: \"a\\x91\" } ] }\n"}, []string{"gatewright.initContainers cannot be written"}},
+			"a control character from spg":   {kubeVersion, []string{valid, "symplegate: { initContainers: [ { name: \"a\\x91\" } ] }\n"}, []string{"symplegate.initContainers cannot be written"}},
 			"a control character in a label": {kubeVersion, []string{valid, "labels: { a: \"\\x91\" }\n"}, []string{"labels cannot be written"}},
 			"a control character in an option": {kubeVersion, []string{valid, "service: { annotations: { a: \"\\x7f\", internal: \"yes\" } }\n"},
 				[]string{"service.annotations cannot be written"}},
@@ -198,9 +198,9 @@ func TestChartRefuses(t *testing.T) {
 			"an old cluster": {"1.28.0", []string{valid}, []string{">=1.29.0-0", "1.28.0"}},
 			"the autoscaler and replicas": {kubeVersion, []string{valid, "autoscaling: { create: true }\n"},
 				[]string{"remove replicas from the Gateway"}},
-			"a label of gwr": {kubeVersion, []string{valid, "labels: { app.kubernetes.io/name: other }\n"},
+			"a label of spg": {kubeVersion, []string{valid, "labels: { app.kubernetes.io/name: other }\n"},
 				[]string{"labels sets app.kubernetes.io/name"}},
-			"a label of gwr on the pods": {kubeVersion, []string{valid, "pod: { labels: { app.kubernetes.io/instance: other } }\n"},
+			"a label of spg on the pods": {kubeVersion, []string{valid, "pod: { labels: { app.kubernetes.io/instance: other } }\n"},
 				[]string{"pod.labels sets app.kubernetes.io/instance"}},
 		} {
 			_, err := h.template(tt.version, tt.values...)
@@ -224,11 +224,11 @@ func TestChartRefuses(t *testing.T) {
 // Spec 016, criterion 3: every option gives its resource or field and changes
 // nothing else, least of all a container.
 func TestChartOptions(t *testing.T) {
-	const name = "gatewright-main"
+	const name = "symplegate-main"
 	values := golden + "/example/prod.helm-values.yaml"
 	noReplicas := strings.Replace(read(t, values), "\n  replicas: 4", "", 1)
 	own := func() map[string]any {
-		return map[string]any{"app.kubernetes.io/name": "gatewright", "app.kubernetes.io/instance": "main"}
+		return map[string]any{"app.kubernetes.io/name": "symplegate", "app.kubernetes.io/instance": "main"}
 	}
 	metadata := func() map[string]any { return map[string]any{"name": name, "labels": own()} }
 	deployment, service := "Deployment/"+name, "Service/"+name
@@ -335,8 +335,8 @@ podDisruptionBudget: { create: true }`, func(m manifests) {
 			})
 		}
 		// Every number of replicas is written as it is, also none.
-		run("replicas: 0", values, "gatewright: { replicas: 0 }", func(m manifests) { at(m[deployment], "spec")["replicas"] = 0 })
-		run("replicas: 1000000", values, "gatewright: { replicas: 1000000 }", func(m manifests) { at(m[deployment], "spec")["replicas"] = 1000000 })
+		run("replicas: 0", values, "symplegate: { replicas: 0 }", func(m manifests) { at(m[deployment], "spec")["replicas"] = 0 })
+		run("replicas: 1000000", values, "symplegate: { replicas: 1000000 }", func(m manifests) { at(m[deployment], "spec")["replicas"] = 1000000 })
 		run("service.type: NodePort", values, "service: { type: NodePort }", func(m manifests) { at(m[service], "spec")["type"] = "NodePort" })
 		// A later values file takes a port back with null.
 		run("service.port: null", values, "service: { port: null }", func(manifests) {})
@@ -366,7 +366,7 @@ func chartOptions(t *testing.T) []string {
 		}
 		for _, name := range slices.Sorted(maps.Keys(s.Properties)) {
 			switch {
-			case prefix == "" && (name == "gatewright" || name == "global"):
+			case prefix == "" && (name == "symplegate" || name == "global"):
 			case strings.Contains(string(s.Properties[name]), `"properties"`):
 				walk(prefix+name+".", s.Properties[name])
 			default:
@@ -405,8 +405,8 @@ func TestChartSchema(t *testing.T) {
 		if s.Properties == nil {
 			return
 		}
-		// gwr may write more settings of the pod, which the API server checks.
-		if s.AdditionalProperties != false && path != "gatewright.pod" {
+		// spg may write more settings of the pod, which the API server checks.
+		if s.AdditionalProperties != false && path != "symplegate.pod" {
 			t.Errorf("%q takes keys that the chart does not know", path)
 		}
 		for name, data := range s.Properties {
@@ -423,7 +423,7 @@ func TestChartSchema(t *testing.T) {
 }
 
 // toYaml gives nothing and no error for a value that it cannot write, so a map
-// or a list goes through the helper gatewright.yaml, which fails then.
+// or a list goes through the helper symplegate.yaml, which fails then.
 func TestChartWritesThroughHelper(t *testing.T) {
 	files, err := filepath.Glob(chartDir + "/templates/*")
 	if err != nil || len(files) < 8 {

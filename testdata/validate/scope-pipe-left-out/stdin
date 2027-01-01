@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1beta1
+apiVersion: symplegate.org/v1beta1
 kind: Group
 metadata:
   name: billing

@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 11,
       "column": 55,
-      "message": "apis.orders.policies[0].config.key.<key>: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "apis.orders.policies[0].config.key.<key>: must not contain ${spg:credential:, which only spg writes"
     }
   ],
   "summary": {

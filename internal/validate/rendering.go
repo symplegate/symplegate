@@ -3,16 +3,16 @@ package validate
 import (
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/render"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/render"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // The codes of what cannot be rendered whatever gateway serves an API (spec
 // 003, Findings).
 var (
-	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.")
+	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "A policy that must run in both directions, such as `spg-cors`, runs in only one of them on a route.")
 	codeRenderConflict       = finding.Define("RENDER_CONFLICT", finding.Error, "Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers.")
 	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS", finding.Error, "A route uses a policy whose service has no `local` block, and the environment names no address for that service under `services`.")
 )

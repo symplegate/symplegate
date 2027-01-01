@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,4 +8,4 @@ spec:
       host: invoices.example.com
       upstream: http://orders.internal
       policies:
-        - { ref: gwr-header-mutation@1, directions: [response], config: { request: { remove: [x-internal] }, response: { remove: [server] } } }
+        - { ref: spg-header-mutation@1, directions: [response], config: { request: { remove: [x-internal] }, response: { remove: [server] } } }

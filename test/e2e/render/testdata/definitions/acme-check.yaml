@@ -1,5 +1,5 @@
 # Reads the body of the request and can reject it.
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: acme-check, version: 1.0.0 }
 spec:

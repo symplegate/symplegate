@@ -2,4 +2,4 @@ commands:
   - name: validate
     args: ["validate", "--platform", "platform/"]
   - name: import
-    args: ["catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions", "--policy", "gwr-size-limit"]
+    args: ["catalog", "import", "--platform", "platform/", "--to", "platform/policy-definitions", "--policy", "spg-size-limit"]

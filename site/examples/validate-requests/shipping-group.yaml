@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales/shipping
@@ -11,7 +11,7 @@ spec:
       wsdl: files/api-specs/shipments/shipments.wsdl
       wsdlVersion: 1.0.0
       policies:
-        - ref: gwr-wsdl-validation@1
+        - ref: spg-wsdl-validation@1
           config:
             mode: report
-        - ref: gwr-soap-fault@1
+        - ref: spg-soap-fault@1

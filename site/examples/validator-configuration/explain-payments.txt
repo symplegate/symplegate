@@ -1,8 +1,8 @@
 billing:payments in prod from 2027-01-01
 route POST /payments/import
 request
-  custom  gwr-oas-validation@1.0.0  ← exemption payments-import, replaces gwr-oas-validation (until 2027-03-31); spec from api.openapi (groups/billing/group.yaml:31)
+  custom  spg-oas-validation@1.0.0  ← exemption payments-import, replaces spg-oas-validation (until 2027-03-31); spec from api.openapi (groups/billing/group.yaml:31)
 response
   none
 changes
-  2027-04-01  custom  gwr-oas-validation@1.0.0 changed  ← exemption payments-import expires
+  2027-04-01  custom  spg-oas-validation@1.0.0 changed  ← exemption payments-import expires

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: legacy }
 spec:
@@ -9,10 +9,10 @@ spec:
       upstream: http://shipping.internal
       lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone }
       policies:
-        - { ref: gwr-soap-fault@1 }
+        - { ref: spg-soap-fault@1 }
     incomplete:
       host: incomplete.example.com
       upstream: http://incomplete.internal
       lifecycle: { deprecated: 2026-01-01, sunset: 2026-12-31, afterSunset: gone }
       policies:
-        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com" } }
+        - { ref: spg-jwt@1, config: { issuer: "https://login.example.com" } }

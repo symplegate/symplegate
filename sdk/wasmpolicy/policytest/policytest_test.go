@@ -7,9 +7,9 @@ import (
 
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
-	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/wasmpolicy"
 )
 
 // The sender refuses what a gateway would never hand to a policy, instead of

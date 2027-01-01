@@ -1,0 +1,1 @@
+spg: invalid value "3f2c1ab" for --revision: want the hash of a commit, 12 to 64 of the characters 0-9 and a-f

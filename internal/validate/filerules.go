@@ -6,26 +6,26 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
 // The codes of the rules on files (spec 001, Files; Trust).
 var (
-	codeFileLocation       = finding.Define("FILE_LOCATION", finding.Error, "A path leads outside the input of its resource, goes through a symbolic link, or has a form that gwr refuses, such as an absolute path.")
+	codeFileLocation       = finding.Define("FILE_LOCATION", finding.Error, "A path leads outside the input of its resource, goes through a symbolic link, or has a form that spg refuses, such as an absolute path.")
 	codePolicyFileNotFound = finding.Define("POLICY_FILE_NOT_FOUND", finding.Error, "A resource names a data file that does not exist.")
 	codeFileUnused         = finding.Define("FILE_UNUSED", finding.Warning, "A YAML file below an input is no resource, and no resource refers to it, directly or through a document.")
 	codeTrustRootMissing   = finding.Define("TRUST_ROOT_MISSING", finding.Error, "`keyless.trustedRoot` names no file, or the file is no Sigstore trusted root.")
 )
 
 // rootProblems are the messages of TRUST_ROOT_MISSING for a file that is
-// not a trusted root. They are gwr's own and quote nothing of the file.
+// not a trusted root. They are spg's own and quote nothing of the file.
 var rootProblems = map[trust.RootProblem]string{
 	trust.RootBOM:          "it starts with a byte-order mark",
 	trust.RootJSON:         "it is not valid JSON",

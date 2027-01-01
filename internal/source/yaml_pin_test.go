@@ -156,7 +156,7 @@ func TestYAMLDuplicateKeysAreNotReportedForNodes(t *testing.T) {
 // Positions are 1-based and the value node carries the position that spec 001
 // shows in its example finding (orders-app.invoices.yaml:6:9).
 func TestYAMLPositions(t *testing.T) {
-	in := "apiVersion: gatewright.org/v1alpha1\n" +
+	in := "apiVersion: symplegate.org/v1alpha1\n" +
 		"kind: Contract\n" +
 		"spec:\n" +
 		"  client: sales/orders:orders-app\n" +

@@ -7,7 +7,7 @@ Work through in order. Tick off each task when its tests pass. Nothing starts be
 - [ ] Spec 001: `envoy.raw` in the schemas of `Gateway` and `GatewayOverride`
 - [ ] Spec 011: `envoy.raw` accepted; the bootstrap and the arguments take `arguments`, `runtime` and `bootstrap`; which keys cause a rollout; the four findings with their rows in When a rule runs
 - [ ] Spec 003: the renderer merges the fragments; the check file holds the bootstrap of the workload; the four findings for `validate` and `render`
-- [ ] The test of the finding codes in `cmd/gwr` knows the four new codes
+- [ ] The test of the finding codes in `cmd/spg` knows the four new codes
 
 ## Checks
 
@@ -34,7 +34,7 @@ Work through in order. Tick off each task when its tests pass. Nothing starts be
 
 - [ ] A changed fragment of one group ends only its streams (criterion 11)
 - [ ] PROXY protocol, WebSocket, and the limits of a cluster (criterion 12)
-- [ ] The runtime value of `gwr` wins (criterion 13)
+- [ ] The runtime value of `spg` wins (criterion 13)
 
 ## Documentation
 

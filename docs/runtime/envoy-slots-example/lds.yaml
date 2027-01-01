@@ -6,7 +6,7 @@ resources:
 
   # Public listener: one HCM without policies. Its routes select the group by Host.
   - "@type": type.googleapis.com/envoy.config.listener.v3.Listener
-    name: gwr---ingress
+    name: spg---ingress
     address:
       socket_address: { address: 0.0.0.0, port_value: 8080 }
     filter_chains:
@@ -14,12 +14,12 @@ resources:
           - name: envoy.filters.network.http_connection_manager
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
-              stat_prefix: gwr---ingress
+              stat_prefix: spg---ingress
               rds:
-                route_config_name: gwr---ingress
+                route_config_name: spg---ingress
                 config_source:
                   resource_api_version: V3
-                  path_config_source: { path: /etc/envoy/generated/rds/gwr---ingress.yaml }
+                  path_config_source: { path: /etc/envoy/generated/rds/spg---ingress.yaml }
               http_filters:
                 - name: envoy.filters.http.router
                   typed_config: { "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router }

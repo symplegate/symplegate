@@ -1,8 +1,8 @@
 billing:invoices in prod from 2027-01-15
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding a-limits  An example
   platform binding b-limits  An example
@@ -10,7 +10,7 @@ exemptions
   none
 route default
 request
-  custom  gwr-rate-limit@1.0.0  ← platform binding a-limits, platform binding b-limits
+  custom  spg-rate-limit@1.0.0  ← platform binding a-limits, platform binding b-limits
 response
   none
 contracts

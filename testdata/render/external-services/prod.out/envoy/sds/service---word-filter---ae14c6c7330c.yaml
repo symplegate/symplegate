@@ -3,6 +3,6 @@
     "name": "service---word-filter---ae14c6c7330c"
     "tls_certificate":
       "certificate_chain":
-        "inline_string": "${gwr:credential:service/word-filter/certificate}"
+        "inline_string": "${spg:credential:service/word-filter/certificate}"
       "private_key":
-        "inline_string": "${gwr:credential:service/word-filter/private-key}"
+        "inline_string": "${spg:credential:service/word-filter/private-key}"

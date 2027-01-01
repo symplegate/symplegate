@@ -2,4 +2,4 @@ billing:elsewhere in prod from 2027-01-15
 not resolved, see findings
 
 findings
-groups/billing/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/billing/group.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

@@ -38,7 +38,7 @@
             - "endpoint":
                 "address":
                   "pipe":
-                    "path": "/var/run/gwr/proc/acme-tools.sock"
+                    "path": "/var/run/spg/proc/acme-tools.sock"
     "name": "service---acme-tools"
     "type": "STATIC"
     "typed_extension_protocol_options":
@@ -54,14 +54,14 @@
           "max_requests": 4294967295
     "connect_timeout": "5s"
     "load_assignment":
-      "cluster_name": "service---gwr-oas-validation-1-0-0"
+      "cluster_name": "service---spg-oas-validation-1-0-0"
       "endpoints":
         - "lb_endpoints":
             - "endpoint":
                 "address":
                   "pipe":
-                    "path": "/var/run/gwr/proc/gwr-oas-validation-1-0-0.sock"
-    "name": "service---gwr-oas-validation-1-0-0"
+                    "path": "/var/run/spg/proc/spg-oas-validation-1-0-0.sock"
+    "name": "service---spg-oas-validation-1-0-0"
     "type": "STATIC"
     "typed_extension_protocol_options":
       "envoy.extensions.upstreams.http.v3.HttpProtocolOptions":

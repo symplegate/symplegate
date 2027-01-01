@@ -1,6 +1,6 @@
 # 020 Plan
 
-How `gwr` reads, checks and merges the fragments of `envoy.raw`. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How `spg` reads, checks and merges the fragments of `envoy.raw`. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Layout
 
@@ -22,11 +22,11 @@ testdata/render/raw/, testdata/workload/raw/, testdata/validate/gateway-raw-*/
 test/e2e/render/                 # the cases with Envoy
 ```
 
-No new Go module. The types are those of `go-control-plane`, which `gwr` has already.
+No new Go module. The types are those of `go-control-plane`, which `spg` has already.
 
 ## Merge
 
-A fragment meets a message that `gwr` built from Go types. Both go through the JSON form:
+A fragment meets a message that `spg` built from Go types. Both go through the JSON form:
 
 1. Write the message with `protojson` and the field names of the proto files.
 2. Read it as a tree of maps, lists and single values.
@@ -43,9 +43,9 @@ A throwaway program did this for an HCM, a `Listener` with a listener filter in 
 ## Where the fragments are applied
 
 - **Listeners and clusters:** in `internal/render`, on the finished message and before the self-check, so that the self-check, the files and the check file see the same message. The order is `allGroups`, the group, the API.
-- **Bootstrap:** in `internal/workload`. The layer `raw` is written in front of the layer `gwr`. The fragment `bootstrap` is merged last.
+- **Bootstrap:** in `internal/workload`. The layer `raw` is written in front of the layer `spg`. The fragment `bootstrap` is merged last.
 - **The check file:** `internal/render/validation.go` builds on the bootstrap of the workload in place of its own small one. It leaves out `dynamic_resources`, which the inline resources replace, and it keeps `node`, the runtime layers, the overload manager and whatever the fragment adds. `render` reads the `Gateway` and the definitions with `local` already, which is all the bootstrap needs.
-- **`gwr validate`** has no rendered listener. It merges each fragment into a bare resource of its kind, as `gwr` writes it for a group without an API, and reports what `ValidateAll` finds. Rules that need a real resource are left to `render`.
+- **`spg validate`** has no rendered listener. It merges each fragment into a bare resource of its kind, as `spg` writes it for a group without an API, and reports what `ValidateAll` finds. Rules that need a real resource are left to `render`.
 
 ## Findings
 
@@ -60,4 +60,4 @@ The four codes run with the rules marked "gateway" in spec 011, so `internal/val
 
 ## Order
 
-The schema and the checks come first, so that `gwr validate` refuses a wrong fragment before anything merges one. The merge for listeners and clusters follows, then the bootstrap and the arguments, then the check file. The specs 001, 003 and 011 change before the code of each step (Changes needed in other specs).
+The schema and the checks come first, so that `spg validate` refuses a wrong fragment before anything merges one. The merge for listeners and clusters follows, then the bootstrap and the arguments, then the check file. The specs 001, 003 and 011 change before the code of each step (Changes needed in other specs).

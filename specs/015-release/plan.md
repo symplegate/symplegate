@@ -17,7 +17,7 @@ One new Go dependency: the root certificates below.
 ## Layout
 
 ```text
-.github/workflows/release.yml     # a job for modules, validators and the chart, one for the SDK, one for gwr, one after a candidate
+.github/workflows/release.yml     # a job for modules, validators and the chart, one for the SDK, one for spg, one after a candidate
 LICENSE, NOTICE                   # as spec 013 describes them
 scripts/build.sh                  # one binary or module, with the flags of a release
 scripts/release-source.sh         # a clone with one tag, in which a release is built
@@ -29,7 +29,7 @@ scripts/release-chart.sh          # the Helm chart as an OCI artifact, in a layo
 scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module, the config of a chart, notes
 third_party/notices/              # licenses that a module does not hold
 scripts/release-sdk.sh            # a tag of the SDK, checked before the push and again in the workflow
-scripts/release-gwr.sh            # archives and checksums.txt
+scripts/release-spg.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
 scripts/release-publish.sh        # the release on GitHub: a draft, published last
 scripts/release-verify.sh         # a published release used as a platform would (criterion 9)
@@ -45,7 +45,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 
 - **Build flags in one place.** `make build`, `make wasm` and the release scripts build with `scripts/build.sh`, so a local build has the flags of a release.
 - **The clone of a release.** `scripts/release-source.sh` makes it: a clone of the repository at the tag, without any other tag. It also switches off the settings of the machine that change a binary, and refuses another version of Go than `.tool-versions` names. The release scripts read it and then work in the clone.
-- **Root certificates of the agent.** `cmd/gwr-agent` imports `golang.org/x/crypto/x509roots/fallback`. The package embeds the Mozilla roots, and Go uses them when the system has none (documented, [package fallback](https://pkg.go.dev/golang.org/x/crypto/x509roots/fallback)). `x509.SystemCertPool()`, which `internal/registry` reads for `caBundle`, then returns them too. `TestRoots` checks both; `go test` runs it with the certificates of the system switched off, and `make release-test` runs it in the image.
+- **Root certificates of the agent.** `cmd/spg-agent` imports `golang.org/x/crypto/x509roots/fallback`. The package embeds the Mozilla roots, and Go uses them when the system has none (documented, [package fallback](https://pkg.go.dev/golang.org/x/crypto/x509roots/fallback)). `x509.SystemCertPool()`, which `internal/registry` reads for `caBundle`, then returns them too. `TestRoots` checks both; `go test` runs it with the certificates of the system switched off, and `make release-test` runs it in the image.
 - **Notices.** `release notices <package>` asks `go list -deps` for the packages of a binary on one system. It prints the license files of their modules and of Go, and the comments of their source files that hold a license, such as the BSD license of Google in the types of protobuf. `third_party/notices/<package>.txt` holds what a module does not, such as the origin of the root certificates. The comments of the W3C schemas that the WSDL validator embeds come last (`third_party/README.md`). A module without a license file ends the build, and so does a package of others that embeds files and has no text in `third_party/notices/`. Tables made from data of Unicode, as in `golang.org/x/text`, carry no license in their files and are not covered.
 - **Date of an artifact.** The scripts take the date of the tagged commit for the files of an archive and of a layer, for the configuration of an image and for the annotations of a module and an image.
 - **Asking for a tag.** `oras resolve <image>:<tag>` gives the digest or fails. Any failure other than "not found" ends the run: a registry that does not answer must not look like a free tag. For a package that does not exist yet, `ghcr.io` answers "not found" too (tested with the first candidate).
@@ -68,4 +68,4 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 
 ## Minutes of GitHub Actions
 
-A release starts no job of `ci`. Assessed from the builds in a thread container with two cores: a module tag takes 2 minutes, a validator tag 3, a tag of the SDK 2, a tag of `gwr` 5, and the job after a candidate 3.
+A release starts no job of `ci`. Assessed from the builds in a thread container with two cores: a module tag takes 2 minutes, a validator tag 3, a tag of the SDK 2, a tag of `spg` 5, and the job after a candidate 3.

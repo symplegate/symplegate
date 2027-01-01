@@ -1,6 +1,6 @@
-// Package finding defines what gwr reports: a finding with its code,
+// Package finding defines what spg reports: a finding with its code,
 // severity, position and message, the order of findings, and the registry of
-// codes. It imports no other package of gwr, so that every stage and every
+// codes. It imports no other package of spg, so that every stage and every
 // later spec can report findings.
 package finding
 

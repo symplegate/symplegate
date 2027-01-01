@@ -1,0 +1,12 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-soap-fault, version: 1.0.0 }
+spec:
+  interface:
+    category: transformation
+    directions: [response]
+    defaultPhase: { response: pre-client }
+    capabilities: []
+    configSchema:
+      { type: object, additionalProperties: false }
+  implementation: { type: envoy, filter: spg.soap_fault }

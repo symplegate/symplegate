@@ -12,7 +12,7 @@ import (
 // represent. It starts with the byte 0xFF, which is no valid UTF-8, so no
 // YAML document can hold it: the parser rejects such a byte, and escapes
 // decode to valid UTF-8.
-const BadKey = "\xffgwr-bad"
+const BadKey = "\xffspg-bad"
 
 // Bad is a value that JSON cannot represent, and where it is: map keys and
 // list indexes, one token each, as in a JSON Schema instance location.

@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // large is a directory with two bundles as large as the limits of the agent
 // allow, each in a layout, and with a file that names the one that counts.
-var large = os.Getenv("GWR_LARGE")
+var large = os.Getenv("SPG_LARGE")
 
 // The route files of a large bundle, and their size together. The limits of the
 // agent are 10,000 files and 64 MiB.
@@ -74,7 +74,7 @@ func TestLargeBundles(t *testing.T) {
 		}
 		m := &bundle.Manifest{
 			FormatVersion: 1, Gateway: "main", Environment: "prod", ReferenceTime: "2027-06-01T00:00:00Z", Revision: strings.Repeat(fmt.Sprint(i), 40),
-			Generator: bundle.Generator{Name: "gwr"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.2"},
+			Generator: bundle.Generator{Name: "spg"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.2"},
 		}
 		// Both bundles have the same modules: the volume with the files for Envoy
 		// has 128 MiB, and does not hold two times 40 MiB more.

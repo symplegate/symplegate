@@ -1,0 +1,14 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Group
+metadata:
+  name: sales/shipping
+spec:
+  apis:
+    shipments:
+      description: Track and cancel the shipments of orders
+      host: shipments.example.com
+      upstream: https://shipments.backend.example.com
+      wsdl: files/api-specs/shipments/shipments.wsdl
+      wsdlVersion: 1.0.0
+      labels:
+        protocol: soap

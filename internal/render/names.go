@@ -5,12 +5,12 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // ingressName is the name of the public listener and of its routes. No group
 // can have it, because no segment of a group path holds "--".
-const ingressName = "gwr---ingress"
+const ingressName = "spg---ingress"
 
 // maxName is the length below which a name stays as it is: file names are
 // limited to 255 bytes.

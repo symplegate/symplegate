@@ -8,7 +8,7 @@ An `Exemption` lets one API deviate from a binding until a date. With `mode: ski
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `Exemption` |
 | Identity | `metadata.name`, such as `invoices-health` |
 | Input | `--platform`; in the arrangement of these pages `platform/exemptions/<name>.yaml` |
@@ -16,7 +16,7 @@ An `Exemption` lets one API deviate from a binding until a date. With `mode: ski
 
 ## Example
 
-The binding `client-contract` requires [`gwr-client-contract`](/policies/gwr-client-contract/). The exemption `invoices-health` removes the policy from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
+The binding `client-contract` requires [`spg-client-contract`](/policies/spg-client-contract/). The exemption `invoices-health` removes the policy from the route `GET /health` of `billing:invoices`, through the end of 2027-03-31:
 
 {{< example "resource-exemption/platform/exemptions/invoices-health.yaml" >}}
 
@@ -32,7 +32,7 @@ The binding `client-contract` requires [`gwr-client-contract`](/policies/gwr-cli
 
 ## Findings
 
-gwr validate reports these codes for an exemption, on the platform and under `exemptions` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate reports these codes for an exemption, on the platform and under `exemptions` of a group. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ gwr validate reports these codes for an exemption, on the platform and under `ex
 | `REF_NOT_FOUND` | error | The definition, binding, API or environment that the exemption names does not exist. |
 | `REF_FORM` | error | `ref` has a version, or `scope.api` of a platform exemption does not have the form `<group-path>:<name>`. |
 | `REF_CROSS_GROUP` | error | `binding` has the form `<group-path>:<name>`. |
-| `SCOPE_UNCHECKED` | info | With `--context platform`, the group of `scope.api` is not loaded, so gwr cannot check the API. |
+| `SCOPE_UNCHECKED` | info | With `--context platform`, the group of `scope.api` is not loaded, so spg cannot check the API. |
 
 The `replacement` also gets the codes of [policy entries](/reference/resources/group/#policy-entries) and of [chains](/reference/resources/group/#chains), such as `RESOLVE_CONFIG`, or `RESOLVE_FORBIDDEN` if a binding forbids it.
 

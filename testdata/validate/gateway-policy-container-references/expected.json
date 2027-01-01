@@ -14,7 +14,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 4,
       "column": 62,
-      "message": "policyContainers[2]: definition \"gwr-wsdl-validaton\" does not exist (in prod)"
+      "message": "policyContainers[2]: definition \"spg-wsdl-validaton\" does not exist (in prod)"
     },
     {
       "code": "REF_FORM",

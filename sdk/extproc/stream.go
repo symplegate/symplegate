@@ -17,9 +17,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/andreaseri/gatewright/sdk/internal/answer"
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/answer"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // piece is the largest piece of a body that the library returns to Envoy
@@ -35,7 +35,7 @@ const atOnce = 50 * time.Millisecond
 // The gRPC errors with which the library ends a stream. Envoy writes their
 // texts to its log, so they are fixed (spec 003, Status texts).
 var (
-	errNoDocument = status.Error(codes.InvalidArgument, "no document of gwr in x-gwr-config")
+	errNoDocument = status.Error(codes.InvalidArgument, "no document of spg in x-spg-config")
 	errOrder      = status.Error(codes.FailedPrecondition, "a message that the library does not expect")
 	errBodyMode   = status.Error(codes.FailedPrecondition, "a body mode other than FULL_DUPLEX_STREAMED")
 	errInternal   = status.Error(codes.Internal, "internal error")

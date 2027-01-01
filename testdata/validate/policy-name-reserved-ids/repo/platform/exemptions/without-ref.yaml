@@ -1,10 +1,10 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: without-ref
 spec:
   rule: guidelines:a-rule
   scope: { api: "billing:invoices" }
-  replacement: { ref: headers@1, id: gwr-unchecked }
+  replacement: { ref: headers@1, id: spg-unchecked }
   reason: An example
   expires: 2027-10-01

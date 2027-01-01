@@ -9,20 +9,20 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/credentials"
-	admin "github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/secrets"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/credentials"
+	admin "github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/secrets"
 )
 
-// agent is the code of gwr-agent that brings a bundle to Envoy (spec 004), with
+// agent is the code of spg-agent that brings a bundle to Envoy (spec 004), with
 // the test in the place of its loop.
 type agent struct {
 	engine *apply.Engine

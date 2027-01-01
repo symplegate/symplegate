@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/test.yaml",
       "line": 7,
       "column": 37,
-      "message": "selector.gatewright.org/group: group \"saels\" does not exist"
+      "message": "selector.symplegate.org/group: group \"saels\" does not exist"
     }
   ],
   "summary": {

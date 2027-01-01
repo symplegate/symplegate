@@ -1,6 +1,6 @@
 #!/bin/sh
 # Makes the golden bundle of a release: scripts/golden-bundle.sh 0.2.0. It renders
-# and packs testdata/bundles/source with the gwr of this tree, adds the modules,
+# and packs testdata/bundles/source with the spg of this tree, adds the modules,
 # and lets the agent of this tree write the files of every time slice. Run it before
 # the release, and never again for the same one: later agents have to write the same
 # files for this bundle (spec 004, Upgrades and versions). The key in credentials is
@@ -14,10 +14,10 @@ dir=$(mktemp -d)
 unfinished=
 trap 'rm -rf "$dir" $unfinished' EXIT
 trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
-go build -o "$dir/gwr" ./cmd/gwr
+go build -o "$dir/spg" ./cmd/spg
 cd testdata/bundles/source
-"$dir/gwr" render --platform platform --source groups --env prod --now 2027-06-01 -o "$dir/bundle"
-"$dir/gwr" bundle "$dir/bundle" --revision 0123456789abcdef0123456789abcdef01234567 -o "$dir/layout"
+"$dir/spg" render --platform platform --source groups --env prod --now 2027-06-01 -o "$dir/bundle"
+"$dir/spg" bundle "$dir/bundle" --revision 0123456789abcdef0123456789abcdef01234567 -o "$dir/layout"
 
 # Both policies use the same module, the empty one. The definitions in source name
 # the digest of its manifest.
@@ -32,5 +32,5 @@ unfinished=$out
 mkdir "$out"
 cp -R "$dir/layout" credentials "$out/"
 cd "$root"
-GWR_NEW_GOLDEN=$1 go test -count=1 -run '^TestGoldenBundles$' ./internal/agent
+SPG_NEW_GOLDEN=$1 go test -count=1 -run '^TestGoldenBundles$' ./internal/agent
 unfinished=

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: faults, version: 1.0.0 }
 spec:
@@ -7,4 +7,4 @@ spec:
     directions: [request, response]
     capabilities: []
     configSchema: { type: object, properties: { version: { type: string } } }
-  implementation: { type: envoy, filter: gwr.soap_fault }
+  implementation: { type: envoy, filter: spg.soap_fault }

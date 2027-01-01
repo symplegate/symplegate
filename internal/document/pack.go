@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // Pack returns where a document lies below the files of its group,

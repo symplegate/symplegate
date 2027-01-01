@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/bundle/pack"
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/bundle/pack"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
 var codeInvalid = finding.Define("PUSH_SIGNATURE_INVALID", finding.Error, "The bundle has no valid signature from a signer that its environment lists under `trust.verify.bundle`, or the registry does not give its signatures and the mode is `warn`.",
@@ -45,7 +45,7 @@ func Existing(ctx context.Context, r *registry.Repository, file, tag string) (m 
 	case err != nil:
 		return fail(err)
 	}
-	// An older or a newer gwr may have written it, so a field that is not known
+	// An older or a newer spg may have written it, so a field that is not known
 	// does not matter, and neither do the order of the fields and the spaces.
 	m, _, err = bundle.Decode(config)
 	if err != nil {

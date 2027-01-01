@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -10,4 +10,4 @@ spec:
       host: https://invoices.example.com
       upstream: https://backend.example.com
       policies:
-        - ref: gwr-client-contract@1
+        - ref: spg-client-contract@1

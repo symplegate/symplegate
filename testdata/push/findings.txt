@@ -43,8 +43,8 @@ bundle:1:1: error PUSH_SIGNATURE_REQUIRED the environment prod requires a signat
 }
 == junit
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr push" tests="1" failures="1">
-  <testcase name="bundle" classname="gwr push">
+<testsuite name="spg push" tests="1" failures="1">
+  <testcase name="bundle" classname="spg push">
     <failure type="PUSH_SIGNATURE_REQUIRED" message="1:1: the environment prod requires a signature: push with --hold, sign the digest and move the tag with --existing"/>
   </testcase>
 </testsuite>
@@ -67,7 +67,7 @@ bundle:1:1: error BUNDLE_FORMAT environment is missing or invalid
 bundle:1:1: error BUNDLE_FORMAT gateway is missing or invalid
 3 errors, 0 warnings in 1 file
 == form
-bundle:1:1: error BUNDLE_FORMAT the manifest is not in the form in which gwr writes it
+bundle:1:1: error BUNDLE_FORMAT the manifest is not in the form in which spg writes it
 1 error, 0 warnings in 1 file
 == unknown-field
 bundle:1:1: error BUNDLE_FORMAT unknown fields: a

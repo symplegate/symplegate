@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -15,5 +15,5 @@ spec:
             requests: 3
             per: 1m
       policies:
-        - ref: gwr-client-contract@1
-        - ref: gwr-contract-rate-limit@1
+        - ref: spg-client-contract@1
+        - ref: spg-contract-rate-limit@1

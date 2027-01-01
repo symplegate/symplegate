@@ -1,0 +1,6 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Policy
+metadata:
+  name: spg-jwt  # also the name of a standard policy
+spec:
+  ref: spg-jwt@1

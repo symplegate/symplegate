@@ -30,7 +30,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 5,
       "column": 59,
-      "message": "apis.selector: key \"gatewright.org/Group\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+      "message": "apis.selector: key \"symplegate.org/Group\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/"
     },
     {
       "code": "SCHEMA",
@@ -38,7 +38,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 5,
       "column": 88,
-      "message": "apis.selector: key \"Region\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/"
+      "message": "apis.selector: key \"Region\" must be a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/"
     }
   ],
   "summary": {

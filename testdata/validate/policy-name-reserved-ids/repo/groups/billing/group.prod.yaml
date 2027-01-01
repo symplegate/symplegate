@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GroupOverride
 metadata:
   group: billing
@@ -7,5 +7,5 @@ spec:
   apis:
     invoices:
       policies:
-        - { ref: headers@1, id: gwr-jwt }
-        - { ref: headers@1, id: gwr-plain }
+        - { ref: headers@1, id: spg-jwt }
+        - { ref: headers@1, id: spg-plain }

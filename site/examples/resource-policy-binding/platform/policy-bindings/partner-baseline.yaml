@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: partner-baseline
@@ -7,12 +7,12 @@ spec:
   selector:
     exposure: NotIn [internal]
   require:
-    - ref: gwr-rate-limit@1
+    - ref: spg-rate-limit@1
       config:
         requests: 1000
         per: 1s
     - category: authentication
-      oneOf: [gwr-client-contract@1]
+      oneOf: [spg-client-contract@1]
   forbid:
     capabilities: [logs-body]
   reason: APIs outside the company need a limit and log no bodies

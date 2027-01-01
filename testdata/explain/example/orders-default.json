@@ -9,9 +9,9 @@
           "api": "sales/orders:orders",
           "labels": {
             "exposure": "partner",
-            "gatewright.org/api": "orders",
-            "gatewright.org/group": "sales/orders",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "orders",
+            "symplegate.org/group": "sales/orders",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "internal-networks",
@@ -26,7 +26,7 @@
               "instances": [
                 {
                   "id": "audit-log",
-                  "definition": "gwr-message-logging@1.1.0",
+                  "definition": "spg-message-logging@1.1.0",
                   "directions": [
                     "response"
                   ],
@@ -53,8 +53,8 @@
                   }
                 },
                 {
-                  "id": "gwr-client-contract",
-                  "definition": "gwr-client-contract@1.3.0",
+                  "id": "spg-client-contract",
+                  "definition": "spg-client-contract@1.3.0",
                   "directions": [
                     "request"
                   ],
@@ -84,8 +84,8 @@
                   }
                 },
                 {
-                  "id": "gwr-contract-rate-limit",
-                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "id": "spg-contract-rate-limit",
+                  "definition": "spg-contract-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -108,8 +108,8 @@
                   "configSources": {}
                 },
                 {
-                  "id": "gwr-ip-allow-list",
-                  "definition": "gwr-ip-allow-list@1.2.0",
+                  "id": "spg-ip-allow-list",
+                  "definition": "spg-ip-allow-list@1.2.0",
                   "directions": [
                     "request"
                   ],
@@ -145,9 +145,9 @@
                 }
               ],
               "request": [
-                "gwr-client-contract",
-                "gwr-contract-rate-limit",
-                "gwr-ip-allow-list"
+                "spg-client-contract",
+                "spg-contract-rate-limit",
+                "spg-ip-allow-list"
               ],
               "response": [
                 "audit-log"
@@ -181,9 +181,9 @@
           "api": "sales/orders:orders",
           "labels": {
             "exposure": "partner",
-            "gatewright.org/api": "orders",
-            "gatewright.org/group": "sales/orders",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "orders",
+            "symplegate.org/group": "sales/orders",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "internal-networks",
@@ -197,8 +197,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-client-contract",
-                  "definition": "gwr-client-contract@1.3.0",
+                  "id": "spg-client-contract",
+                  "definition": "spg-client-contract@1.3.0",
                   "directions": [
                     "request"
                   ],
@@ -224,8 +224,8 @@
                   "configSources": {}
                 },
                 {
-                  "id": "gwr-contract-rate-limit",
-                  "definition": "gwr-contract-rate-limit@1.0.0",
+                  "id": "spg-contract-rate-limit",
+                  "definition": "spg-contract-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -248,8 +248,8 @@
                   "configSources": {}
                 },
                 {
-                  "id": "gwr-ip-allow-list",
-                  "definition": "gwr-ip-allow-list@1.2.0",
+                  "id": "spg-ip-allow-list",
+                  "definition": "spg-ip-allow-list@1.2.0",
                   "directions": [
                     "request"
                   ],
@@ -285,9 +285,9 @@
                 }
               ],
               "request": [
-                "gwr-client-contract",
-                "gwr-contract-rate-limit",
-                "gwr-ip-allow-list"
+                "spg-client-contract",
+                "spg-contract-rate-limit",
+                "spg-ip-allow-list"
               ],
               "response": []
             }

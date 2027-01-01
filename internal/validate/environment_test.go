@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // For every Environment of the golden cases, Get reports what a whole run
@@ -99,7 +99,7 @@ func TestEnvironmentFiles(t *testing.T) {
 	}
 	t.Chdir(t.TempDir())
 	env := func(name string) string {
-		return "apiVersion: gatewright.org/v1alpha1\nkind: Environment\nmetadata: { name: " + name + " }\nspec:\n  secretStore: { type: file, pathPrefix: /secrets }\n  trust:\n    signers:\n      - name: ci\n        keyless: { issuer: https://x, subject: y, trustedRoot: " + name + ".json }\n    verify:\n      bundle: { signers: [ci] }\n"
+		return "apiVersion: symplegate.org/v1alpha1\nkind: Environment\nmetadata: { name: " + name + " }\nspec:\n  secretStore: { type: file, pathPrefix: /secrets }\n  trust:\n    signers:\n      - name: ci\n        keyless: { issuer: https://x, subject: y, trustedRoot: " + name + ".json }\n    verify:\n      bundle: { signers: [ci] }\n"
 	}
 	for name, text := range map[string]string{"a.yaml": env("prod") + "---\n" + env("test"), "prod.json": `{"mediaType":"application/vnd.dev.sigstore.trustedroot+json","certificateAuthorities":[{}]}`, "test.json": "{}"} {
 		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {

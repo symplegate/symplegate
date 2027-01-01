@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 func definition(apiVersion, name, version string) string {
@@ -17,7 +17,7 @@ spec:
 `
 }
 
-const v1 = "gatewright.org/v1alpha1"
+const v1 = "symplegate.org/v1alpha1"
 
 // Definition references find active definitions and those the load stage
 // left out; a version of another form counts for its name.
@@ -27,20 +27,20 @@ func TestDefinitionLookup(t *testing.T) {
 		"platform/prod.yaml":       environment("prod"),
 		"platform/jwt-1.0.0.yaml":  definition(v1, "jwt", "1.0.0"),
 		"platform/jwt-1.2.0.yaml":  definition(v1, "jwt", "1.2.0"),
-		"platform/jwt-1.5.0.yaml":  definition("gatewright.org/v1", "jwt", "1.5.0"),
+		"platform/jwt-1.5.0.yaml":  definition("symplegate.org/v1", "jwt", "1.5.0"),
 		"platform/jwt-2.0.0.yaml":  definition(v1, "jwt", "2.0.0"),
-		"platform/jwt-3.0.0.yaml":  definition("gatewright.org/v1", "jwt", "3.0.0"),
-		"platform/left-1.0.0.yaml": definition("gatewright.org/v1", "left", "1.0.0"),
+		"platform/jwt-3.0.0.yaml":  definition("symplegate.org/v1", "jwt", "3.0.0"),
+		"platform/left-1.0.0.yaml": definition("symplegate.org/v1", "left", "1.0.0"),
 		"platform/oas-1.0.yaml":    definition(v1, "oas", "1.0"),
 		"platform/mix-1.0.0.yaml":  definition(v1, "mix", "1.0.0"),
 		"platform/mix-2.0.yaml":    definition(v1, "mix", "2.0"),
 		"platform/two-1.0.0.yaml":  definition(v1, "two", "1.0.0"),
 		"platform/two-1.3.0.yaml":  definition(v1, "two", "1.3.0"),
 		"platform/lo-1.0.0.yaml":   definition(v1, "lo", "1.0.0"),
-		"platform/lo-2.0.yaml":     definition("gatewright.org/v1", "lo", "2.0"),
-		"platform/lm-1.1.0.yaml":   definition("gatewright.org/v1", "lm", "1.1.0"),
+		"platform/lo-2.0.yaml":     definition("symplegate.org/v1", "lo", "2.0"),
+		"platform/lm-1.1.0.yaml":   definition("symplegate.org/v1", "lm", "1.1.0"),
 		"platform/lm-1.2.0.yaml":   definition(v1, "lm", "1.2.0"),
-		"platform/lm-1.3.0.yaml":   definition("gatewright.org/v1", "lm", "1.3.0"),
+		"platform/lm-1.3.0.yaml":   definition("symplegate.org/v1", "lm", "1.3.0"),
 		"platform/dup-a.yaml":      definition(v1, "dup", "1.0.0"),
 		"platform/dup-b.yaml":      definition(v1, "dup", "1.0.0"),
 		"groups/g.yaml":            header + "kind: Group\nmetadata: { name: g }\nspec: { owner: o@example.com }\n",
@@ -168,15 +168,15 @@ func TestNamedPolicyLookup(t *testing.T) {
 	}
 	writeFiles(t, map[string]string{
 		"platform/prod.yaml":      environment("prod"),
-		"platform/staging.yaml":   "apiVersion: gatewright.org/v1\nkind: Environment\nmetadata: { name: staging }\nspec: { secretStore: { type: env } }\n",
+		"platform/staging.yaml":   "apiVersion: symplegate.org/v1\nkind: Environment\nmetadata: { name: staging }\nspec: { secretStore: { type: env } }\n",
 		"platform/plat.yaml":      policy(v1, "plat"),
-		"platform/gone.yaml":      policy("gatewright.org/v1", "gone"),
+		"platform/gone.yaml":      policy("symplegate.org/v1", "gone"),
 		"platform/broken.yaml":    "apiVersion: " + v1 + "\nkind: Policy\nmetadata: { name: broken }\nspec: { ref: 5 }\n",
 		"platform/base.yaml":      binding(v1, "base"),
-		"platform/gone-base.yaml": binding("gatewright.org/v1", "gone-base"),
+		"platform/gone-base.yaml": binding("symplegate.org/v1", "gone-base"),
 		"groups/a.yaml":           group(v1, "a", "{ owner: o@example.com, policies: { p: { ref: jwt@1 }, bad: { ref: 5 } }, policyBindings: { gb: { selector: {}, reason: r } } }"),
 		"groups/a-b-c.yaml":       group(v1, "a/b/c", "{}"),
-		"groups/x.yaml":           group("gatewright.org/v1", "x", "{ owner: o@example.com }"),
+		"groups/x.yaml":           group("symplegate.org/v1", "x", "{ owner: o@example.com }"),
 		"groups/x-y.yaml":         group(v1, "x/y", "{}"),
 		"groups/u.yaml":           group(v1, "u", "{ owner: o@example.com, policies: 5, policyBindings: 5 }"),
 		"groups/empty.yaml":       group(v1, `""`, "{ owner: o@example.com, policies: { q: { ref: jwt@1 } } }"),

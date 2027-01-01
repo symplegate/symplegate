@@ -22,7 +22,7 @@
       "file": "groups/sales/group.yaml",
       "line": 7,
       "column": 86,
-      "message": "clients.orders-app.${gwr:credential:y}: unknown field"
+      "message": "clients.orders-app.${spg:credential:y}: unknown field"
     }
   ],
   "summary": {

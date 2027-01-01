@@ -56,7 +56,7 @@ func TestReleaseWorkflow(t *testing.T) {
 	want := map[string]job{
 		"artifact":  {"contains(github.ref_name, '/') && !startsWith(github.ref_name, 'sdk/')", map[string]string{"actions": "read", "contents": "read", "packages": "write"}, []string{"release-check", "oras", "release-artifact"}},
 		"sdk":       {"startsWith(github.ref_name, 'sdk/')", map[string]string{"actions": "read", "contents": "read"}, []string{"release-sdk"}},
-		"gwr":       {"${{ !contains(github.ref_name, '/') }}", map[string]string{"actions": "read", "contents": "write", "packages": "write"}, []string{"release-check", "oras", "catalog-digests", "release-gwr", "release-artifact", "release-publish"}},
+		"spg":       {"${{ !contains(github.ref_name, '/') }}", map[string]string{"actions": "read", "contents": "write", "packages": "write"}, []string{"release-check", "oras", "catalog-digests", "release-spg", "release-artifact", "release-publish"}},
 		"candidate": {"contains(github.ref_name, '-')", map[string]string{"contents": "read", "packages": "read"}, []string{"oras", "release-verify"}},
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -5,4 +5,4 @@ platform/definitions
 --mirror
 registry.internal/
 --policy
-gwr-client-contract
+spg-client-contract

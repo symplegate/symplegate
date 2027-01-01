@@ -107,7 +107,7 @@ func TestJSONSchemaLoaders(t *testing.T) {
 }
 
 // URLs below json-schema.org are served from the embedded metaschemas without
-// asking the loader, so gwr itself rejects a $ref that leaves a configSchema.
+// asking the loader, so spg itself rejects a $ref that leaves a configSchema.
 func TestJSONSchemaMetaschemaURLsBypassTheLoader(t *testing.T) {
 	if _, err := compile(t, newCompiler(), map[string]string{
 		"r.json": `{"$ref":"https://json-schema.org/draft/2020-12/schema"}`,
@@ -117,7 +117,7 @@ func TestJSONSchemaMetaschemaURLsBypassTheLoader(t *testing.T) {
 }
 
 // A required field added by then is reported at the object, and SchemaURL
-// names the then, so gwr can point to the field that the if tests.
+// names the then, so spg can point to the field that the if tests.
 func TestJSONSchemaFailedThen(t *testing.T) {
 	s, err := compile(t, newCompiler(), map[string]string{
 		"s.json": `{"type":"object","properties":{"secretStore":{"type":"object","if":{"properties":{"type":{"const":"vault"}}},"then":{"required":["address"]}}}}`,
@@ -157,7 +157,7 @@ func TestJSONSchemaErrorLocations(t *testing.T) {
 }
 
 // One Required error lists every missing name and one AdditionalProperties
-// error every unknown key, so gwr splits them into one finding each.
+// error every unknown key, so spg splits them into one finding each.
 func TestJSONSchemaErrorsListSeveralNames(t *testing.T) {
 	s, err := compile(t, newCompiler(), map[string]string{
 		"k.json": `{"type":"object","required":["a","b"],"additionalProperties":false,"properties":{"a":{},"b":{}}}`,
@@ -187,7 +187,7 @@ func TestJSONSchemaErrorsListSeveralNames(t *testing.T) {
 }
 
 // The causes of a PropertyNames error are located relative to the key, not
-// in the instance, so gwr places the finding at the key itself.
+// in the instance, so spg places the finding at the key itself.
 func TestJSONSchemaPropertyNamesCauseLocation(t *testing.T) {
 	s, err := compile(t, newCompiler(), map[string]string{
 		"k.json": `{"type":"object","properties":{"m":{"type":"object","propertyNames":{"pattern":"^[a-z]+$"}}}}`,
@@ -289,7 +289,7 @@ func TestJSONSchemaOneErrorPerValue(t *testing.T) {
 	}
 }
 
-// The library's messages contain instance values, so gwr builds its own.
+// The library's messages contain instance values, so spg builds its own.
 func TestJSONSchemaMessagesContainInstanceValues(t *testing.T) {
 	s, err := compile(t, newCompiler(), map[string]string{"p.json": `{"type":"string","pattern":"^a$"}`}, "p.json")
 	if err != nil {
@@ -337,7 +337,7 @@ func vocabulary(t *testing.T, withMetaData bool) *jsonschema.Vocabulary {
 		doc = `{"allOf":[{"$ref":"https://json-schema.org/draft/2020-12/meta/meta-data"},{"$ref":"https://json-schema.org/draft/2020-12/meta/format-annotation"},{"$ref":"https://json-schema.org/draft/2020-12/meta/content"}],` + keywords + "}"
 	}
 	c := newCompiler()
-	url := "https://gwr.invalid/meta/extensions"
+	url := "https://spg.invalid/meta/extensions"
 	if err := c.AddResource(url, parse(t, doc)); err != nil {
 		t.Fatalf("add vocabulary schema: %v", err)
 	}
@@ -419,7 +419,7 @@ func TestJSONSchemaVocabularyNarrowsMetaschema(t *testing.T) {
 	}
 }
 
-// A $schema of another draft is accepted silently, so gwr checks $schema
+// A $schema of another draft is accepted silently, so spg checks $schema
 // before compiling.
 func TestJSONSchemaOtherDraftIsAccepted(t *testing.T) {
 	if _, err := compile(t, newCompiler(), map[string]string{

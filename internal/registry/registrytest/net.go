@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
 // Net is a network of hosts, each with a handler.

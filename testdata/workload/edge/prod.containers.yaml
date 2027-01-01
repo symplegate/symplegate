@@ -1,7 +1,7 @@
-name: gatewright-edge
+name: symplegate-edge
 labels:
   app.kubernetes.io/instance: edge
-  app.kubernetes.io/name: gatewright
+  app.kubernetes.io/name: symplegate
 service:
   port: 9090
 networkPolicy:
@@ -26,10 +26,10 @@ initContainers:
   image: registry.internal/gateway-agent:0.1.0@sha256:77aa01aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   restartPolicy: Always
   env:
-  - name: GWR_ENVOY_BOOTSTRAP
-    value: '{"admin":{"address":{"pipe":{"mode":432,"path":"/var/run/envoy/admin.sock"}}},"bootstrap_extensions":[{"name":"envoy.bootstrap.internal_listener","typed_config":{"@type":"type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}],"dynamic_resources":{"cds_config":{"path_config_source":{"path":"/etc/envoy/generated/cds.yaml"},"resource_api_version":"V3"},"lds_config":{"path_config_source":{"path":"/etc/envoy/generated/lds.yaml"},"resource_api_version":"V3"}},"layered_runtime":{"layers":[{"name":"gwr","static_layer":{"re2.max_program_size.error_level":1000}}]},"node":{"cluster":"edge-prod","id":"edge"},"overload_manager":{"actions":[{"name":"envoy.overload_actions.shrink_heap","triggers":[{"name":"envoy.resource_monitors.fixed_heap","threshold":{"value":0.7}}]},{"name":"envoy.overload_actions.stop_accepting_requests","triggers":[{"name":"envoy.resource_monitors.fixed_heap","scaled":{"saturation_threshold":0.9,"scaling_threshold":0.7}}]}],"refresh_interval":"0.250s","resource_monitors":[{"name":"envoy.resource_monitors.fixed_heap","typed_config":{"@type":"type.googleapis.com/envoy.extensions.resource_monitors.fixed_heap.v3.FixedHeapConfig","max_heap_size_bytes":"483183820"}},{"name":"envoy.resource_monitors.global_downstream_max_connections","typed_config":{"@type":"type.googleapis.com/envoy.extensions.resource_monitors.downstream_connections.v3.DownstreamConnectionsConfig","max_active_downstream_connections":"10000"}}]},"typed_dns_resolver_config":{"name":"envoy.network.dns_resolver.cares","typed_config":{"@type":"type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig","query_timeout_seconds":"2","query_tries":2}}}'
-  - name: GWR_AGENT_CONFIG
-    value: '{"gateway":"edge","environment":"prod","envoy":{"version":"1.40.2"},"bundle":{"repository":"registry.internal/gatewright/bundles/edge","pollInterval":"30s"},"registry":{"allowedSources":["registry.internal/gatewright/bundles/edge"]},"secretStore":{"type":"vault","address":"https://vault.internal:8200","auth":{"method":"kubernetes","role":"gateway-agent"},"pathPrefix":"kv/gateway"},"credentials":{"refreshInterval":"15m"},"drainTime":"30s"}'
+  - name: SPG_ENVOY_BOOTSTRAP
+    value: '{"admin":{"address":{"pipe":{"mode":432,"path":"/var/run/envoy/admin.sock"}}},"bootstrap_extensions":[{"name":"envoy.bootstrap.internal_listener","typed_config":{"@type":"type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}],"dynamic_resources":{"cds_config":{"path_config_source":{"path":"/etc/envoy/generated/cds.yaml"},"resource_api_version":"V3"},"lds_config":{"path_config_source":{"path":"/etc/envoy/generated/lds.yaml"},"resource_api_version":"V3"}},"layered_runtime":{"layers":[{"name":"spg","static_layer":{"re2.max_program_size.error_level":1000}}]},"node":{"cluster":"edge-prod","id":"edge"},"overload_manager":{"actions":[{"name":"envoy.overload_actions.shrink_heap","triggers":[{"name":"envoy.resource_monitors.fixed_heap","threshold":{"value":0.7}}]},{"name":"envoy.overload_actions.stop_accepting_requests","triggers":[{"name":"envoy.resource_monitors.fixed_heap","scaled":{"saturation_threshold":0.9,"scaling_threshold":0.7}}]}],"refresh_interval":"0.250s","resource_monitors":[{"name":"envoy.resource_monitors.fixed_heap","typed_config":{"@type":"type.googleapis.com/envoy.extensions.resource_monitors.fixed_heap.v3.FixedHeapConfig","max_heap_size_bytes":"483183820"}},{"name":"envoy.resource_monitors.global_downstream_max_connections","typed_config":{"@type":"type.googleapis.com/envoy.extensions.resource_monitors.downstream_connections.v3.DownstreamConnectionsConfig","max_active_downstream_connections":"10000"}}]},"typed_dns_resolver_config":{"name":"envoy.network.dns_resolver.cares","typed_config":{"@type":"type.googleapis.com/envoy.extensions.network.dns_resolver.cares.v3.CaresDnsResolverConfig","query_timeout_seconds":"2","query_tries":2}}}'
+  - name: SPG_AGENT_CONFIG
+    value: '{"gateway":"edge","environment":"prod","envoy":{"version":"1.40.2"},"bundle":{"repository":"registry.internal/symplegate/bundles/edge","pollInterval":"30s"},"registry":{"allowedSources":["registry.internal/symplegate/bundles/edge"]},"secretStore":{"type":"vault","address":"https://vault.internal:8200","auth":{"method":"kubernetes","role":"gateway-agent"},"pathPrefix":"kv/gateway"},"credentials":{"refreshInterval":"15m"},"drainTime":"30s"}'
   ports:
   - containerPort: 8081
   - containerPort: 8082
@@ -40,20 +40,20 @@ initContainers:
     limits:
       memory: 320Mi
   volumeMounts:
-  - name: gwr-generated
+  - name: spg-generated
     mountPath: /etc/envoy/generated
-  - name: gwr-admin
+  - name: spg-admin
     mountPath: /var/run/envoy
     readOnly: true
-  - name: gwr-proc
-    mountPath: /var/run/gwr/proc
+  - name: spg-proc
+    mountPath: /var/run/spg/proc
     readOnly: true
-  - name: gwr-files
-    mountPath: /etc/gwr/files
-  - name: gwr-state
-    mountPath: /var/lib/gwr
-  - name: gwr-vault-token
-    mountPath: /var/run/secrets/gwr/vault
+  - name: spg-files
+    mountPath: /etc/spg/files
+  - name: spg-state
+    mountPath: /var/lib/spg
+  - name: spg-vault-token
+    mountPath: /var/run/secrets/spg/vault
     readOnly: true
   startupProbe:
     httpGet:
@@ -97,13 +97,13 @@ envoy:
     limits:
       memory: 512Mi
   volumeMounts:
-  - name: gwr-generated
+  - name: spg-generated
     mountPath: /etc/envoy/generated
     readOnly: true
-  - name: gwr-admin
+  - name: spg-admin
     mountPath: /var/run/envoy
-  - name: gwr-proc
-    mountPath: /var/run/gwr/proc
+  - name: spg-proc
+    mountPath: /var/run/spg/proc
     readOnly: true
   readinessProbe:
     httpGet:
@@ -129,23 +129,23 @@ envoy:
     seccompProfile:
       type: RuntimeDefault
 volumes:
-- name: gwr-generated
+- name: spg-generated
   emptyDir:
     medium: Memory
     sizeLimit: 128Mi
-- name: gwr-admin
+- name: spg-admin
   emptyDir:
     medium: Memory
     sizeLimit: 1Mi
-- name: gwr-proc
+- name: spg-proc
   emptyDir:
     medium: Memory
     sizeLimit: 1Mi
-- name: gwr-files
+- name: spg-files
   emptyDir: {}
-- name: gwr-state
+- name: spg-state
   emptyDir: {}
-- name: gwr-vault-token
+- name: spg-vault-token
   projected:
     sources:
     - serviceAccountToken:

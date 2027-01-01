@@ -7,9 +7,9 @@
         {
           "api": "sales:offers",
           "labels": {
-            "gatewright.org/api": "offers",
-            "gatewright.org/group": "sales",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "offers",
+            "symplegate.org/group": "sales",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "sales-jwt-late"

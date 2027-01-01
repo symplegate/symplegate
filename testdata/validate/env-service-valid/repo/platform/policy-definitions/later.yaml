@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: later, version: 1.0.0 }
 spec:
@@ -15,7 +15,7 @@ spec:
     onFailure: deny
     needs: [requestHeaders]
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: later, version: 2.0.0 }
 spec:

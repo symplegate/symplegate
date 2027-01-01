@@ -1,8 +1,8 @@
 package model
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Source is what Decode reads: a document of a known kind and where it

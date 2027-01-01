@@ -1,0 +1,16 @@
+name: spg-contract-rate-limit
+version: 1.0.0
+category: traffic
+runs:
+- direction: request
+  phase: post-auth
+capabilities:
+- name: can-reject
+requires:
+- client-identity
+carriedBy:
+  type: envoy
+  name: envoy.filters.http.local_ratelimit
+settings: []
+versions:
+- 1.0.0

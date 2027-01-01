@@ -4,14 +4,14 @@ description: "Let the gateway accept only what your pipeline signed."
 weight: 14
 ---
 
-Sign every [bundle](/docs/overview/terms/#bundle) in your pipeline, and let the gateway apply only bundles with a valid signature. gwr holds no key: cosign signs, and gwr push and the [agents](/docs/overview/terms/#agent) check.
+Sign every [bundle](/docs/overview/terms/#bundle) in your pipeline, and let the gateway apply only bundles with a valid signature. spg holds no key: cosign signs, and spg push and the [agents](/docs/overview/terms/#agent) check.
 
 Here the pipeline signs the bundles of the gateway `main` in `prod` as the [signer](/docs/overview/terms/#signer) `config-pipeline-prod`. The gateway runs already, with the bundle of the commit `3f2c1ab9`, which nobody signed. So the agents of `prod` first only warn about a missing signature. Once the tag `prod` names a signed bundle, you switch `prod` to `enforce`. From then on, the agents refuse an unsigned bundle.
 
 ## What you need
 
-- cosign 3 in the pipeline. gwr is tested with cosign 3.1.7. The options of cosign differ between releases.
-- A pipeline that delivers with [gwr render](/reference/cli/gwr-render/), gwr bundle and gwr push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
+- cosign 3 in the pipeline. spg is tested with cosign 3.1.7. The options of cosign differ between releases.
+- A pipeline that delivers with [spg render](/reference/cli/spg-render/), spg bundle and spg push, as [From Git to the gateway](/docs/concepts/delivery/) shows.
 - A login that may push to the repository of the gateway's bundles, here `registry.example.com/gateway/bundles/main`. cosign needs it too, because it stores the signature in that repository.
 - A way to roll out the pods of the gateway, such as [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/).
 - Access to port 8081 of the pods.
@@ -36,8 +36,8 @@ cosign generate-key-pair --kms awskms:///alias/config-pipeline-prod
 
 The command creates the key in AWS KMS and writes its public key to `cosign.pub`. For Google Cloud and Azure, the URI starts with `gcpkms://` or `azurekms://`. For a Transit key in Vault, it starts with `hashivault://`. cosign contacts the KMS whenever it signs.
 
-- gwr accepts ECDSA keys on the curves P-256 and P-384, and RSA keys of at least 2048 bits. It refuses an Ed25519 key, because cosign does not verify its own Ed25519 signatures.
-- gwr and the agents accept only signatures made with a key, not those that cosign makes with the identity of a CI job.
+- spg accepts ECDSA keys on the curves P-256 and P-384, and RSA keys of at least 2048 bits. It refuses an Ed25519 key, because cosign does not verify its own Ed25519 signatures.
+- spg and the agents accept only signatures made with a key, not those that cosign makes with the identity of a CI job.
 - Make one key pair per environment. The key of `test` then cannot sign a bundle for `prod`.
 - Sign nothing but bundles with the key. `cosign sign-blob` signs a file as it is. A file can hold the bytes that `cosign sign` signs for a bundle. Its signature would then count as a signature of that bundle.
 
@@ -51,15 +51,15 @@ Add `trust` to the [environment](/reference/resources/environment/), with the co
 - `verify.bundle.signers` names the signers whose signature a bundle needs. One valid signature from any of them is enough.
 - `mode: warn` lets the agents apply a bundle without a valid signature, and report it. In `enforce`, the default, a new pod does not become ready while the [tag](/docs/overview/terms/#tag) of `prod` names an unsigned bundle. The rollout that brings the signers would stall. [Modes](/docs/concepts/signing/#modes) compares all three.
 
-In `warn`, gwr render does not mark the bundles as needing a signature, so the pipeline delivers as before until you change it. For an environment whose gateways do not run yet, leave `mode` out, and skip the step [Switch to enforce](#switch-to-enforce).
+In `warn`, spg render does not mark the bundles as needing a signature, so the pipeline delivers as before until you change it. For an environment whose gateways do not run yet, leave `mode` out, and skip the step [Switch to enforce](#switch-to-enforce).
 
 ### Validate
 
 {{< output "sign-and-verify/validate" >}}
 
-gwr validate checks the form of `trust`, for example:
+spg validate checks the form of `trust`, for example:
 
-- `TRUST_SIGNER_INVALID`: gwr does not accept the key, such as an Ed25519 key.
+- `TRUST_SIGNER_INVALID`: spg does not accept the key, such as an Ed25519 key.
 - `TRUST_SIGNER_UNKNOWN`: `verify.bundle.signers` names a signer that `signers` lacks, such as one with a typo.
 - `TRUST_SIGNER_UNUSED`, a warning: no class under `verify` names the signer.
 
@@ -67,7 +67,7 @@ gwr validate checks the form of `trust`, for example:
 
 ### Give the agents the signers
 
-The agent does not read the environment. [gwr workload render](/reference/cli/gwr-workload-render/) copies `trust` into its [settings](/reference/agent/#settings), so the change needs new pods. Render the workload of each bundle again and apply it, as on [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/#render-the-workload-of-each-bundle).
+The agent does not read the environment. [spg workload render](/reference/cli/spg-workload-render/) copies `trust` into its [settings](/reference/agent/#settings), so the change needs new pods. Render the workload of each bundle again and apply it, as on [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/#render-the-workload-of-each-bundle).
 
 The new pods apply the bundle that `prod` names, the unsigned one of `3f2c1ab9`. Each agent logs a warning for it:
 
@@ -80,15 +80,15 @@ The lines of the agent on this page come from runs with a real Wasm module, so t
 
 ### Sign in the pipeline
 
-Replace the one call of gwr push in the pipeline with two calls, and let cosign sign between them. Here the pipeline delivers the next commit, `8d41c07b`.
+Replace the one call of spg push in the pipeline with two calls, and let cosign sign between them. Here the pipeline delivers the next commit, `8d41c07b`.
 
-First, gwr push `--hold` uploads the bundle and sets only its [immutable tag](/docs/overview/terms/#immutable-tag):
+First, spg push `--hold` uploads the bundle and sets only its [immutable tag](/docs/overview/terms/#immutable-tag):
 
 {{< output "sign-and-verify/hold" >}}
 
 No agent sees the bundle yet, because the tag `prod` has not moved.
 
-Then cosign signs the [digest](/docs/overview/terms/#digest) that gwr push printed:
+Then cosign signs the [digest](/docs/overview/terms/#digest) that spg push printed:
 
 ```sh
 cosign signing-config create --out signing-config.json
@@ -98,13 +98,13 @@ cosign sign --yes --key "$KEY" --signing-config signing-config.json \
 
 - `$KEY` is `cosign.key`, or the URI of the key in the KMS.
 - The empty signing configuration keeps cosign away from the public Sigstore services, which it contacts by default. With it, cosign contacts only the registry, and the KMS if the key lies there.
-- Sign the digest, not a tag, so that nobody can swap the bundle in between. `gwr push --hold --format json` gives the digest in the field `digest`.
+- Sign the digest, not a tag, so that nobody can swap the bundle in between. `spg push --hold --format json` gives the digest in the field `digest`.
 
-Last, gwr push `--existing` checks the signature against the signers of `prod` and moves the tag:
+Last, spg push `--existing` checks the signature against the signers of `prod` and moves the tag:
 
 {{< output "sign-and-verify/existing" >}}
 
-`--platform` names the platform of the main branch, where gwr push finds `prod` and its signers. In `warn`, gwr push also moves the tag without a valid signature, and reports `PUSH_SIGNATURE_INVALID` as a warning. In `enforce`, it moves no tag and ends with exit code 1.
+`--platform` names the platform of the main branch, where spg push finds `prod` and its signers. In `warn`, spg push also moves the tag without a valid signature, and reports `PUSH_SIGNATURE_INVALID` as a warning. In `enforce`, it moves no tag and ends with exit code 1.
 
 At its next look at the tag, each agent checks the signature before it reads the bundle. It logs nothing about a valid signature, only that it has applied the bundle:
 
@@ -112,13 +112,13 @@ At its next look at the tag, each agent checks the signature before it reads the
 {"time":"2026-12-29T13:57:13.341445053Z","level":"info","message":"the agent has applied the bundle","digest":"sha256:b793456f54aa566a2bb62741865a63417aee298f2914f08bedf0395785f1c8c1","revision":"8d41c07b5e2f9a3c6d1e0b7f4a2c9e58d3b6a1f0","slice":"0"}
 ```
 
-The metric `gwr_agent_signature_checks_total` counts each check: `missing` for the bundle of `3f2c1ab9`, `valid` for this one.
+The metric `spg_agent_signature_checks_total` counts each check: `missing` for the bundle of `3f2c1ab9`, `valid` for this one.
 
 ```text
-# HELP gwr_agent_signature_checks_total Checks of signatures.
-# TYPE gwr_agent_signature_checks_total counter
-gwr_agent_signature_checks_total{class="bundle",result="missing"} 1
-gwr_agent_signature_checks_total{class="bundle",result="valid"} 1
+# HELP spg_agent_signature_checks_total Checks of signatures.
+# TYPE spg_agent_signature_checks_total counter
+spg_agent_signature_checks_total{class="bundle",result="missing"} 1
+spg_agent_signature_checks_total{class="bundle",result="valid"} 1
 ```
 
 `lastError` in `/status` still names `AGENT_SIGNATURE`. It is the last code that the agent reported, not a state of the bundle that runs.
@@ -133,8 +133,8 @@ Once the tag `prod` names a signed bundle, remove `mode: warn`:
 
 Merge the change and roll out the pods again. From then on:
 
-- gwr render marks every bundle of `prod` as needing a signature, and gwr push without `--hold` refuses it with `PUSH_SIGNATURE_REQUIRED`. Your pipeline stays as it is.
-- gwr push `--existing` moves no tag without a valid signature.
+- spg render marks every bundle of `prod` as needing a signature, and spg push without `--hold` refuses it with `PUSH_SIGNATURE_REQUIRED`. Your pipeline stays as it is.
+- spg push `--existing` moves no tag without a valid signature.
 - The agents refuse a bundle without one. See [When a bundle has no valid signature](#when-a-bundle-has-no-valid-signature).
 - A bundle from before the signatures needs one before you can return to it. See [Roll back to a bundle from before signatures](#roll-back-to-a-bundle-from-before-signatures).
 
@@ -148,7 +148,7 @@ Ask the agent of each pod for its status:
 curl http://localhost:8081/status
 ```
 
-In `applied`, `digest` is the one that gwr push `--existing` printed, and `inSync` is `true`. `/status` has no field for the signature. In `enforce`, the agent applies no bundle without a valid signature, so the bundle in `applied` has passed the check.
+In `applied`, `digest` is the one that spg push `--existing` printed, and `inSync` is `true`. `/status` has no field for the signature. In `enforce`, the agent applies no bundle without a valid signature, so the bundle in `applied` has passed the check.
 
 The metrics of a new pod count the check:
 
@@ -157,14 +157,14 @@ curl -s http://localhost:8081/metrics | grep signature_checks
 ```
 
 ```text
-# HELP gwr_agent_signature_checks_total Checks of signatures.
-# TYPE gwr_agent_signature_checks_total counter
-gwr_agent_signature_checks_total{class="bundle",result="valid"} 1
+# HELP spg_agent_signature_checks_total Checks of signatures.
+# TYPE spg_agent_signature_checks_total counter
+spg_agent_signature_checks_total{class="bundle",result="valid"} 1
 ```
 
 ## When a bundle has no valid signature
 
-Whoever can push to the repository can also move the tag past gwr, for example with `oras tag`. The run here differs from the steps above. A pod under `enforce` runs a signed bundle of `3f2c1ab9`. Then the tag `prod` moves to an unsigned bundle of `8d41c07b`. Under `enforce`, gwr render [marks each bundle](/docs/concepts/signing/#the-flag-in-the-manifest), so the bundle of a commit has another digest than under `warn`.
+Whoever can push to the repository can also move the tag past spg, for example with `oras tag`. The run here differs from the steps above. A pod under `enforce` runs a signed bundle of `3f2c1ab9`. Then the tag `prod` moves to an unsigned bundle of `8d41c07b`. Under `enforce`, spg render [marks each bundle](/docs/concepts/signing/#the-flag-in-the-manifest), so the bundle of a commit has another digest than under `warn`.
 
 The agent refuses the unsigned bundle before it reads its content. The gateway keeps running `3f2c1ab9`. The agent logs the refusal once, with the level `error`:
 
@@ -172,7 +172,7 @@ The agent refuses the unsigned bundle before it reads its content. The gateway k
 {"time":"2026-12-29T13:55:58.025308587Z","level":"error","message":"the bundle has no signature; it needs one from config-pipeline-prod for sha256:1b3b9d92714b62201ed6ea1c5bc4e84dd207dc3c3be7ccb09a1ae3d83251054b","code":"AGENT_SIGNATURE","digest":"sha256:1b3b9d92714b62201ed6ea1c5bc4e84dd207dc3c3be7ccb09a1ae3d83251054b"}
 ```
 
-The line has no `revision`, because the agent has not loaded the bundle. If a key that `prod` does not list signed the bundle, the message is `the bundle has no valid signature from config-pipeline-prod; checked 1, the newest: no listed key made it`. gwr push `--existing` gives the same reason.
+The line has no `revision`, because the agent has not loaded the bundle. If a key that `prod` does not list signed the bundle, the message is `the bundle has no valid signature from config-pipeline-prod; checked 1, the newest: no listed key made it`. spg push `--existing` gives the same reason.
 
 The answer of `/status`, shortened with `…`:
 
@@ -200,7 +200,7 @@ The answer of `/status`, shortened with `…`:
 }
 ```
 
-`desired` has no `revision` either, and `inSync` is `false`. `gwr_agent_in_sync` is 0, so the [alert on a gateway that is behind](/docs/guides/operations/metrics/#alert-on-a-gateway-that-is-behind) fires.
+`desired` has no `revision` either, and `inSync` is `false`. `spg_agent_in_sync` is 0, so the [alert on a gateway that is behind](/docs/guides/operations/metrics/#alert-on-a-gateway-that-is-behind) fires.
 
 A signature that comes late still counts. Once a listed key signs the digest, the agent applies the bundle at its [next try](/docs/concepts/signing/#when-the-agent-refuses-a-bundle). To make it try at once, [tell the agent to look now](/docs/guides/operations/status-and-health/#apply-a-change-at-once).
 
@@ -233,11 +233,11 @@ Each agent takes the signers from its own settings, so it learns of a new key on
 3. Once every pod runs with both signers, give the pipeline the new private key. In `enforce`, an agent without the new signer refuses a bundle that only the new key signed.
 4. Once the tag `prod` names a bundle that the new key signed, remove the old signer from both places, then validate, merge and roll out once more. A signer left under `signers` alone gives the warning `TRUST_SIGNER_UNUSED`.
 
-From then on, gwr push `--existing` and the agents refuse a bundle that only the old key signed. So keep the old signer as long as you may roll back to such a bundle. Or sign the digests of those bundles with the new key, as the next section shows, and remove the old signer sooner.
+From then on, spg push `--existing` and the agents refuse a bundle that only the old key signed. So keep the old signer as long as you may roll back to such a bundle. Or sign the digests of those bundles with the new key, as the next section shows, and remove the old signer sooner.
 
 ## Roll back to a bundle from before signatures
 
-The new backend of `8d41c07b` fails, and you return to `3f2c1ab9`, as on [Roll back a change](/docs/guides/platform/rollback/). The pipeline delivered that bundle before `prod` had signers. gwr push `--existing` checks the signature before it moves the tag, and finds none:
+The new backend of `8d41c07b` fails, and you return to `3f2c1ab9`, as on [Roll back a change](/docs/guides/platform/rollback/). The pipeline delivered that bundle before `prod` had signers. spg push `--existing` checks the signature before it moves the tag, and finds none:
 
 {{< output "sign-and-verify/rollback" >}}
 
@@ -255,10 +255,10 @@ The signature does not change the bundle, so its digest and its immutable tag st
 
 {{< output "sign-and-verify/rollback-signed" >}}
 
-gwr push goes by the signers that `prod` lists now, not by the [flag in the manifest](/docs/concepts/signing/#the-flag-in-the-manifest). The same steps work for a bundle that only a removed signer signed.
+spg push goes by the signers that `prod` lists now, not by the [flag in the manifest](/docs/concepts/signing/#the-flag-in-the-manifest). The same steps work for a bundle that only a removed signer signed.
 
 Then [let the gateway load it](/docs/guides/platform/rollback/#let-the-gateway-load-it).
 
 ## Related pages
 
-{{< next-steps "docs/concepts/signing" "docs/concepts/delivery" "docs/guides/platform/rollback" "reference/cli/gwr-push" "reference/agent" >}}
+{{< next-steps "docs/concepts/signing" "docs/concepts/delivery" "docs/guides/platform/rollback" "reference/cli/spg-push" "reference/agent" >}}

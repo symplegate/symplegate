@@ -7,9 +7,9 @@
         {
           "api": "sales/orders:orders",
           "labels": {
-            "gatewright.org/api": "orders",
-            "gatewright.org/group": "sales/orders",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "orders",
+            "symplegate.org/group": "sales/orders",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "limits",
@@ -26,8 +26,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-rate-limit",
-                  "definition": "gwr-rate-limit@1.0.0",
+                  "id": "spg-rate-limit",
+                  "definition": "spg-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -81,7 +81,7 @@
                 }
               ],
               "request": [
-                "gwr-rate-limit"
+                "spg-rate-limit"
               ],
               "response": []
             },
@@ -91,8 +91,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-rate-limit",
-                  "definition": "gwr-rate-limit@1.0.0",
+                  "id": "spg-rate-limit",
+                  "definition": "spg-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -140,7 +140,7 @@
                 }
               ],
               "request": [
-                "gwr-rate-limit"
+                "spg-rate-limit"
               ],
               "response": []
             }

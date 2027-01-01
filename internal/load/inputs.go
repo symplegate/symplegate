@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // Input is one --platform or --source option: a file, or a directory with

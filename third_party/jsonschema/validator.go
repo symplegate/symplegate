@@ -1,4 +1,4 @@
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 package jsonschema
 
@@ -30,7 +30,7 @@ func (sch *Schema) Validate(v any) error {
 // Properties are visited in the order of their names and items in the order
 // of their index, so the same value gives the same violation each time.
 //
-// Changed for gatewright: ValidateFirst and the field firstOnly are new.
+// Changed for symplegate: ValidateFirst and the field firstOnly are new.
 func (sch *Schema) ValidateFirst(v any) error {
 	return sch.validate(v, nil, nil, nil, false, nil, true, nil)
 }
@@ -38,7 +38,7 @@ func (sch *Schema) ValidateFirst(v any) error {
 // ErrTooManySchemas is the error of ValidateFirstWithin for a value whose
 // check needs more work than it may do.
 //
-// Changed for gatewright: new, see ValidateFirstWithin.
+// Changed for symplegate: new, see ValidateFirstWithin.
 var ErrTooManySchemas = errors.New("jsonschema: the check meets too many schemas")
 
 // ValidateFirstWithin is ValidateFirst that stops once the check has done
@@ -71,7 +71,7 @@ var ErrTooManySchemas = errors.New("jsonschema: the check meets too many schemas
 // every 1024 units, before each walk or read that takes more, and at each
 // charge of a match.
 //
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 func (sch *Schema) ValidateFirstWithin(ctx context.Context, v any, max int64) error {
 	_, err := sch.ValidateFirstLeft(ctx, v, max)
 	return err
@@ -83,7 +83,7 @@ func (sch *Schema) ValidateFirstWithin(ctx context.Context, v any, max int64) er
 // spent. The steps of a pattern match that make no whole unit are not
 // carried over.
 //
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 func (sch *Schema) ValidateFirstLeft(ctx context.Context, v any, max int64) (int64, error) {
 	l := &limit{ctx: ctx, left: max, look: lookEvery}
 	err := sch.validate(v, nil, nil, nil, false, nil, true, l)
@@ -94,16 +94,16 @@ func (sch *Schema) ValidateFirstLeft(ctx context.Context, v any, max int64) (int
 }
 
 // BytesPerUnit is the part of a string that counts as one unit of work
-// when a keyword reads it (changed for gatewright, see ValidateFirstWithin).
+// when a keyword reads it (changed for symplegate, see ValidateFirstWithin).
 const BytesPerUnit = 16
 
 // lookEvery is the work between two looks at the context (changed for
-// gatewright).
+// symplegate).
 const lookEvery = 1024
 
 // limit counts the work of a check.
 //
-// Changed for gatewright: new, see ValidateFirstWithin.
+// Changed for symplegate: new, see ValidateFirstWithin.
 type limit struct {
 	ctx   context.Context
 	left  int64 // the units that the check may still do
@@ -134,7 +134,7 @@ func (l *limit) take(n int64) bool {
 	return l.err == nil
 }
 
-// spent reports whether the check may not go on (changed for gatewright).
+// spent reports whether the check may not go on (changed for symplegate).
 // validateSelf, validateVal and validateValue then fail before unevalFrom
 // copies the names or items of the value, so the members of an anyOf, a
 // oneOf or a dependentSchemas and the items of a contains that follow cost
@@ -153,11 +153,11 @@ func (vd *validator) take(n int) bool {
 	return false
 }
 
-// share gives the units for reading a string (changed for gatewright).
+// share gives the units for reading a string (changed for symplegate).
 func share(s string) int { return len(s) / BytesPerUnit }
 
 // StepsPerUnit is the number of steps of a pattern match that count as one
-// unit of work (changed for gatewright, see CountedRegexp). A step took 2.2
+// unit of work (changed for symplegate, see CountedRegexp). A step took 2.2
 // to 4.4 ns in the NFA of Go's matcher and up to 8 ns in its onepass
 // machine (spec 010, Memory).
 const StepsPerUnit = 8
@@ -166,7 +166,7 @@ const StepsPerUnit = 8
 // a unit, and keeps the rest for the next charge, so that the steps of the
 // check count the same however its matches split them. It looks at ctx
 // each time, so that a match ends at the time limit too, and reports
-// whether the match may go on (changed for gatewright).
+// whether the match may go on (changed for symplegate).
 func (l *limit) Charge(steps int) bool {
 	if l.err != nil {
 		return false
@@ -183,7 +183,7 @@ func (l *limit) Charge(steps int) bool {
 	return l.err == nil
 }
 
-// match reports whether s matches re (changed for gatewright). A
+// match reports whether s matches re (changed for symplegate). A
 // CountedRegexp charges the steps of its match to the limit as they come,
 // and stops once it is spent. Any other Regexp counts the share of the
 // bytes of s before its match begins, because that match cannot be
@@ -205,16 +205,16 @@ func (vd *validator) match(re Regexp, s string) (matched, ok bool) {
 
 // HashBytesPerUnit is the part of a string or a name that counts as one
 // unit of work when a keyword hashes or compares it, which is much faster
-// than a pattern reads it (changed for gatewright, see ValidateFirstWithin).
+// than a pattern reads it (changed for symplegate, see ValidateFirstWithin).
 const HashBytesPerUnit = 256
 
 // hashShare gives the units for hashing or comparing a string (changed for
-// gatewright).
+// symplegate).
 func hashShare(s string) int { return len(s) / HashBytesPerUnit }
 
 // lookups gives the units of looking up names in an object for required or
 // dependentRequired: one for each name, and the share of the bytes of each
-// that the lookup hashes (changed for gatewright). A lookup in a map of
+// that the lookup hashes (changed for symplegate). A lookup in a map of
 // 690,000 names took about as long as a unit (spec 010, Memory).
 func lookups(names []string) int {
 	n := len(names)
@@ -224,7 +224,7 @@ func lookups(names []string) int {
 	return n
 }
 
-// The weights of the costly kinds of work (changed for gatewright, see
+// The weights of the costly kinds of work (changed for symplegate, see
 // ValidateFirstWithin): each counts as many units as it takes the time of
 // one, so that a unit takes about the same time whatever its kind (spec
 // 010, Memory).
@@ -263,7 +263,7 @@ const (
 
 // sortUnits gives the units of the compares that putting n names or
 // indexes in order takes, about n·log₂(n), beyond the walk of them
-// (changed for gatewright).
+// (changed for symplegate).
 func sortUnits(n int) int {
 	if n < 2 {
 		return 0
@@ -272,7 +272,7 @@ func sortUnits(n int) int {
 }
 
 // orderUnits gives sortUnits(n) where ordered sorts, with sorted, and 0
-// where it does not (changed for gatewright).
+// where it does not (changed for symplegate).
 func orderUnits(n int, sorted bool) int {
 	if !sorted {
 		return 0
@@ -282,7 +282,7 @@ func orderUnits(n int, sorted bool) int {
 
 // width gives the units of walking the names of an object (nameUnits) or
 // the items of an array, and 0 for any other value (changed for
-// gatewright).
+// symplegate).
 func width(v any) int {
 	switch v := v.(type) {
 	case map[string]any:
@@ -295,7 +295,7 @@ func width(v any) int {
 
 // nameUnits gives the units of walking the names of m: one for each name,
 // and the share of its bytes that each lookup or copy of the name hashes
-// (changed for gatewright).
+// (changed for symplegate).
 func nameUnits[V any](m map[string]V) int {
 	n := len(m)
 	for k := range m {
@@ -304,7 +304,7 @@ func nameUnits[V any](m map[string]V) int {
 	return n
 }
 
-// Changed for gatewright: the parameters firstOnly and limit.
+// Changed for symplegate: the parameters firstOnly and limit.
 func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, resources map[jsonPointer]*resource, assertVocabs bool, vocabularies map[string]*Vocabulary, firstOnly bool, limit *limit) error {
 	vd := validator{
 		v:            v,
@@ -349,8 +349,8 @@ type validator struct {
 	uneval       *uneval
 	errors       []*ValidationError
 	boolResult   bool   // is interested to know valid or not (but not actuall error)
-	firstOnly    bool   // changed for gatewright: stops at the first error, see ValidateFirst
-	limit        *limit // changed for gatewright: see ValidateFirstWithin
+	firstOnly    bool   // changed for symplegate: stops at the first error, see ValidateFirst
+	limit        *limit // changed for symplegate: see ValidateFirstWithin
 	regexpEngine RegexpEngine
 
 	// meta validation
@@ -364,7 +364,7 @@ func (vd *validator) validate() (*uneval, error) {
 	s := vd.sch
 	v := vd.v
 
-	// Changed for gatewright: the limit of ValidateFirstWithin, one unit for
+	// Changed for symplegate: the limit of ValidateFirstWithin, one unit for
 	// the schema, one for each name and item that unevalFrom has copied
 	// for it, largeCopyUnits each in a map of more than largeCopy, and one
 	// for each scopesPerUnit scopes that checkCycle walks below. The error
@@ -411,7 +411,7 @@ func (vd *validator) validate() (*uneval, error) {
 
 	// const --
 	if s.Const != nil {
-		// Changed for gatewright: as an enum of one member, see inEnum.
+		// Changed for symplegate: as an enum of one member, see inEnum.
 		var ok bool
 		var k ErrorKind
 		if s.constEnum != nil {
@@ -430,7 +430,7 @@ func (vd *validator) validate() (*uneval, error) {
 	if s.Enum != nil {
 		matched := s.Enum.types.contains(typeOf(v))
 		if matched {
-			// Changed for gatewright: see inEnum.
+			// Changed for symplegate: see inEnum.
 			ok, k := vd.inEnum(s.Enum, v)
 			if k != nil {
 				return nil, vd.error(k)
@@ -444,7 +444,7 @@ func (vd *validator) validate() (*uneval, error) {
 
 	// format --
 	if s.Format != nil {
-		// Changed for gatewright: the format reads the string.
+		// Changed for symplegate: the format reads the string.
 		if str, ok := v.(string); ok && !vd.limit.take(int64(share(str))) {
 			return nil, vd.error(&kind.FalseSchema{})
 		}
@@ -471,7 +471,7 @@ func (vd *validator) validate() (*uneval, error) {
 	}
 
 	// type specific validations --
-	// Changed for gatewright: skipped once an error stops the check.
+	// Changed for symplegate: skipped once an error stops the check.
 	if !vd.stop() {
 		switch v := v.(type) {
 		case map[string]any:
@@ -485,14 +485,14 @@ func (vd *validator) validate() (*uneval, error) {
 		}
 	}
 
-	// Changed for gatewright: firstOnly stops here as boolResult does.
+	// Changed for symplegate: firstOnly stops here as boolResult does.
 	if len(vd.errors) == 0 || !(vd.boolResult || vd.firstOnly) {
 		if s.DraftVersion >= 2019 {
 			vd.validateRefs()
 		}
 		vd.condValidate()
 
-		// Changed for gatewright: with firstOnly the extensions run only if
+		// Changed for symplegate: with firstOnly the extensions run only if
 		// no keyword before them failed, so that the first failure is the
 		// one reported. Each may walk the names or items of the value, so
 		// each counts them in the limit.
@@ -539,7 +539,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 
 	// required --
 	if len(s.Required) > 0 {
-		// Changed for gatewright: the lookups count in the limit.
+		// Changed for symplegate: the lookups count in the limit.
 		if !vd.take(lookups(s.Required)) {
 			return
 		}
@@ -548,7 +548,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 		}
 	}
 
-	// Changed for gatewright: stop() instead of boolResult alone.
+	// Changed for symplegate: stop() instead of boolResult alone.
 	if vd.stop() {
 		return
 	}
@@ -568,7 +568,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 	}
 
 	var additionalPros []string
-	// Changed for gatewright: with firstOnly the names are visited in a
+	// Changed for symplegate: with firstOnly the names are visited in a
 	// fixed order, so that the same value gives the same error and does the
 	// same work each time, and stop() instead of boolResult alone. A schema
 	// whose names meet only properties looks them up (walkDeclared); the
@@ -640,7 +640,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 			delete(vd.uneval.props, pname)
 		}
 	}
-	// Changed for gatewright: the keywords after the names wait for them, so
+	// Changed for symplegate: the keywords after the names wait for them, so
 	// that an error at a name comes first also when it is the last name.
 	if vd.stop() {
 		return
@@ -655,7 +655,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 
 	// propertyNames --
 	if s.PropertyNames != nil {
-		// Changed for gatewright: with firstOnly the names are visited in
+		// Changed for symplegate: with firstOnly the names are visited in
 		// order, the check stops at the first error, and the name is
 		// checked with firstOnly as well. The walk and its sort count in
 		// the limit.
@@ -678,7 +678,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 			}
 			if err := sch.validate(pname, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies, vd.firstOnly, vd.limit); err != nil {
 				verr := err.(*ValidationError)
-				// Changed for gatewright: a copy, as vd.error makes one, so
+				// Changed for symplegate: a copy, as vd.error makes one, so
 				// that validating later properties cannot overwrite it.
 				verr.InstanceLocation = slices.Clone(vd.vloc)
 				verr.SchemaURL = s.PropertyNames.Location
@@ -692,7 +692,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 		return
 	}
 
-	// Changed for gatewright: as before additionalProperties.
+	// Changed for symplegate: as before additionalProperties.
 	if vd.stop() {
 		return
 	}
@@ -704,13 +704,13 @@ func (vd *validator) objValidate(obj map[string]any) {
 		}
 	}
 
-	// Changed for gatewright: as before additionalProperties.
+	// Changed for symplegate: as before additionalProperties.
 	if vd.stop() {
 		return
 	}
 
 	// dependentRequired --
-	// Changed for gatewright: the lookups of its names and of the names
+	// Changed for symplegate: the lookups of its names and of the names
 	// that an entry requires count in the limit, as for required.
 	if len(s.DependentRequired) > 0 && !vd.take(len(s.DependentRequired)) {
 		return
@@ -748,7 +748,7 @@ func (vd *validator) arrValidate(arr []any) {
 	}
 
 	// uniqueItems --
-	// Changed for gatewright: the values that it hashes and compares count
+	// Changed for symplegate: the values that it hashes and compares count
 	// in the limit. Once the limit is spent, the result is of no use, but
 	// ValidateFirstWithin returns the error of the limit in its place.
 	if s.UniqueItems && len(arr) > 1 {
@@ -764,7 +764,7 @@ func (vd *validator) arrValidate(arr []any) {
 		evaluated := 0
 
 		// items --
-		// Changed for gatewright: the loops end at stop(), and each walk of
+		// Changed for symplegate: the loops end at stop(), and each walk of
 		// the items counts in the limit, here and below.
 		switch items := s.Items.(type) {
 		case *Schema:
@@ -800,11 +800,11 @@ func (vd *validator) arrValidate(arr []any) {
 					vd.addError(&kind.AdditionalItems{Count: len(arr) - evaluated})
 				}
 			case *Schema:
-				if !vd.take(len(arr) - evaluated) { // changed for gatewright
+				if !vd.take(len(arr) - evaluated) { // changed for symplegate
 					return
 				}
 				for i, item := range arr[evaluated:] {
-					if vd.stop() { // changed for gatewright
+					if vd.stop() { // changed for symplegate
 						return
 					}
 					vd.addErr(vd.validateVal(additional, item, strconv.Itoa(evaluated+i)))
@@ -815,7 +815,7 @@ func (vd *validator) arrValidate(arr []any) {
 		evaluated := minInt(len(s.PrefixItems), len(arr))
 
 		// prefixItems --
-		// Changed for gatewright: this loop and the next end at stop(), and
+		// Changed for symplegate: this loop and the next end at stop(), and
 		// each walk of the items counts in the limit.
 		if !vd.take(evaluated) {
 			return
@@ -841,7 +841,7 @@ func (vd *validator) arrValidate(arr []any) {
 		}
 	}
 
-	// Changed for gatewright: contains waits for the items, so that an error
+	// Changed for symplegate: contains waits for the items, so that an error
 	// at an item comes first also when it is the last item.
 	if vd.stop() {
 		return
@@ -852,7 +852,7 @@ func (vd *validator) arrValidate(arr []any) {
 		var errors []*ValidationError
 		var matched []int
 
-		// Changed for gatewright: with firstOnly the items are checked as
+		// Changed for symplegate: with firstOnly the items are checked as
 		// with boolResult and their errors are dropped. The violation is
 		// contains at the array, and the items that fail it may be many.
 		// The walk counts in the limit.
@@ -862,7 +862,7 @@ func (vd *validator) arrValidate(arr []any) {
 		boolResult := vd.boolResult
 		vd.boolResult = boolResult || vd.firstOnly
 		for i, item := range arr {
-			// Changed for gatewright: see spent.
+			// Changed for symplegate: see spent.
 			if vd.limit.spent() {
 				break
 			}
@@ -900,7 +900,7 @@ func (vd *validator) arrValidate(arr []any) {
 func (vd *validator) strValidate(str string) {
 	s := vd.sch
 
-	// Changed for gatewright: each keyword that reads the string counts its
+	// Changed for symplegate: each keyword that reads the string counts its
 	// share in the limit, and a pattern the work of its match, below.
 	reads := 0
 	for _, read := range []bool{s.MinLength != nil || s.MaxLength != nil, s.ContentEncoding != nil || s.ContentMediaType != nil} {
@@ -912,7 +912,7 @@ func (vd *validator) strValidate(str string) {
 		return
 	}
 
-	// Changed for gatewright: counted in the string, without a copy.
+	// Changed for symplegate: counted in the string, without a copy.
 	strLen := -1
 	if s.MinLength != nil || s.MaxLength != nil {
 		strLen = utf8.RuneCountInString(str)
@@ -933,7 +933,7 @@ func (vd *validator) strValidate(str string) {
 	}
 
 	// pattern --
-	// Changed for gatewright: with firstOnly, pattern does not run once
+	// Changed for symplegate: with firstOnly, pattern does not run once
 	// minLength or maxLength has failed. The length keyword comes first by
 	// name, so it is the one reported, and the match costs nothing then.
 	// The match counts its work in the limit (match).
@@ -954,7 +954,7 @@ func (vd *validator) strValidate(str string) {
 	var err error
 
 	// contentEncoding --
-	// Changed for gatewright: the bytes of the string are copied only for
+	// Changed for symplegate: the bytes of the string are copied only for
 	// contentMediaType, the one keyword that reads them. The release copied
 	// every string, so a long one took twice its size.
 	var decoded []byte
@@ -996,10 +996,10 @@ func (vd *validator) strValidate(str string) {
 			meta = res.dialect.getSchema(vd.assertVocabs, vd.vocabularies)
 			sch = meta
 		}
-		// Changed for gatewright: the arguments vd.firstOnly and vd.limit.
+		// Changed for symplegate: the arguments vd.firstOnly and vd.limit.
 		if err = sch.validate(*deserialized, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies, vd.firstOnly, vd.limit); err != nil {
 			verr := err.(*ValidationError)
-			// Changed for gatewright: a copy, as for propertyNames.
+			// Changed for symplegate: a copy, as for propertyNames.
 			verr.InstanceLocation = slices.Clone(vd.vloc)
 			verr.SchemaURL = s.Location
 			verr.ErrorKind = &kind.ContentSchema{}
@@ -1009,7 +1009,7 @@ func (vd *validator) strValidate(str string) {
 }
 
 // numFloats holds the bounds of a schema as float64, for the fast paths of
-// numValidate (changed for gatewright).
+// numValidate (changed for symplegate).
 type numFloats struct {
 	minimum, maximum, exclusiveMinimum, exclusiveMaximum numBound
 	// multipleOf is the divisor if it is an integer below 2^53, else 0.
@@ -1030,7 +1030,7 @@ type numBound struct {
 }
 
 // floatsOf rounds the bounds of a schema to the nearest float64 (changed
-// for gatewright).
+// for symplegate).
 func floatsOf(s *Schema) numFloats {
 	var f numFloats
 	for _, b := range []struct {
@@ -1056,13 +1056,13 @@ func floatsOf(s *Schema) numFloats {
 
 // digitsPerUnit is the part of the exponent or of the digits of a number
 // read exactly that counts as one more unit, see exactUnits (changed for
-// gatewright).
+// symplegate).
 const digitsPerUnit = 16
 
 // exponentUnits gives the units for the exponent of a number that the check
 // reads exactly, beyond exactUnits: one for each digitsPerUnit of its
 // decimal exponent, and for a number that is no float64 of its digits too
-// (changed for gatewright). A big.Rat of 17 digits took 160 ns to read with
+// (changed for symplegate). A big.Rat of 17 digits took 160 ns to read with
 // an exponent near 0, 410 ns near -30 and 690 ns near -300.
 func exponentUnits(v any) int64 {
 	var text string
@@ -1093,7 +1093,7 @@ func abs[T int | int64](x T) T {
 func (vd *validator) numValidate(v any) {
 	s := vd.sch
 
-	// Changed for gatewright: the exact number counts in the limit, see
+	// Changed for symplegate: the exact number counts in the limit, see
 	// exactUnits. Once the limit is spent, it is not built: the check
 	// fails anyway, and a json.Number of a large exponent took long.
 	var numVal *big.Rat
@@ -1109,7 +1109,7 @@ func (vd *validator) numValidate(v any) {
 		return numVal
 	}
 
-	// changed for gatewright: a float64 is compared with the bound rounded
+	// changed for symplegate: a float64 is compared with the bound rounded
 	// to float64 first. Rounding never reverses an order, so a float64
 	// below or above the rounded bound has its decimal form below or above
 	// the bound itself. A float64 equal to the rounded bound equals the
@@ -1150,7 +1150,7 @@ func (vd *validator) numValidate(v any) {
 
 	// multipleOf
 	if s.MultipleOf != nil {
-		// changed for gatewright: math.Mod is exact, and below 2^53 a
+		// changed for symplegate: math.Mod is exact, and below 2^53 a
 		// float64 has a fraction exactly when its decimal form has one, so
 		// an integer divisor divides both alike. The quotient counts
 		// exactUnits and half the share of the exponent of the number and
@@ -1184,7 +1184,7 @@ func (vd *validator) condValidate() {
 		for _, sch := range s.AllOf {
 			if err := vd.validateSelf(sch, "", false); err != nil {
 				errors = append(errors, err.(*ValidationError))
-				if vd.boolResult || vd.firstOnly { // changed for gatewright
+				if vd.boolResult || vd.firstOnly { // changed for symplegate
 					break
 				}
 			}
@@ -1199,7 +1199,7 @@ func (vd *validator) condValidate() {
 		var matched bool
 		var errors []*ValidationError
 		for _, sch := range s.AnyOf {
-			// Changed for gatewright: with firstOnly a member is checked as
+			// Changed for symplegate: with firstOnly a member is checked as
 			// with boolResult, see walkDeclared: the error is anyOf at the
 			// value, and the errors of the members are only its causes.
 			if err := vd.validateSelf(sch, "", vd.firstOnly); err != nil {
@@ -1222,7 +1222,7 @@ func (vd *validator) condValidate() {
 		var matched = -1
 		var errors []*ValidationError
 		for i, sch := range s.OneOf {
-			// Changed for gatewright: as for anyOf.
+			// Changed for symplegate: as for anyOf.
 			if err := vd.validateSelf(sch, "", matched != -1 || vd.firstOnly); err != nil {
 				if matched == -1 {
 					errors = append(errors, err.(*ValidationError))
@@ -1256,7 +1256,7 @@ func (vd *validator) condValidate() {
 func (vd *validator) unevalValidate() {
 	s := vd.sch
 
-	// Changed for gatewright: see spent. The check comes here after a
+	// Changed for symplegate: see spent. The check comes here after a
 	// failure too, and after a not or an if that turned it into a pass, and
 	// ordered would sort the names or items that are left.
 	if vd.limit.spent() {
@@ -1265,10 +1265,10 @@ func (vd *validator) unevalValidate() {
 	}
 
 	// unevaluatedProperties
-	// Changed for gatewright: with firstOnly this loop and the next visit the
+	// Changed for symplegate: with firstOnly this loop and the next visit the
 	// names and indexes in order and end at stop().
 	if obj, ok := vd.v.(map[string]any); ok && s.UnevaluatedProperties != nil {
-		// Changed for gatewright: the sort counts in the limit; the names
+		// Changed for symplegate: the sort counts in the limit; the names
 		// counted when unevalFrom copied them.
 		if !vd.take(orderUnits(len(vd.uneval.props), vd.firstOnly)) {
 			return
@@ -1290,7 +1290,7 @@ func (vd *validator) unevalValidate() {
 
 	// unevaluatedItems
 	if arr, ok := vd.v.([]any); ok && s.UnevaluatedItems != nil {
-		if !vd.take(orderUnits(len(vd.uneval.items), vd.firstOnly)) { // changed for gatewright
+		if !vd.take(orderUnits(len(vd.uneval.items), vd.firstOnly)) { // changed for symplegate
 			return
 		}
 		indexes := ordered(vd.uneval.items, vd.firstOnly)
@@ -1310,7 +1310,7 @@ func (vd *validator) unevalValidate() {
 // validation helpers --
 
 func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) error {
-	// Changed for gatewright: see spent, and sameValueUnits; validate
+	// Changed for symplegate: see spent, and sameValueUnits; validate
 	// counts the first unit.
 	if vd.limit.spent() || !vd.limit.take(sameValueUnits-1) {
 		return vd.error(&kind.FalseSchema{})
@@ -1325,8 +1325,8 @@ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) er
 		uneval:       uneval,
 		errors:       nil,
 		boolResult:   vd.boolResult || boolResult,
-		firstOnly:    vd.firstOnly, // changed for gatewright
-		limit:        vd.limit,     // changed for gatewright
+		firstOnly:    vd.firstOnly, // changed for symplegate
+		limit:        vd.limit,     // changed for symplegate
 		regexpEngine: vd.regexpEngine,
 		meta:         vd.meta,
 		resources:    vd.resources,
@@ -1342,7 +1342,7 @@ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) er
 }
 
 func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
-	// Changed for gatewright: see spent.
+	// Changed for symplegate: see spent.
 	if vd.limit.spent() {
 		return vd.error(&kind.FalseSchema{})
 	}
@@ -1357,8 +1357,8 @@ func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
 		uneval:       uneval,
 		errors:       nil,
 		boolResult:   vd.boolResult,
-		firstOnly:    vd.firstOnly, // changed for gatewright
-		limit:        vd.limit,     // changed for gatewright
+		firstOnly:    vd.firstOnly, // changed for symplegate
+		limit:        vd.limit,     // changed for symplegate
 		regexpEngine: vd.regexpEngine,
 		meta:         vd.meta,
 		resources:    vd.resources,
@@ -1371,7 +1371,7 @@ func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
 }
 
 func (vd *validator) validateValue(sch *Schema, v any, vpath []string) error {
-	// Changed for gatewright: see spent.
+	// Changed for symplegate: see spent.
 	if vd.limit.spent() {
 		return vd.error(&kind.FalseSchema{})
 	}
@@ -1386,8 +1386,8 @@ func (vd *validator) validateValue(sch *Schema, v any, vpath []string) error {
 		uneval:       uneval,
 		errors:       nil,
 		boolResult:   vd.boolResult,
-		firstOnly:    vd.firstOnly, // changed for gatewright
-		limit:        vd.limit,     // changed for gatewright
+		firstOnly:    vd.firstOnly, // changed for symplegate
+		limit:        vd.limit,     // changed for symplegate
 		regexpEngine: vd.regexpEngine,
 		meta:         vd.meta,
 		resources:    vd.resources,
@@ -1489,7 +1489,7 @@ func (vd *validator) validateRefs() {
 // error, and it wants only to know whether the value is valid, or only the
 // first error.
 //
-// Changed for gatewright: stop and ordered are new.
+// Changed for symplegate: stop and ordered are new.
 func (vd *validator) stop() bool {
 	return (vd.boolResult || vd.firstOnly) && len(vd.errors) > 0
 }
@@ -1511,7 +1511,7 @@ func ordered[K cmp.Ordered, V any](m map[K]V, sorted bool) []K {
 
 // declaredOnly reports whether the names of an object meet no schema but
 // those of properties: s has properties, no patternProperties, and
-// additionalProperties false or none (changed for gatewright). The compile
+// additionalProperties false or none (changed for symplegate). The compile
 // has put the names of properties in order.
 func declaredOnly(s *Schema) bool {
 	if len(s.Properties) == 0 || len(s.PatternProperties) > 0 || len(s.propNames) != len(s.Properties) {
@@ -1535,7 +1535,7 @@ func declaredOnly(s *Schema) bool {
 // limit, or walks the names of the object if they are fewer, and counts
 // them as the walk of the other schemas does.
 //
-// Changed for gatewright: new.
+// Changed for symplegate: new.
 func (vd *validator) walkDeclared(obj map[string]any) (additional []string, ok bool) {
 	s := vd.sch
 	order, lookUp := s.propNames, true
@@ -1595,13 +1595,13 @@ func (vd *validator) walkDeclared(obj map[string]any) (additional []string, ok b
 }
 
 // tagged reports whether a schema has a const or an enum, itself or
-// through its $ref (changed for gatewright).
+// through its $ref (changed for symplegate).
 func tagged(s *Schema) bool {
 	return s.Const != nil || s.Enum != nil || (s.Ref != nil && (s.Ref.Const != nil || s.Ref.Enum != nil))
 }
 
 // inEnum reports whether v equals a member of e, as equals finds, and
-// counts the work in the limit (changed for gatewright). The release
+// counts the work in the limit (changed for symplegate). The release
 // compared v with each member through equals, which builds a big.Rat from
 // the decimal form of both sides of each pair of numbers. A string is
 // looked up by its bytes, which count their share, and a float64 among the
@@ -1647,7 +1647,7 @@ func (vd *validator) instanceLocation() []string {
 }
 
 func (vd *validator) error(kind ErrorKind) *ValidationError {
-	// Changed for gatewright: the error counts in the limit, see
+	// Changed for symplegate: the error counts in the limit, see
 	// errorUnits. Once the limit is spent, ValidateFirstWithin returns its
 	// error in place of this one.
 	vd.limit.take(errorUnits)
@@ -1707,13 +1707,13 @@ type scope struct {
 
 	parent *scope
 
-	// Changed for gatewright: the scopes in a row above this one that
+	// Changed for symplegate: the scopes in a row above this one that
 	// validate the same value, which checkCycle walks.
 	same int
 }
 
 func (sc *scope) child(sch *Schema, refKeyword string, vid int) *scope {
-	// Changed for gatewright: same.
+	// Changed for symplegate: same.
 	same := 0
 	if sc.vid == vid {
 		same = sc.same + 1

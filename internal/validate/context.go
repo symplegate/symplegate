@@ -1,14 +1,14 @@
 package validate
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
 )
 
 // codeScopeUnchecked marks a check that --context platform cannot run,
 // because it needs resources outside the context (spec 001, --context
 // platform).
-var codeScopeUnchecked = finding.Define("SCOPE_UNCHECKED", finding.Info, "With `--context platform`, gwr cannot check a reference into a group it has not loaded, or compare a host or a client ID with such groups.")
+var codeScopeUnchecked = finding.Define("SCOPE_UNCHECKED", finding.Info, "With `--context platform`, spg cannot check a reference into a group it has not loaded, or compare a host or a client ID with such groups.")
 
 // scopeUnchecked reports, with --context platform, every client and every
 // API host that CLIENT_ID_DUPLICATE and API_HOST_DUPLICATE compare, at the

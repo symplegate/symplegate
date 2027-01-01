@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: Environment.", "const": "Environment" },
     "metadata": { "description": "The name of the environment, such as prod, and labels for information. Other resources refer to the environment by this name.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {

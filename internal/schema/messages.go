@@ -17,7 +17,7 @@ import (
 // the schemas has an entry.
 var forms = map[string]string{
 	"group.json#/$defs/name":                                         "a name of lower-case letters, digits and hyphens, at most 63 characters",
-	"group.json#/$defs/labelKey":                                     "a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix gatewright.org/",
+	"group.json#/$defs/labelKey":                                     "a name of lower-case letters, digits and hyphens, at most 63 characters, optionally with the prefix symplegate.org/",
 	"group.json#/$defs/httpUrl":                                      "an http or https URL with a host of at most 253 characters, an optional port and an optional path",
 	"group.json#/$defs/httpsUrl":                                     "an https URL with a host",
 	"group.json#/$defs/api/properties/host":                          "a lower-case DNS name without port, at most 253 characters",
@@ -345,7 +345,7 @@ func (c *checker) thenCondition(ks *kindSchemas, schemaURL string, loc []string)
 }
 
 // annotations are the keywords of a schema that test nothing: those of the
-// meta-data and content vocabularies, and format, which gwr does not assert.
+// meta-data and content vocabularies, and format, which spg does not assert.
 var annotations = map[string]bool{"$comment": true, "title": true, "description": true, "default": true, "deprecated": true, "readOnly": true, "writeOnly": true, "examples": true, "format": true, "contentEncoding": true, "contentMediaType": true, "contentSchema": true}
 
 // configCondition reads an if of a configSchema that tests exactly one

@@ -7,9 +7,9 @@
         {
           "api": "rest:orders",
           "labels": {
-            "gatewright.org/api": "orders",
-            "gatewright.org/group": "rest",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "orders",
+            "symplegate.org/group": "rest",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "validation"
@@ -21,8 +21,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-oas-validation",
-                  "definition": "gwr-oas-validation@1.0.0",
+                  "id": "spg-oas-validation",
+                  "definition": "spg-oas-validation@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -85,7 +85,7 @@
                 }
               ],
               "request": [
-                "gwr-oas-validation"
+                "spg-oas-validation"
               ],
               "response": []
             }

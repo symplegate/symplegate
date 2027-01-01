@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: LabelDefinition.", "const": "LabelDefinition" },
     "metadata": { "description": "The name, which is the label key, and the labels of the definition itself.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
@@ -16,7 +16,7 @@
       "additionalProperties": false,
       "required": ["description"],
       "properties": {
-        "description": { "description": "What the label means, in a few words. gwr explain shows it next to the label.", "type": "string" },
+        "description": { "description": "What the label means, in a few words. spg explain shows it next to the label.", "type": "string" },
         "values": {
           "description": "The values that the label may have, in APIs and in selectors. Without it, any value; [] allows none.",
           "type": "array",

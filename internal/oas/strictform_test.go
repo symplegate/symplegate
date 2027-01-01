@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 )
 
 // The list of charsets is closed, and case does not matter, but only for

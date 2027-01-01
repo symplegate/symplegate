@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // This file writes and finds the placeholders that the agent replaces by
@@ -14,7 +14,7 @@ import (
 
 // placeholderStart is the reserved text: no string holds it but a placeholder
 // or a JSON document with one.
-const placeholderStart = "${gwr:credential:"
+const placeholderStart = "${spg:credential:"
 
 var placeholderID = regexp.MustCompile(`^[a-z0-9./-]+$`)
 

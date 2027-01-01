@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 )
 
 // foldCookie gives a cookie name as a backend may read it: in one case,

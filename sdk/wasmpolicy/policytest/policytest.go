@@ -16,9 +16,9 @@ import (
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/proxytest"
 	"github.com/proxy-wasm/proxy-wasm-go-sdk/proxywasm/types"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
-	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/wasmpolicy"
 )
 
 // Check runs the cases, which must have all the results that the policy can

@@ -1,9 +1,9 @@
 ---
 title: "Get started"
-description: "Install gwr, check your first configuration and run a gateway with it."
+description: "Install spg, check your first configuration and run a gateway with it."
 weight: 2
 ---
 
-Install gwr, check your first configuration and run a gateway with it.
+Install spg, check your first configuration and run a gateway with it.
 
 {{< children >}}

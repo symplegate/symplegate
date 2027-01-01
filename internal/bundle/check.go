@@ -12,13 +12,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // TypeData is the type of a file that a policy reads, not Envoy.
 const TypeData = "data"
 
-// The kinds of problems of a bundle, each a code of gwr bundle (spec 005,
+// The kinds of problems of a bundle, each a code of spg bundle (spec 005,
 // Findings).
 const (
 	KindPath     = "path"
@@ -116,7 +116,7 @@ func ValidRevision(s string) bool { return validRevision.MatchString(s) }
 // Check returns what is wrong with a bundle, in a fixed order. files are the
 // contents of the directory by their path, without the manifest; that of a
 // file that the manifest does not list is not looked at. An agent
-// first makes sure that it is as new as the manifest asks: what a newer gwr
+// first makes sure that it is as new as the manifest asks: what a newer spg
 // writes can look wrong to it.
 func Check(m *Manifest, files map[string][]byte) []Problem {
 	c := &checker{m: m, files: files, most: math.MaxInt}
@@ -158,7 +158,7 @@ func (c *checker) check() {
 }
 
 // CheckFields returns what is wrong with what stands once in a manifest, for
-// gwr push, which does not look at the files. The agent does not check the
+// spg push, which does not look at the files. The agent does not check the
 // form of the revision, so Check does not either.
 func CheckFields(m *Manifest) []Problem {
 	c := &checker{m: m, most: math.MaxInt}
@@ -168,8 +168,8 @@ func CheckFields(m *Manifest) []Problem {
 }
 
 // CheckNames returns what is wrong with the fields that say where a bundle
-// belongs and which tags it has. gwr push --existing checks no others, because
-// an older or a newer gwr may have written them by other rules.
+// belongs and which tags it has. spg push --existing checks no others, because
+// an older or a newer spg may have written them by other rules.
 func CheckNames(m *Manifest) []Problem {
 	c := &checker{m: m, most: math.MaxInt}
 	c.names()

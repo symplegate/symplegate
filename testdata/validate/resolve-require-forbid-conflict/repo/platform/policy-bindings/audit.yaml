@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: audit
 spec:
-  selector: { gatewright.org/group: 'In [billing, sales]' }
+  selector: { symplegate.org/group: 'In [billing, sales]' }
   require:
     - ref: logs@1
       config: { includeBody: true }

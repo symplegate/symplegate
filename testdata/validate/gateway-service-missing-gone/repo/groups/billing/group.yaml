@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
 spec:
   owner: billing@example.com
   apis:
-    invoices: { host: invoices.example.com, upstream: https://invoices.internal, labels: { exposure: external }, policies: [{ ref: gwr-wsdl-validation@1 }], lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone } }
+    invoices: { host: invoices.example.com, upstream: https://invoices.internal, labels: { exposure: external }, policies: [{ ref: spg-wsdl-validation@1 }], lifecycle: { deprecated: 2027-01-01, sunset: 2027-05-31, afterSunset: gone } }

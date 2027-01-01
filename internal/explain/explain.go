@@ -1,4 +1,4 @@
-// Package explain writes what gwr explain shows (spec 002, Command): the
+// Package explain writes what spg explain shows (spec 002, Command): the
 // route chains of an API as resolution computes them, or the APIs that a
 // binding matches, as text or as JSON.
 package explain
@@ -6,9 +6,9 @@ package explain
 import (
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Knowledge is what the checks of a configuration know of a config and
@@ -25,7 +25,7 @@ type Knowledge interface {
 	Credentials(definition string, config any) [][]string
 }
 
-// API is what gwr explain shows of an API.
+// API is what spg explain shows of an API.
 type API struct {
 	// Name is <group-path>:<api>.
 	Name string
@@ -72,7 +72,7 @@ type Slice struct {
 	Chains []*resolve.Chain
 }
 
-// Binding is what gwr explain --binding shows.
+// Binding is what spg explain --binding shows.
 type Binding struct {
 	// Name is the full name of the binding, and Group true for one of a
 	// group.

@@ -1,7 +1,7 @@
-// Package sitedata turns the commands of gwr and the schemas of the kinds
+// Package sitedata turns the commands of spg and the schemas of the kinds
 // into the data files of the documentation site (spec 012, Generated pages).
 // The shortcodes of the site make tables of them. Tests write and compare
-// the files, as golden files: gwr itself does not link this package.
+// the files, as golden files: spg itself does not link this package.
 package sitedata
 
 import (

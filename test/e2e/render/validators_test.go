@@ -20,15 +20,15 @@ import (
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/sdk/extproc"
 )
 
 // The validators of spec 010 behind Envoy, at the paths of a pod (plan,
 // Testing, End to end). make e2e-validators runs these tests in a container
 // of the Envoy image, as root in the group of the pod. Envoy runs as its own
-// user and the validators as theirs, in that group, as gwr workload render
+// user and the validators as theirs, in that group, as spg workload render
 // writes them (spec 011).
 
 // The users and the group of the pod.
@@ -43,8 +43,8 @@ var kinds = map[string]struct {
 	uid                 int
 	limit               int64 // the memory of the container in the catalog
 }{
-	"oas":  {"gwr-oas-validation", "gwr-oas-validation-1-0-0", 10101, 512 << 20},
-	"wsdl": {"gwr-wsdl-validation", "gwr-wsdl-validation-1-0-0", 10102, 1 << 30},
+	"oas":  {"spg-oas-validation", "spg-oas-validation-1-0-0", 10101, 512 << 20},
+	"wsdl": {"spg-wsdl-validation", "spg-wsdl-validation-1-0-0", 10102, 1 << 30},
 }
 
 // needValidators skips a test without the validators, Linux and root.
@@ -52,7 +52,7 @@ func needValidators(t *testing.T) {
 	t.Helper()
 	needEnvoy(t)
 	if tools == "" || runtime.GOOS != "linux" || os.Geteuid() != 0 {
-		t.Skip("the validators need GWR_VALIDATORS, Linux and root: run make e2e-validators")
+		t.Skip("the validators need SPG_VALIDATORS, Linux and root: run make e2e-validators")
 	}
 }
 
@@ -66,7 +66,7 @@ func asUser(uid int) *syscall.SysProcAttr {
 // capabilities that the catalog gives them.
 func catalog(t *testing.T, r repository) repository {
 	t.Helper()
-	for _, name := range []string{"gwr-oas-validation", "gwr-wsdl-validation", "gwr-size-limit", "gwr-soap-fault"} {
+	for _, name := range []string{"spg-oas-validation", "spg-wsdl-validation", "spg-size-limit", "spg-soap-fault"} {
 		data, err := os.ReadFile(filepath.Join(root, "catalog/policy-definitions", name, "1.0.0.yaml"))
 		if err != nil {
 			t.Fatal(err)
@@ -77,8 +77,8 @@ func catalog(t *testing.T, r repository) repository {
 }
 
 // startValidators starts a gateway at the paths of a pod: the agent writes
-// to /etc/envoy/generated and /etc/gwr/files, and the validators of the setup
-// listen on /var/run/gwr/proc. They start after the first write of the agent,
+// to /etc/envoy/generated and /etc/spg/files, and the validators of the setup
+// listen on /var/run/spg/proc. They start after the first write of the agent,
 // once Envoy has confirmed it, so that written can change what they find,
 // and how they start: their working directory, or a cgroup. Until Envoy
 // confirms, the agent writes again every file that differs. The tests run
@@ -91,7 +91,7 @@ func startValidators(t *testing.T, s setup) *gateway {
 	}
 	if s.debug {
 		s.repo.edit(t, "platform/main.yaml", "  apis: { selector: {} }\n",
-			"  apis: { selector: {} }\n  logging: { policies: { gwr-oas-validation: debug, gwr-wsdl-validation: debug } }\n")
+			"  apis: { selector: {} }\n  logging: { policies: { spg-oas-validation: debug, spg-wsdl-validation: debug } }\n")
 	}
 	g := &gateway{setup: s, t: t, dir: t.TempDir(), sockets: extproc.SocketDir, port: freePort(t), pod: true, procs: map[string]*validator{}}
 	g.open(g.dir)
@@ -212,7 +212,7 @@ func (v *validator) start() {
 	t := v.g.t
 	t.Helper()
 	cmd := exec.Command(v.file)
-	cmd.Env = []string{"GWR_PROC_SERVICE=" + v.service, "GWR_PROC_MEMORY_LIMIT=" + strconv.FormatInt(v.limit, 10), "GWR_PROC_LISTEN=127.0.0.1:" + strconv.Itoa(v.port)}
+	cmd.Env = []string{"SPG_PROC_SERVICE=" + v.service, "SPG_PROC_MEMORY_LIMIT=" + strconv.FormatInt(v.limit, 10), "SPG_PROC_LISTEN=127.0.0.1:" + strconv.Itoa(v.port)}
 	cmd.Dir, cmd.SysProcAttr = v.dir, asUser(v.uid)
 	out, errs := appendTo(t, v.log), appendTo(t, v.errors)
 	defer out.Close() // the process has its own copies
@@ -351,7 +351,7 @@ func (v *validator) metric(name string, labels map[string]string) float64 {
 }
 
 // dropped returns how many lines the service has dropped.
-func (v *validator) dropped() float64 { return v.metric("gwr_proc_log_dropped_total", nil) }
+func (v *validator) dropped() float64 { return v.metric("spg_proc_log_dropped_total", nil) }
 
 // tail returns the last lines of a file, about 4000 bytes.
 func tail(path string) string {
@@ -413,19 +413,19 @@ func TestValidatorHarness(t *testing.T) {
       openapi: files/invoices.yaml
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-oas-validation@1 } ]
+      policies: [ { ref: spg-oas-validation@1 } ]
     shipments:
       wsdl: files/shipments.wsdl
       wsdlVersion: 1.0.0
       host: shipments.example.com
       upstream: http://shipments.internal
-      policies: [ { ref: gwr-wsdl-validation@1 } ]
+      policies: [ { ref: spg-wsdl-validation@1 } ]
     uploads:
       wsdl: files/uploads.wsdl
       wsdlVersion: 1.0.0
       host: uploads.example.com
       upstream: http://shipments.internal
-      policies: [ { ref: gwr-wsdl-validation@1 } ]
+      policies: [ { ref: spg-wsdl-validation@1 } ]
 `)
 	for path, from := range map[string]string{
 		"invoices.yaml":  "internal/oas/testdata/check/invoices-3.0.yaml",
@@ -529,7 +529,7 @@ func repoFile(t *testing.T, path string) string {
 }
 
 // versioned gives a document of the tables of internal/oas a semantic
-// version, which gwr render demands (spec 009); the version is no part of
+// version, which spg render demands (spec 009); the version is no part of
 // a check.
 func versioned(t *testing.T, document string) string {
 	t.Helper()
@@ -685,14 +685,14 @@ func fields(l map[string]any, names ...string) string {
 	return strings.Join(out, " ")
 }
 
-// counted returns the count of gwr_proc_requests_total of a mode, a result
+// counted returns the count of spg_proc_requests_total of a mode, a result
 // and a code, the last one only if it is not "*".
 func (v *validator) counted(mode, result, code string) float64 {
 	labels := map[string]string{"mode": mode, "result": result}
 	if code != "*" {
 		labels["code"] = code
 	}
-	return v.metric("gwr_proc_requests_total", labels)
+	return v.metric("spg_proc_requests_total", labels)
 }
 
 // padded returns a JSON text padded with blanks to a size.
@@ -704,7 +704,7 @@ func padded(text string, size int) []byte {
 
 // soapEnvelope is a SOAP envelope of a version, 11 or 12, with namespace
 // declarations, header blocks and the content of Body, as in the tests of
-// gwr-wsdl-validation.
+// spg-wsdl-validation.
 func soapEnvelope(version int, decls, header, body string) string {
 	ns := "http://schemas.xmlsoap.org/soap/envelope/"
 	if version == 12 {

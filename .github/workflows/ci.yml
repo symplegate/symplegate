@@ -40,7 +40,7 @@ jobs:
       - if: steps.changes.outputs.code != 'false'
         run: make build
       - if: steps.changes.outputs.code != 'false'
-        run: ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+        run: ../../../../bin/spg validate --platform platform/ --source groups/ --now 2027-06-01
         working-directory: testdata/validate/valid-examples/repo
       # Spec 001, acceptance criterion 19: without Git and outside a Git
       # repository, with a search path that holds no program at all.
@@ -50,29 +50,29 @@ jobs:
           cp -R testdata/validate/valid-examples/repo/. "$dir"
           cd "$dir"
           if git rev-parse --git-dir 2>/dev/null; then echo "$dir lies in a Git repository"; exit 1; fi
-          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" validate --platform platform/ --source groups/ --now 2027-06-01
-          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/gwr" explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
+          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/spg" validate --platform platform/ --source groups/ --now 2027-06-01
+          env -i PATH=/nonexistent "$GITHUB_WORKSPACE/bin/spg" explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
       # Spec 003, acceptance criterion 1, with the binary.
       - if: steps.changes.outputs.code != 'false'
         run: |
-          "$GITHUB_WORKSPACE/bin/gwr" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
+          "$GITHUB_WORKSPACE/bin/spg" render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out" --validation-dir "$RUNNER_TEMP/check"
           diff -r ../prod.out "$RUNNER_TEMP/out"
           diff -r ../prod.check "$RUNNER_TEMP/check"
           # Spec 005, acceptance criterion 1: the digest is that of the tests.
           digest="$(awk '$1 == "example/prod" { print $2 }' ../../../bundle/digests.txt)"
-          "$GITHUB_WORKSPACE/bin/gwr" bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle" | grep -F "digest: $digest)"
+          "$GITHUB_WORKSPACE/bin/spg" bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle" | grep -F "digest: $digest)"
         working-directory: testdata/render/example/repo
       # Spec 004: the agent starts, writes the bootstrap, waits with /ready for
       # a bundle and stops on SIGTERM.
       - if: steps.changes.outputs.code != 'false'
         run: |
-          export GWR_ENVOY_BOOTSTRAP='node: {id: main}'
-          export GWR_AGENT_CONFIG='{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"layout": "/nonexistent"}, "registry": {"allowedSources": ["registry.internal"]}, "secretStore": {"type": "env"}}'
-          bin/gwr-agent --root "$RUNNER_TEMP/pod" & agent=$!
+          export SPG_ENVOY_BOOTSTRAP='node: {id: main}'
+          export SPG_AGENT_CONFIG='{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"layout": "/nonexistent"}, "registry": {"allowedSources": ["registry.internal"]}, "secretStore": {"type": "env"}}'
+          bin/spg-agent --root "$RUNNER_TEMP/pod" & agent=$!
           curl -sS --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8081/healthz
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/ready)" = 503
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8082/envoy/drain)" = 503
-          grep -x "$GWR_ENVOY_BOOTSTRAP" "$RUNNER_TEMP/pod/etc/envoy/generated/bootstrap.yaml"
+          grep -x "$SPG_ENVOY_BOOTSTRAP" "$RUNNER_TEMP/pod/etc/envoy/generated/bootstrap.yaml"
           kill "$agent"
           wait "$agent"
 
@@ -86,7 +86,7 @@ jobs:
       # Spec 003, Validation with Envoy: Envoy accepts what the renderer writes.
       - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
         run: make envoy-validate
-      # Spec 007, acceptance criteria 1 and 9: gwr verifies what cosign signs.
+      # Spec 007, acceptance criteria 1 and 9: spg verifies what cosign signs.
       - if: ${{ !cancelled() && steps.changes.outputs.code != 'false' }}
         run: make cosign
       # Spec 015: the scripts of a release, on clones of this commit.
@@ -141,7 +141,7 @@ jobs:
         run: make fuzz FUZZ_BASE=HEAD^1
         env:
           # The validators. ./... runs every fuzz target of the repository.
-          FUZZ_PKGS: ./cmd/gwr-wsdl-validation ./internal/mimeparts ./internal/oas ./internal/oasload ./internal/wsdl ./third_party/regexp
+          FUZZ_PKGS: ./cmd/spg-wsdl-validation ./internal/mimeparts ./internal/oas ./internal/oasload ./internal/wsdl ./third_party/regexp
       - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
         uses: ./.github/actions/go-save
         with:
@@ -168,13 +168,13 @@ jobs:
       # Spec 016, Docker Compose. It restarts Docker, so it comes last.
       - run: make compose
         env:
-          GWR_COMPOSE_RESTART: sudo systemctl restart docker
+          SPG_COMPOSE_RESTART: sudo systemctl restart docker
       - if: github.ref == 'refs/heads/main' && steps.go.outputs.hit != 'true'
         uses: ./.github/actions/go-save
         with:
           key: ${{ steps.go.outputs.key }}
 
-  # Spec 001, acceptance criterion 9: gwr validate performs no network access.
+  # Spec 001, acceptance criterion 9: spg validate performs no network access.
   test-offline:
     needs: smoke
     if: ${{ !cancelled() && needs.smoke.outputs.code != 'false' }}
@@ -187,7 +187,7 @@ jobs:
         uses: ./.github/actions/go
         with:
           cache: test-offline
-      - name: Fill the module and build caches, build gwr
+      - name: Fill the module and build caches, build spg
         run: |
           go mod download
           go test -count=1 -run '^$' ./...
@@ -208,36 +208,36 @@ jobs:
             sudo -u "$(id -un)" env "PATH=$PATH" "HOME=$HOME" \
             GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
             go test -count=1 -timeout 20m ./...
-      - name: Run gwr without network
+      - name: Run spg without network
         run: |
           cd testdata/validate/valid-examples/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
-            ../../../../bin/gwr validate --platform platform/ --source groups/ --now 2027-06-01
+            ../../../../bin/spg validate --platform platform/ --source groups/ --now 2027-06-01
           sudo unshare --net -- sudo -u "$(id -un)" \
-            ../../../../bin/gwr explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
+            ../../../../bin/spg explain billing:invoices --env prod --platform platform/ --source groups/ --now 2027-06-01
           cd ../../../render/example/repo
           sudo unshare --net -- sudo -u "$(id -un)" \
-            ../../../../bin/gwr render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out"
+            ../../../../bin/spg render --platform platform/ --source groups/ --gateway main --env prod --now 2027-06-01 -o "$RUNNER_TEMP/out"
           sudo unshare --net -- sudo -u "$(id -un)" \
-            ../../../../bin/gwr bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle"
-      # The sandbox only shows that gwr needs no network; this step also
-      # finds an attempt that gwr would tolerate, by tracing the sockets
-      # that the tests of cmd/gwr, every golden case among them, open, and
+            ../../../../bin/spg bundle "$RUNNER_TEMP/out" --revision 3f2c1ab9e0d4 -o "$RUNNER_TEMP/bundle"
+      # The sandbox only shows that spg needs no network; this step also
+      # finds an attempt that spg would tolerate, by tracing the sockets
+      # that the tests of cmd/spg, every golden case among them, open, and
       # the programs they start: none besides the test binary itself. The
       # tests of the registry client speak HTTP and TLS, but within the
       # process.
       - name: Check that the tests open no internet socket and start no program
         run: |
           command -v strace >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq strace; }
-          for package in cmd/gwr internal/registry; do
-            go test -c -o "$RUNNER_TEMP/gwr.test" "./$package"
+          for package in cmd/spg internal/registry; do
+            go test -c -o "$RUNNER_TEMP/spg.test" "./$package"
             (cd "$package" && strace -f -qq --seccomp-bpf -e trace=socket,connect,execve,execveat -o "$RUNNER_TEMP/trace" \
-              "$RUNNER_TEMP/gwr.test" -test.count=1 -test.skip '^TestPerformance$')
+              "$RUNNER_TEMP/spg.test" -test.count=1 -test.skip '^TestPerformance$')
             if grep -E 'AF_INET6?' "$RUNNER_TEMP/trace"; then
               echo "the tests of $package opened an internet socket"
               exit 1
             fi
-            if grep -E 'execve(at)?\(' "$RUNNER_TEMP/trace" | grep -v -F "(\"$RUNNER_TEMP/gwr.test\""; then
+            if grep -E 'execve(at)?\(' "$RUNNER_TEMP/trace" | grep -v -F "(\"$RUNNER_TEMP/spg.test\""; then
               echo "the tests of $package started a program"
               exit 1
             fi

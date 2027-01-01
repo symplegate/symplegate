@@ -1,1 +1,1 @@
-platform/gateways/main.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/gateways/main.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

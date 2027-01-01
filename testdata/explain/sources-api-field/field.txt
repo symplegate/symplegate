@@ -1,8 +1,8 @@
 billing:invoices in prod from 2027-01-15
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding phase      An example
   platform binding place      An example

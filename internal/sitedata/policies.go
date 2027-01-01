@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // policy is the data of a policy page, written to site/data/policies. The
@@ -58,24 +58,24 @@ type carrier struct {
 	Image   string `yaml:"image,omitempty"`
 }
 
-// feature is the part of Envoy that carries out an adapter of gwr, and
+// feature is the part of Envoy that carries out an adapter of spg, and
 // what else takes part, in words.
 type feature struct{ name, also string }
 
-// features are the adapters of gwr whose name starts with gwr.: they are no
+// features are the adapters of spg whose name starts with spg.: they are no
 // filter of their own, and the renderer carries them out with the part of
-// Envoy named here (spec 003, Adapters). gwr.route is in no definition of
+// Envoy named here (spec 003, Adapters). spg.route is in no definition of
 // the catalog.
 var features = map[string]feature{
-	"gwr.access_log":          {name: "envoy.access_loggers.stdout"},
-	"gwr.contract_rate_limit": {name: "envoy.filters.http.local_ratelimit"},
+	"spg.access_log":          {name: "envoy.access_loggers.stdout"},
+	"spg.contract_rate_limit": {name: "envoy.filters.http.local_ratelimit"},
 	// The filter turns the answers of the backend into faults, the local
 	// replies those of the gateway (spec 003, SOAP faults).
-	"gwr.soap_fault": {name: "envoy.filters.http.custom_response", also: "the local replies of Envoy for the errors of the gateway"},
+	"spg.soap_fault": {name: "envoy.filters.http.custom_response", also: "the local replies of Envoy for the errors of the gateway"},
 }
 
 // Policies returns the data files of the policies by file name,
-// gwr-cors.yaml for the definitions in gwr-cors/, from the definitions of
+// spg-cors.yaml for the definitions in spg-cors/, from the definitions of
 // the catalog as <name>/<version>.yaml. It also returns the settings
 // without a description, each once.
 func Policies(defs fs.FS) (map[string][]byte, []Missing, error) {
@@ -186,7 +186,7 @@ func readPolicy(file string, data []byte) (*policy, []Missing, error) {
 	switch impl.Type {
 	case "envoy":
 		f := feature{name: impl.Filter}
-		if strings.HasPrefix(impl.Filter, "gwr.") {
+		if strings.HasPrefix(impl.Filter, "spg.") {
 			if f = features[impl.Filter]; f.name == "" {
 				return nil, nil, fmt.Errorf("the filter %s has no part of Envoy in sitedata.features", impl.Filter)
 			}
@@ -251,7 +251,7 @@ func fromYAML(n *yaml.Node) (any, error) {
 		}
 		return l, nil
 	}
-	// Like gwr (internal/source), a date keeps its text.
+	// Like spg (internal/source), a date keeps its text.
 	if tag := n.ShortTag(); tag == "!!str" || tag == "!!timestamp" {
 		return n.Value, nil
 	}

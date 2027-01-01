@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: strict-oas-validation
@@ -12,7 +12,7 @@ spec:
       type: object
   implementation:
     type: extProc
-    service: gwr-oas-validation-1-0-0
+    service: spg-oas-validation-1-0-0
     timeout: 200ms
     onFailure: deny
     needs: [requestHeaders]

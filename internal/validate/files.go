@@ -12,15 +12,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/document"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/document"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
 // The Files stage (spec 001, Files) runs before the rules, because it reads
@@ -499,7 +499,7 @@ func (f *files) document(v *resolve.Value) docPack {
 // packFS holds the files of a pack by their names below @<digest>, and the
 // directories that these names imply: no link and no other kind of file, as
 // on the gateway. testing/fstest would do as well, but it brings
-// testing/iotest and log into gwr.
+// testing/iotest and log into spg.
 type packFS map[string][]byte
 
 // Open opens a file or a directory for reading.

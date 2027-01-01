@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // Final returns the content of a file for Envoy as the agent writes it, and its

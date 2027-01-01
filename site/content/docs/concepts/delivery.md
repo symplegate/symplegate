@@ -4,21 +4,21 @@ description: "Render, bundle, push and the agent in detail."
 weight: 8
 ---
 
-After the merge, four commands of gwr and an agent in every pod bring a change to the gateway. Each step does one thing, and the next step checks its result. Of the four commands, only gwr push needs the network. Only the [agent](/docs/overview/terms/#agent) sees secrets.
+After the merge, four commands of spg and an agent in every pod bring a change to the gateway. Each step does one thing, and the next step checks its result. Of the four commands, only spg push needs the network. Only the [agent](/docs/overview/terms/#agent) sees secrets.
 
 | Step | Runs in | Reads | Result |
 | --- | --- | --- | --- |
-| [gwr gateway list](/reference/cli/gwr-gateway-list/) | the pipeline | the platform and the groups | the bundles to render |
-| [gwr render](/reference/cli/gwr-render/) | the pipeline | the platform and the groups | the files for Envoy, without secrets |
-| [gwr bundle](/reference/cli/gwr-bundle/) | the pipeline | the files of gwr render | a bundle and its [digest](/docs/overview/terms/#digest) |
-| [gwr push](/reference/cli/gwr-push/) | the pipeline | the bundle | the bundle and its tags in the registry |
+| [spg gateway list](/reference/cli/spg-gateway-list/) | the pipeline | the platform and the groups | the bundles to render |
+| [spg render](/reference/cli/spg-render/) | the pipeline | the platform and the groups | the files for Envoy, without secrets |
+| [spg bundle](/reference/cli/spg-bundle/) | the pipeline | the files of spg render | a bundle and its [digest](/docs/overview/terms/#digest) |
+| [spg push](/reference/cli/spg-push/) | the pipeline | the bundle | the bundle and its tags in the registry |
 | [agent](/reference/agent/) | every pod of the gateway | the registry and the secret store | the files that Envoy reads |
 
 [How it works](/docs/overview/how-it-works/) shows the way from the pull request on. This page follows the commit `3f2c1ab9` of the sample organization to the gateway `main` in `prod`.
 
 ## Which bundles to render
 
-The pipeline asks gwr gateway list which gateways to render in which environment:
+The pipeline asks spg gateway list which gateways to render in which environment:
 
 {{< output "delivery/gateway-list" >}}
 
@@ -26,55 +26,55 @@ Each line is one [bundle](/docs/overview/terms/#bundle). The pipeline renders on
 
 ## Render
 
-gwr render turns the configuration of one gateway in one environment into the files that Envoy reads:
+spg render turns the configuration of one gateway in one environment into the files that Envoy reads:
 
 {{< output "delivery/render" >}}
 
-gwr render found no error, so it wrote the files. The summary line names the gateway and the environment.
+spg render found no error, so it wrote the files. The summary line names the gateway and the environment.
 
-- **It checks first.** gwr render repeats the checks of gwr validate for everything it renders. If they find an error, it writes nothing. It also stops if the bundle would need a newer agent than the one that the `Gateway` names.
+- **It checks first.** spg render repeats the checks of spg validate for everything it renders. If they find an error, it writes nothing. It also stops if the bundle would need a newer agent than the one that the `Gateway` names.
 - **The files hold no secrets.** Where Envoy needs one, such as the hash of the secret of `orders-app`, a file holds a placeholder, and the manifest names its path in the [secret store](/docs/overview/terms/#secret-store). The agent puts in the value. So no secret lies in the pipeline or in the registry.
-- **The dates ahead are in it.** gwr render writes the files for the [reference date](/docs/overview/terms/#reference-date), and the files that change on each later date when a [time slice](/docs/overview/terms/#time-slice) begins. The gateway changes on that date without a run of the pipeline.
-- **The same commit gives the same files.** The pipeline passes the date of the commit as `--now`. A release of gwr then writes the same bytes for the same commit, on any day.
+- **The dates ahead are in it.** spg render writes the files for the [reference date](/docs/overview/terms/#reference-date), and the files that change on each later date when a [time slice](/docs/overview/terms/#time-slice) begins. The gateway changes on that date without a run of the pipeline.
+- **The same commit gives the same files.** The pipeline passes the date of the commit as `--now`. A release of spg then writes the same bytes for the same commit, on any day.
 
-The directory `out/` holds the files and the manifest `bundle.json`, which lists each file with its SHA-256. [Bundle format](/reference/bundle/) describes both. gwr render needs no network, no Git and no secret store. With `--validation-dir`, it also writes one file per time slice that `envoy --mode validate` can check, so Envoy sees the configuration in the pipeline before a gateway gets it.
+The directory `out/` holds the files and the manifest `bundle.json`, which lists each file with its SHA-256. [Bundle format](/reference/bundle/) describes both. spg render needs no network, no Git and no secret store. With `--validation-dir`, it also writes one file per time slice that `envoy --mode validate` can check, so Envoy sees the configuration in the pipeline before a gateway gets it.
 
 ## Bundle
 
-gwr bundle checks the directory that gwr render wrote and packs it with the [revision](/docs/overview/terms/#revision) into `bundle/`, an OCI image layout:
+spg bundle checks the directory that spg render wrote and packs it with the [revision](/docs/overview/terms/#revision) into `bundle/`, an OCI image layout:
 
 {{< output "delivery/bundle" >}}
 
-- **It packs only what gwr render wrote.** Each file must match its SHA-256 in the manifest, and no other file may lie in the directory. A file that changed or appeared since, such as a `.DS_Store`, stops it.
-- **The revision comes from the pipeline.** gwr reads no Git, so the pipeline names the commit with `--revision`. The agent shows it in its status, so you see which commit a gateway runs.
-- **The digest names the bundle.** gwr push uploads the bundle under it, cosign signs it, and the agent checks it. [Bundle format](/reference/bundle/#digest) says when it changes.
-- **The layout holds what the registry gets.** gwr push uploads its parts as they are. An agent can also read the layout from a directory, once you copy the Wasm modules of the bundle into it, as [Agent](/reference/agent/#settings) shows.
+- **It packs only what spg render wrote.** Each file must match its SHA-256 in the manifest, and no other file may lie in the directory. A file that changed or appeared since, such as a `.DS_Store`, stops it.
+- **The revision comes from the pipeline.** spg reads no Git, so the pipeline names the commit with `--revision`. The agent shows it in its status, so you see which commit a gateway runs.
+- **The digest names the bundle.** spg push uploads the bundle under it, cosign signs it, and the agent checks it. [Bundle format](/reference/bundle/#digest) says when it changes.
+- **The layout holds what the registry gets.** spg push uploads its parts as they are. An agent can also read the layout from a directory, once you copy the Wasm modules of the bundle into it, as [Agent](/reference/agent/#settings) shows.
 
-[gwr bundle](/reference/cli/gwr-bundle/) lists the checks.
+[spg bundle](/reference/cli/spg-bundle/) lists the checks.
 
 ## Push
 
-gwr push uploads the bundle to the repository of the gateway and sets two tags:
+spg push uploads the bundle to the repository of the gateway and sets two tags:
 
 {{< output "delivery/push" >}}
 
 - **The [immutable tag](/docs/overview/terms/#immutable-tag)**, `prod-3f2c1ab9e0d4`, is the environment and the first 12 characters of the revision. It never moves, so every bundle stays in reach for a rollback.
-- **The [tag](/docs/overview/terms/#tag) of the environment**, `prod`, names the bundle that the gateway should run. The agents follow it. gwr push moves it last, once the bundle is complete in the registry.
+- **The [tag](/docs/overview/terms/#tag) of the environment**, `prod`, names the bundle that the gateway should run. The agents follow it. spg push moves it last, once the bundle is complete in the registry.
 
-gwr push does not upload a bundle that the registry holds already. It only moves the tag. If the immutable tag names a bundle with other content, such as one that another release of gwr packed for the same commit, gwr push stops with `PUSH_TAG_CONFLICT`. It refuses a [preview](/docs/overview/terms/#preview), such as a bundle rendered with `--group`, with `BUNDLE_PARTIAL`: the agent replaces the whole configuration, so the gateway would lose every other group.
+spg push does not upload a bundle that the registry holds already. It only moves the tag. If the immutable tag names a bundle with other content, such as one that another release of spg packed for the same commit, spg push stops with `PUSH_TAG_CONFLICT`. It refuses a [preview](/docs/overview/terms/#preview), such as a bundle rendered with `--group`, with `BUNDLE_PARTIAL`: the agent replaces the whole configuration, so the gateway would lose every other group.
 
 The last push wins. A registry cannot move a tag on a condition, and a revision does not say whether it is newer. So the pipeline pushes to one environment one run after the other, in the order of the commits.
 
-Only gwr push needs a login, and the pipeline runs it only after the merge. It speaks only with the registry that `--to` names and the hosts that this registry names in its answers. [gwr push](/reference/cli/gwr-push/#registry-access) explains the login.
+Only spg push needs a login, and the pipeline runs it only after the merge. It speaks only with the registry that `--to` names and the hosts that this registry names in its answers. [spg push](/reference/cli/spg-push/#registry-access) explains the login.
 
 ### Signatures
 
-An [environment](/reference/resources/environment/) can require signed bundles with `trust.verify.bundle`. gwr holds no key, so the pipeline signs with cosign, between two runs of gwr push. A signed bundle reaches `prod` like this:
+An [environment](/reference/resources/environment/) can require signed bundles with `trust.verify.bundle`. spg holds no key, so the pipeline signs with cosign, between two runs of spg push. A signed bundle reaches `prod` like this:
 
-- **gwr render marks the bundle** if the mode is `enforce`, the default. gwr push without `--hold` then refuses it with `PUSH_SIGNATURE_REQUIRED`.
-- **gwr push `--hold` uploads it** and sets only the immutable tag. No agent sees the bundle yet, because the tag `prod` has not moved.
+- **spg render marks the bundle** if the mode is `enforce`, the default. spg push without `--hold` then refuses it with `PUSH_SIGNATURE_REQUIRED`.
+- **spg push `--hold` uploads it** and sets only the immutable tag. No agent sees the bundle yet, because the tag `prod` has not moved.
 - **cosign signs the digest,** never a tag, so nothing can take the place of the bundle in between.
-- **gwr push `--existing prod-3f2c1ab9e0d4` moves `prod`.** It first checks that one of the signers of the environment signed the bundle. With `mode: enforce`, it moves no tag without a valid signature.
+- **spg push `--existing prod-3f2c1ab9e0d4` moves `prod`.** It first checks that one of the signers of the environment signed the bundle. With `mode: enforce`, it moves no tag without a valid signature.
 
 The agents [check the signature again](/docs/concepts/signing/#who-checks), against the signers in their own settings. [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) shows the commands.
 
@@ -82,11 +82,11 @@ The agents [check the signature again](/docs/concepts/signing/#who-checks), agai
 
 The registry keeps the bundles of a gateway in one repository. `spec.bundle.repository` of the `Gateway` names it, here `registry.example.com/gateway/bundles/main`. For a gateway with `bundles`, each bundle has a repository of its own below it, such as `.../bundles/main/finance`.
 
-In the repository, gwr push adds an immutable tag for each bundle and moves the tag of the environment:
+In the repository, spg push adds an immutable tag for each bundle and moves the tag of the environment:
 
 ```mermaid
 flowchart LR
-  push["gwr push"] -->|sets| tag["prod-3f2c1ab9e0d4"]
+  push["spg push"] -->|sets| tag["prod-3f2c1ab9e0d4"]
   push -->|moves| prod["prod"]
   agent["agent in each pod"] -->|follows| prod
   tag --> current["bundle of 3f2c1ab9"]
@@ -94,7 +94,7 @@ flowchart LR
   older["prod-… of earlier commits"] --> earlier["earlier bundles"]
 ```
 
-gwr never overwrites an immutable tag, but only the registry can stop two pushes that set the same tag at the same moment. A registry can close that gap: it refuses to overwrite any tag but the tags of the environments, which have to move. ECR calls this `IMMUTABLE_WITH_EXCLUSION`, and Harbor has immutability rules that exclude tags.
+spg never overwrites an immutable tag, but only the registry can stop two pushes that set the same tag at the same moment. A registry can close that gap: it refuses to overwrite any tag but the tags of the environments, which have to move. ECR calls this `IMMUTABLE_WITH_EXCLUSION`, and Harbor has immutability rules that exclude tags.
 
 ## Apply
 
@@ -114,8 +114,8 @@ If a check of steps 1 to 4 fails, the agent writes nothing, and the gateway keep
 
 ## Roll back
 
-Every bundle keeps its immutable tag, so a rollback renders nothing. gwr push with `--existing` and the immutable tag of an earlier bundle moves `prod` back to it, and the agents follow. The revert in Git comes after it. [Roll back a change](/docs/guides/platform/rollback/) shows how.
+Every bundle keeps its immutable tag, so a rollback renders nothing. spg push with `--existing` and the immutable tag of an earlier bundle moves `prod` back to it, and the agents follow. The revert in Git comes after it. [Roll back a change](/docs/guides/platform/rollback/) shows how.
 
 ## Related pages
 
-{{< next-steps "docs/guides/platform/rollback" "docs/guides/platform/sign-and-verify" "docs/concepts/signing" "reference/cli/gwr-push" "reference/bundle" "reference/agent" >}}
+{{< next-steps "docs/guides/platform/rollback" "docs/guides/platform/sign-and-verify" "docs/concepts/signing" "reference/cli/spg-push" "reference/bundle" "reference/agent" >}}

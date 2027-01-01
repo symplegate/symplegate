@@ -21,7 +21,7 @@ import (
 // Source is one schema document of a compile.
 type Source struct {
 	// Name is the path in the directory of the document; "<path>#<n>" for
-	// the n-th inline schema of a file; "gwr:<name>" for embedded and
+	// the n-th inline schema of a file; "spg:<name>" for embedded and
 	// generated schemas.
 	Name string
 	Data []byte

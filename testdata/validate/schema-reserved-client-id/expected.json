@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 8,
       "column": 31,
-      "message": "clients.orders-batch.clientId: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "clients.orders-batch.clientId: must not contain ${spg:credential:, which only spg writes"
     }
   ],
   "summary": {

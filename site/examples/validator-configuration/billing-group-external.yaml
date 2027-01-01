@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -13,7 +13,7 @@ spec:
       labels:
         exposure: external
       policies:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config:
             rules:
               repeated: allow
@@ -21,7 +21,7 @@ spec:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: gwr-oas-validation@1
+            - ref: spg-oas-validation@1
               config:
                 mode: reject
     payments:

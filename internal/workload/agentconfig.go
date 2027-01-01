@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/canonical"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/canonical"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // authFile is where the agent finds the credentials of the registry.
@@ -25,7 +25,7 @@ const authFile = registryPath + "/config.json"
 // The classes of trust that the agent gets (spec 011, Agent configuration).
 var agentClasses = []string{"bundle", "wasm"}
 
-// agentConfig returns GWR_AGENT_CONFIG as JSON on one line (spec 011, Agent
+// agentConfig returns SPG_AGENT_CONFIG as JSON on one line (spec 011, Agent
 // configuration), after the agent has read it as it will.
 func agentConfig(in Input, drain int64) (string, []part, error) {
 	g := in.Gateway

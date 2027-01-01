@@ -23,7 +23,7 @@ func (w *Workload) Write(format string) ([]byte, error) {
 	case "containers":
 		return dump(w.containers())
 	case "helm-values":
-		return dump(map[string]any{"gatewright": w.containers()})
+		return dump(map[string]any{"symplegate": w.containers()})
 	case "kustomize-patch":
 		return dump(w.patch())
 	case "kubernetes":
@@ -70,7 +70,7 @@ func (w *Workload) containers() fragment {
 // labels are those of every resource of the format kubernetes, and select
 // the pods.
 func (w *Workload) labels() map[string]string {
-	return map[string]string{"app.kubernetes.io/name": "gatewright", "app.kubernetes.io/instance": w.Instance}
+	return map[string]string{"app.kubernetes.io/name": "symplegate", "app.kubernetes.io/instance": w.Instance}
 }
 
 // ingress is a rule of a NetworkPolicy: the ports that From may reach, or

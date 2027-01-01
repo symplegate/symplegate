@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata:
   name: main
@@ -10,7 +10,7 @@ spec:
     trustedProxies: 1
     maxConnections: 10000
   bundle:
-    repository: registry.internal/gatewright/bundles/main
+    repository: registry.internal/symplegate/bundles/main
     allowedSources: [registry.internal/gateway/policies/]
   envoy:
     image: envoyproxy/envoy:v1.40.2
@@ -25,7 +25,7 @@ spec:
   resources:
     envoy: { cpu: "1", memory: 1Gi }
     services:
-      gwr-wsdl-validation-1-0-0: { memory: 1Gi }   # service names contain the image version (spec 010)
+      spg-wsdl-validation-1-0-0: { memory: 1Gi }   # service names contain the image version (spec 010)
   kubernetes:
-    registrySecret: gatewright-registry
+    registrySecret: symplegate-registry
     monitoringNamespaces: [monitoring]

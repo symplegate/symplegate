@@ -8,8 +8,8 @@ No secret stands in your files. They hold only paths. The secret store of the en
 
 ```mermaid
 flowchart LR
-  git["Configuration<br>paths only"] --> gwr["gwr render,<br>gwr push"]
-  gwr --> bundle["Bundle<br>placeholders only"]
+  git["Configuration<br>paths only"] --> spg["spg render,<br>spg push"]
+  spg --> bundle["Bundle<br>placeholders only"]
   bundle --> agent["Agent"]
   store["Secret store<br>values"] --> agent
   agent --> envoy["Envoy"]
@@ -19,7 +19,7 @@ So nobody finds a secret in Git, in the log of a pipeline or in the registry. A 
 
 ## What the store holds
 
-Every value is a JSON object at a path below the `pathPrefix` of the store. Your organization creates it. Gatewright never writes to the store.
+Every value is a JSON object at a path below the `pathPrefix` of the store. Your organization creates it. Symplegate never writes to the store.
 
 | For | Path | Keys |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ The field `secretStore` of the [environment](/reference/resources/environment/) 
 
 - **`vault`** is a HashiCorp Vault with version 2 of its KV secrets engine. The first segment of `pathPrefix` is the mount. The agent logs in with the method `kubernetes`, as the ServiceAccount of its pod. Its role needs a policy that lets it read everything below `pathPrefix`. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) sets up both.
 - **`file`** is a directory in the pod, such as mounted Kubernetes Secrets. A path is a file with the JSON object, or a directory with one file per key. A mounted TLS Secret with `tls.crt` and `tls.key` works as it is.
-- **`env`** is meant for a gateway on your own machine. The path `sales/orders/orders-app` becomes the variable `GWR_CREDENTIAL_SALES_ORDERS_ORDERS_APP`.
+- **`env`** is meant for a gateway on your own machine. The path `sales/orders/orders-app` becomes the variable `SPG_CREDENTIAL_SALES_ORDERS_ORDERS_APP`.
 
 The agent keeps the values in memory and writes them only into the files that Envoy reads, which lie in memory if the pod is set up as the [reference](/reference/agent/#settings) says. No log line, metric or answer of the agent holds one.
 

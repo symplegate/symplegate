@@ -6,7 +6,7 @@
       "file": "<stdin>",
       "line": 9,
       "column": 3,
-      "message": "policyContainers: names no definition with the service \"gwr-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod, test)"
+      "message": "policyContainers: names no definition with the service \"spg-oas-validation-1-0-0\", which a policy of an API needs on billing:invoices default (in prod, test)"
     }
   ],
   "summary": {

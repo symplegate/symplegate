@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// input reads a value as "gwr" does: a platform input, or a source behind
+// input reads a value as "spg" does: a platform input, or a source behind
 // "source:".
 func input(t *testing.T, value string) Input {
 	t.Helper()
@@ -92,13 +92,13 @@ func TestPlace(t *testing.T) {
 		{"a file input", "platform/env.yaml", []string{"platform/env.yaml"}, "!it lies in no directory that --platform names"},
 		{"a source", "groups", []string{"platform", "source:groups"}, "!its files belong to --source groups"},
 		{"below a source", "platform/teams/billing/new", []string{"platform", "source:billing=platform/teams/billing"}, "!its files belong to --source billing=platform/teams/billing"},
-		{"a dot name", "platform/.cache", []string{"platform"}, "!gwr does not read platform/.cache, because its name starts with a dot"},
-		{"below a new dot name", "platform/a/.new/b", []string{"platform"}, "!gwr does not read platform/a/.new, because its name starts with a dot"},
-		{"a link", "platform/link", []string{"platform"}, "!gwr does not read platform/link, because it is a symbolic link"},
-		{"below a link", "platform/link/new", []string{"platform"}, "!gwr does not read platform/link, because it is a symbolic link"},
-		{"a link to nothing", "platform/nowhere", []string{"platform"}, "!gwr does not read platform/nowhere, because it is a symbolic link"},
+		{"a dot name", "platform/.cache", []string{"platform"}, "!spg does not read platform/.cache, because its name starts with a dot"},
+		{"below a new dot name", "platform/a/.new/b", []string{"platform"}, "!spg does not read platform/a/.new, because its name starts with a dot"},
+		{"a link", "platform/link", []string{"platform"}, "!spg does not read platform/link, because it is a symbolic link"},
+		{"below a link", "platform/link/new", []string{"platform"}, "!spg does not read platform/link, because it is a symbolic link"},
+		{"a link to nothing", "platform/nowhere", []string{"platform"}, "!spg does not read platform/nowhere, because it is a symbolic link"},
 		{"a link that another input runs through", "platform/link/new", []string{"platform", "platform/link/a.yaml"}, "!it goes through a symbolic link below --platform platform"},
-		{"a name that is not UTF-8", "platform/caf\xe9/x", []string{"platform"}, "!gwr cannot read platform/caf\xe9, because its name is not UTF-8"},
+		{"a name that is not UTF-8", "platform/caf\xe9/x", []string{"platform"}, "!spg cannot read platform/caf\xe9, because its name is not UTF-8"},
 		{"a file", "platform/env.yaml", []string{"platform"}, "!platform/env.yaml is not a directory"},
 		{"below a file", "platform/env.yaml/x", []string{"platform"}, "!platform/env.yaml is not a directory"},
 	} {

@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: partner
 spec:
   owner: team-billing@example.com
   policyBindings:
-    all: { selector: { gatewright.org/group: ops }, forbid: { capabilities: [logs-body] }, reason: An example }
+    all: { selector: { symplegate.org/group: ops }, forbid: { capabilities: [logs-body] }, reason: An example }

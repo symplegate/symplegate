@@ -17,18 +17,18 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
-	"github.com/andreaseri/gatewright/internal/secrets"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/secrets"
 )
 
 // pod is an agent next to an Envoy, with a registry and Vault. It lives in a
@@ -288,7 +288,7 @@ func (p *pod) pushWith(change func(m *bundle.Manifest, files map[string][]byte),
 	files := maps.Clone(last)
 	m := &bundle.Manifest{
 		FormatVersion: 1, Gateway: "main", Environment: "prod", ReferenceTime: "2000-01-01T00:00:00Z",
-		Generator: bundle.Generator{Name: "gwr"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.0"},
+		Generator: bundle.Generator{Name: "spg"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.0"},
 	}
 	list := func(prefix string, paths []string) (out []bundle.File) {
 		for _, path := range paths {
@@ -384,7 +384,7 @@ func (p *pod) synced(digest string, slice int, in bool) {
 
 func (p *pod) metric(line string) {
 	p.t.Helper()
-	if body := get(p.agent.endpoints(), "/metrics").Body.String(); !strings.Contains(body, "\ngwr_agent_"+line+"\n") {
+	if body := get(p.agent.endpoints(), "/metrics").Body.String(); !strings.Contains(body, "\nspg_agent_"+line+"\n") {
 		p.t.Errorf("no metric %q in\n%s", line, body)
 	}
 }
@@ -579,7 +579,7 @@ func TestNextBundle(t *testing.T) {
 		p.wait(4 * time.Second)
 		p.synced(next, 0, true)
 		p.runs(second)
-		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"bootstrap.yaml", "cds.yaml", "lds.yaml", "rds/gwr---ingress.yaml", "rds/one.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
+		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"bootstrap.yaml", "cds.yaml", "lds.yaml", "rds/spg---ingress.yaml", "rds/one.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
 			t.Errorf("files %q", got)
 		}
 		if strings.Contains(p.file("cds.yaml"), "upstream---a") {
@@ -1457,7 +1457,7 @@ func TestStateFillsUp(t *testing.T) {
 		p.sync()
 		p.wait(5 * time.Second)
 		p.synced(next, 0, true)
-		p.says("AGENT_STORAGE", "/var/lib/gwr does not take the state: ")
+		p.says("AGENT_STORAGE", "/var/lib/spg does not take the state: ")
 		p.reported("AGENT_STORAGE")
 		p.stop()
 		p.set(func() { p.wrote = nil })

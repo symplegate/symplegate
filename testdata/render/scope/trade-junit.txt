@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr render" tests="6" failures="1">
-  <testcase name="groups/sales/contract.yaml" classname="gwr render">
+<testsuite name="spg render" tests="6" failures="1">
+  <testcase name="groups/sales/contract.yaml" classname="spg render">
     <failure type="CONTRACT_PLAN" message="3:61: plan &#34;gold&#34; does not exist in api main"/>
   </testcase>
-  <testcase name="groups/sales/group.yaml" classname="gwr render"/>
-  <testcase name="platform/environments/prod.yaml" classname="gwr render"/>
-  <testcase name="platform/gateways/external.yaml" classname="gwr render"/>
-  <testcase name="platform/label-definitions/exposure.yaml" classname="gwr render"/>
-  <testcase name="platform/policy-definitions/gwr-ip-allow-list/1.0.0.yaml" classname="gwr render"/>
+  <testcase name="groups/sales/group.yaml" classname="spg render"/>
+  <testcase name="platform/environments/prod.yaml" classname="spg render"/>
+  <testcase name="platform/gateways/external.yaml" classname="spg render"/>
+  <testcase name="platform/label-definitions/exposure.yaml" classname="spg render"/>
+  <testcase name="platform/policy-definitions/spg-ip-allow-list/1.0.0.yaml" classname="spg render"/>
 </testsuite>

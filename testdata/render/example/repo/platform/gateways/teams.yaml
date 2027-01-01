@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata:
   name: teams
@@ -13,7 +13,7 @@ spec:
     trustedProxies: 1
     maxConnections: 10000
   bundle:
-    repository: registry.internal/gatewright/bundles/teams
+    repository: registry.internal/symplegate/bundles/teams
     allowedSources: [registry.internal/gateway/policies/]
   envoy:
     image: envoyproxy/envoy:v1.40.2

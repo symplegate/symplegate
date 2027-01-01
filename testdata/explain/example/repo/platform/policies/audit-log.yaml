@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: audit-log
 spec:
-  ref: gwr-message-logging@1
+  ref: spg-message-logging@1
   config: { includeHeaders: false }
   directions: [response]

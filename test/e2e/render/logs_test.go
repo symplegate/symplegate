@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 const traced = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -25,7 +25,7 @@ func TestPolicyLines(t *testing.T) {
       host: invoices.example.com
       upstream: http://invoices.internal
       plans: { gold: { rateLimit: { requests: 1000, per: 1s } } }
-      policies: [ { ref: gwr-client-contract@1 }, { ref: acme-probe@1 }, { ref: acme-probe@1, id: second } ]
+      policies: [ { ref: spg-client-contract@1 }, { ref: acme-probe@1 }, { ref: acme-probe@1, id: second } ]
 `).contract("sales:shop", "billing:invoices", "gold", "")
 	g := start(t, setup{repo: repo, backends: map[string]*backend{"invoices.internal": invoices}, credentials: map[string][]string{"sales.shop": {"secret-1"}}})
 	send := func(mode string) (response, []map[string]any) {
@@ -56,7 +56,7 @@ func TestPolicyLines(t *testing.T) {
 		}
 		ran = append(ran, text(l, "policy", "version", "id", "direction"))
 	}
-	if want := []string{"gwr-client-contract 1.3.0 gwr-client-contract request", "acme-probe 1.0.0 acme-probe request", "acme-probe 1.0.0 second request",
+	if want := []string{"spg-client-contract 1.3.0 spg-client-contract request", "acme-probe 1.0.0 acme-probe request", "acme-probe 1.0.0 second request",
 		"acme-probe 1.0.0 second response", "acme-probe 1.0.0 acme-probe response"}; !slices.Equal(ran, want) {
 		t.Errorf("lines of %q, want %q", ran, want)
 	}
@@ -69,13 +69,13 @@ func TestPolicyLines(t *testing.T) {
 
 	// A policy behind the one that rejects writes nothing.
 	r = g.send(request{headers: credential("shop", "wrong")})
-	if got := g.settled(func() []map[string]any { return g.logged(r.id) }); len(got) != 1 || text(got[0], "policy", "level", "result", "code") != "gwr-client-contract warning rejected invalid_client" {
+	if got := g.settled(func() []map[string]any { return g.logged(r.id) }); len(got) != 1 || text(got[0], "policy", "level", "result", "code") != "spg-client-contract warning rejected invalid_client" {
 		t.Errorf("a wrong secret: %v", got)
 	}
 
 	// Another level changes only the route files, and Envoy keeps running.
 	before := g.versions()
-	repo.edit(t, "platform/main.yaml", "  apis: { selector: {} }\n", "  apis: { selector: {} }\n  logging: { level: debug, policies: { gwr-client-contract: warning } }\n")
+	repo.edit(t, "platform/main.yaml", "  apis: { selector: {} }\n", "  apis: { selector: {} }\n  logging: { level: debug, policies: { spg-client-contract: warning } }\n")
 	g.change()
 	for path, version := range g.versions() {
 		if changed := before[path] != version; changed != (path == "envoy/rds/billing.yaml") {
@@ -86,7 +86,7 @@ func TestPolicyLines(t *testing.T) {
 	if steps := slices.DeleteFunc(slices.Clone(got), func(l map[string]any) bool { return l["event"] != "policy_step" || l["level"] != "debug" }); len(steps) != 4 {
 		t.Errorf("%d steps of the policies at the level debug: %v", len(steps), got)
 	}
-	if slices.ContainsFunc(got, func(l map[string]any) bool { return l["policy"] == "gwr-client-contract" }) {
+	if slices.ContainsFunc(got, func(l map[string]any) bool { return l["policy"] == "spg-client-contract" }) {
 		t.Errorf("a line at the level info of a policy with the level warning: %v", got)
 	}
 }
@@ -183,11 +183,11 @@ func TestNoContentInLines(t *testing.T) {
       host: invoices.example.com
       upstream: http://invoices.internal
       plans: { gold: { rateLimit: { requests: 1000, per: 1s } } }
-      policies: [ { ref: gwr-client-contract@1 } ]
+      policies: [ { ref: spg-client-contract@1 } ]
       routes:
         - { path: /probe, policies: [ { ref: acme-probe@1 } ] }
         - { path: /check, policies: [ { ref: acme-check@1 } ] }
-        - { path: /open, drop: [gwr-client-contract], policies: [ { ref: acme-probe@1 } ] }
+        - { path: /open, drop: [spg-client-contract], policies: [ { ref: acme-probe@1 } ] }
 `).contract("sales:shop", "billing:invoices", "gold", "")
 	repo.edit(t, "platform/main.yaml", "  apis: { selector: {} }\n", "  apis: { selector: {} }\n  logging: { level: debug }\n")
 	g := start(t, setup{repo: repo, backends: map[string]*backend{"invoices.internal": invoices}, services: map[string]*service{"acme-check": check}, credentials: map[string][]string{"sales.shop": {"secret-1"}}})

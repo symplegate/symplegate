@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
 )
 
 // PayloadType is the type of what cosign signs.

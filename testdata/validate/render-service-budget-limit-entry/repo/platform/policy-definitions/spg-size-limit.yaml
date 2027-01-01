@@ -1,0 +1,10 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-size-limit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: []
+    configSchema: { type: object, properties: { maxRequestBytes: { type: integer, x-merge: override, default: 1048576 } } }
+  implementation: { type: envoy, filter: envoy.filters.http.buffer }

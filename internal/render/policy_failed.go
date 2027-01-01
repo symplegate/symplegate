@@ -53,7 +53,7 @@ func (b *builder) policyFailed(listener, group string, slots int) *accesslog.Acc
 		"level":      "error",
 		"event":      "policy_failed",
 		"traceId":    `%CEL(re.extract(request.headers['traceparent'], '^[0-9a-f]{2}-([0-9a-f]{32})-', '\\1'))%`,
-		"policies":   "%METADATA(ROUTE:gatewright:policies)%",
+		"policies":   "%METADATA(ROUTE:symplegate:policies)%",
 		"details":    `%CEL(re.extract(response.code_details, '^([^{]+)', '\\1'))%`,
 		"failedOpen": open,
 		"calls":      calls,

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="spg push" tests="1" failures="0">
+  <testcase name="bundle" classname="spg push"/>
+</testsuite>

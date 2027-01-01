@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spg.soap_fault",
+  "description": "Turns errors into SOAP faults; no options.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: size }
 spec:
@@ -6,4 +6,4 @@ spec:
   selector: {}
   exemptible: true
   require:
-    - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000000 } }
+    - { ref: spg-size-limit@1, config: { maxRequestBytes: 1000000 } }

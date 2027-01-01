@@ -1,8 +1,0 @@
-billing:invoices in prod from 2027-01-01
-route GET /health
-request
-  none
-response
-  pre-client  gwr-access-log@1.0.0  ← route; headers narrowed from platform binding access-log; includeHeaders narrowed from api
-changes
-  none

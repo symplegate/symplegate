@@ -1,0 +1,26 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-wsdl-validation
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    defaultPhase: { request: post-auth }
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      required: [wsdl]
+      properties:
+        wsdl: { type: string, x-type: file }
+  implementation:
+    type: extProc
+    service: spg-wsdl-validation-1-0-0
+    local:
+      image: registry.internal/gateway/validators/spg-wsdl-validation:1.0.0
+      digest: sha256:0c3b4ba1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      resources: { cpu: 500m, memory: 512Mi }
+    needs: [requestHeaders, requestBody]
+    timeout: 5s
+    onFailure: deny

@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/symplegate/symplegate/sdk/extproc"
 )
 
 // TestValidatorLifecycle stops and starts the validators (spec 010,
@@ -25,19 +25,19 @@ func TestValidatorLifecycle(t *testing.T) {
       openapi: files/invoices.yaml
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-oas-validation@1 } ]
+      policies: [ { ref: spg-oas-validation@1 } ]
     broken:
       openapi: files/broken.yaml
       host: broken.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-oas-validation@1 } ]
+      policies: [ { ref: spg-oas-validation@1 } ]
 `).group("shipping", `  apis:
     shipments:
       wsdl: files/shipments.wsdl
       wsdlVersion: 1.0.0
       host: shipments.example.com
       upstream: http://shipments.internal
-      policies: [ { ref: gwr-wsdl-validation@1 } ]
+      policies: [ { ref: spg-wsdl-validation@1 } ]
 `)
 	document := repoFile(t, "internal/oas/testdata/check/invoices-3.0.yaml")
 	repo["groups/billing/files/invoices.yaml"] = document
@@ -184,8 +184,8 @@ func TestValidatorLifecycle(t *testing.T) {
 				t.Errorf("%s: %d", path, status)
 			}
 		}
-		if n := v.metric("gwr_proc_documents", map[string]string{"state": "failed"}); n != 1 {
-			t.Errorf("gwr_proc_documents counts %v failed documents", n)
+		if n := v.metric("spg_proc_documents", map[string]string{"state": "failed"}); n != 1 {
+			t.Errorf("spg_proc_documents counts %v failed documents", n)
 		}
 	})
 	g.noneDropped()

@@ -12,11 +12,11 @@ import (
 	headermutation "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_mutation/v3"
 	jwt "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // testCodeConfig marks the problems of the config checks below.
@@ -61,24 +61,24 @@ func TestAcceptedConfigsBuild(t *testing.T) {
 			"allowCredentials": {"", "", "true", "false"},
 		},
 		"envoy.filters.http.header_mutation": {"request": changes, "response": changes},
-		"gwr.route": {
+		"spg.route": {
 			"timeout":     durations,
 			"idleTimeout": durations,
 			"retries":     {"", "", "{ max: 1 }", "{ max: 5, on: [reset, 5xx], perTryTimeout: 1ms }", "{ max: 0 }", "{ on: [reset] }"},
 			"rewrite":     {"", "", "{}", "{ path: /v2 }", "{ host: 'a:1', path: / }", "{ path: /a/../b }"},
 			"redirect":    {"", "", "{ host: a.example.com }", "{ path: /v2, status: 308, scheme: http }", "{ path: /, status: 301 }", "{ status: 302 }"},
 		},
-		"gwr.access_log": {
+		"spg.access_log": {
 			"includeHeaders": {"", "true", "false", "1"},
 			"headers":        {"", "[]", "[x-b, x-a]", "[x-a, x-a]", "[authorization]", "[X-A]", "[user_agent]"},
 		},
-		"gwr.soap_fault": {"any": {"", "true"}},
+		"spg.soap_fault": {"any": {"", "true"}},
 	}
 	for _, field := range []string{"host", "path"} {
 		// More of these on their own.
 		for _, v := range map[string][]string{"host": hosts, "path": paths}[field] {
-			options["gwr.route"]["rewrite"] = append(options["gwr.route"]["rewrite"], "{ "+field+": '"+v+"' }")
-			options["gwr.route"]["redirect"] = append(options["gwr.route"]["redirect"], "{ "+field+": '"+v+"' }")
+			options["spg.route"]["rewrite"] = append(options["spg.route"]["rewrite"], "{ "+field+": '"+v+"' }")
+			options["spg.route"]["redirect"] = append(options["spg.route"]["redirect"], "{ "+field+": '"+v+"' }")
 		}
 	}
 	for filter, fields := range options {
@@ -216,10 +216,10 @@ func TestRewrite(t *testing.T) {
 	}
 }
 
-// Only gwr.route sets options of a route, whatever other policies call their
+// Only spg.route sets options of a route, whatever other policies call their
 // fields.
 func TestRouteOptions(t *testing.T) {
-	c := policies(t, "/a", "a gwr.route { timeout: 1s, redirect: { host: b.example.com } }", "b gwr.route { idleTimeout: 2s }", "c buffer { timeout: 3s, idleTimeout: 4s }")
+	c := policies(t, "/a", "a spg.route { timeout: 1s, redirect: { host: b.example.com } }", "b spg.route { idleTimeout: 2s }", "c buffer { timeout: 3s, idleTimeout: 4s }")
 	o := options(c)
 	if o.Timeout != "1s" || o.IdleTimeout != "2s" {
 		t.Errorf("the options are %+v", o)
@@ -231,11 +231,11 @@ func TestRouteOptions(t *testing.T) {
 
 func TestLogged(t *testing.T) {
 	for policy, want := range map[string]string{
-		"a gwr.access_log {}":                                             "",
-		"a gwr.access_log { headers: [x-a] }":                             "",
-		"a gwr.access_log { includeHeaders: false, headers: [x-a] }":      "",
-		"a gwr.access_log { includeHeaders: true }":                       "",
-		"a gwr.access_log { includeHeaders: true, headers: [x-b, a, _] }": "_,a,x-b",
+		"a spg.access_log {}":                                             "",
+		"a spg.access_log { headers: [x-a] }":                             "",
+		"a spg.access_log { includeHeaders: false, headers: [x-a] }":      "",
+		"a spg.access_log { includeHeaders: true }":                       "",
+		"a spg.access_log { includeHeaders: true, headers: [x-b, a, _] }": "_,a,x-b",
 		"a buffer { maxRequestBytes: 1 }":                                 "none",
 	} {
 		got, ok := logged(policies(t, "", policy))
@@ -254,7 +254,7 @@ func TestLogChangesListeners(t *testing.T) {
 	render := func(policy string) map[string]string {
 		var policiesOf []string
 		if policy != "" {
-			policiesOf = append(policiesOf, "log gwr.access_log "+policy)
+			policiesOf = append(policiesOf, "log spg.access_log "+policy)
 		}
 		logging := api(func(a *resolve.API) { a.Chains = []*resolve.Chain{policies(t, "", policiesOf...)} })
 		other := api(func(a *resolve.API) { a.Group, a.API.Host = &model.Group{Path: "h"}, value("b.example.com") })
@@ -276,7 +276,7 @@ func TestLogChangesListeners(t *testing.T) {
 	}
 	// The line without headers also stands for a list that the listener does
 	// not have yet.
-	const key = "xds.route_metadata.filter_metadata['gatewright']['log']"
+	const key = "xds.route_metadata.filter_metadata['symplegate']['log']"
 	for want, got := range map[string]string{"!(" + key + " in [])": line["g"], "!(" + key + " in ['x-a'])": list["g"], key + " == 'x-a'": list["g"]} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no entry with the condition %s", want)

@@ -23,14 +23,14 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 const (
@@ -144,7 +144,7 @@ func contents(change func(m *bundle.Manifest, files map[string][]byte)) (*bundle
 	files := map[string][]byte{"envoy/cds.yaml": []byte(empty), "envoy/lds.yaml": []byte(empty)}
 	m := &bundle.Manifest{
 		FormatVersion: 1, Gateway: "main", Environment: "prod", Revision: "3f2c1ab9e0d4", ReferenceTime: "2027-06-01T00:00:00Z",
-		Generator: bundle.Generator{Name: "gwr"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.0"},
+		Generator: bundle.Generator{Name: "spg"}, Agent: bundle.Agent{MinVersion: "0.1.0"}, Envoy: bundle.Envoy{Version: "1.40.0"},
 	}
 	for _, path := range []string{"envoy/cds.yaml", "envoy/lds.yaml"} {
 		m.Files = append(m.Files, bundle.File{Path: path, Type: bundle.TypeOf(path), SHA256: bundle.Digest(files[path])})
@@ -504,7 +504,7 @@ func TestSignature(t *testing.T) {
 				if result == c.result {
 					want = 1
 				}
-				if got := p.count("gwr_agent_signature_checks_total", "bundle", result); got != want {
+				if got := p.count("spg_agent_signature_checks_total", "bundle", result); got != want {
 					t.Errorf("%s: %s is %v, want %v", c.name, result, got, want)
 				}
 			}
@@ -619,7 +619,7 @@ func TestSignatureThrottled(t *testing.T) {
 					if text(r) != "1 AGENT_REGISTRY: "+want || !r.Until.Equal(until) || r.Digest != digest {
 						t.Errorf("%s, %s: got %s, want %s", mode, path, text(r), want)
 					}
-					if n := p.count("gwr_agent_registry_throttled_total"); n != 1 || i > 0 && len(p.registry.Requests()) > 0 {
+					if n := p.count("spg_agent_registry_throttled_total"); n != 1 || i > 0 && len(p.registry.Requests()) > 0 {
 						t.Errorf("%s, %s: %v were throttled", mode, path, n)
 					}
 				}
@@ -751,7 +751,7 @@ func TestSignatureUnreadable(t *testing.T) {
 		if b, r := p.load(); r != nil || b.Signature == "" || len(b.Warnings) != 0 {
 			t.Errorf("%s: the next try: %s", mode, text(r))
 		}
-		if n := p.count("gwr_agent_signature_checks_total", "bundle", status.Valid); n != 1 {
+		if n := p.count("spg_agent_signature_checks_total", "bundle", status.Valid); n != 1 {
 			t.Errorf("%s: %v checks", mode, n)
 		}
 	}
@@ -1166,8 +1166,8 @@ func TestWait(t *testing.T) {
 			t.Helper()
 			asked = 0
 			_, r := p.loader.Resolve(t.Context())
-			if got := text(r); got != want || asked != requests || p.count("gwr_agent_registry_throttled_total") != throttled {
-				t.Errorf("got %s after %d requests, %v were throttled", got, asked, p.count("gwr_agent_registry_throttled_total"))
+			if got := text(r); got != want || asked != requests || p.count("spg_agent_registry_throttled_total") != throttled {
+				t.Errorf("got %s after %d requests, %v were throttled", got, asked, p.count("spg_agent_registry_throttled_total"))
 			}
 			if r != nil && (until != 0) == r.Until.IsZero() || r != nil && until != 0 && !r.Until.Equal(start.Add(until)) {
 				t.Errorf("wait until %v, want %v", r.Until.Sub(start), until)
@@ -1288,7 +1288,7 @@ func TestStorage(t *testing.T) {
 		if err := os.Chmod(p.state, 0o500); err != nil {
 			t.Fatal(err)
 		}
-		const want = "1 AGENT_STORAGE: /var/lib/gwr does not keep the parts of the bundle: permission denied"
+		const want = "1 AGENT_STORAGE: /var/lib/spg does not keep the parts of the bundle: permission denied"
 		if _, r := p.load(); text(r) != want {
 			t.Errorf("got %s", text(r))
 		}
@@ -1302,7 +1302,7 @@ func TestStorage(t *testing.T) {
 }
 
 func TestServices(t *testing.T) {
-	dir, err := os.MkdirTemp("", "gwr") // the path of a socket is short
+	dir, err := os.MkdirTemp("", "spg") // the path of a socket is short
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1317,7 +1317,7 @@ func TestServices(t *testing.T) {
 	}
 	for want, names := range map[string][]string{
 		"": {"one"},
-		"2 AGENT_SERVICE_MISSING: there is no socket in /var/run/gwr/proc for: file, two": {"file", "one", "two"},
+		"2 AGENT_SERVICE_MISSING: there is no socket in /var/run/spg/proc for: file, two": {"file", "one", "two"},
 	} {
 		m := &bundle.Manifest{}
 		for _, n := range names {
