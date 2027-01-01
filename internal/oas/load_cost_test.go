@@ -158,19 +158,33 @@ func asJSON(t *testing.T, data []byte) []byte {
 
 // retained measures the heap that the result of f holds.
 func retained(f func() any) (uint64, any) {
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.GC()
-	runtime.ReadMemStats(&before)
+	before := settled()
 	v := f()
-	runtime.GC()
-	runtime.GC()
-	runtime.ReadMemStats(&after)
+	after := settled()
 	runtime.KeepAlive(v)
 	if after.HeapAlloc < before.HeapAlloc {
 		return 0, v
 	}
 	return after.HeapAlloc - before.HeapAlloc, v
+}
+
+// settled collects until the heap stays the same from one collection to
+// the next, at most ten times, and returns its statistics. Under load the
+// heap can still shrink after two collections, and a document of a few KB
+// then seems to hold half of what it holds.
+func settled() runtime.MemStats {
+	var prev, m runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&prev)
+	for range 10 {
+		runtime.GC()
+		runtime.ReadMemStats(&m)
+		if m.HeapAlloc == prev.HeapAlloc {
+			break
+		}
+		prev = m
+	}
+	return m
 }
 
 // smallDoc makes a document of n operations whose bodies have small inline
