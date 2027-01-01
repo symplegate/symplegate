@@ -143,7 +143,7 @@ Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag wit
 
   The last line pushes only what has passed. If the check fails, delete the tag in the clone with `git tag -d`. A later `git push --tags` would take it along.
 
-- **What the script checks.** The tag has a message. Its form, its commit and the result of `ci` are right, as for every tag (see The workflow). Then the consumer check of spec 019 runs against the tag: `go` fetches the version from the clone by its tag, and two policies outside the clone build with it and pass their tests (tested, 2027-01-01).
+- **What the script checks.** The tag has a message. Its form, its commit and the result of `ci` are right, as for every tag (see The workflow). Then the consumer check of spec 019 runs against the tag: `go` fetches the version from the clone by its tag, and the five examples build outside the clone and pass their tests, three of them with this version (tested, 2027-01-01).
 - **The workflow repeats the script and publishes nothing.** It fails for a bad tag that was pushed unchecked. The next version then corrects the mistake, and a `retract` line in its `sdk/go.mod` marks the wrong one. Go tells this to a user who looks for updates or runs `go get`, but not in a build (documented, [retract directive](https://go.dev/ref/mod#go-mod-file-retract)).
 - **The notes are the message of the tag.** It names each exported name that has changed (spec 019, Versions). `git tag -a` asks for it. GitHub gets no release for the SDK, because that would need a job with the right to write releases.
 
@@ -186,7 +186,7 @@ One workflow, `release.yml`, starts for a tag of one of the five forms. Its step
 | the workflow `ci` has run every job on this commit and ended with success | all |
 | the name is a directory below `wasm/policies/`, or a command below `cmd/` | modules, validators |
 | the commit holds the chart | `chart/v…` |
-| the tag has a message, the commit holds the script that checks the SDK, and two policies outside the clone build and pass their tests with this version | `sdk/v…` |
+| the tag has a message, the commit holds the script that checks the SDK, and the five examples build outside the clone and pass their tests, three of them with this version | `sdk/v…` |
 | every image that the catalog names exists in the registry under the digest that its definition states, and every image of a local service holds amd64 and arm64 (spec 014, Check at the release) | `v…` |
 | `testdata/bundles/<version>/` exists | `v…` without a pre-release part |
 | no definition has changed since the release before (`scripts/catalog-unchanged.sh`) | `v…` |

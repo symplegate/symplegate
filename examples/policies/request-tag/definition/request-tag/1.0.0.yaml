@@ -1,0 +1,32 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: request-tag
+  version: 1.0.0
+spec:
+  interface:
+    category: transformation
+    directions: [request]
+    defaultPhase:
+      request: pre-upstream
+    capabilities: [modifies-headers]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: The value of the request header `x-demo-tag`.
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+          x-merge: override
+  implementation:
+    type: extProc
+    service: request-tag-1-0-0
+    local:
+      image: registry.example.com/gateway/services/request-tag:1.0.0
+      digest: sha256:5694c1eff542ca95b6e0228772f2d141839504c05e51b4a5120a3342dcadaa22
+      resources: { cpu: 100m, memory: 64Mi }
+    needs: [requestHeaders]
+    timeout: 500ms
+    onFailure: deny

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tests the code of the policy.
+set -eu
+
+go vet ./...
+go test ./...

@@ -29,7 +29,7 @@ One person, Andreas Eri, maintains the project and decides what goes in.
 6. Sign off every commit (see below).
 7. Open the pull request. Say what changes and why, which spec you changed and how you tested.
 
-CI also runs the rendered configuration through Envoy, sends requests through a running Envoy, runs both validators behind it, and fuzzes the validator packages that a pull request changes. You can run each yourself with `make envoy-validate`, `make e2e`, `make e2e-validators` and `make fuzz`; `make e2e-validators` needs Docker.
+CI also runs the rendered configuration through Envoy, sends requests through a running Envoy, runs both validators and the example policies behind it, and fuzzes the validator packages that a pull request changes. You can run each yourself with `make envoy-validate`, `make e2e`, `make e2e-validators` and `make fuzz`; `make e2e-validators` needs Docker.
 
 ## Rules for the content
 

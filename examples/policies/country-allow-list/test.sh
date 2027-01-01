@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tests the code and the file that build.sh has built.
+set -eu
+
+go vet ./...
+go test ./...

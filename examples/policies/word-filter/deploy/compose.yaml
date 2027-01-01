@@ -1,0 +1,29 @@
+# The service word-filter next to a gateway on Docker Compose. Start it together with the
+# file that spg workload render has written:
+#
+#   docker compose -f gateway.yaml -f compose.yaml up -d
+#
+# tls/ lies next to the first file and holds the certificate for the alias and its key. User
+# 10101 must be able to read both.
+services:
+  word-filter:
+    image: registry.example.com/gateway/services/word-filter:1.0.0@sha256:64f898478c55d4b1b0d5b2978694ea45ab30ea3540b8dd1199850da39368df85
+    user: 10101:10101
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
+    environment:
+      SPG_PROC_SERVICE: word-filter-1-0-0
+      SPG_PROC_MEMORY_LIMIT: "134217728" # the limit above, in bytes
+      SPG_PROC_LISTEN: :8091
+      SPG_PROC_ADDRESS: :8443
+      SPG_PROC_TLS_CERT: /etc/word-filter/tls/tls.crt
+      SPG_PROC_TLS_KEY: /etc/word-filter/tls/tls.key
+    networks:
+      default:
+        aliases: [word-filter.policies.svc.cluster.local]
+    volumes:
+      - ./tls:/etc/word-filter/tls:ro

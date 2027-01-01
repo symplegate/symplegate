@@ -1,23 +1,13 @@
 #!/bin/sh
-# Builds two policies outside the clone against a version of the SDK, as an author
-# does (spec 019, The consumer check):
+# Builds and tests the examples outside the clone against a version of the SDK, as an
+# author does (spec 019, The consumer check):
 #
 #   consumer.sh [<tag>]
 #
-# Without a tag, the version is made from the working tree and lies in a directory in
-# the form of a module proxy. With one, such as sdk/v0.1.0, go fetches the version by
-# the tag, and this repository stands in for the one on GitHub. scripts/consumer
-# checks sdk/go.mod and the exported names first.
-#
-# Every run starts with an empty module cache, because an earlier run has packed the
-# same version from another tree. The other modules come from the download cache of
-# this machine, and from the proxies of Go only if it lacks one. There is no go mod
-# tidy: it fetches the modules of the tests of every library, which no other check
-# needs, so only a machine with a network could run this one.
+# Without a tag it takes the SDK of the working tree. scripts/author.sh says how.
 set -eu
 
 tag=${1:-}
-own=github.com/symplegate/symplegate
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
@@ -26,45 +16,41 @@ fail() {
 	exit 1
 }
 
-# A version manager chooses Go by the directory, and there is none outside the clone.
-PATH=$(go env GOROOT)/bin:$PATH
-if [ -n "$tag" ]; then
-	version=${tag#sdk/} direct=$own
-	go run ./scripts/consumer
-	export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$(git rev-parse --show-toplevel).insteadOf" GIT_CONFIG_VALUE_0="https://$own"
-else
-	version=v0.1.0-consumer direct=none
-	go run ./scripts/consumer "$dir/proxy" "$version"
-fi
-cp -R test/consumer "$dir/policies"
-hashes=$PWD/sdk/go.sum
+clone=$PWD
+. scripts/author.sh
 
-GOPROXY="file://$dir/proxy,file://$(go env GOMODCACHE)/cache/download,$(go env GOPROXY)"
-export GOPROXY GOMODCACHE="$dir/cache" GOFLAGS="-mod=mod -modcacherw -trimpath" GOPRIVATE= GONOPROXY=$direct GOSUMDB=off GOWORK=off
-
-# The directory of a policy, the module that only the other kind of policy needs, and
-# the command that builds the policy. Its tests can use what this command builds.
-author() {
-	policy=$1 other=$2
-	shift 2
+# The policies that prove that the SDK is optional (spec 019, criterion 15).
+alone='response-stamp request-tag'
+count=0
+cd "$dir/policies"
+for mod in */go.mod; do
+	policy=${mod%/go.mod} count=$((count + 1))
 	cd "$dir/policies/$policy"
 	line=$(grep '^go ' go.mod)
-	go mod edit -require "$own/sdk@$version"
-	go vet ./...
-	"$@"
-	go test ./...
+	sh build.sh
+	sh test.sh
 	grep -q -x "$line" go.mod || fail "the SDK has changed the line $line of go.mod"
+
+	if [ -e Dockerfile ]; then
+		other='^github\.com/(proxy-wasm|tetratelabs)/'
+		go build -o "$dir/service" . # for this machine; build.sh builds for Linux
+		code=0
+		SPG_PROC_LISTEN=127.0.0.1:1 "$dir/service" --probe 2>"$dir/reason" || code=$?
+		[ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"
+	else
+		other='^google\.golang\.org/grpc '
+	fi
 	! grep -E "$other" go.sum || fail "go.sum names a module that this policy does not need"
-	# Without the checksum database, the hashes of the libraries count.
-	! grep -v "^$own/sdk " go.sum | grep -v -x -F -f "$hashes" || fail "sdk/go.sum does not hold these hashes"
+	# Without the checksum database, the hashes that lie in this repository count.
+	cat "$clone/sdk/go.sum" "$clone/examples/policies/$policy/go.sum" >"$dir/hashes"
+	! grep -v "^$own/sdk " go.sum | grep -v -x -F -f "$dir/hashes" || fail "neither sdk/go.sum nor its own go.sum holds these hashes"
+
 	go mod graph >"$dir/graph"
 	! grep -E "(^| )$own(/wasm)?(@| |\$)" "$dir/graph" || fail "it requires another module of Symplegate"
-}
-
-author country-check '^google\.golang\.org/grpc ' env GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o policy.wasm .
-
-author word-check '^github\.com/(proxy-wasm|tetratelabs)/' go build -o service .
-code=0
-SPG_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
-[ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"
-echo "two policies outside the clone build and pass their tests against ${tag:-the SDK}"
+	case " $alone " in
+	*" $policy "*) ! grep -F "$own" "$dir/graph" || fail "it requires the SDK, which it has to do without" ;;
+	*) grep -q -F " $own/sdk@$version" "$dir/graph" || fail "it does not require the SDK $version" ;;
+	esac
+done
+[ "$count" = 5 ] || { echo "$count examples, not 5" >&2; exit 1; }
+echo "five policies outside the clone build and pass their tests, three of them with ${tag:-the SDK}"

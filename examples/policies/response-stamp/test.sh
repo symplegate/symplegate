@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tests the code of the policy, in the emulator of the proxy-wasm SDK.
+set -eu
+
+go vet ./...
+go test ./...

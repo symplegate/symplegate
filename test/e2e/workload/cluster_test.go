@@ -271,6 +271,7 @@ func TestCluster(t *testing.T) {
 	c.namespaces()
 	c.repository()
 	ok := run("formats", c.formats)
+	ok = run("word-filter", c.wordFilter) && ok
 	c.infrastructure()
 	c.deploy()
 	ok = run("traffic", c.traffic) && ok
@@ -463,15 +464,7 @@ func (c *cluster) workload(format, gateway, bundle string) string {
 // Deployment give the same pod.
 func (c *cluster) formats(t *testing.T) {
 	manifests := c.workload("kubernetes", "main", "finance")
-	dry := exec.Command(c.kubectl, "--kubeconfig", c.kubeconfig, "apply", "--dry-run=server", "--validate=strict", "-n", gateways, "-f", "-")
-	dry.Stdin = strings.NewReader(manifests)
-	// kubectl writes the warnings of the server, among them those of the
-	// Pod Security Standard, to standard error.
-	if out, err := dry.CombinedOutput(); err != nil {
-		t.Fatalf("the dry run refuses the output: %v\n%s", err, out)
-	} else if strings.Contains(string(out), "Warning") {
-		t.Errorf("the dry run warns: %s", out)
-	}
+	c.dryRun(t, manifests)
 	want := podOf(t, manifests)
 
 	c.write("chart/Chart.yaml", "apiVersion: v2\nname: gateway\nversion: 0.1.0\n")
@@ -529,6 +522,30 @@ spec:
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Kustomize gives another pod:\n%v\nwant\n%v", got, want)
 	}
+}
+
+// dryRun fails a test unless the server would take the manifests into the
+// namespace of the gateways, without a warning.
+func (c *cluster) dryRun(t *testing.T, manifests string) {
+	t.Helper()
+	dry := exec.Command(c.kubectl, "--kubeconfig", c.kubeconfig, "apply", "--dry-run=server", "--validate=strict", "-n", gateways, "-f", "-")
+	dry.Stdin = strings.NewReader(manifests)
+	// kubectl writes the warnings of the server, among them those of the
+	// Pod Security Standard, to standard error.
+	if out, err := dry.CombinedOutput(); err != nil {
+		t.Fatalf("the dry run refuses the manifests: %v\n%s", err, out)
+	} else if strings.Contains(string(out), "Warning") {
+		t.Errorf("the dry run warns: %s", out)
+	}
+}
+
+// Spec 019, The examples: the deployment of a service of its own.
+func (c *cluster) wordFilter(t *testing.T) {
+	data, err := os.ReadFile("../../../examples/policies/word-filter/deploy/kubernetes.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.dryRun(t, string(data))
 }
 
 // podOf returns the pod template of the Deployment in a stream of manifests.

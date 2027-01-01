@@ -1,9 +1,9 @@
 // Package render_test lets Envoy run what spg render writes, and sends
 // requests to it (spec 003, Acceptance criteria). The tests need the binary of
 // Envoy in $ENVOY and are skipped without it: make e2e runs them. The tests
-// TestValidator* also need the validators in $SPG_VALIDATORS and the paths of
-// a pod: make e2e-validators runs them in a container (spec 010, plan,
-// Testing).
+// TestValidator* and TestExternalPolicies also need the services in
+// $SPG_VALIDATORS and the paths of a pod: make e2e-validators runs them in a
+// container (spec 010, plan, Testing).
 package render_test
 
 import (
@@ -40,7 +40,8 @@ const (
 
 var (
 	envoy = os.Getenv("ENVOY")
-	// tools holds spg, the validators and the Wasm modules, built for Linux;
+	// tools holds spg, the validators, the Wasm modules and what the examples of
+	// spec 019 build, for Linux;
 	// without it the tests build spg and the modules themselves.
 	tools = os.Getenv("SPG_VALIDATORS")
 	// spg and modules are built once: the program, and the Wasm modules by the
@@ -117,19 +118,8 @@ type repository map[string]string
 // example returns the example of spec 001, of which a test changes files.
 func example(t *testing.T) repository {
 	t.Helper()
-	dir, out := root+"/testdata/render/example/repo", repository{}
-	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		rel, _ := filepath.Rel(dir, path)
-		out[filepath.ToSlash(rel)] = string(data)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	out := repository{}
+	out.add(t, root+"/testdata/render/example/repo", "")
 	return out
 }
 
@@ -214,8 +204,8 @@ type setup struct {
 	unresolved string
 	// tamper changes a file of the bundle before the agent reads it.
 	tamper func(path string, data []byte) []byte
-	// validators are the real services that startValidators runs: oas,
-	// wsdl or both.
+	// validators are the real services in the pod that startValidators runs, by
+	// their names in kinds.
 	validators []string
 	// written runs once Envoy has confirmed the first write of the agent,
 	// before the validators start; it can change the files they find, their

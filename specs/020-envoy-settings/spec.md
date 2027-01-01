@@ -6,7 +6,7 @@ Envoy has hundreds of settings, and Symplegate decides most of them itself. This
 
 Background: [docs/concept.md](../../docs/concept.md), section "Integrating Local Services" (Where the Envoy configuration lives in Kubernetes), and open decision 34. Listeners, clusters and routes are in [spec 003](../003-renderer/spec.md), the `Gateway`, the bootstrap and Envoy's arguments in [spec 011](../011-workload/spec.md), the agent in [spec 004](../004-agent/spec.md), the bundle in [spec 005](../005-bundle-format/spec.md), the chart in [spec 016](../016-helm-and-compose/spec.md).
 
-Agreed (Andreas, 2027-01-01): the direction. Named fields stay the rule. A way out exists for the platform and never for a group. `spg` applies it when it renders, so the agent and Helm values carry the result and are no source of settings. Everything else in this spec is a proposal.
+Agreed (Andreas, 2027-01-01): the direction and the phase V1. Named fields stay the rule. A way out exists for the platform and never for a group. `spg` applies it when it renders, so the agent and Helm values carry the result and are no source of settings. Everything else in this spec is a proposal.
 
 Statements are marked. **Tested** means tried on 2027-01-01 with Envoy 1.40.2 and an `spg` built from `main` (d091cb94): a gateway with two groups, rendered by `spg`, ran from its files under `/etc/envoy/generated` with the bootstrap of `spg workload render` and a drain time of 8 seconds. A script merged a fragment into a rendered file by the rules of this spec and replaced the file by renaming, as the agent does. **Documented** refers to the documentation or source of a project. **Assessed** is neither.
 
@@ -14,7 +14,7 @@ Statements are marked. **Tested** means tried on 2027-01-01 with Envoy 1.40.2 an
 
 | ID | Requirement | Covered here | Phase |
 | --- | --- | --- | --- |
-| R-16 | Envoy settings without a field of their own | the field `envoy.raw` of the `Gateway` | V1 (proposal) |
+| R-16 | Envoy settings without a field of their own | the field `envoy.raw` of the `Gateway` | V1 |
 | G-03 | Environments override values only | a `GatewayOverride` changes a fragment like every value | V1 |
 | G-05 | Mandatory platform policies that teams cannot remove | a group never writes a fragment, and no fragment reaches a route or a policy | V1 |
 | R-05 | Last valid configuration stays active on errors | a fragment that Envoy refuses changes nothing | V1 |
@@ -276,7 +276,7 @@ Each was tried as a fragment (tested). Each has no field today.
 
 ## Open questions
 
-1. **The phase.** V1 is the proposal: the MVP proves the model first, and a fragment binds a platform to what `spg` renders, which still moves before `v0.1.0`. In the MVP it would give WebSocket and the PROXY protocol before they have fields.
+1. **The phase.** Decided (Andreas, 2027-01-01): V1. The MVP proves the model first, and a fragment binds a platform to what `spg` renders, which still moves before `v0.1.0`. In the MVP it would give WebSocket and the PROXY protocol before they have fields.
 2. **Should the manifest say that a bundle holds fragments?** The agent could show it in its status. Today only the `Gateway` in Git shows it.
 3. **TLS towards a backend** is protected as a whole. Cipher suites or a minimum version would need a field in `upstreamTls`.
 4. **`--reject-unknown-dynamic-fields`.** With it Envoy would refuse a watched file with an unknown field instead of warning. It would be an argument of spec 011 for every gateway, not a fragment.

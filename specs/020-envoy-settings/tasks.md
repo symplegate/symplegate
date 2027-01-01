@@ -1,6 +1,6 @@
 # 020 Tasks
 
-Work through in order. Tick off each task when its tests pass. Nothing starts before the phase is decided (spec, open question 1).
+Work through in order. Tick off each task when its tests pass. Nothing starts before V1 (spec, open question 1).
 
 ## Specs first
 

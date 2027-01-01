@@ -37,14 +37,20 @@ const (
 	envoyUser = 101
 )
 
-// kinds are the validators by the names that a test gives them.
+// kinds are the validators by the names that a test gives them, and the
+// services of the examples of spec 019.
 var kinds = map[string]struct {
 	definition, service string
 	uid                 int
-	limit               int64 // the memory of the container in the catalog
+	limit               int64 // the memory of the container in its definition
+	version             string
 }{
-	"oas":  {"spg-oas-validation", "spg-oas-validation-1-0-0", 10101, 512 << 20},
-	"wsdl": {"spg-wsdl-validation", "spg-wsdl-validation-1-0-0", 10102, 1 << 30},
+	"oas":  {"spg-oas-validation", "spg-oas-validation-1-0-0", 10101, 512 << 20, "e2e"},
+	"wsdl": {"spg-wsdl-validation", "spg-wsdl-validation-1-0-0", 10102, 1 << 30, "e2e"},
+
+	"json-depth-limit": {"json-depth-limit", "json-depth-limit-1-0-0", 10101, 128 << 20, "1.0.0"},
+	"request-tag":      {"request-tag", "request-tag-1-0-0", 10102, 64 << 20, "1.0.0"},
+	"word-filter":      {"word-filter", "word-filter-1-0-0", 10103, 128 << 20, "1.0.0"},
 }
 
 // needValidators skips a test without the validators, Linux and root.
@@ -167,6 +173,8 @@ type validator struct {
 	log, errors string
 	// dir is its working directory, that of the test if empty.
 	dir string
+	// env are variables besides those of the pod.
+	env []string
 	// prepare changes the command before each start, such as to start it in
 	// a cgroup.
 	prepare func(*exec.Cmd)
@@ -213,6 +221,7 @@ func (v *validator) start() {
 	t.Helper()
 	cmd := exec.Command(v.file)
 	cmd.Env = []string{"SPG_PROC_SERVICE=" + v.service, "SPG_PROC_MEMORY_LIMIT=" + strconv.FormatInt(v.limit, 10), "SPG_PROC_LISTEN=127.0.0.1:" + strconv.Itoa(v.port)}
+	cmd.Env = append(cmd.Env, v.env...)
 	cmd.Dir, cmd.SysProcAttr = v.dir, asUser(v.uid)
 	out, errs := appendTo(t, v.log), appendTo(t, v.errors)
 	defer out.Close() // the process has its own copies
@@ -260,11 +269,11 @@ func (v *validator) ready() {
 	}
 }
 
-// started returns the lines started of version e2e.
+// started returns the lines started of its version.
 func (v *validator) started() []map[string]any {
 	var out []map[string]any
 	for _, l := range v.lines("event", "started") {
-		if data, _ := l["data"].(map[string]any); data["version"] == "e2e" {
+		if data, _ := l["data"].(map[string]any); data["version"] == kinds[v.kind].version {
 			out = append(out, l)
 		}
 	}

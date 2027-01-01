@@ -1,0 +1,26 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: response-stamp
+  version: 1.0.0
+spec:
+  interface:
+    category: transformation
+    directions: [response]
+    defaultPhase:
+      response: pre-client
+    capabilities: [modifies-headers]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          description: The value of the response header `x-demo-stamp`.
+          type: string
+          pattern: "^[A-Za-z0-9._-]{1,64}$"
+          x-merge: override
+  implementation:
+    type: wasm
+    image: registry.example.com/gateway/policies/response-stamp:1.0.0
+    digest: sha256:7784932287d9a6e55c00e4fe18ba23abd4a79799cadcc5eef7d6bf2d05287576
