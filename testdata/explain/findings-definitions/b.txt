@@ -20,7 +20,6 @@ platform/policy-definitions/exact/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID int
 platform/policy-definitions/form/1.0.yaml:5:12: error SCHEMA metadata.version: must be a string
 platform/policy-definitions/form/2.x.yaml:5:12: error SCHEMA metadata.version: must be a version MAJOR.MINOR.PATCH of digits without leading zeros
 platform/policy-definitions/form/2.x.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
-platform/policy-definitions/spg-rate-limit/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/left-out/1.2.0.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1
 platform/policy-definitions/mixed/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/of-any/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
@@ -30,3 +29,4 @@ platform/policy-definitions/placed/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID in
 platform/policy-definitions/replaces-b/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/several/1.1.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
 platform/policy-definitions/several/2.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names
+platform/policy-definitions/spg-rate-limit/1.0.0.yaml:12:13: error DEF_SCHEMA_INVALID interface.configSchema.type: must be a type name or a list of type names

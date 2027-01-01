@@ -68,7 +68,7 @@ Sign the digest with cosign 3. cosign stores the signature in the same repositor
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:4c418db40df08e64b8d65571b94647276e9f70d06c4c8fbc88e540111a1dff9e
+  registry.example.com/gateway/bundles/main@sha256:d9fbc30987220f36bc129e6896115c2ea29b9d8c24de4d1a891570e7a3bcdb4d
 ```
 
 `$KEY` is the private key of `config-pipeline-prod`: a file, whose password cosign reads from `COSIGN_PASSWORD`, or a key in a KMS. Sign the digest, not a tag, so that nobody can swap the bundle in between. In a pipeline, `--format json` gives the digest in the field `digest`.

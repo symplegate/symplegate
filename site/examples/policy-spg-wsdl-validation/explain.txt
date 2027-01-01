@@ -1,9 +1,9 @@
 sales/shipping:shipments in prod from 2027-01-01
 labels
+  protocol                soap
   symplegate.org/api      shipments
   symplegate.org/group    sales/shipping
   symplegate.org/version  v1
-  protocol                soap
 bindings
   platform binding soap-requests  Check SOAP requests against the WSDL document, and answer errors as SOAP faults
 exemptions

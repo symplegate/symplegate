@@ -218,4 +218,4 @@
                             "filename": "/etc/envoy/generated/wasm/acme-hmac-d691c9c4f8cabc5fc7a1ffa7b2932a3e2cbe67f6cd1fb1b377dbddd6e6ce9eed.wasm"
                         "runtime": "envoy.wasm.runtime.v8"
                         "vm_id": "sha256:d691c9c4f8cabc5fc7a1ffa7b2932a3e2cbe67f6cd1fb1b377dbddd6e6ce9eed"
-"version_info": "v-8c4bafa1b08784d4"
+"version_info": "v-2736e0c838e97b22"

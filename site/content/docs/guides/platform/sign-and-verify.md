@@ -93,7 +93,7 @@ Then cosign signs the [digest](/docs/overview/terms/#digest) that spg push print
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:1a2e8921b31ba16215f06b4b199915d73ded69688a2d5e93d4f5631ac328b77f
+  registry.example.com/gateway/bundles/main@sha256:aa186afbb063e46c9005a687913724d36af020d715d45be2b07e517aee8173d2
 ```
 
 - `$KEY` is `cosign.key`, or the URI of the key in the KMS.
@@ -248,7 +248,7 @@ The finding names the digest. Sign it with the key of a signer that `prod` lists
 ```sh
 cosign signing-config create --out signing-config.json
 cosign sign --yes --key "$KEY" --signing-config signing-config.json \
-  registry.example.com/gateway/bundles/main@sha256:149ab9dd1edde0190db14f3a105c9fce44294d7dac05a999bcae5f75db3aacc9
+  registry.example.com/gateway/bundles/main@sha256:c4422cd049e2b3e2dde2803e8d41745048edb4db80fcaa8298ce0a2cf3ba8b41
 ```
 
 The signature does not change the bundle, so its digest and its immutable tag stay. Run the same command again:
