@@ -52,9 +52,15 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 ## Release
 
-- [ ] (owner) Settings before the switch: private vulnerability reporting, secret scanning with push protection, Dependabot, Discussions, description and topics
+- [ ] (owner) Settings before the switch: Dependabot alerts, Discussions, description, topics, address of the site; public packages allowed in the organization
+- [ ] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release, tags and packages, after the owner has agreed to the list
+- [ ] Delete the merged branches, after the owner has agreed to the list
 - [ ] Repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`
 - [ ] (owner) Switch the repository to public
-- [ ] (owner) Ruleset for `main`; approval for workflows from forks
-- [ ] Check the settings and the community profile through the API
+- [ ] (owner) Right after it: private vulnerability reporting, secret scanning with push protection, Dependabot security updates, approval for workflows from forks
+- [ ] (owner) The ruleset for `main` and the two for tags (spec 015)
+- [ ] (owner) Make the packages public, each on its own
+- [ ] (owner) Immutable releases, before `v0.1.0`
+- [ ] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10)
+- [ ] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg`
 - [ ] (owner) First release, `v0.1.0` (spec 015); GitHub Pages on, with the domain `symplegate.org`, which he first verifies for the organization (spec 012)
