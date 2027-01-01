@@ -90,7 +90,7 @@ The validator is a [local service](/docs/overview/terms/#local-service). Roll ou
 - `*/*`, `application/*` and `text/*`: a JSON body is checked as JSON. A body without `Content-Type` meets `*/*`.
 - `application/x-www-form-urlencoded`, `multipart/form-data` and `text/plain`: read strictly, then checked against the schema.
 - Every other type, such as `application/xml` or `application/pdf`: only that the operation declares it. gwr validate warns with [`DOCUMENT_UNCHECKED`](/reference/findings/#DOCUMENT_UNCHECKED) if its schema asserts something.
-- `415` for a type that the operation does not declare, for `Content-Type` sent twice, for a `Content-Encoding` other than `identity`, and for a JSON body whose charset is not UTF-8 (`charset`). The validator does not unpack bodies.
+- `415` for a type that the operation does not declare, for `Content-Type` sent twice, for a `Content-Encoding` with a coding other than `identity`, and for a JSON body whose charset is not UTF-8 (`charset`). The header is a list, on one line or on several, so `identity, gzip` gets `415` too. The validator does not unpack bodies.
 
 ### Forms, multipart and text
 
@@ -144,7 +144,7 @@ The validator is a [local service](/docs/overview/terms/#local-service). Roll ou
 | `404` | `operation_not_found` | The document has no path for the request, or a backend could read the path as another path. |
 | `405` | `method_not_allowed` | The document has the path, but not with this method. The answer has no header `allow`. |
 | `413` | `request_too_large` | The body is larger than `maxRequestBytes` of `gwr-size-limit`, or than 1 MiB on a route without it. |
-| `415` | `media_type_unsupported` | The operation declares no such media type, `Content-Type` comes twice, the body has a `Content-Encoding` other than `identity`, or the charset or another parameter of `Content-Type` is not allowed. |
+| `415` | `media_type_unsupported` | The operation declares no such media type, `Content-Type` comes twice, the body has a `Content-Encoding` with a coding other than `identity`, or the charset or another parameter of `Content-Type` is not allowed. |
 | `503` | `policy_overloaded` | No memory became free within 5 seconds. The answer has `retry-after: 1`. |
 | `503` | `policy_unavailable` | The document could not be loaded, the check took longer than 5 seconds, or the service did not answer. |
 

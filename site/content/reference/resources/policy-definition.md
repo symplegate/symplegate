@@ -52,7 +52,7 @@ gwr validate reports these codes for a definition, for every version, whether an
 | `DEF_SERVICE_IMAGE_CONFLICT` | error | Two definitions name the same `service`, but only one has `local`, or their `local.image` or `local.digest` differ. |
 | `DEF_NEEDS` | error | An item of `needs` is unknown or does not fit the type, the directions or the capabilities, such as `requestBody` without `reads-body`; or an `extProc` definition lacks the headers of one of its directions. |
 | `DEF_ADAPTER_UNKNOWN` | error | `implementation.filter` names no filter that gwr knows, or the type is `extAuthz`, which gwr cannot render. |
-| `DEF_ADAPTER_SCHEMA` | error | `configSchema` or `directions` does not fit what the built-in filter accepts, or a `wasm` definition marks a setting `x-type: file`, which a module cannot read. |
+| `DEF_ADAPTER_SCHEMA` | error | `configSchema` or `directions` does not fit what the built-in filter accepts, or a setting has `x-type: file` in a `wasm` definition or in an `extProc` definition without `local`: a module and a service outside the pods read no files. |
 | `RENDER_CREDENTIAL_TARGET` | error | An `extProc` definition marks a setting `x-type: credential`, but such a policy receives no credentials. |
 
 ## Related kinds

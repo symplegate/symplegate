@@ -49,7 +49,7 @@ Each switch in `rules` stands for one rule beyond the document: `reject` keeps i
 - A SOAP 1.1 request has the content type `text/xml`, a SOAP 1.2 request `application/soap+xml`. The envelope must have the same version, and the document must bind that version. The example binds only SOAP 1.1, so a SOAP 1.2 request gets `415`.
 - The content type takes the parameters `charset` and `action`, each once. Any other parameter gets `415`.
 - The charset must be UTF-8. A body with a byte beyond ASCII must carry `charset=utf-8`, because some backends read a body without a charset as ISO-8859-1. `rules.charsetMissing: allow` reads such a body as UTF-8.
-- A body with a `Content-Encoding`, such as `gzip`, gets `415`.
+- A body with a `Content-Encoding` other than `identity`, such as `gzip`, gets `415`. The header is a list, on one line or on several. A body passes only if each coding in it is `identity`, in any case, so `identity, gzip` gets `415`.
 - A content type that holds `application/xml`, `application/x-www-form-urlencoded` or `multipart/form-data` gets `415`. Axis2 reads such a request as REST and takes the operation from the path.
 
 ### The envelope
@@ -137,7 +137,7 @@ The validator always answers in JSON. On a route with [`gwr-soap-fault`](/polici
 | `400` | `request_too_complex` | The message is above a fixed limit, or its check needs more memory than the validator has for checks. |
 | `405` | `method_not_allowed` | The method is not `POST`, and the request asks for no WSDL or schema. Or it asks for one with a body, with a path that names an operation, or under `rules.wsdlRequests: reject`. |
 | `413` | `request_too_large` | The body is larger than the size limit of the route, 1 MiB without `gwr-size-limit`. |
-| `415` | `media_type_unsupported` | The content type is missing, sent twice, none of `text/xml`, `application/soap+xml` and `multipart/related`, or has a parameter that the validator does not take. The document binds no SOAP of that version, or the envelope has the other version. The charset is not UTF-8, or missing beyond ASCII. The body has a `Content-Encoding`. |
+| `415` | `media_type_unsupported` | The content type is missing, sent twice, none of `text/xml`, `application/soap+xml` and `multipart/related`, or has a parameter that the validator does not take. The document binds no SOAP of that version, or the envelope has the other version. The charset is not UTF-8, or missing beyond ASCII. The body has a `Content-Encoding` with a coding other than `identity`. |
 | `503` | `policy_overloaded` | No memory became free within 5 seconds. The answer has `retry-after: 1`. |
 | `503` | `policy_unavailable` | The check did not end within 5 seconds, the document cannot be loaded, or the validator does not answer. |
 

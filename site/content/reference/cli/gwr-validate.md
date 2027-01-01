@@ -75,7 +75,7 @@ gwr reads only the files that you name with these options. Paths are relative to
 gwr reports the findings of the resources in scope. `--group`, `--changed-files` and `-f` each add resources to it. Without them, the scope is everything that gwr reads. gwr loads every input either way, to resolve references.
 
 - `--group` adds a group, the groups below it and the contracts for their APIs.
-- `--changed-files` adds what each path affects. A group adds itself, the groups below it and every contract for their clients and APIs. An override adds the same, for its environment only. A contract adds itself. A platform resource adds the groups that it can affect. A path that does not exist counts as deleted. It adds everything that its input may define. A file that gwr does not read, such as a `README.md`, adds nothing.
+- `--changed-files` adds what each path affects. A group adds itself, the groups below it and every contract for their clients and APIs. An override adds the same, for its environment only. A contract adds itself. A platform resource adds the groups that it can affect. A policy definition also adds every environment with `services`. A path that does not exist counts as deleted. It adds everything that its input may define. A file that gwr does not read, such as a `README.md`, adds nothing.
 - `--env` checks only these environments. The checks on `group.yaml` itself always run.
 - gwr takes each item of `--group` and `--env` as written and removes no spaces.
 - `--strict` makes a warning count as an error for the exit code. A finding with the severity `info` never counts.
