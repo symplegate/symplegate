@@ -1,14 +1,19 @@
 package render
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extproc "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
+	upstreams "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/andreaseri/gatewright/internal/bundle"
 	"github.com/andreaseri/gatewright/internal/canonical"
@@ -22,7 +27,7 @@ import (
 // capabilities are "<name>[/<direction>][?<property>]".
 func serviceInstance(t *testing.T, needs, capabilities []string, configuration string) *resolve.Instance {
 	t.Helper()
-	impl := &model.Implementation{Type: value(model.TypeExtProc), Service: value("acme"), Timeout: value("2s"), OnFailure: value("deny")}
+	impl := &model.Implementation{Type: value(model.TypeExtProc), Service: value("acme"), Timeout: value("2s"), OnFailure: value("deny"), Local: value(&model.Local{})}
 	for _, n := range needs {
 		impl.Needs.V = append(impl.Needs.V, value(n))
 	}
@@ -297,6 +302,66 @@ func TestServiceCluster(t *testing.T) {
 	}
 	if in.service(define("c", "sha256:2")); errorText(b.err) != "internal error: two containers have the name acme" {
 		t.Errorf("another digest: %v", b.err)
+	}
+}
+
+// The cluster of a service outside the pod gets a new name if its content
+// changes, and only then: Envoy ends the calls that are open on a cluster whose
+// content changes.
+func TestServiceOutsideCluster(t *testing.T) {
+	d := &model.PolicyDefinition{Implementation: value(&model.Implementation{Service: value("acme")})}
+	render := func(url, ca, certificate string, version int64) (*core.GrpcService_EnvoyGrpc, *cluster.Cluster, *builder) {
+		b := testBuilder()
+		b.ca = func(model.Value[string]) string { return ca }
+		tls := &model.UpstreamTLS{}
+		if ca != "" {
+			tls.CA = value("ca.pem")
+		}
+		if certificate != "" {
+			tls.ClientCertificate = value(&model.ClientCertificate{Credential: value(certificate), Version: value(version)})
+		}
+		b.environment.Services = value(map[string]model.Value[*model.Service]{"acme": value(&model.Service{URL: value(url), TLS: value(tls)})})
+		call := b.service(d)
+		if again := b.service(d); b.err != nil || again.ClusterName != call.ClusterName || len(b.Files[clustersFile]) != 1 || len(b.services) != 0 {
+			t.Fatalf("%s: %v, %v, recorded %v", url, b.err, b.Files[clustersFile], b.services)
+		}
+		return call, b.Files[clustersFile][0].(*cluster.Cluster), b
+	}
+
+	call, c, b := render("https://acme.internal:8443", "A", "tls/acme", 1)
+	if name, ok := strings.CutPrefix(call.ClusterName, "service---acme---"); !ok || len(name) != 12 || c.Name != call.ClusterName || call.Authority != "acme.internal:8443" {
+		t.Errorf("the call goes to %s as %s, the cluster is %s", call.ClusterName, call.Authority, c.Name)
+	}
+	if len(b.Files[secretsFile(c.Name)]) != 1 {
+		t.Errorf("no secret for the cluster, only %v", slices.Collect(maps.Keys(b.Files)))
+	}
+	var options upstreams.HttpProtocolOptions
+	if err := c.TypedExtensionProtocolOptions["envoy.extensions.upstreams.http.v3.HttpProtocolOptions"].UnmarshalTo(&options); err != nil {
+		t.Fatal(err)
+	}
+	k := options.GetExplicitHttpConfig().GetHttp2ProtocolOptions().GetConnectionKeepalive()
+	if k.GetInterval() != nil || k.GetConnectionIdleInterval().AsDuration() != 10*time.Second || k.GetTimeout().AsDuration() != 5*time.Second {
+		t.Errorf("the keepalive is %v", k)
+	}
+
+	for _, test := range []struct {
+		name, url, ca, certificate string
+		version                    int64
+		same                       bool
+	}{
+		{"another version of the certificate", "https://acme.internal:8443", "A", "tls/acme", 2, true},
+		{"another path of the certificate", "https://acme.internal:8443", "A", "tls/other", 1, true},
+		{"the host in upper case", "https://ACME.internal:8443", "A", "tls/acme", 1, true},
+		{"another host", "https://other.internal:8443", "A", "tls/acme", 1, false},
+		{"another port", "https://acme.internal", "A", "tls/acme", 1, false},
+		{"another CA", "https://acme.internal:8443", "B", "tls/acme", 1, false},
+		{"the public CAs", "https://acme.internal:8443", "", "tls/acme", 1, false},
+		{"no certificate", "https://acme.internal:8443", "A", "", 0, false},
+		{"without TLS", "http://acme.internal:8443", "", "", 0, false},
+	} {
+		if _, got, _ := render(test.url, test.ca, test.certificate, test.version); (got.Name == c.Name) != test.same || proto.Equal(got, c) != test.same {
+			t.Errorf("%s: the cluster is %s, before %s", test.name, got.Name, c.Name)
+		}
 	}
 }
 

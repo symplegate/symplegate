@@ -66,15 +66,20 @@ func parseRemote(url string) (upstream, string) {
 // remoteName returns the name of the cluster of such a host. The hash tells
 // apart what the text before it does not: scheme, port and form of the host.
 func (u upstream) remoteName() string {
-	scheme, address := "http", u.host
+	sum := sha256.Sum256([]byte(u.address()))
+	return resourceName("remote", strings.NewReplacer(".", "-", ":", "-").Replace(u.host), hex.EncodeToString(sum[:6]))
+}
+
+// address returns scheme, host and port.
+func (u upstream) address() string {
+	scheme, host := "http", u.host
 	if u.tls {
 		scheme = "https"
 	}
-	if strings.Contains(address, ":") {
-		address = "[" + address + "]"
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
 	}
-	sum := sha256.Sum256([]byte(scheme + "://" + address + ":" + strconv.FormatUint(uint64(u.port), 10)))
-	return resourceName("remote", strings.NewReplacer(".", "-", ":", "-").Replace(u.host), hex.EncodeToString(sum[:6]))
+	return scheme + "://" + host + ":" + strconv.FormatUint(uint64(u.port), 10)
 }
 
 // hostHeader returns the Host header for the backend, with the port only if

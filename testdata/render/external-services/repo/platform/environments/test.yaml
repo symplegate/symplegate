@@ -1,0 +1,12 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata: { name: test }
+spec:
+  secretStore: { type: env }
+  services:
+    word-filter: { url: "http://10.0.0.7:50051" }
+    audit:
+      url: https://audit.policies.test:8443
+      tls:
+        clientCertificate: { credential: gateway/audit-client }
+    header-stamp: { url: "http://header-stamp.policies.test" }

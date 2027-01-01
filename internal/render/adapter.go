@@ -33,12 +33,13 @@ type input struct {
 	// config is merged, and the schema of the adapter accepts it.
 	config *resolve.Value
 	// pack puts a message into a field for any type, and document returns the
-	// JSON document of a custom policy. remote and service add the cluster of a
-	// host, or of the service of a definition, that the filter calls itself,
-	// and module returns the path of the module of a definition.
+	// JSON document of a custom policy. remote adds the cluster of a host that
+	// the filter calls itself. service adds that of the service of a definition
+	// and returns how the filter calls it. module returns the path of the module
+	// of a definition.
 	pack     func(message) *anypb.Any
 	remote   func(upstream)
-	service  func(*model.PolicyDefinition)
+	service  func(*model.PolicyDefinition) *core.GrpcService_EnvoyGrpc
 	module   func(*model.PolicyDefinition) string
 	document func(input) string
 }

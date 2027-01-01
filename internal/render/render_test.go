@@ -60,6 +60,11 @@ func TestSliceRefuses(t *testing.T) {
 		"internal error: api g:a cannot be rendered: the policy gwr-jwt of route default has an error": func(a *resolve.API) {
 			a.Chains[0].Instances = []*resolve.Instance{{ID: "gwr-jwt", Adapter: schema.AdapterOf(model.TypeEnvoy, "envoy.filters.http.jwt_authn"), Config: &resolve.Value{}, ConfigFault: true}}
 		},
+		"internal error: api g:a cannot be rendered: the service of the policy acme of route default has no address": func(a *resolve.API) {
+			acme := serviceInstance(t, nil, nil, "{}")
+			acme.Definition.Implementation.V.Local = model.Value[*model.Local]{V: &model.Local{}}
+			a.Chains[0].Instances = []*resolve.Instance{acme}
+		},
 		"internal error: api g:a cannot be rendered: the policies of route default are not known": func(a *resolve.API) { a.Chains[0].Incomplete = true },
 		"internal error: api g:a cannot be rendered: the plan gold has an error":                  func(a *resolve.API) { a.Plans = []*resolve.Plan{{Name: "gold"}} },
 		"internal error: api g:a cannot be rendered: the contract of g:client has an error": func(a *resolve.API) {
@@ -121,8 +126,8 @@ func TestBuilderErrors(t *testing.T) {
 		"internal error: envoy/lds.yaml: resource l breaks a rule of Envoy's API at Router.StrictCheckHeaders[0]": func(b *builder) {
 			b.pack(listenersFile, "l", &router.Router{StrictCheckHeaders: []string{"x"}})
 		},
-		"internal error: envoy/cds.yaml: resource upstream---g---a has no certificates for upstreamTls.ca": func(b *builder) {
-			b.ca = func(*model.API) string { return "" }
+		"internal error: envoy/cds.yaml: resource upstream---g---a has no certificates for the file in ca": func(b *builder) {
+			b.ca = func(model.Value[string]) string { return "" }
 			b.upstreamCluster(api(func(a *resolve.API) { a.API.UpstreamTLS = value(&model.UpstreamTLS{CA: value("ca.pem")}) }))
 		},
 		"internal error: envoy/lds.yaml: resource l holds a Address that cannot be written": func(b *builder) {

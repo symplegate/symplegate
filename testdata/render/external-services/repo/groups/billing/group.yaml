@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Group
+metadata: { name: billing }
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: https://invoices.internal
+      policies:
+        - { ref: word-filter@1, config: { words: [secret] } }
+        - { ref: inside@1 }
+    payments:
+      host: payments.example.com
+      upstream: https://payments.internal
+      policies:
+        - { ref: word-filter@1, config: { words: [card] } }
+        - { ref: header-stamp@1 }

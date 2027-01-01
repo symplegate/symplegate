@@ -96,18 +96,13 @@ func Render(o Options, t Target) (*Rendering, error) {
 	return r, nil
 }
 
-// trusted returns the certificates that an API trusts its backend with, ""
-// if it names none.
-func (f *files) trusted(a *model.API) string {
-	if a.UpstreamTLS.V == nil || !a.UpstreamTLS.V.CA.Set() {
-		return ""
-	}
-	ca := a.UpstreamTLS.V.CA.Node
-	res, ok := f.lookup(ca)
+// trusted returns the certificates of the file that ca of a tls names.
+func (f *files) trusted(ca model.Value[string]) string {
+	res, ok := f.lookup(ca.Node)
 	if !ok || res.Problem != load.PathOK {
 		return ""
 	}
-	data, _ := f.data(res, ca)
+	data, _ := f.data(res, ca.Node)
 	return trust.Certificates(data)
 }
 

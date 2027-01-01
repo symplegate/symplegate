@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	core "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	hcm "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/proto"
 
@@ -45,9 +46,9 @@ type Model struct {
 	// the content of it and of all that it refers to at their paths there (spec
 	// 005, Validator data).
 	File func(*resolve.Value) (at string, files map[string][]byte)
-	// CA returns the certificates of the file that upstreamTls.ca of an API
-	// names, as PEM.
-	CA func(*model.API) string
+	// CA returns the certificates of the file that a value names, as PEM:
+	// upstreamTls.ca of an API or tls.ca of a service.
+	CA func(model.Value[string]) string
 	// From is the instant at which the slice begins. Only the manifest says
 	// it: no resource depends on it.
 	From time.Time
@@ -89,7 +90,7 @@ func Slice(m Model) (*State, error) { return new(slicer).slice(m) }
 // nothing else in the slice.
 func group(m Model, apis []*resolve.API) (*State, error) {
 	for _, a := range apis {
-		if problem := faulty(a); problem != "" {
+		if problem := faulty(m.Environment, a); problem != "" {
 			return nil, fmt.Errorf("internal error: api %s cannot be rendered: %s", apiRef(a), problem)
 		}
 	}
@@ -102,9 +103,7 @@ func group(m Model, apis []*resolve.API) (*State, error) {
 	b.add(routesFile(routes.Name), routes)
 	for _, a := range apis {
 		b.add(clustersFile, b.upstreamCluster(a))
-		if secret := b.clientCertificate(a); secret != nil {
-			b.add(secretsFile(secret.Name), secret)
-		}
+		b.addClientCertificate(upstreamName(a), "upstream/"+a.Group.Path+"/"+a.API.Name, a.API.UpstreamTLS.V)
 	}
 	return b.finish(nil)
 }
@@ -149,12 +148,13 @@ func newBuilder(m Model) *builder {
 		environment: m.Environment,
 		file:        m.File,
 		ca:          m.CA,
+		outside:     map[string]*core.GrpcService_EnvoyGrpc{},
 	}
 }
 
-// faulty names the first part of an API that has an error, "" if there is
-// none. Without it, a policy would be left out silently.
-func faulty(a *resolve.API) string {
+// faulty names the first part of an API that has an error in an environment, ""
+// if there is none. Without it, a policy would be left out silently.
+func faulty(env *model.Environment, a *resolve.API) string {
 	for _, p := range a.Plans {
 		if p.Limit == nil {
 			return "the plan " + p.Name + " has an error"
@@ -176,6 +176,9 @@ func faulty(a *resolve.API) string {
 			if i.Adapter == nil || i.Config == nil || i.ConfigFault {
 				// The errors of the configuration stop a run before this one.
 				return "the policy " + i.ID + " of route " + c.Name() + " has an error"
+			}
+			if i.Adapter.Name == model.TypeExtProc && i.Definition.WithoutLocal() && !env.Services.V[i.Definition.Implementation.V.Service.V].Set() {
+				return "the service of the policy " + i.ID + " of route " + c.Name() + " has no address"
 			}
 		}
 	}
@@ -201,9 +204,12 @@ type builder struct {
 	gateway     *model.Gateway
 	environment *model.Environment
 	file        func(*resolve.Value) (string, map[string][]byte)
-	ca          func(*model.API) string
+	ca          func(model.Value[string]) string
 	// mappers are the same in every listener.
 	mappers []*hcm.ResponseMapper
+	// outside is how Envoy calls the services outside the pod whose clusters
+	// are there, by their names.
+	outside map[string]*core.GrpcService_EnvoyGrpc
 }
 
 // add adds a resource to a file, after it has checked itself. A second one

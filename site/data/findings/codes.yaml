@@ -329,7 +329,7 @@
   meaning: A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.
 - code: RENDER_SERVICE_ADDRESS
   severity: error
-  meaning: A route uses a policy whose service has no `local` block, and gwr knows no address for that service.
+  meaning: A route uses a policy whose service has no `local` block, and the environment names no address for that service under `services`.
 - code: RENDER_SERVICE_BUDGET
   severity: error
   meaning: A route lets through larger request bodies than the service of a policy that reads them can hold.
