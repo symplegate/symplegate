@@ -24,12 +24,12 @@ var schemaFiles = []string{
 	"labeldefinition.json", "policy.json", "policybinding.json", "policydefinition.json", "ruleset.json",
 }
 
-// export runs gwr schema export dir and fails the test unless it succeeds
+// export runs gwr schema export -o dir and fails the test unless it succeeds
 // silently.
 func export(t *testing.T, dir string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if exit := run([]string{"schema", "export", dir}, strings.NewReader(""), &stdout, &stderr); exit != exitOK || stdout.Len()+stderr.Len() > 0 {
+	if exit := run([]string{"schema", "export", "-o", dir}, strings.NewReader(""), &stdout, &stderr); exit != exitOK || stdout.Len()+stderr.Len() > 0 {
 		t.Fatalf("schema export: exit %d, stdout %q, stderr %q", exit, stdout.String(), stderr.String())
 	}
 }
@@ -111,7 +111,7 @@ func TestSchemaExportCannotWrite(t *testing.T) {
 	for name, dir := range dirs {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			exit := run([]string{"schema", "export", dir}, strings.NewReader(""), &stdout, &stderr)
+			exit := run([]string{"schema", "export", "-o", dir}, strings.NewReader(""), &stdout, &stderr)
 			if exit != exitUsage || stdout.Len() > 0 || !strings.HasPrefix(stderr.String(), "gwr: cannot write ") || strings.Count(stderr.String(), "\n") != 1 {
 				t.Errorf("exit %d, stdout %q, stderr %q; want exit 2 and one line", exit, stdout.String(), stderr.String())
 			}

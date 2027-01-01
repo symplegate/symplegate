@@ -20,7 +20,7 @@ func TestSchemas(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
-	if out, err := exec.Command(gwr, "schema", "export", export).CombinedOutput(); err != nil {
+	if out, err := exec.Command(gwr, "schema", "export", "-o", export).CombinedOutput(); err != nil {
 		t.Fatalf("gwr schema export: %v\n%s", err, out)
 	}
 	want, got := readDir(t, export), readDir(t, filepath.Join(public, "schemas", "v1alpha1"))
