@@ -156,6 +156,7 @@ Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag wit
 
 - **The archives are reproducible too:** the files in a fixed order, with the date of the commit, without the name of a user.
 - **The notes** name the agent image with its digest, and the modules and validators that the catalog of this release names, each with version and digest. They say which agents read the bundles of this `spg` (`agent.minVersion`, spec 004) and how to check a download. Those of a candidate add that a release includes its candidates. From the second release on they also say whether the bootstrap of Envoy has changed, because such a release restarts every gateway pod (spec 011, Rollout and bundle).
+- **No changelog.** The notes on GitHub are the record of what a release changes (decided, Andreas, 2027-01-01). The title and the notes of an immutable release can still be edited (documented, [GitHub Docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases)). So the first release gets an introduction on top of its notes, once the site is online (plan, The first release).
 - **The agent has no archive.** It runs in a pod. Binaries for VMs follow with R-04 (V1).
 - **The site** tells a user to download a release instead of building `spg` (spec 012, Install spg).
 
@@ -224,7 +225,8 @@ A version with a pre-release part, such as `v0.1.0-rc.1` or `wasm/spg-client-con
 - **Everything before `v0.1.0` is a candidate.** The owner, the project and the short name stand in every `image` of the catalog, in every `Gateway`, in what platforms import and in the path of the SDK, which every policy built with it imports. `v0.1.0` fixes them. Until then `spg`, the modules, the validators, the chart and the SDK get candidates only, and the definition `1.0.0.yaml` of a policy names its newest candidate.
 - **Spec 019 needs new candidates.** It moves code of the module and the validators into the SDK, which changes their bytes, and `spg` learns the service of its own. Its plan names the order of all candidates after the rename: the SDK, the module and the validators, the chart, then `spg`.
 - **The rename needs new candidates, too** (spec 013, What the rename changes). The names stand in the bytes of every artifact, so no artifact can be copied to the new prefix. Those published before the rename are deleted before the repository becomes public (decided, Andreas, 2027-01-01; spec 013, Order of the steps).
-- **The first release** then tags `sdk/v0.1.0` first (decided, Andreas, 2027-01-01), publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `chart/v0.1.0` and `v0.1.0`.
+- **The first release** then tags `sdk/v0.1.0` first (decided, Andreas, 2027-01-01), publishes each module and validator as `1.0.0`, writes their digests into the catalog and tags `chart/v0.1.0` and `v0.1.0`. The plan names the steps.
+- **The first release waits until the repository and its packages are public** (decided, Andreas, 2027-01-01). No date is set. Three promises start with `v0.1.0`: no definition of the catalog changes any more (spec 014, rule 7), every later agent reads its bundles (spec 004, Upgrades and versions), and the contract for custom policies only grows (spec 019, Versions). Before the switch they would bind the project, and nobody could download the release. Until then `v0.1.0-rc.2` is the newest version. If code changes after it, a further candidate comes before the first release (proposal).
 
 ## Private and public
 

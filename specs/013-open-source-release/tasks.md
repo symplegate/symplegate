@@ -54,14 +54,27 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 - [x] (owner) The domain `symplegate.org` verified for the organization, in its Pages settings (2027-01-01). Its TXT record stays
 - [x] Immutable releases on, before `v0.1.0-rc.2` (2027-01-01)
-- [ ] (owner) Settings before the switch: Dependabot alerts, Discussions, description, topics, address of the site; public packages allowed in the organization
-- [ ] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release, tags and packages, after the owner has agreed to the list
-- [ ] Delete the merged branches, after the owner has agreed to the list
-- [ ] Repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`
-- [ ] (owner) Switch the repository to public
-- [ ] (owner) Right after it: private vulnerability reporting, secret scanning with push protection, Dependabot security updates, approval for workflows from forks
+- [x] Settings before the switch: Dependabot alerts, Discussions, description, topics, merged branches deleted on their own (2027-01-01)
+- [ ] (owner) Public packages allowed in the organization
+- [x] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release and tags, after the owner has agreed to the list (2027-01-01)
+- [x] (owner) Delete the five packages of the old candidates (2027-01-01)
+- [x] Delete the merged branches, after the owner has agreed to the list (2027-01-01)
+- [ ] Right before the switch, repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`. Scan the logs of the runs of GitHub Actions as well, because they become public too, and the script reads only commits
+- [ ] (owner) Switch the repository to public, on a date that the owner chooses
+- [ ] (owner) Right after it: private vulnerability reporting, secret scanning with push protection, approval for workflows from forks
 - [ ] (owner) The ruleset for `main` and the two for tags (spec 015)
 - [ ] (owner) Make the packages public, each on its own
 - [ ] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10)
 - [ ] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg`
-- [ ] (owner) First release, `v0.1.0` (spec 015); GitHub Pages on, with the domain `symplegate.org` (spec 012)
+- [ ] (owner) First release, `v0.1.0` (spec 015)
+- [ ] Dependabot security updates on
+- [ ] (owner) GitHub Pages on, with the domain `symplegate.org` (spec 012); then the address of the site in the settings of the repository
+
+## To change at the switch
+
+One pull request, merged once the packages are public as well: without a login, `make demo` needs both (collected 2027-01-01 on `31f45cc2`). `release.yml` keeps its login: it writes to the registry, and the first package of a new policy starts private.
+
+- [ ] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart, SDK, and Compatibility if it names one by then. In the tutorial for Kubernetes, the login to the reader's own registry stays
+- [ ] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
+- [ ] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
+- [ ] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)
