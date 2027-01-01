@@ -27,7 +27,7 @@ In scope:
 - What a release holds, and under which names and tags.
 - How each artifact is built, so that two builds of one commit give the same bytes.
 - The order of a release, and what the workflow checks before it publishes.
-- Releases while the repository is private.
+- Who can read what a release publishes.
 
 Out of scope:
 
@@ -271,7 +271,7 @@ Criteria 1 to 8 run against the registry for tests, without the network.
 | 014 | The first release and its two open tasks point here for the order and the check | in this pull request |
 | 007 | its release workflow is the one of this spec; spec 007 adds the signing steps (V1) | in this pull request |
 | 010 | the task for the images of the validators points here | open: a CLI session is changing the files of spec 010 |
-| 013 | the first release of its step 8 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
+| 013 | the first release of its step 9 is `v0.1.0`; candidates come before; the notices go into every archive and image as described here | in this pull request |
 | 004, 005, 011 | a `Gateway` may name the agent of a candidate, and `agent.minVersion` of a release stands for its candidates too | with the implementation |
 | 001 | `spg --version` | with the implementation |
 | 004 | `spg-agent --version` | with the implementation |

@@ -307,7 +307,7 @@ The text is [SECURITY.md](../../SECURITY.md). Its rules:
 - **Channel:** GitHub's private vulnerability reporting. The reporter clicks "Report a vulnerability" on the Security tab; only the maintainers see the report (documented, [GitHub Docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository)). It is available for public repositories and is switched on in the settings. Envoy names the same channel as its preferred one (documented, its `SECURITY.md`). No e-mail address is published at first.
 - **Never in public:** no issue, discussion or pull request for a vulnerability.
 - **Answer times:** a first answer within five working days, an assessment within fourteen days, a fix or a plan within ninety days. One maintainer cannot promise more.
-- **Supported versions:** until 1.0, the latest release only.
+- **Supported versions:** until the first release, the newest candidate only; from then on until 1.0, the latest release only.
 - **In scope:** everything this repository releases, and the Envoy configuration that `spg` renders. Examples: a request that passes a policy it should not pass, a policy that fails open, a secret that reaches the bundle, a log or `config_dump`, an agent that applies a bundle against `enforce`, one group that reaches into another, one request that stops a validator.
 - **Out of scope:** Envoy itself and other dependencies, which have their own channels; a configuration that ignores a documented warning; the limits the concept accepts, such as Envoy's rating of its Wasm extension.
 - **Tests** only against the reporter's own installation. There is no hosted service.
@@ -329,7 +329,7 @@ Proposal (F-06): the [Contributor Covenant](https://www.contributor-covenant.org
 
 ## Repository settings
 
-Set by the owner; not code. Proposal, except where a decision is named:
+Set by the owner, or by a session that has the owner's yes; not code. Proposal, except where a decision is named:
 
 - **Before the switch:** Dependabot alerts and Discussions on; the wiki off. A description and topics. The organization verifies the domain (spec 012) and allows public packages.
 - **Right after the switch:** private vulnerability reporting, because `SECURITY.md` sends reporters there; secret scanning with push protection; the rulesets; the approval for workflows from forks. In the Free plan, GitHub has these only for a public repository (documented; its API refused the first and the rulesets, 2027-01-01). Dependabot security updates follow the same day, because strangers can read the code from then on. Their pull requests wait between the first final tag and `v0.1.0`, when only the pull request with the digests is merged (spec 015).
@@ -352,7 +352,7 @@ Set by the owner; not code. Proposal, except where a decision is named:
 8. Merge the pull request that takes the login out of the pages and of CI (tasks, To change at the switch). Then switch GitHub Pages on. The site shows the candidates and says on every page that Symplegate is in development (spec 012).
 9. Tag the first release, `v0.1.0`, when the owner says so.
 
-Decided (Andreas, 2027-01-01): the repository becomes public before the tags of the first release. So the rulesets protect these tags from the start, and everyone can try an installation without a login while the names can still change. The drawback: for a short time strangers see a project without a release. Rejected: the switch after `v0.1.0`.
+Decided (Andreas, 2027-01-01): the repository becomes public before the tags of the first release. So the rulesets protect these tags from the start, and everyone can try an installation without a login while the names can still change. The drawback: until `v0.1.0`, strangers see a project that has only candidates. Rejected: the switch after `v0.1.0`.
 
 Decided (Andreas, 2027-01-01): the repository becomes public with `v0.1.0-rc.2`, and the site goes online with it. `v0.1.0` comes later, without a date. This replaces a decision of the same day, that the repository stays private for now. A candidate can still change, so the site and `README.md` say that Symplegate is in development.
 

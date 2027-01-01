@@ -108,7 +108,7 @@ git merge origin/main
 
 ## Settings
 
-In the order of the spec. The owner sets them in the web interface; `gh api` can read them back for a check (assessed: the paths were not tried):
+In the order of the spec. The owner sets them in the web interface, or a session sets them with `gh api` once the owner has said yes. `gh api` also reads them back for a check (assessed: the paths for a public repository were not tried):
 
 - `repos/{owner}/{repo}`: `visibility`, `has_discussions`, `has_wiki`, `security_and_analysis`.
 - `repos/{owner}/{repo}/private-vulnerability-reporting`.

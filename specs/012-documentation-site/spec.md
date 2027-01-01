@@ -6,7 +6,7 @@ A website with the documentation for the users of Symplegate: teams that provide
 
 Background: [docs/concept.md](../../docs/concept.md), section "Documentation" of the platform wishlist, and open decision 30. `docs/` and `specs/` keep their purpose: decisions, and what gets built. The site tells users what exists and how to use it.
 
-Requested by Andreas on 2026-12-27: use GitHub Pages in this repository for user documentation and a website, and work out its layout and content. The content of this spec is a proposal until he decides it. Two points are decided and marked as such: the generator and the writing rules. Statements about GitHub Pages, Hugo and Hextra are marked: **tested** means tried on 2026-12-27 with a preview of the site (98 pages, Hugo 0.156.0 and 0.173.1, Hextra 0.13.0), **documented** refers to the documentation or source of the project, **assessed** is neither.
+Requested by Andreas on 2026-12-27: use GitHub Pages in this repository for user documentation and a website, and work out its layout and content. The content of this spec is a proposal until he decides it. What is decided is marked as such. Statements about GitHub Pages, Hugo and Hextra are marked: **tested** means tried on 2026-12-27 with a preview of the site (98 pages, Hugo 0.156.0 and 0.173.1, Hextra 0.13.0), **documented** refers to the documentation or source of the project, **assessed** is neither.
 
 ## Requirements covered
 
@@ -52,7 +52,7 @@ Out of scope:
 | Policy developer | build a policy that Envoy does not offer | Guides, Write your own policies |
 | Someone who evaluates Symplegate | see what it is and whether it fits | Home, Overview |
 
-Contributors are not readers of this site yet. The README and the specs serve them. Pages for them come with the open-source release (open decision 8).
+Contributors are not readers of this site yet. The README and the specs serve them. Pages for them come later (spec 013, Changes to other specs).
 
 ## Structure
 
@@ -80,7 +80,7 @@ Impressum, Privacy            linked at the foot of every page
 - **Policies are an area of their own,** not a part of Reference. Teams look them up most, and the catalog grows.
 - **The sidebar has at most three levels.**
 - **An address is the path of the page,** in lower case with hyphens, e.g. `/docs/concepts/policies/`. A page keeps its address. A page that moves leaves a redirect.
-- **Later:** an area "Project" with releases, roadmap, contributing and security, when Symplegate becomes open source.
+- **Later:** an area "Project" with releases, roadmap, contributing and security.
 
 ## Layout
 
@@ -316,8 +316,8 @@ Decided (Andreas, 2027-01-01): the site has both pages, with as little data abou
 
 - **Impressum is partly in German.** German law requires the page, and its readers look for these words: the title, "Angaben gemäß § 5 DDG", "Kontakt" and the country. Everything else in this repository is in English.
 - **The email address is `info@symplegate.org`** (decided, Andreas, 2027-01-01).
-- **Name and address are not in this repository** (proposal). Git would keep them for good, in every clone and every fork. They are the secret `SITE_PROVIDER` of the repository, one line each, and the build reads them from the environment as `params.provider`. A secret, because the log of a job shows a variable and hides a secret. Only a build of `main` gets it. Every other build says that the published site shows them, and so does a copy on your machine.
-- **The site does not go online without them.** With `PAGES_DEPLOY` set, a build of `main` fails if the secret is missing.
+- **Name and address are not in this repository** (proposal). Git would keep them for good, in every clone and every fork. They are the secret `SITE_PROVIDER` of the repository, one line each, and the build reads them from the environment as `params.provider`. A secret, because the log of a job shows a variable and hides a secret. Only a build that goes online gets it, because anyone can download what another build leaves behind. Every other build says that the published site shows them, and so does a copy on your machine.
+- **The site does not go online without them.** With `PAGES_DEPLOY` set, the build of `main` fails if the secret is missing.
 - **No search finds the two pages:** not that of the site, and not a search engine that heeds `noindex`. `llms.txt` and `sitemap.xml` leave them out. The links at the foot lead to them.
 - **Privacy claims only what was checked:** in a browser, on the built site, and in the documentation of GitHub. Who adds something that stores or sends data changes this page too.
 

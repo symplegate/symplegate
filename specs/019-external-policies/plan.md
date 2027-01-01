@@ -92,7 +92,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 - The trial lies in `test/e2e/render`, as the tests of the validators do, because it uses the same helpers: the gateway, the agent, the backend, a service as the pod starts it. They are test files, which another package cannot import.
 - `scripts/demo.sh` follows `scripts/compose.sh`: a project name of its own, a registry on the machine, removal after a signal. It writes the digests into a copy of the definitions, never into the clone.
 - The script is the author and the platform up to the copies in the registry. `TestDemo` in `test/e2e/compose` then runs `spg`, starts the gateway and sends the requests, with the helpers of the Compose tests. The second front of the registry belongs to the project of the gateway, so that it lies in the same network.
-- `scripts/author.sh` has a third source for the SDK: with `published` each example keeps the version in its `go.mod`, and `go` fetches it from GitHub with the login of `gh`.
+- `scripts/author.sh` has a third source for the SDK: with `published` each example keeps the version in its `go.mod`, and `go` fetches it from GitHub.
 - `scripts/cosign-binary.sh` finds or downloads cosign, for the demo and for `make cosign`.
 
 ## The pages and their checks

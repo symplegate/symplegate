@@ -26,7 +26,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [ ] (owner) In the organization: a payment method, and a budget for Actions as the need grows
 - [x] (owner) Transfer the repository as `symplegate/symplegate`, before the rename (2027-01-01)
 - [x] Rename in one pull request: owner, API group, namespace of the SOAP faults, module path, prose, the short name, golden files (plan, Renaming)
-- [ ] Publish new candidates under the new names (spec 015)
+- [x] Publish new candidates under the new names (spec 015)
 - [x] Test that the tree no longer holds the old name, short name, owner or domain
 - [ ] Convert the branches of the drafts #129 and #132 (plan, A branch that was open)
 - [x] Update specs 001, 007, 012, 014 and 015 where they name the owner, the module path or an address

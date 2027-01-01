@@ -76,4 +76,5 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] Impressum and Privacy, linked at the foot of every page
 - [ ] (owner) Before the site goes online: the secret `SITE_PROVIDER`, and `info@symplegate.org` receives mail
 - [ ] Pages site with the source "GitHub Actions", `PAGES_DEPLOY` set, when the repository is public
+- [ ] The pages for contributors, and the license in the footer (spec 013, Changes to other specs)
 - [ ] V1: versions per release
