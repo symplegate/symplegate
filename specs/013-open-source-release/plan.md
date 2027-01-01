@@ -118,4 +118,4 @@ In the order of the spec. The owner sets them in the web interface; `gh api` can
 
 ## Order
 
-The spec lists eight steps. Steps 1 and 2 are decisions. Step 3 is the transfer by the owner and one pull request. Step 4 is one pull request. Steps 6 to 8 happen on one day, by the owner.
+The spec lists nine steps. Steps 1 and 2 are decisions. Step 3 is the transfer by the owner and one pull request. Step 4 is one pull request. Steps 7 and 8 happen on one day, except for the DNS records and the certificate of the site, which can take longer. Step 9 has no date.

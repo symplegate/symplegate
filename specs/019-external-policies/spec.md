@@ -324,7 +324,7 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 | Import path | the address of the repository at GitHub, none at a host of the project (decided, Andreas, 2027-01-01; spec 013, Home of the project) |
 | Own version | the SDK does not share the version of `spg`, like modules, validators and the chart |
 | Candidates | until the first release, the SDK is published only as a candidate, such as `sdk/v0.1.0-rc.1` (spec 015). The path of the module holds owner and project, so a new name changes every import |
-| Private repository | while the tool repository is private, an author needs access to it and `GOPRIVATE` (documented, [private modules](https://go.dev/ref/mod#private-modules)); tested with a local Git repository |
+| Access | the repository is public, so `go` needs neither a login nor `GOPRIVATE` (documented, [private modules](https://go.dev/ref/mod#private-modules)) |
 | A tag never moves | once the repository is public, Go's module mirror can keep a version even after its tag is deleted (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)) |
 
 - **Releases around this spec.** `v0.1.0` waits for it (point 10). The tags of rc.1 do not wait, because nothing changes for a gateway that runs. That is a proposal; the release session reports on pull request #137 that Andreas agreed. The build then needs candidates of its own. The move changes the bytes of the module (tested) and of both validators (assessed: a Go binary holds the paths of its packages). So each gets a new candidate, and the catalog gets their digests. `spg` carries the catalog and gains the schema and the clusters of a service of its own, so a further candidate of `spg` follows them, `v0.1.0-rc.2` as things stand. `v0.1.0` comes after it.
@@ -386,7 +386,7 @@ A test sends requests through a gateway that runs all five policies. `make e2e-v
 4. Send the requests of the table and compare.
 
 - **Why in that container.** A service opens its socket below `/var/run/spg/proc/` and nowhere else, which is the contract. The container has the paths, the users and the group of a pod. It also runs on a Mac.
-- **The SDK is that of the working tree,** packed as for the consumer check. So a change of the SDK meets all three ways before it is merged, and CI needs no access to a published version while the repository is private. The demo takes the published version.
+- **The SDK is that of the working tree,** packed as for the consumer check. So a change of the SDK meets all three ways before it is merged, and CI needs no published version. The demo takes the published version.
 - **The trial builds no image.** It starts the binaries; `pack.sh` of a service runs in the demo.
 
 | Request | Expected |
@@ -416,7 +416,7 @@ Decided: the session that builds this spec tries it once with a demo. `make demo
 - **The platform changes the configuration in few places:** the image of the agent, its `ca`, the address of the backend, the port of the Compose tests, and a name for the gateway that no other on the machine has. `make demo` and `make compose` therefore run one after the other.
 - **No public log.** cosign writes into the log of Sigstore by default, also with a key pair. The demo signs with an empty signing configuration and verifies with `--rekor-threshold=0`, as spec 007 does. The scripts keep the default and name both flags, and the demo passes them on.
 - **The demo names the candidate.** If an example needs a newer `spg`, the same pull request raises the version. `SPG_DEMO_SPG` and `SPG_DEMO_AGENT` name others, for a run before the release.
-- **Access in CI.** While the repository is private, the job reads the SDK and the binary of `spg` with its token, and the image of the agent with the right `packages: read`.
+- **Access in CI.** The repository and its packages are public, so the demo reads the SDK, the module and the images without a login. `gh` takes the token of the job: `gh release view` refuses to work without one (tested).
 
 The demo also runs in the job that tests Compose, before those tests restart Docker.
 
