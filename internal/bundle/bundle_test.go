@@ -15,7 +15,7 @@ import (
 
 const (
 	digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
-	data   = "files/billing/@a36604b231e5/openapi.yaml"
+	data   = "files/billing/@1c5c28843e23/openapi.yaml"
 )
 
 // example returns a bundle without a fault. Slice 1 changes the routes, slice
@@ -137,15 +137,15 @@ func TestCheck(t *testing.T) {
 			files[path] = nil
 			m.Schedule[0].Files = append(m.Schedule[0].Files, File{path, TypeData, Digest(nil)})
 		}, []string{`schedule: schedule: slice 1: "schedule/1/` + data + `" is no path`}},
-		{"data changed below its old path", content(data, "something else\n"), []string{`digest: files: "files/billing/@a36604b231e5" has files of another digest`}},
+		{"data changed below its old path", content(data, "something else\n"), []string{`digest: files: "files/billing/@1c5c28843e23" has files of another digest`}},
 		{"data file added below an old path", func(m *Manifest, files map[string][]byte) {
 			files[data+".x"] = nil
 			m.Files = append(m.Files, File{data + ".x", TypeData, Digest(nil)})
-		}, []string{`digest: files: "files/billing/@a36604b231e5" has files of another digest`}},
+		}, []string{`digest: files: "files/billing/@1c5c28843e23" has files of another digest`}},
 		{"file that is a directory", func(m *Manifest, files map[string][]byte) {
 			files[data+".x"], files[data+"/x"] = nil, nil
 			m.Files = append(m.Files, File{data + ".x", TypeData, Digest(nil)}, File{data + "/x", TypeData, Digest(nil)})
-		}, []string{`digest: files: "files/billing/@a36604b231e5" has files of another digest`, `path: "` + data + `" is a file and a directory`}},
+		}, []string{`digest: files: "files/billing/@1c5c28843e23" has files of another digest`, `path: "` + data + `" is a file and a directory`}},
 
 		{"entry left out", func(m *Manifest, files map[string][]byte) {
 			m.Schedule = m.Schedule[1:]

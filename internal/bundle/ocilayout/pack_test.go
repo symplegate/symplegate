@@ -70,7 +70,7 @@ func TestWrite(t *testing.T) {
 	if want := []string{"oci-layout", blob(p.Layer), blob(p.Config), blob(p.Manifest), "index.json"}; !slices.Equal(order, want) {
 		t.Errorf("got the files %q, want %q", order, want)
 	}
-	want := fmt.Sprintf(`{"annotations":{"org.symplegate.bundle":"billing","org.symplegate.environment":"prod","org.symplegate.gateway":"main","org.opencontainers.image.revision":"3f2c1ab9e0d4"},"artifactType":"application/vnd.symplegate.bundle.v1","config":{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.config.v1+json","size":%d},"layers":[{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.content.v1.tar+gzip","size":%d}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`,
+	want := fmt.Sprintf(`{"annotations":{"org.opencontainers.image.revision":"3f2c1ab9e0d4","org.symplegate.bundle":"billing","org.symplegate.environment":"prod","org.symplegate.gateway":"main"},"artifactType":"application/vnd.symplegate.bundle.v1","config":{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.config.v1+json","size":%d},"layers":[{"digest":%q,"mediaType":"application/vnd.symplegate.bundle.content.v1.tar+gzip","size":%d}],"mediaType":"application/vnd.oci.image.manifest.v1+json","schemaVersion":2}`,
 		digest(p.Config), len(p.Config), digest(p.Layer), len(p.Layer))
 	if string(p.Manifest) != want {
 		t.Errorf("got the manifest\n%s\nwant\n%s", p.Manifest, want)
