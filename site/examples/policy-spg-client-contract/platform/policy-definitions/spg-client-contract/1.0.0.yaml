@@ -24,5 +24,5 @@ spec:
   implementation:
     type: wasm
     image: ghcr.io/symplegate/policies/spg-client-contract:1.0.0-rc.1
-    digest: sha256:0858dd5ae2e7a658417ac7c845a254edccf6c450994f29821e17c9fdc17a050e
+    digest: sha256:416ce383a10c6d08ec3246e2e7c8965b8580b524cb3f3399a9a56d97139c1f86
     needs: [contracts, credentialHashes]

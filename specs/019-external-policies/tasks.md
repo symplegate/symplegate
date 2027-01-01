@@ -52,8 +52,8 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] The trial in `test/e2e/render`, run by `make e2e-validators` (criterion 12)
 - [x] `scripts/code-changed.sh`: `site/examples/external-policies/` counts as code, as `examples/` does; spec 001, plan, CI
 - [x] The cluster tests apply `word-filter/deploy/kubernetes.yaml` with a server-side dry run
-- [ ] Owner: the tags of the new candidates of `spg-client-contract` and both validators, each pushed on its own
-- [ ] The digests of the new candidates in the catalog (criterion 16)
+- [x] Owner: the tags of the new candidates of `spg-client-contract` and both validators, each pushed on its own
+- [x] The digests of the new candidates in the catalog (criterion 16)
 - [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them
 - [ ] Owner: a further candidate of `spg`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
 - [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
