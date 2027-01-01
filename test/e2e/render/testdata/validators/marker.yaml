@@ -1,0 +1,68 @@
+# The OpenAPI document of TestValidatorMarker: parameters in the path, the
+# query, a header and a cookie, and a body as JSON, as a form, as multipart
+# and as text. The objects declare their names, so that an undeclared name
+# is a violation. No name holds the marker.
+openapi: 3.0.3
+info: { title: orders, version: 1.0.0 }
+paths:
+  /orders:
+    get:
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, maximum: 100 } }
+        - name: filter
+          in: query
+          style: deepObject
+          schema: { type: object, additionalProperties: false, properties: { status: { type: string, enum: [open, paid] } } }
+        - { name: X-Tenant, in: header, schema: { type: string, pattern: "^[a-z]+$" } }
+        - { name: session, in: cookie, schema: { type: string, pattern: "^[a-z]+$" } }
+      responses: { "200": { description: ok } }
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Order" }
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/Form" }
+            encoding:
+              filter: { style: deepObject }
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/Upload" }
+          text/plain:
+            schema: { type: string, maxLength: 20 }
+      responses: { "200": { description: ok } }
+  /orders/{id}:
+    get:
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses: { "200": { description: ok } }
+components:
+  schemas:
+    Order:
+      type: object
+      additionalProperties: false
+      properties:
+        note: { type: string, maxLength: 10 }
+        qty: { type: integer, maximum: 100 }
+        customer:
+          type: object
+          additionalProperties: false
+          properties:
+            name: { type: string }
+    Form:
+      type: object
+      additionalProperties: false
+      properties:
+        qty: { type: integer, maximum: 100 }
+        note: { type: string, maxLength: 10 }
+        filter:
+          type: object
+          additionalProperties: false
+          properties:
+            status: { type: string, enum: [open, paid] }
+    Upload:
+      type: object
+      additionalProperties: false
+      properties:
+        qty: { type: integer, maximum: 100 }
+        file: { type: string, format: binary }
