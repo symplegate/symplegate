@@ -8,16 +8,23 @@ import (
 	"github.com/andreaseri/gatewright/sdk/wasmpolicy/policytest"
 )
 
-func TestLog(t *testing.T) {
+var results = []policylog.Result{policylog.Passed, policylog.Rejected}
+
+func cases() []logtest.Case {
 	const config = `{"countries": ["DE", "AT"]}`
 	from := func(country string) map[string]string { return map[string]string{"x-country": country} }
 	rejected := policylog.Reject(403, "country_not_allowed", "", nil)
-	policytest.Check(t, configure, []policylog.Result{policylog.Passed, policylog.Rejected}, []logtest.Case{
+	return []logtest.Case{
 		{Name: "a country of the list", Config: config, Headers: from("DE"), Want: policylog.Pass("", nil)},
 		{Name: "another country", Config: config, Headers: from(logtest.Marker), Want: rejected},
 		{Name: "no country", Config: config, Want: rejected},
-	})
+	}
 }
+
+func TestLog(t *testing.T) { policytest.Check(t, configure, results, cases()) }
+
+// The file that the author publishes, built before this test.
+func TestFile(t *testing.T) { policytest.CheckWasm(t, "policy.wasm", results, cases()) }
 
 func TestStart(t *testing.T) {
 	for config, want := range map[string]bool{`{"countries": ["DE"]}`: true, `{"countries": "DE"}`: false} {

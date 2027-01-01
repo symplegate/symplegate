@@ -20,7 +20,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] `sdk/internal/probe`; the agent keeps `internal/probe`; a test compares the exit codes of the two
 - [x] `sdk/go.mod` has `go 1.26.0`, and a test holds the line
 - [x] `sdk/NOTICE`, compared with the root's by `make licenses` (criterion 20)
-- [ ] `policytest.StartWasm` and `CheckWasm`, with a test on three built files (criterion 19)
+- [x] `policytest.StartWasm` and `CheckWasm`, with a test on three built files (criterion 19)
 - [x] Root module: the requirement and the `replace`; `wasm/go.mod` requires only the SDK
 - [x] `gwr-client-contract`, the probe module and both validators import the SDK (criterion 4)
 - [x] `scripts/guard-imports.sh`: no proxy-wasm module in `go.mod`, `go.sum` and the binaries of the root module, nothing of the root module below `sdk/` (criteria 3 and 5)
@@ -54,6 +54,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
 - [ ] Owner: the tags of the new candidates of `gwr-client-contract` and both validators, each pushed on its own
 - [ ] The digests of the new candidates in the catalog (criterion 16)
+- [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `gwr` that writes them
 - [ ] Owner: a further candidate of `gwr`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
 - [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] Write the results of the demo into the spec, marked as tested

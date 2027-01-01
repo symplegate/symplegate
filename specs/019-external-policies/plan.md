@@ -45,7 +45,7 @@ Four parts. The first two do not depend on each other.
 | --- | --- | --- |
 | A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow | – |
 | B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
-| C | the five examples, the trial, the new candidates of the module, the validators and `gwr`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
+| C | the five examples, the trial, the new candidates of the module, the validators, the chart and `gwr`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
 | D | the pages and the checks that hold them to the examples | C |
 
 The consumer check starts with two modules of its own under `test/consumer/`. Part C replaces them with the examples.
@@ -76,7 +76,9 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 - Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
 - `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). `GOFLAGS=-mod=mod` lets `go` complete `go.mod` and `go.sum`, and the check compares the hashes with `sdk/go.sum`. It does not call `go mod tidy` or `go list -m all`, which fetch more than a build does (tested).
-- `StartWasm` and `CheckWasm` start one VM per host. The documentation session measured 1.5 s per case, because the runtime compiles the module each time; a cache of the compiled module is worth a try. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
+- `StartWasm` starts a VM of its own for the host. `CheckWasm` keeps one VM for all cases, as each worker of Envoy keeps one for all instances of a module, and starts a new one only after a case that stopped it. To compile the module takes about 0.9 s (measured with the 5 MB of `gwr-client-contract`) and nearly all the time of a start. It cannot be cached: the proxy-wasm SDK starts its runtime without options. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
+- `sdk/go.mod` asks for wazero 1.12.0. The proxy-wasm SDK asks for 1.7.2, whose compiled code calls the `memmove` of Go and expects the register RDX to survive. `memmove` overwrites it when it copies 2 KB or more on an Intel processor with the features ERMS and FSRM. The module then stops with an error of its garbage collector, such as `found pointer to free object` (tested in CI, and with QEMU as such a processor). wazero releases the register since 1.9.0. Envoy runs modules in V8 and has no part in this.
+- The emulator keeps pointers into the memory of the module, which the module uses again. The helper copies the answer, the headers and the properties after each call. A line can be lost before that, if the policy logs a step and then needs a few MB (tested). So the helper reads the lines where the emulator prints them. Two limits stay, and the doc comment names them. A header or a property can be lost in the same way as a line. Bodies, callouts, queues and the names of metrics are not copied.
 - The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
 - The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.
 - The trial reuses the helpers of `test/e2e/render`: the start of Envoy, the backend, the reader of logs.
@@ -113,9 +115,10 @@ One script runs steps 2 and 3, so that nobody forgets one.
 2. The examples and the trial of part C. The examples name that version.
 3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
 4. A pull request with their digests in the catalog.
-5. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
-6. The demo, with that candidate, then part D.
-7. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
+5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `gwr` that writes them (spec 015, Order of a release).
+6. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
+7. The demo, with that candidate, then part D.
+8. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
 
 The session that builds part A changes spec 015 and the scripts of the release with it. The release session has offered to review that pull request.
 
