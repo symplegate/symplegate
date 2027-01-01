@@ -17,12 +17,12 @@ spg is one binary. It runs the same on your machine and in a pipeline.
 
 ### Download spg
 
-`v0.1.0-rc.1` is a [candidate](/docs/overview/status/#candidates) for the first release. It still carries the old name of the project, so the commands below find no archive. Until the next candidate is out, [build spg from source](#build-spg-from-source).
+`v0.1.0-rc.2` is a [candidate](/docs/overview/status/#candidates) for the first release.
 
 {{< tabs >}}
 {{< tab name="Linux" >}}
 ```sh
-gh release download v0.1.0-rc.1 --repo symplegate/symplegate \
+gh release download v0.1.0-rc.2 --repo symplegate/symplegate \
   --pattern 'spg_*_linux_amd64.tar.gz' --pattern checksums.txt
 ```
 
@@ -30,7 +30,7 @@ On arm64, write `arm64` in place of `amd64`.
 {{< /tab >}}
 {{< tab name="macOS" >}}
 ```sh
-gh release download v0.1.0-rc.1 --repo symplegate/symplegate \
+gh release download v0.1.0-rc.2 --repo symplegate/symplegate \
   --pattern 'spg_*_darwin_arm64.tar.gz' --pattern checksums.txt
 ```
 
@@ -77,7 +77,7 @@ To check and render, a job needs only the binary and the files of your configura
 
 ## Check that it works
 
-`spg --version` prints the version that you downloaded, such as `spg v0.1.0-rc.1`. With `--help`, spg lists its commands:
+`spg --version` prints the version that you downloaded, such as `spg v0.1.0-rc.2`. With `--help`, spg lists its commands:
 
 {{< output "install/help" >}}
 

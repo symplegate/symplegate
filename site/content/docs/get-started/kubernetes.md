@@ -119,7 +119,7 @@ Install the chart with them:
 
 ```sh
 helm upgrade --install symplegate-main oci://ghcr.io/symplegate/charts/symplegate \
-  --version 0.1.0-rc.1 --namespace gateways -f values.yaml --wait
+  --version 0.1.0-rc.2 --namespace gateways -f values.yaml --wait
 ```
 
 Helm returns when the pod is ready. By then the agent has loaded the bundle and given it to Envoy. If Helm waits for minutes, look at the pod from another terminal:

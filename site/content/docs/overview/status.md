@@ -65,13 +65,11 @@ spg render also renders custom policies, built as a Wasm module, as a [local ser
 
 These parts are published as candidates for the first release. Until then, their names, files and settings can still change.
 
-The module and the two images carry the name Symplegate. The candidates of `spg`, the agent and the Helm chart still carry the old name of the project. Of these three, only the release on GitHub is where the table says, and none works with these pages. New ones follow.
-
 | Part | Version | Where |
 | --- | --- | --- |
-| spg | `v0.1.0-rc.1` | [release on GitHub](https://github.com/symplegate/symplegate/releases/tag/v0.1.0-rc.1); see [Install spg](/docs/get-started/install/) |
-| Agent | `0.1.0-rc.1` | `ghcr.io/symplegate/spg-agent` |
-| Helm chart | `0.1.0-rc.1` | `ghcr.io/symplegate/charts/symplegate` |
+| spg | `v0.1.0-rc.2` | [release on GitHub](https://github.com/symplegate/symplegate/releases/tag/v0.1.0-rc.2); see [Install spg](/docs/get-started/install/) |
+| Agent | `0.1.0-rc.2` | `ghcr.io/symplegate/spg-agent` |
+| Helm chart | `0.1.0-rc.2` | `ghcr.io/symplegate/charts/symplegate` |
 | Wasm module of `spg-client-contract` | `1.0.0-rc.1` | `ghcr.io/symplegate/policies/spg-client-contract` |
 | Image of `spg-oas-validation` | `1.0.0-rc.1` | `ghcr.io/symplegate/validators/spg-oas-validation` |
 | Image of `spg-wsdl-validation` | `1.0.0-rc.1` | `ghcr.io/symplegate/validators/spg-wsdl-validation` |
