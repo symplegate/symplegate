@@ -45,7 +45,7 @@ increase(gwr_agent_errors_total{code=~"AGENT_REGISTRY|AGENT_SECRET_STORE"}[15m])
 | Expression | Says |
 | --- | --- |
 | `gwr_agent_credentials_missing > 0` | The store lacks a secret or holds it in the wrong form, or Envoy has refused its new value. If it is the hash of a client, the gateway denies that client. For any other secret, running pods keep the old value, and new pods do not start. |
-| `gwr_agent_certificate_expiry_timestamp_seconds - time() < 14 * 86400` | A certificate for a backend expires within 14 days. |
+| `gwr_agent_certificate_expiry_timestamp_seconds - time() < 14 * 86400` | A certificate for a backend or for a service outside the pods expires within 14 days. |
 | `gwr_agent_envoy_live == 0` | Envoy does not answer. |
 | `increase(gwr_agent_apply_total{result="rejected"}[1h]) > 0` | Envoy refused new files or did not confirm them, and the agent went back to the previous ones. |
 

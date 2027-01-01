@@ -102,11 +102,11 @@ An agent runs next to Envoy in every pod of the gateway. By default, it asks the
 
 1. **It checks the signature**, if its settings name signers, before it reads anything else. It takes the signers from its own settings, never from a bundle, so a bundle cannot vouch for itself.
 2. **It checks the bundle:** that it is for this gateway and environment, that it is no preview, that the agent and its Envoy are new enough, and that every file matches its SHA-256.
-3. **It fetches the Wasm modules** by their digest, and checks that every service that the bundle needs runs in the pod.
+3. **It fetches the Wasm modules** by their digest, and checks that every [local service](/docs/overview/terms/#local-service) that the bundle needs runs in the pod.
 4. **It reads the secrets,** also those that only a later time slice needs, and puts them into the files.
 5. **It writes the files in stages,** so that nothing refers to a piece that is not there yet: the connections to the backends before the routes that use them, and the routes before the listeners that lead to them. Envoy confirms each stage before the next one begins, and loads the files without a restart.
 6. **It goes back** if Envoy refuses a file. It writes the previous files again, so the disk and Envoy hold the same configuration, and it reports both digests.
-7. **It removes** what the new files no longer need, once the requests that began with the old files have ended.
+7. **It removes** what the new files no longer need, after [`drainTime`](/reference/agent/#settings). A request that still runs then and needs a removed piece can fail.
 
 If a check of steps 1 to 4 fails, the agent writes nothing, and the gateway keeps what it runs. A missing or malformed hash of a client's secret is the exception: the agent applies the bundle and denies only that client. The agent checks every time slice in advance, so none of these checks can fail when a later slice begins. It then writes the files of that slice by itself, in the same stages, and fetches nothing.
 

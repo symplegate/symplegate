@@ -168,6 +168,7 @@ The NetworkPolicy opens the ports this way. The output has no scrape settings, s
 These are the defaults. `resources` in the gateway changes them, and for a service also `local.resources` of its definition. Memory is request and limit, so a pod never gets less than it was planned with. CPU is a request only, so Envoy is not slowed down during short peaks.
 
 - **A service holds bodies** up to a quarter of its memory at the same time. Envoy may hold the same bytes again on the way back, so its memory includes these quarters. Below 256 MiB plus the quarters, gwr reports `GATEWAY_ENVOY_MEMORY`.
+- **A service outside the pods** does not count here, because gwr does not know its memory. If it reads bodies, add what it holds at the same time to `resources.envoy.memory`.
 - **An upload on a route with a size limit** can occupy that size in Envoy until it is complete. As a rule: 512 MiB, plus the quarters of the services, plus the parallel uploads times their size limit.
 - **When memory runs short,** Envoy answers new requests with `503` and the code `gateway_overloaded`. It starts with a few at 63 % of the limit and answers every new request this way at 81 %. The pod stays ready and serves what it can. This protects against requests that wait for a slow backend, not against uploads that grow, so the sizing above stays necessary.
 - **Without `policyContainers`,** every pod runs every local service. With many bundles this adds up. List the services that a bundle needs.

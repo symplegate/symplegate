@@ -31,7 +31,7 @@ Only a platform input holds a `Gateway`. A [GatewayOverride](/reference/resource
 - **Pods.** `drainTime`, `replicas`, `resources` and `kubernetes` shape the pods. Without `replicas`, the output names no number, so an autoscaler can own it.
 - **Docker Compose.** `compose` holds paths on the machine that runs the containers. Only the format `compose` of [gwr workload render](/reference/cli/gwr-workload-render/#docker-compose) reads it, so it usually stands in the override of one environment. `layout` names the bundle on the disk. Without it the agent follows `bundle.repository`.
 - **Services.** Without `policyContainers`, every policy definition with a `local` block runs its service in every pod. `policyContainers` names the definitions whose services run.
-- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a local service, such as [`gwr-client-contract`](/policies/gwr-client-contract/). [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
+- **Logging.** `logging` sets the log level of the policies built as a Wasm module or a service, such as [`gwr-client-contract`](/policies/gwr-client-contract/). [Log formats](/reference/log-formats/#log-level) shows which lines each level writes.
 - **Agent.** `agent.ca` names a PEM file with the certificates of the authorities that signed the registry and the secret store, besides the public ones. Its path is relative to the file of the gateway. An excerpt:
 
 ```yaml
@@ -63,7 +63,7 @@ gwr validate, gwr render and gwr workload render report these codes for a gatewa
 | `GATEWAY_GROUP_NOT_LISTED` | error | The selector matches an API, but `apis.groups` lists neither its group nor a group above it. |
 | `GATEWAY_BUNDLE_MISSING` | error | The gateway serves an API that none of its bundles holds. |
 | `GATEWAY_BUNDLE_OVERLAP` | warning | The APIs of a group are in several bundles of the gateway. |
-| `GATEWAY_SERVICE_MISSING` | error | An API uses a policy whose service does not run in the pods of its bundle. |
+| `GATEWAY_SERVICE_MISSING` | error | An API uses a policy whose service has a `local` block but does not run in the pods of its bundle. |
 | `GATEWAY_SOURCE` | error | An API uses a Wasm module from outside the repository of its bundle and `bundle.allowedSources`, so the agent would refuse it. |
 | `RENDER_SUBSCRIPTIONS` | error | Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` allows. |
 | `WORKLOAD_SECRET_STORE` | error | The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`. |

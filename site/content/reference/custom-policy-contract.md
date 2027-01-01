@@ -4,7 +4,7 @@ description: "What every Wasm module and service receives and returns."
 weight: 6
 ---
 
-Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds for a Wasm module and for a [local service](/docs/overview/terms/#local-service) alike. This page lists the fields of the document, the answers that the gateway accepts, and the limits. In the repository of Gatewright, the package `policy` implements the side of a Wasm module, and the library for services that of a service.
+Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds alike for a Wasm module, a [local service](/docs/overview/terms/#local-service) and a [service outside the pods](/docs/overview/terms/#service-outside-the-pods). This page lists the fields of the document, the answers that the gateway accepts, and the limits. The SDK of Gatewright, a Go module in the directory `sdk` of its repository, implements the side of the policy for two of them. Its package `wasmpolicy` serves a Wasm module, and its package `extproc` a local service.
 
 ## The document
 
@@ -117,7 +117,7 @@ gwr reports any other value as [`DEF_NEEDS`](/reference/findings/#DEF_NEEDS). So
 | Correlation and trace | the request headers `x-correlation-id` and `traceparent` | the attributes `request.headers['x-correlation-id']` and `request.headers['traceparent']` |
 | The client | the properties `client_id` and `plan` | the attributes `filter_state['wasm.client_id']` and `filter_state['wasm.plan']` |
 
-A module can read the request ID and the request headers only while the headers of the request pass, and again at the end of the request. The package `policy` keeps the IDs for the response. A service gets the attributes with each direction in which it acts.
+A module can read the request ID and the request headers only while the headers of the request pass, and again at the end of the request. The package `wasmpolicy` keeps the IDs for the response. A service gets the attributes with each direction in which it acts.
 
 ### Identify the client
 
@@ -126,7 +126,7 @@ A policy that provides the [fact](/docs/overview/terms/#fact) `client-identity` 
 - Only a Wasm policy can provide `client-identity`. If a policy of another type provides it, `gwr-contract-rate-limit` rejects every request.
 - The module declares both properties read-only when it starts, so that the first value stays.
 - If one of them already has a value or cannot be set, the policy answers `503 policy_unavailable`. So no policy in front of it can choose the client.
-- With the package `policy`, set `Identifies: true` and call `Message.Identify` with the client ID and the plan.
+- With the package `wasmpolicy`, set `Identifies: true` and call `Message.Identify` with the client ID and the plan.
 
 ## Answers
 
@@ -146,9 +146,9 @@ When a policy rejects a request, the Wasm policies behind it in the chain see ne
 
 - The status lies between 400 and 599.
 - The code has the form `[a-z][a-z0-9_]{0,63}`: a lower-case letter, then up to 63 lower-case letters, digits and `_`.
-- The package `policy` and the library for services turn any other rejection into a failure.
+- The packages `wasmpolicy` and `extproc` turn any other rejection into a failure.
 - The client gets the code in the [form of the gateway's errors](/reference/error-responses/#form), as JSON or, on a route with [`gwr-soap-fault`](/policies/gwr-soap-fault/), as a SOAP fault.
-- A service can add `detail`: one line that says what is wrong with the request, such as `body /amount/currency: enum`. It has at most 512 characters, no control characters, no U+FFFD, none of `<`, `>` and `&`, and never a value of the request. The library for services leaves out any other detail. A Wasm module sends no `detail`.
+- A service can add `detail`: one line that says what is wrong with the request, such as `body /amount/currency: enum`. It has at most 512 characters, no control characters, none of `<`, `>` and `&`, none of U+FFFD, U+FFFE and U+FFFF, and never a value of the request. The package `extproc` leaves out any other detail. A Wasm module sends no `detail`.
 
 | | Wasm module | Service |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ When a policy rejects a request, the Wasm policies behind it in the chain see ne
 | | Wasm module | Service |
 | --- | --- | --- |
 | The policy fails | The client gets `503 policy_unavailable`, or `503 policy_overloaded` if the failure has this code. A Wasm policy has no `onFailure`. | With `onFailure: deny`, the client gets `503 policy_unavailable`. With `allow`, the message goes on unchecked, unless part of a body has already reached the service. |
-| A panic | The package catches it in `configure` and in a handler, and logs only the type of the error. | The library catches it. |
+| A panic | The package `wasmpolicy` catches it in `configure` and in a handler, and logs only the type of the error. | The package `extproc` catches it. |
 | A crash that nothing catches | Every request that the module handles at that moment ends, also those of other APIs: with `503`, or cut off if the response has begun. A later request starts the module again, but not before 0.1 seconds since its last start. Until then, every API that uses the module gets `503`. | The service gives no answer, and `onFailure` decides. |
 
 A module that refuses its document does not start. Envoy then refuses the new routes of the group and keeps the previous ones. The agent reports [`AGENT_ENVOY_REJECTED`](/reference/agent/#envoy).
@@ -181,7 +181,7 @@ It holds a service to its capabilities as far as it can:
 
 ### Rules for a service
 
-The library for services follows these rules. A service without it has to follow them too, and its review checks them.
+The package `extproc` follows these rules. A service without it has to follow them too, and its review checks them.
 
 - For a service that reads no bodies, the gateway waits at most `timeout` for each answer. A service that reads bodies enforces `context.timeoutMs` itself, also for a message without a body.
 - End a stream before the last answer only with an error status. Otherwise keep it open until the gateway closes it. Never answer the trailers before the headers and the body. Otherwise a message passes unchecked or hangs.
@@ -201,7 +201,7 @@ The library for services follows these rules. A service without it has to follow
 
 ## Logs
 
-Every custom policy writes one line for each message that it handles, with its result and the reason. The package `policy` and the library for services write these lines, so a policy cannot leave out a field. [Lines of policies](/reference/log-formats/#lines-of-policies) lists the fields.
+Every custom policy writes one line for each message that it handles, with its result and the reason. The packages `wasmpolicy` and `extproc` write these lines, so a policy cannot leave out a field. [Lines of policies](/reference/log-formats/#lines-of-policies) lists the fields.
 
 | | Wasm module | Service |
 | --- | --- | --- |

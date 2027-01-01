@@ -8,7 +8,7 @@ Describe a custom policy in a policy definition, so that teams can use it in the
 
 ## What you need
 
-- The module or the service that carries out the policy, as an image in your registry, with its digest. A built-in filter needs neither. To choose, see [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+- The module or the service that carries out the policy, as an image in your registry, with its digest. A built-in filter needs neither. A service outside the pods needs an address that the gateways reach instead. To choose, see [Choose how to build a policy](/docs/guides/custom-policies/choose/).
 - Write access to the platform inputs. gwr reads policy definitions only from `--platform`.
 
 ## Steps
@@ -63,7 +63,7 @@ gwr itself looks for two facts. Provide `client-identity` only from a Wasm modul
 
 ### Say how the gateway runs it
 
-`implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or gwr reports `DEF_ADAPTER_SCHEMA`. [gwr schema export](/reference/cli/gwr-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure`, the parts of the message in `needs`, and its image under `local`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
+`implementation` belongs to you alone: teams never see it. For a built-in filter, `type: envoy` names the filter with `filter`. The `configSchema` must then fit the settings that the filter accepts, or gwr reports `DEF_ADAPTER_SCHEMA`. [gwr schema export](/reference/cli/gwr-schema-export/) writes these settings into `adapters/<filter>.json`. For a Wasm module, `type: wasm` names the module with `image` and `digest`. For a service, `type: extProc` names the `service`, its `timeout`, its `onFailure` and the parts of the message in `needs`. The definition of a [local service](/docs/overview/terms/#local-service) also names its image and digest under `local`. Without `local`, the service runs outside the pods. Each [environment](/reference/resources/environment/#fields) that uses the policy names the address of the service under `services`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/).
 
 ### Check the definition
 

@@ -87,7 +87,7 @@ An answer of the backend passes the response chain and goes back through both li
 
 - **A body streams.** Without a policy that reads it, both listeners pass a body on as it arrives. The gateway sets no limit for its size. The 15 seconds for the answer start when the whole body has arrived, so a slow upload does not run out of time.
 - **[`gwr-size-limit`](/policies/gwr-size-limit/)** collects the whole body before it passes the request on, and rejects a body above its limit.
-- **A policy that reads the body** runs as a [local service](/docs/overview/terms/#local-service). Envoy sends it the body in pieces. The service collects the body, checks it, and gives it back in pieces. It answers the headers of the request only with its verdict, so the backend gets nothing of a request that the service rejects.
+- **A policy that reads the body** runs as a [service](/docs/guides/custom-policies/choose/#service). Envoy sends it the body in pieces. The service collects the body, checks it, and gives it back in pieces. It answers the headers of the request only with its verdict, so the backend gets nothing of a request that the service rejects.
 - **A policy that reads the body of the answer** holds the answer back until it has checked all of it. The client gets the first byte only after the check. Such a policy does not suit event streams or large downloads.
 
 ## Answers of the gateway
@@ -97,7 +97,7 @@ When the gateway answers itself, both listeners give the answer the same form: a
 ## Logs and counters
 
 - **The access line.** On a route with [`gwr-access-log`](/policies/gwr-access-log/), the listener of the group writes one line per request. The public listener writes none, so a request that never reaches a group has no line, such as one for an unknown host.
-- **A policy that cannot run.** If a Wasm module crashes or a local service cannot be reached, the listener of the group writes a line `policy_failed`, also without `gwr-access-log`. See [Log formats](/reference/log-formats/#when-a-policy-cannot-run).
+- **A policy that cannot run.** If a Wasm module crashes or a service cannot be reached, the listener of the group writes a line `policy_failed`, also without `gwr-access-log`. See [Log formats](/reference/log-formats/#when-a-policy-cannot-run).
 - **Rate limits** count in each replica of the gateway. The counters of a group start again when its routes change, such as for a new contract. [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/) explains how they count.
 
 ## Related pages

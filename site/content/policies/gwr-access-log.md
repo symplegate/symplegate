@@ -46,7 +46,7 @@ A binding that forbids the capability `logs-headers` forbids `includeHeaders: tr
 - Every request of the route gets a line, also one that a policy rejects. Where the policy stands in the chain does not matter.
 - A CORS preflight gets a line with the headers of its route.
 - A request that never reaches a group gets no line: one for an unknown host, one that gets `410` because its API is past its sunset, one that the gateway refuses before it knows the API, and one that Envoy cannot read.
-- The lines of the policies built as a Wasm module or a [local service](/docs/overview/terms/#local-service) do not depend on `gwr-access-log`, and neither does [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run).
+- The lines of the policies built as a Wasm module or a [service](/docs/guides/custom-policies/choose/#service) do not depend on `gwr-access-log`, and neither does [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run).
 - The line shows the value of a header at the end of the request, after other policies changed it, cut to 256 bytes.
 - A gRPC request that the gateway rejects has the status `200` in the line. Only `details` shows the error.
 - The client and the backend see no difference. The policy changes neither the request nor the answer.

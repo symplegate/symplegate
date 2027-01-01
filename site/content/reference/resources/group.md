@@ -101,7 +101,7 @@ gwr resolves the chain of every route in every environment, from the reference d
 | `RESOLVE_DROP_UNKNOWN` | error | A route drops an id that neither the API nor a binding has. |
 | `RENDER_ORDER` | error | A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route. |
 | `RENDER_CONFLICT` | error | Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers. |
-| `RENDER_SERVICE_ADDRESS` | error | A route uses a policy whose service has no `local` block, and gwr knows no address for the service. |
+| `RENDER_SERVICE_ADDRESS` | error | A route uses a policy whose service has no `local` block, and the environment names no address for that service under `services`. |
 
 ## Related kinds
 

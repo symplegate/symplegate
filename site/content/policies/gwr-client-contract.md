@@ -45,7 +45,7 @@ The gateway joins repeated lines of some headers, such as `authorization`, with 
 - The gateway looks up the contract first, then checks the secret, then the state of the contract. So an unknown client ID gets `no_contract` with any secret. Only a client with the right secret learns that its contract is suspended.
 - The gateway knows the contracts of the API that apply in its environment in the current [time slice](/docs/overview/terms/#time-slice). An expired contract and one for other environments grant nothing. From midnight UTC after `expires`, the gateway refuses the client, without a new bundle.
 - If the secret store has no hash for a client, the gateway refuses only this client.
-- Once a client has passed, the policies after it know its client ID and its plan. `gwr-contract-rate-limit` counts by them. The line of [`gwr-access-log`](/policies/gwr-access-log/) shows the client ID, and the lines of later Wasm modules and local services show both.
+- Once a client has passed, the policies after it know its client ID and its plan. `gwr-contract-rate-limit` counts by them. The line of [`gwr-access-log`](/policies/gwr-access-log/) shows the client ID, and the lines of later Wasm modules and services show both.
 - No policy in front of it can choose the client. If one has already named a client, the policy answers `503`.
 - At the default [log level](/reference/log-formats/#log-level) `info`, the policy writes a [line](/reference/log-formats/#lines-of-policies) for each request. A rejection gives its reason in `message`, such as `wrong secret`, and never a secret or a hash.
 

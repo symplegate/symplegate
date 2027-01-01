@@ -44,7 +44,7 @@ After an outage of the registry or of the secret store, the agent tries again by
 | `AGENT_VERSION` | The bundle needs a newer agent. | Upgrade the agent. |
 | `AGENT_ENVOY_VERSION` | The bundle was rendered for a newer Envoy than the setting `envoy.version` names. | Upgrade Envoy and raise `envoy.version`. |
 | `AGENT_SOURCE` | A Wasm module comes from a repository that the gateway does not allow. | Add the repository to `registry.allowedSources`, or take the module from an allowed one. |
-| `AGENT_CREDENTIAL_MISSING` or `AGENT_CREDENTIAL_MALFORMED` with the level `error` | A policy or a backend needs a secret that the store does not have, or has in the wrong form. | Write the secret into the store. The log of the agent names its path. The agent then goes on by itself. |
+| `AGENT_CREDENTIAL_MISSING` or `AGENT_CREDENTIAL_MALFORMED` with the level `error` | A policy, a backend or a service outside the pods needs a secret that the store does not have, or has in the wrong form. | Write the secret into the store. The log of the agent names its path. The agent then goes on by itself. |
 | `AGENT_ENVOY_REJECTED`, `AGENT_SLICE_REJECTED` | Envoy refused the files. The agent does not try them again. | Read the log of `envoy`, and deliver a corrected bundle. |
 | `AGENT_ENVOY_TIMEOUT` | Envoy did not confirm the files in time. The agent tries again by itself. | If the code comes back, give Envoy more CPU or raise `confirmTimeout`. If somebody has replaced a directory below `/etc/envoy/generated`, delete the pod. |
 
@@ -81,7 +81,7 @@ If the client has just changed its secret, check that the store holds [both hash
 | `gateway_overloaded` | 503 | Envoy is running out of memory and refuses new requests. |
 | `gateway_error` | any | Envoy refused the request for another reason, for example because of `%2F` in the path. |
 
-If the log of the agent has `AGENT_ENVOY_WARMING`, it names the backends whose host names DNS does not resolve.
+If the log of the agent has `AGENT_ENVOY_WARMING`, it names the backends and the services outside the pods whose host names DNS does not resolve.
 
 ## Somebody changed a file in the pod
 
