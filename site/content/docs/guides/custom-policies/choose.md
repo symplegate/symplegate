@@ -56,7 +56,7 @@ A service runs in its own container, in the pod of the gateway or outside it. Th
 - **It costs** one more call per message and a container to build and run.
 - **It has a time limit.** `timeout` bounds its answer. `onFailure` decides what happens when it fails or exceeds the time. `deny` answers `503`, and `allow` lets the message pass unchecked. Once part of a body has reached the service, its failure gives `503` either way.
 - **The gateway holds it to its capabilities** as far as it can. Without `can-reject`, a rejection by the service counts as its failure. Without `modifies-headers`, the gateway drops its changes to headers.
-- **`local` decides where it runs.** With `local`, the pods of the gateway run it from the image and digest named there. Without `local`, the platform team runs it where it wants. Each [environment](/reference/resources/environment/#fields) that uses it names its address under `services`. gwr reports a use in an environment without the address as `RENDER_SERVICE_ADDRESS`.
+- **`local` decides where it runs.** With `local`, the pods of the gateway run it from the image and digest named there. Without `local`, the platform team runs it where it wants. Each [environment](/reference/resources/environment/#fields) that uses it names its address under `services`. gwr reports a use in an environment without the address as `RENDER_SERVICE_ADDRESS`. A service without `local` gets no [data files](/docs/overview/terms/#data-file), so a policy that reads one, such as `gwr-oas-validation`, needs `local`.
 
 A service that only decides whether a request may pass is an `extProc` with `needs: [requestHeaders]` and the capability `can-reject`.
 

@@ -37,6 +37,7 @@ gwr explain shows where the limit of each route comes from:
 - The policy gives a request with a chunked body a `Content-Length`.
 - A policy that runs as a [service](/docs/guides/custom-policies/choose/#service) and reads the body stops at the same size. On a route without `gwr-size-limit`, it stops at 1 MiB.
 - A [local service](/docs/overview/terms/#local-service) holds bodies of up to a quarter of its memory at the same time. If the limit of a route is larger, gwr validate reports [`RENDER_SERVICE_BUDGET`](/reference/findings/#RENDER_SERVICE_BUDGET).
+- A [service outside the pods](/docs/overview/terms/#service-outside-the-pods) built on the package `extproc` also holds up to a quarter of its memory. gwr does not know its memory and reports nothing. A body larger than that gets `503` and `policy_unavailable`, or passes unchecked with `onFailure: allow`.
 - The line of [`gwr-access-log`](/policies/gwr-access-log/) for a rejected request has the [details](/reference/log-formats/#details) `request_payload_too_large`.
 
 ## Answers a caller can get

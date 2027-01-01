@@ -9,7 +9,7 @@ Start with what you see, and follow it to its cause. Most answers stand in `/sta
 ## What you need
 
 - Access to port 8081 of the pod.
-- The logs of the containers in the pod.
+- The logs of the containers in the pod, and of each [service outside the pods](/docs/overview/terms/#service-outside-the-pods) that a policy uses.
 
 ## A new pod does not become ready
 
@@ -76,7 +76,7 @@ If the client has just changed its secret, check that the store holds [both hash
 | `upstream_unavailable` | 503 or 502 | The gateway does not reach the backend. |
 | `upstream_timeout` | 504 | The backend did not answer in time. The gateway waits 15 seconds, unless a policy sets another time. |
 | `idle_timeout` | 504 or 408 | No byte of the request or its answer moved for 5 minutes, unless a policy sets another time. |
-| `policy_unavailable` | 503 | A policy could not run. Look for [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run) in the log of `envoy`, and for [`"result":"failed"`](/reference/log-formats/#results) there or in the log of the service. If there is neither, `gwr-jwt` could not fetch the keys of your identity provider. |
+| `policy_unavailable` | 503 | A policy could not run. Look for [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run) in the log of `envoy`, and for [`"result":"failed"`](/reference/log-formats/#results) there or in the log of the service. For a service outside the pods, look for [`handshake_failed`](/reference/log-formats/#events) in its log. If the service refused the gateway, only this line gives the reason. If there is none of these, `gwr-jwt` could not fetch the keys of your identity provider. |
 | `policy_overloaded` | 503 | A policy that runs as a service has no memory left for another body. |
 | `gateway_overloaded` | 503 | Envoy is running out of memory and refuses new requests. |
 | `gateway_error` | any | Envoy refused the request for another reason, for example because of `%2F` in the path. |
