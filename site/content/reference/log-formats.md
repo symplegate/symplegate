@@ -74,7 +74,7 @@ The text in braces has no limit and can hold values of the request.
 
 ## Lines of policies
 
-A policy built as a Wasm module or a [local service](/docs/overview/terms/#local-service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the package `wasmpolicy` or `extproc` of the [SDK](/reference/custom-policy-contract/). The package adds the other fields, so the lines of all these policies have the same fields.
+A policy built as a Wasm module or a [service](/docs/guides/custom-policies/choose/#service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the package `wasmpolicy` or `extproc` of the [SDK](/reference/custom-policy-contract/). The package adds the other fields, so the lines of all these policies have the same fields.
 
 `gwr-client-contract` let this request pass. The request carried `x-correlation-id: order-4711` and a header `traceparent`. The line is shown as Envoy wrote it, with the digests shortened:
 
@@ -129,12 +129,15 @@ A rejection of a wrong secret, without Envoy's prefix:
 | `policy_step` | `debug` | The policy took a step on the way to its result, such as the wait for a document. It has the fields of the request, but no `result`. |
 | `config_loaded` | `debug` | An instance has read its settings. |
 | `config_failed` | `error` | An instance cannot use its settings. `message` says why. |
-| `started` | `info` | A local service has opened its socket. `data.version` is the version of its image. |
-| `stopped` | `info` | A local service stops. |
+| `started` | `info` | A service listens: a [local service](/docs/overview/terms/#local-service) on its socket, a [service outside the pods](/docs/overview/terms/#service-outside-the-pods) on its address. `data.version` is the version of its image. Outside the pods, `data` also holds the `address`, and `tls` and `clientCertificates` as `true` or `false`. |
+| `stopped` | `info` | A service stops. |
 | `document_loaded` | `info` | A local service has loaded a document. `data` holds its `path`, its version or digest as `document`, the `bytes` read and the `ms` it took. The level is `warning` for the document with which the documents of the service pass a quarter of its memory limit. |
 | `document_failed` | `error` | A local service cannot load a document. `message` gives the reason. `data` holds the `path`, and `file` and `line` as far as the service knows them. |
+| `certificates_loaded` | `info` | The service uses new certificates, or its files are good again after `certificates_failed`. `data.notAfter` is the end of its certificate. The start writes no such line. |
+| `certificates_failed` | `error` | The service cannot use the files of its certificates, or its certificate has ended. It keeps the certificates that it has and writes the line every minute until the files are good. `message` names the file or the variable. |
+| `handshake_failed` | `warning` | A TLS handshake with the service has failed, because the service refused the caller or the caller refused the service. The line comes at most once a minute. `message` is the reason of the last failure, cut to 1024 bytes, and `data.count` is the number of failures since the last such line. A connection that closes or says nothing does not count. |
 
-The lines `config_loaded` and `config_failed` belong to an instance and have none of the fields of a request. `started`, `stopped`, `document_loaded` and `document_failed` belong to the service. They have only `time`, `level`, `event`, `message`, `type`, `runtime` and `data`.
+The lines `config_loaded` and `config_failed` belong to an instance and have none of the fields of a request. `started`, `stopped`, `document_loaded`, `document_failed`, `certificates_loaded`, `certificates_failed` and `handshake_failed` belong to the service. They have only `time`, `level`, `event`, `message`, `type`, `runtime` and `data`. Only a service outside the pods that speaks TLS writes `certificates_loaded`, `certificates_failed` and `handshake_failed`.
 
 ### Lines of a Wasm module
 
@@ -144,9 +147,9 @@ The prefix shows the level of Envoy, which is `info` also for a line at `debug`.
 
 If a policy crashes, the package `wasmpolicy` catches the crash. It writes a line `failed` that names the type of the error, such as `internal error: runtime.boundsError`, never its text. A crash that it cannot catch, such as a lack of memory, gives lines that are no JSON, from the runtime of Go. They can hold values of the request, so keep them away from general access. Envoy then writes [`policy_failed`](#when-a-policy-cannot-run).
 
-### Lines of a local service
+### Lines of a service
 
-A local service writes its lines through a buffer of 1 MiB, so that a slow log never holds a request. If the buffer is full, the service drops the line and counts it in the metric `gwr_proc_log_dropped_total`. An error before the start, such as a missing variable, is plain text on standard error.
+The package `extproc` writes the lines of a service through a buffer of 1 MiB, so that a slow log never holds a request. If the buffer is full, it drops the line and counts it in the metric `gwr_proc_log_dropped_total`. An error before the start, such as a missing variable or a certificate that the service cannot use, is plain text on standard error.
 
 ### Log level
 

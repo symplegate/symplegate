@@ -4,7 +4,7 @@ description: "What every Wasm module and service receives and returns."
 weight: 6
 ---
 
-Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds alike for a Wasm module, a [local service](/docs/overview/terms/#local-service) and a [service outside the pods](/docs/overview/terms/#service-outside-the-pods). This page lists the fields of the document, the answers that the gateway accepts, and the limits. The SDK of Gatewright, a Go module in the directory `sdk` of its repository, implements the side of the policy for two of them. Its package `wasmpolicy` serves a Wasm module, and its package `extproc` a local service.
+Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds alike for a Wasm module, a [local service](/docs/overview/terms/#local-service) and a [service outside the pods](/docs/overview/terms/#service-outside-the-pods). This page lists the fields of the document, the answers that the gateway accepts, and the limits. The SDK of Gatewright, a Go module in the directory `sdk` of its repository, implements the side of the policy for all three. Its package `wasmpolicy` serves a Wasm module, and its package `extproc` a local service or a service outside the pods.
 
 ## The document
 
