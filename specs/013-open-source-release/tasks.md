@@ -77,4 +77,4 @@ One pull request, merged once the packages are public as well: without a login, 
 - [ ] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart, SDK, and Compatibility if it names one by then. In the tutorial for Kubernetes, the login to the reader's own registry stays
 - [ ] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
 - [ ] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
-- [ ] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`)
+- [ ] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)
