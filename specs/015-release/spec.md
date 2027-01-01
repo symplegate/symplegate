@@ -138,9 +138,10 @@ Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag wit
   ```sh
   git fetch origin
   git tag -a sdk/v0.1.0 <commit on main>
-  sh scripts/release-sdk.sh sdk/v0.1.0
-  git push origin sdk/v0.1.0
+  sh scripts/release-sdk.sh sdk/v0.1.0 && git push origin sdk/v0.1.0
   ```
+
+  The last line pushes only what has passed. If the check fails, delete the tag in the clone with `git tag -d`. A later `git push --tags` would take it along.
 
 - **What the script checks.** The tag has a message. Its form, its commit and the result of `ci` are right, as for every tag (see The workflow). Then the consumer check of spec 019 runs against the tag: `go` fetches the version from the clone by its tag, and two policies outside the clone build with it and pass their tests (tested, 2027-01-01).
 - **The workflow repeats the script and publishes nothing.** It fails for a bad tag that was pushed unchecked. The next version then corrects the mistake, and a `retract` line in its `sdk/go.mod` marks the wrong one. Go tells this to a user who looks for updates or runs `go get`, but not in a build (documented, [retract directive](https://go.dev/ref/mod#go-mod-file-retract)).
@@ -168,7 +169,7 @@ Nothing is built for the SDK. `go` finds a module in a subdirectory by a tag wit
 
 **The chart** stands outside this order, because no definition names it. A maintainer tags it when it has changed. A chart that knows a new key of the values is published before the `gwr` that writes this key (spec 016, Schema). After its tag, a pull request names the new version on the pages Project status, Helm chart, Deploy to Kubernetes and Deploy a first gateway to Kubernetes.
 
-**The SDK** stands outside this order, too. Its tag comes before the policies that name the new version in their `go.mod`, such as the examples of spec 019. The modules and validators of this repository need no tag of the SDK: they build with `sdk/` of the same commit.
+**The SDK** stands outside this order, too. Its tag comes before the policies that name the new version in their `go.mod`, such as the examples of spec 019. After the tag, a pull request writes that version into them. In the first release, the pull request with the digests does this, too. The modules and validators of this repository need no tag of the SDK: they build with `sdk/` of the same commit.
 
 Step 1 is skipped if no module and no validator has changed. A release of a module alone ends with step 2: platforms get the new definition with the next `gwr`.
 

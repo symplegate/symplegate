@@ -99,7 +99,7 @@ A Go module needs no artifact: the tag is the release. So the checks run before 
 1. A maintainer creates the tag `sdk/v…` in a clone and does not push it.
 2. `scripts/release-check.sh` runs for that tag: the commit is on `main`, and `ci` is green.
 3. The consumer check runs against that tag, fetched by `go` from the clone.
-4. The maintainer pushes the tag, on its own (spec 015, Order of a release).
+4. If both pass, the maintainer pushes the tag, on its own (spec 015, The SDK).
 
 One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets one.
 
