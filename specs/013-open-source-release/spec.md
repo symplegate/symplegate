@@ -6,9 +6,9 @@ Gatewright becomes an open-source project once the first runnable version with p
 
 Background: [docs/concept.md](../../docs/concept.md), section "Open-Source Project" of the platform wishlist, and open decision 8. The documentation site ([spec 012](../012-documentation-site/spec.md)) goes online with this release.
 
-Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Everything else here is a proposal until he decides it; the name is his decision too. Nothing is published by this spec; the repository stays private until he switches it.
+Requested by Andreas on 2026-12-27: prepare the license, a check of the name, and the rules for contributions and security reports. Decided (Andreas, 2026-12-27): the license is the Apache License 2.0. Decided (Andreas, 2026-12-29): every commit is signed off. Decided (Andreas, 2026-12-30): reports about the code of conduct go to `conduct@gatewright.org`. Decided (Andreas, 2027-01-01): the project gets the name Symplegate before the release. Everything else here is a proposal until he decides it. Nothing is published by this spec; the repository stays private until he switches it.
 
-Statements are marked. **Tested** means checked on 2026-12-27 with the tool named. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
+Statements are marked. **Tested** means checked with the tool named, on 2026-12-27 unless another date stands there. **Documented** refers to the documentation, the license text or the source of a project. **Assessed** is neither. The assessments of trademark and copyright law are not legal advice.
 
 ## Requirements covered
 
@@ -22,7 +22,7 @@ Statements are marked. **Tested** means checked on 2026-12-27 with the tool name
 | F-06 | A code of conduct | Code of conduct | MVP (contact decided, Andreas, 2026-12-30) |
 | F-07 | Forms for issues and a template for pull requests | Contributions | MVP |
 | F-08 | The tree and the history hold no secret; CI scans every pull request | What becomes public | MVP |
-| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP |
+| F-09 | Name, owner, module path, image names and site address are final before the first public release | Name, Home of the project | MVP (name decided, Andreas, 2027-01-01) |
 | F-10 | A statement of who decides and how someone becomes a maintainer | Contributions | Later |
 
 ## Scope
@@ -166,49 +166,70 @@ No registered mark stands in the way. Three things speak against the name all th
 
 The name was a common choice in 2026, and more projects may take it.
 
-### Proposal: a new name before the release
+### Decided: Symplegate
+
+Decided (Andreas, 2027-01-01): the project is renamed to Symplegate before the first public release, in this spelling.
 
 Today a new name costs one commit. After the release it costs every user a migration: the API group in every file, the module path, the image names and the identity that signs the releases.
 
-The new name should keep the letters g, w and r in order, so that `gwr`, the prefix `gwr-` of the policies (decision 29) and the variables `GWR_*` stay.
+The Symplegades are the Clashing Rocks of the Argonaut saga: two rocks that strike together when a ship tries to pass between them. Read aloud, Symplegate is "simple gate". Traefik spells "traffic" in the same way.
 
-| Candidate | Keeps `gwr` | GitHub repositories | GitHub account | npm, PyPI, crates.io | `.org`, `.dev`, `.io` | `.com` | TMview |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Gatewrap | yes | 0 | free | free | free | free | no mark |
-| Gatewarrant | yes | 0 | free | free | free | free | no mark |
-| Gatewrit | yes | 0 | free | free | free | taken | no mark |
-| Gatewrought | yes | 0 | free | free | free | taken | not checked |
-| Gatewrench | yes | 0 | free | free | free | free | not checked |
-| Zollwerk | no | 0 | free | free | free | taken | ZOLLWERK, DPMA, classes 6, 12 and 35, held by PB Schrauben GmbH |
+Tested on 2027-01-01. Each check is a search for the exact word.
 
-- **Gatewrap** says what the gateway does: it wraps an API in policies. It is short and does not sound like Gatewright.
-- **Gatewarrant** fits contracts and approvals: a warrant is the document that authorizes. It is long.
-- **Gatewrit** is one syllable away from today's name, which is its weakness: a search engine corrects it to "gatewright", and it would not escape a mark "Gatewright" (assessed).
-- **Zollwerk** is free everywhere that matters, but `gwr` would go.
+| Where | Finding for "Symplegate" |
+| --- | --- |
+| Trade marks | TMview finds no mark whose name contains "symplegate" (2026-12-31). The [Global Brand Database](https://branddb.wipo.int/) of the WIPO has no entry of that name. |
+| GitHub | no account and no repository of that name |
+| Packages | none on npm, PyPI, crates.io, RubyGems and Hex; the Go proxy knows no module `github.com/symplegate/symplegate`, and Homebrew's core tap has no formula |
+| `symplegate.org`, `symplegate.com` | not registered at the time of the check. Andreas registered both the same night (his word, 2027-01-01). |
+| `symplegate.dev`, `.io`, `.net`, `.app` | not registered |
+| The web | a search finds no use of the word |
 
-Rejected after the check: Torwerk (a registered German mark in class 9, among others), Gateward and Gatewarden (30 repositories, among them a gateway for agents), Gatewerk (an organization with a product), Gateweaver, Gitwright, Sluicegate, Legation, Torwart.
+Two things speak against the name. Both were in front of Andreas when he decided.
 
-The check of a candidate is a search for the exact word. Before a mark is registered, or if the project grows, a search for similar marks by a trade mark attorney is worth its price.
+- **The spoken form.** Who only hears the name writes "simplegate". `simplegate.com` (registered 2004), `simplegate.io` (2019) and the GitHub account `Simplegate` belong to others, and 41 repositories have "simplegate" in their names, most of them for a "simple gateway". A mark SIMPLEGATE is registered in Japan in class 9 (Global Brand Database). A search of the web found no product of that name. `simplegate.org`, `.dev` and `.net` are not registered, so the project can register them and forward them.
+- **"Symple" starts many marks.** The Global Brand Database lists 67 entries for the name "Symple", some of them in force for software. Whether one of them could object to "Symplegate" is a question for a trade mark attorney (assessed).
 
-### What a new name changes
+The check of a name is a search for the exact word. Before a mark is registered, or if the project grows, a search for similar marks by a trade mark attorney is worth its price.
 
-- The word appears 36,443 times in 9,425 files (tested, `git grep -i`). Nearly all are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...` in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
-- The domain of the API group changes with the name, so the new `.org` domain is registered first. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
-- The repository, the Go module path, the JSON Schema addresses, the project instructions and the project memory follow.
-- The address for reports about the code of conduct moves to the new domain.
-- `gwr`, `gwr-` and `GWR_*` stay if the name keeps the three letters.
+### The short name
 
-If the name stays: the organization needs another name, such as `gatewright-gateway`, and the README says in its first lines that the project is not related to the others.
+Open. `gwr` abbreviates the old name. The command, the prefix `gwr-` of the shipped policies (decision 29), the variables `GWR_*` and the names of the binaries, such as `gwr-agent`, no longer match the project.
+
+Proposal: `sym`, with the prefix `sym-` and the variables `SYM_*`. Homebrew's core tap has no formula `sym`, and no package of Ubuntu 24.04 contains a file of that name (tested, 2027-01-01). npm and PyPI each have a package `sym`. "Symple" alone is no option: npm and PyPI have packages of that name, and `symple.com` is registered since 1996.
+
+The rename replaces the short name in the same commit as the long one, so the short name is decided before it.
+
+### Other candidates
+
+The first proposal, of 2026-12-27, kept the letters g, w and r in order, so that `gwr` would stay: Gatewrap, Gatewarrant and Gatewrit. Andreas then asked for names without that tie (2026-12-28): English, easy to say and to remember, with or without a link to the product, and later from myth.
+
+These were free on GitHub, npm, PyPI and crates.io and as `.org`, `.dev`, `.io` and `.com`, with no mark in TMview, each on the day of its check: Gatewrap, Gatewarrant, Pikeward, Pikehawk, Tollboss, Switchpike, Gategander, Velociproxy, Quidproxy, Diplogate, Opscordon and Gatewyrm. Gatewyrm was the last proposal that kept `gwr`.
+
+Palegate was his choice before Symplegate. Only `palegate.com` is taken, but PalGate, one letter shorter, is an app that opens gates and barriers by phone.
+
+"Envoy" cannot be part of the name. It is a registered mark of The Linux Foundation, whose guidelines ask third parties not to make a mark part of a product name (documented, [trademark usage](https://www.linuxfoundation.org/legal/trademark-usage)).
+
+Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken), Zollwerk (German, and a German mark ZOLLWERK exists in classes 6, 12 and 35), Torwerk (a registered German mark in class 9, among others), Gateward and Gatewarden (30 repositories, among them a gateway for agents), Gatewerk (an organization with a product), Gateweaver, Gitwright, Sluicegate, Legation, Torwart. Real English words were nearly all taken, rare ones too: Tollbooth, Hallpass, Doorward and Stormdoor, the last two by other gateways.
+
+### What the rename changes
+
+- "gatewright" appears 51,761 times in 10,848 files, and `gwr` as a word or as the start of one 15,522 times in 2,977 files (tested on `63eeeda2` with `git grep -i -o`). Nearly half of the first are the API group `gatewright.org/v1alpha1` and the error types `https://gatewright.org/error/...`, most of them in test files. A script replaces them in one commit, in the CLI, at a moment when no other branch is open.
+- The API group becomes `symplegate.org/v1alpha1`, and the error types move to `https://symplegate.org/error/...`. An API group should be a domain that the project controls (assessed, as for Kubernetes API groups).
+- The repository, the Go module path, the image names, the JSON Schema addresses, the project instructions and the project memory follow.
+- The address for reports about the code of conduct becomes `conduct@symplegate.org`. The alias exists before the rename.
+- The short name changes in the same commit, if it changes (see The short name).
+- `gatewright.org` stays registered (proposal). The candidates published so far name it in their error types, and nobody else should answer there.
 
 ## Home of the project
 
 Proposal. A name that appears in what users configure must not change after the first release.
 
-- **Owner:** a GitHub organization named like the project, with the repository transferred to it. A user account in the path ties the project to one person in every address below.
+- **Owner:** a GitHub organization named like the project, `symplegate`, with the repository transferred to it. A user account in the path ties the project to one person in every address below. Andreas creates the organization now, to hold the name (2027-01-01). GitHub offers that only in its web interface.
 - **Go module:** `github.com/<organization>/<name>`. The path is written in `go.mod` and in every import, so it changes with the owner.
 - **Images and charts:** `ghcr.io/<organization>/...`. The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
 - **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
-- **Site and schemas:** the `.org` domain of the project, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
+- **Site and schemas:** `symplegate.org`, served by GitHub Pages. The addresses of the JSON Schemas and of the error types must not change later (spec 012, open question 2).
 
 ## What becomes public
 
@@ -294,9 +315,9 @@ Set by the owner; not code. Proposal:
 
 ## Order of the steps
 
-1. Decide the license (done), the sign-off (done), the name, the owner and whether the history stays.
+1. Decide the license (done), the sign-off (done), the name (done), the short name, the owner and whether the history stays.
 2. Confirm the rights to the code (done).
-3. If the name changes: register the domain, create the organization, rename in one commit.
+3. Register the domain (done), create the organization, rename in one commit.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
 5. Reach the first runnable version with policies (open decision 8).
 6. Transfer the repository. Set the settings. Repeat the scan for secrets.
@@ -313,8 +334,8 @@ They follow the decisions and are not part of this pull request.
 
 - **Spec 007:** the release identity in the examples names the final owner and repository.
 - **Spec 012:** the address of the site and of the schemas (open question 2); pages for contributors; the license in the footer.
-- **Spec 001 and all test data:** the API group and the module path, if the name changes.
-- **Concept:** open decisions 8 and 30, the layout of the tool repository.
+- **Spec 001 and all test data:** the API group and the module path, with the rename. The command and the prefix of the policies too, if the short name changes.
+- **Concept:** open decisions 8 and 30, the layout of the tool repository, and decision 29 if the prefix changes.
 
 ## Acceptance criteria
 
@@ -331,7 +352,7 @@ They follow the decisions and are not part of this pull request.
 
 ## Open questions
 
-1. **Name.** Keep Gatewright, or choose a new name before the release? If new: which? Andreas is undecided (2026-12-27). `gatewright.org` is his, so the API group is safe if the name stays.
-2. **Owner.** An organization, as proposed, or the user account?
+1. **Short name.** Do the command `gwr`, the prefix `gwr-` and the variables `GWR_*` become `sym`, `sym-` and `SYM_*`, as proposed? The name itself is decided: Symplegate (Andreas, 2027-01-01).
+2. **Owner.** An organization, as proposed, or the user account? Andreas creates the organization `symplegate` to hold the name (2027-01-01).
 3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
 4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.
