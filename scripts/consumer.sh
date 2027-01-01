@@ -30,13 +30,16 @@ hashes=$PWD/sdk/go.sum
 GOPROXY="file://$dir/proxy,file://$(go env GOMODCACHE)/cache/download,$(go env GOPROXY)"
 export GOPROXY GOMODCACHE="$dir/cache" GOFLAGS="-mod=mod -modcacherw -trimpath" GOPRIVATE= GONOPROXY=none GOSUMDB=off GOWORK=off
 
-# The files of a policy, with the module that no other kind of policy may need.
+# The directory of a policy, the module that only the other kind of policy needs, and
+# the command that builds the policy. Its tests can use what this command builds.
 author() {
 	policy=$1 other=$2
+	shift 2
 	cd "$dir/policies/$policy"
 	line=$(grep '^go ' go.mod)
 	go mod edit -require "$own/sdk@$version"
 	go vet ./...
+	"$@"
 	go test ./...
 	grep -q -x "$line" go.mod || fail "the SDK has changed the line $line of go.mod"
 	! grep -E "$other" go.sum || fail "go.sum names a module that this policy does not need"
@@ -46,11 +49,9 @@ author() {
 	! grep -E "(^| )$own(/wasm)?(@| |\$)" "$dir/graph" || fail "it requires another module of Gatewright"
 }
 
-author country-check '^google\.golang\.org/grpc '
-GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o policy.wasm .
+author country-check '^google\.golang\.org/grpc ' env GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o policy.wasm .
 
-author word-check '^github\.com/(proxy-wasm|tetratelabs)/'
-go build -o service .
+author word-check '^github\.com/(proxy-wasm|tetratelabs)/' go build -o service .
 code=0
 GWR_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
 [ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"

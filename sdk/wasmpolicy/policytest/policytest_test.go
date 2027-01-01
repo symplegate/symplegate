@@ -29,7 +29,7 @@ func TestSenderRefuses(t *testing.T) {
 		{starts, logtest.Case{Direction: "request", Body: "x"}, "a Wasm policy does not read bodies"},
 		{broken, logtest.Case{Direction: "request"}, "the policy does not start: "},
 	} {
-		_, _, err := sender(c.configure)(document, c.c, policylog.Request{})
+		_, _, err := sender(native(c.configure))(document, c.c, policylog.Request{})
 		if (err == nil) != (c.want == "") || err != nil && !strings.HasPrefix(err.Error(), c.want) {
 			t.Errorf("%+v: got %v, want %q", c.c, err, c.want)
 		}
@@ -41,9 +41,9 @@ func TestSenderMarksHeaders(t *testing.T) {
 	document := []byte(`{"config":{},"context":{"definition":"tested@1.0.0","directions":["request","response"],"logLevel":"info"}}`)
 	r := policylog.Request{RequestID: "r-1", CorrelationID: logtest.Marker, Traceparent: "00-" + logtest.Marker}
 	for _, name := range []string{":path", ":authority", "x-correlation-id", "traceparent", "cookie", "x-other"} {
-		log, _, err := sender(func(*policylog.Document) (wasmpolicy.Policy, error) {
+		log, _, err := sender(native(func(*policylog.Document) (wasmpolicy.Policy, error) {
 			return wasmpolicy.Policy{Request: func(m *wasmpolicy.Message) policylog.Verdict { return policylog.Pass(m.Header(name), nil) }, Response: passes}, nil
-		})(document, logtest.Case{Direction: "request"}, r)
+		}))(document, logtest.Case{Direction: "request"}, r)
 		if err != nil || !strings.Contains(string(log), "MARKER") {
 			t.Errorf("%s: %v, no marker in %s", name, err, log)
 		}
@@ -55,12 +55,12 @@ func TestSenderMarksHeaders(t *testing.T) {
 func TestSenderTakesRequestAway(t *testing.T) {
 	document := []byte(`{"config":{},"context":{"definition":"tested@1.0.0","directions":["response"],"logLevel":"info"}}`)
 	found := "not called"
-	_, _, err := sender(func(*policylog.Document) (wasmpolicy.Policy, error) {
+	_, _, err := sender(native(func(*policylog.Document) (wasmpolicy.Policy, error) {
 		return wasmpolicy.Policy{Response: func(*wasmpolicy.Message) policylog.Verdict {
 			found, _ = proxywasm.GetHttpRequestHeader("x-mode")
 			return policylog.Pass("", nil)
 		}}, nil
-	})(document, logtest.Case{Direction: "response", Headers: map[string]string{"x-mode": "x"}}, policylog.Request{})
+	}))(document, logtest.Case{Direction: "response", Headers: map[string]string{"x-mode": "x"}}, policylog.Request{})
 	if err != nil || found != "" {
 		t.Errorf("%v, the policy found %q", err, found)
 	}

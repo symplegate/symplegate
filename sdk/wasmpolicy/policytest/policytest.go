@@ -1,10 +1,14 @@
 // Package policytest runs the log test of all custom policies for a Wasm
 // policy, in the emulator of the proxy-wasm SDK.
+//
+// Start and Check run the Go code of the policy. StartWasm and CheckWasm run
+// the file that Envoy loads, which only then is tested as well.
 package policytest
 
 import (
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,11 +24,18 @@ import (
 // Check runs the cases, which must have all the results that the policy can
 // give.
 func Check(t *testing.T, configure wasmpolicy.Configure, results []policylog.Result, cases []logtest.Case) {
-	logtest.Check(t, results, cases, sender(configure))
+	logtest.Check(t, results, cases, sender(native(configure)))
 }
 
-func sender(configure wasmpolicy.Configure) logtest.Send {
-	return func(document []byte, c logtest.Case, r policylog.Request) ([]byte, logtest.Answer, error) {
+// start loads an instance, of the Go code or of a file.
+type start func(document []byte, r policylog.Request) (*Host, error)
+
+func native(configure wasmpolicy.Configure) start {
+	return func(document []byte, r policylog.Request) (*Host, error) { return Start(configure, document, r), nil }
+}
+
+func sender(start start) logtest.Send {
+	return func(document []byte, c logtest.Case, r policylog.Request) (log []byte, answer logtest.Answer, err error) {
 		if c.Body != "" {
 			return nil, logtest.Answer{}, errors.New("a Wasm policy does not read bodies")
 		}
@@ -37,8 +48,20 @@ func sender(configure wasmpolicy.Configure) logtest.Send {
 		for name, value := range headers {
 			list = append(list, [2]string{name, value})
 		}
-		host := Start(configure, document, r)
+		host, err := start(document, r)
+		if err != nil {
+			return nil, logtest.Answer{}, err
+		}
 		defer host.Close()
+		defer func() {
+			switch r := recover().(type) {
+			case nil:
+			case *stopped:
+				err = r
+			default:
+				panic(r)
+			}
+		}()
 		if !host.Started() {
 			return nil, logtest.Answer{}, errors.New("the policy does not start: " + host.Lines())
 		}
@@ -56,7 +79,6 @@ func sender(configure wasmpolicy.Configure) logtest.Send {
 			}
 			host.CallOnResponseHeaders(id, list, true)
 		}
-		answer := logtest.Answer{}
 		if sent := host.GetSentLocalResponse(id); sent != nil {
 			answer = logtest.Answer{Status: int(sent.StatusCode), Code: string(sent.Data)}
 		}
@@ -80,7 +102,14 @@ func (h *Host) Started() bool { return h.started }
 // policies in front describe it, with the client that they have identified; its
 // Direction does not count. Only one host can exist at a time.
 func Start(configure wasmpolicy.Configure, document []byte, r policylog.Request) *Host {
-	options := proxytest.NewEmulatorOption().WithPluginContext(wasmpolicy.Plugin(configure)).WithPluginConfiguration(document)
+	h := &Host{}
+	h.load(proxytest.NewEmulatorOption().WithPluginContext(wasmpolicy.Plugin(configure)), document, r)
+	return h
+}
+
+// load starts the instance that the options name.
+func (h *Host) load(options *proxytest.EmulatorOption, document []byte, r policylog.Request) {
+	options.WithPluginConfiguration(document)
 	for _, p := range []struct {
 		value string
 		path  []string
@@ -97,21 +126,20 @@ func Start(configure wasmpolicy.Configure, document []byte, r policylog.Request)
 			options.WithProperty(p.path, []byte(p.value))
 		}
 	}
-	h := &Host{}
 	h.HostEmulator, h.Close = proxytest.NewHostEmulator(options)
 	h.RegisterForeignFunction("declare_property", func(args []byte) []byte {
 		h.Declared = append(h.Declared, append([]byte(nil), args...))
 		return []byte{0} // the emulator cannot return nothing
 	})
 	h.started = h.StartPlugin() == types.OnPluginStartStatusOK
-	return h
 }
 
 // Lines returns all that the policy has logged.
 func (h *Host) Lines() string {
-	var out []string
-	for _, lines := range [][]string{h.GetTraceLogs(), h.GetDebugLogs(), h.GetInfoLogs(), h.GetWarnLogs(), h.GetErrorLogs(), h.GetCriticalLogs()} {
-		out = append(out, lines...)
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(slices.Concat(h.logs()...), "\n")
+}
+
+// logs returns the lines by level, as the emulator holds them.
+func (h *Host) logs() [][]string {
+	return [][]string{h.GetTraceLogs(), h.GetDebugLogs(), h.GetInfoLogs(), h.GetWarnLogs(), h.GetErrorLogs(), h.GetCriticalLogs()}
 }
