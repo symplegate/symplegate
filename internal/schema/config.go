@@ -14,9 +14,9 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The configSchema of a policy definition (spec 001, PolicyDefinition): a
@@ -27,7 +27,7 @@ import (
 // library reports its compile errors one at a time, in an order that
 // changes from run to run, and at the target of a reference instead of the
 // reference: it is validated as a document against the metaschema of draft
-// 2020-12 together with the extensions, and gwr checks its $schema, $id,
+// 2020-12 together with the extensions, and spg checks its $schema, $id,
 // anchors and references itself. Only a configSchema that passes both is
 // compiled, so nothing is ever loaded.
 
@@ -35,14 +35,14 @@ const (
 	// draft2020 is the only $schema a configSchema may name.
 	draft2020 = "https://json-schema.org/draft/2020-12/schema"
 	// configURL is the URL under which a configSchema is compiled.
-	configURL = "https://gwr.invalid/config.json"
+	configURL = "https://spg.invalid/config.json"
 	// extensionsURL is the URL of the schema of the extensions' values.
-	extensionsURL = "https://gwr.invalid/meta/extensions"
+	extensionsURL = "https://spg.invalid/meta/extensions"
 	// vocabularyURL is the URL of the schema of the extension vocabulary.
-	vocabularyURL = "https://gwr.invalid/meta/vocabulary"
+	vocabularyURL = "https://spg.invalid/meta/vocabulary"
 	// metaURL is the URL of the metaschema a configSchema is validated
 	// against: draft 2020-12 with the extensions in every subschema.
-	metaURL = "https://gwr.invalid/meta/config"
+	metaURL = "https://spg.invalid/meta/config"
 )
 
 // extensionsSchema checks the values of the extensions of one subschema;
@@ -65,7 +65,7 @@ const vocabularySchema = `{
     {"$ref": "https://json-schema.org/draft/2020-12/meta/meta-data"},
     {"$ref": "https://json-schema.org/draft/2020-12/meta/format-annotation"},
     {"$ref": "https://json-schema.org/draft/2020-12/meta/content"},
-    {"$ref": "https://gwr.invalid/meta/extensions"}
+    {"$ref": "https://spg.invalid/meta/extensions"}
   ]
 }`
 
@@ -76,7 +76,7 @@ const metaSchema = `{
   "$dynamicAnchor": "meta",
   "allOf": [
     {"$ref": "https://json-schema.org/draft/2020-12/schema"},
-    {"$ref": "https://gwr.invalid/meta/extensions"}
+    {"$ref": "https://spg.invalid/meta/extensions"}
   ]
 }`
 
@@ -113,7 +113,7 @@ var configMeta = sync.OnceValues(func() (*meta, error) {
 		Schema: vs,
 		Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
 			// Of the extensions, only these two restrict a value (spec 002,
-			// Durations and networks); gwr reads the others from the
+			// Durations and networks); spg reads the others from the
 			// configSchema as written.
 			if name, _ := obj["x-type"].(string); valueForms[name].valid != nil {
 				return valueForm(name), nil
@@ -168,7 +168,7 @@ func CompileConfig(n, key *source.Node, path string, units []finding.Unit, code 
 	if ve != nil {
 		c.report(ks, value, collapseMeta(ve), nil)
 	}
-	// Where both report the same keyword, gwr's own message is the more
+	// Where both report the same keyword, spg's own message is the more
 	// precise one; nothing at or below a key that is not allowed is
 	// reported.
 	c.out = slices.DeleteFunc(c.out, func(v Violation) bool {

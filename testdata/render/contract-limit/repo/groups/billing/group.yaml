@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -16,28 +16,28 @@ spec:
         gold: { rateLimit: { requests: 100, per: 1s, burst: 150 } }
         basic: { rateLimit: { requests: 10 } }
         unused: { rateLimit: { requests: 7, per: 1h } }
-      policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }]
+      policies: [{ ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 }]
       routes:
         - { path: /invoices, methods: [POST] }
-        - { path: /health, drop: [gwr-contract-rate-limit] }
+        - { path: /health, drop: [spg-contract-rate-limit] }
     some-routes:
       host: some.example.com
       upstream: http://orders.internal
       plans: { basic: { rateLimit: { requests: 5, per: 60s } } }
-      policies: [{ ref: gwr-client-contract@1 }]
+      policies: [{ ref: spg-client-contract@1 }]
       routes:
-        - { path: /a, policies: [{ ref: gwr-contract-rate-limit@1 }] }
-        - { path: /b, policies: [{ ref: gwr-contract-rate-limit@1 }] }
-        - { path: /c, policies: [{ ref: gwr-contract-rate-limit@1.0.0 }] }
+        - { path: /a, policies: [{ ref: spg-contract-rate-limit@1 }] }
+        - { path: /b, policies: [{ ref: spg-contract-rate-limit@1 }] }
+        - { path: /c, policies: [{ ref: spg-contract-rate-limit@1.0.0 }] }
     no-plans:
       host: none.example.com
       upstream: http://orders.internal
-      policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }]
+      policies: [{ ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 }]
     places:
       host: places.example.com
       upstream: http://orders.internal
       plans: { basic: { rateLimit: { requests: 5, per: 60s } } }
-      policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }]
+      policies: [{ ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 }]
       routes:
         - { path: /orders, policies: [{ ref: acme-acl@1 }] }
-        - { path: /a-hook, drop: [gwr-contract-rate-limit], policies: [{ ref: acme-acl@1 }] }
+        - { path: /a-hook, drop: [spg-contract-rate-limit], policies: [{ ref: acme-acl@1 }] }

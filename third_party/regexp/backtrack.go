@@ -12,7 +12,7 @@
 // backtrack is a fast replacement for the NFA code on small
 // regexps when onepass cannot be used.
 
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 package regexp
 
@@ -138,7 +138,7 @@ func (b *bitState) push(re *Regexp, pc uint32, pos int, arg bool) {
 
 // tryBacktrack runs a backtracking search starting at pos.
 //
-// Changed for gatewright: each visited state counts a step in c; once c
+// Changed for symplegate: each visited state counts a step in c; once c
 // has stopped, the search ends without a match.
 func (re *Regexp) tryBacktrack(b *bitState, i input, pc uint32, pos int, c *steps) bool {
 	longest := re.longest
@@ -311,7 +311,7 @@ func (re *Regexp) tryBacktrack(b *bitState, i input, pc uint32, pos int, c *step
 
 // backtrack runs a backtracking search of prog on the input starting at pos.
 //
-// Changed for gatewright: a string is the only input, and tryBacktrack and
+// Changed for symplegate: a string is the only input, and tryBacktrack and
 // the search for a literal prefix count their steps in c; once c has
 // stopped, there is no match.
 func (re *Regexp) backtrack(is string, pos int, ncap int, dstCap []int, c *steps) []int {
@@ -349,7 +349,7 @@ func (re *Regexp) backtrack(is string, pos int, ncap int, dstCap []int, c *steps
 		for ; pos <= end && width != 0; pos += width {
 			if len(re.prefix) > 0 {
 				// Match requires literal prefix; fast search for it.
-				// Changed for gatewright: the search counts the bytes
+				// Changed for symplegate: the search counts the bytes
 				// it read in c.
 				advance := i.index(re, pos)
 				if !c.scan(searched(re, i, pos, advance)) || advance < 0 {

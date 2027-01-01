@@ -145,7 +145,7 @@ func (c *Credentials) hint() string {
 	case c.file == "":
 		return "there are no credentials, because neither DOCKER_CONFIG nor a home directory is set"
 	case c.helper:
-		return c.file + " has no credentials for " + c.host + " but names a credential helper, and gwr starts no program"
+		return c.file + " has no credentials for " + c.host + " but names a credential helper, and spg starts no program"
 	}
 	return c.file + " has no credentials for " + c.host
 }

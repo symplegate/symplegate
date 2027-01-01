@@ -1,1 +1,1 @@
-gwr: cannot push to registry.example.com/gateway/bundles/main: there is no tag prod-3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2
+spg: cannot push to registry.example.com/gateway/bundles/main: there is no tag prod-3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2

@@ -3,7 +3,7 @@
 #
 #   build.sh <file> <package> [<flag of go build>...]
 #
-# The package is written from the root of the repository, such as ./cmd/gwr. One
+# The package is written from the root of the repository, such as ./cmd/spg. One
 # below ./wasm becomes a module for Envoy. GOOS and GOARCH name another system.
 set -eu
 

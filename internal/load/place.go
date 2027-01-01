@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
 // Place returns the directory that path names, if a file there is read from
@@ -62,10 +62,10 @@ func Place(inputs []Input, path string) (abs, written string, err error) {
 		parent := abs
 		abs, written = filepath.Join(abs, seg), finding.Path(written, seg)
 		if strings.HasPrefix(seg, ".") {
-			return "", "", fmt.Errorf("gwr does not read %s, because its name starts with a dot", written)
+			return "", "", fmt.Errorf("spg does not read %s, because its name starts with a dot", written)
 		}
 		if !utf8.ValidString(seg) {
-			return "", "", fmt.Errorf("gwr cannot read %s, because its name is not UTF-8", written)
+			return "", "", fmt.Errorf("spg cannot read %s, because its name is not UTF-8", written)
 		}
 		if missing {
 			continue
@@ -77,7 +77,7 @@ func Place(inputs []Input, path string) (abs, written string, err error) {
 		case err != nil:
 			return "", "", reason(err)
 		case info.Mode()&fs.ModeSymlink != 0:
-			return "", "", fmt.Errorf("gwr does not read %s, because it is a symbolic link", written)
+			return "", "", fmt.Errorf("spg does not read %s, because it is a symbolic link", written)
 		case !info.IsDir():
 			return "", "", fmt.Errorf("%s is not a directory", written)
 		case !t.entry(parent, seg):

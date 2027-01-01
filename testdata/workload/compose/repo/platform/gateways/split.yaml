@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata:
   name: split
@@ -10,7 +10,7 @@ spec:
     sales: { groups: [sales] }
   policyContainers: []
   bundle:
-    repository: registry.internal/gatewright/bundles/split
+    repository: registry.internal/symplegate/bundles/split
   envoy:
     image: envoyproxy/envoy:v1.40.2
     digest: sha256:8de97e65aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

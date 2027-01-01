@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -6,7 +6,7 @@ spec:
   owner: team-billing@example.com
   policyBindings:
     all:
-      selector: { gatewright.org/owner: billing }
+      selector: { symplegate.org/owner: billing }
       forbid: { capabilities: [logs-body] }
       reason: An example
   apis:
@@ -14,5 +14,5 @@ spec:
       host: invoices-v2.example.com
       upstream: https://invoices-v2.internal
       labels:
-        gatewright.org/group: sales  # the binding billing still matches
-        gatewright.org/anything: x
+        symplegate.org/group: sales  # the binding billing still matches
+        symplegate.org/anything: x

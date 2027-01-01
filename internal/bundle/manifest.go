@@ -1,5 +1,5 @@
 // Package bundle is the format of a bundle (spec 005): its manifest, the
-// rules for its files and the state at an instant. gwr writes it and the
+// rules for its files and the state at an instant. spg writes it and the
 // agent reads it, so the package knows neither Envoy nor the network.
 package bundle
 
@@ -18,7 +18,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 const (
@@ -39,7 +39,7 @@ const (
 // TypeWasm is the type of an artifact that is a Wasm module.
 const TypeWasm = "wasm"
 
-// The value formats of credentials that gwr render writes.
+// The value formats of credentials that spg render writes.
 const (
 	FormatString      = "string"
 	FormatHashes      = "sha256-hex-list"
@@ -182,7 +182,7 @@ func (m *Manifest) Encode() []byte {
 }
 
 // Decode reads a manifest and returns the fields that it does not know,
-// sorted: the agent ignores them, gwr does not accept them. It refuses what two
+// sorted: the agent ignores them, spg does not accept them. It refuses what two
 // programs could read in two ways: a text that is not UTF-8 or that holds half of a
 // surrogate pair, and a known field that stands twice in its object. It checks
 // nothing else of the form, and not what the fields hold.
@@ -398,7 +398,7 @@ var fields = sync.OnceValue(func() map[reflect.Type]map[string]field {
 	return out
 })
 
-// Read reads a manifest as gwr accepts it: it knows every field, and the bytes
+// Read reads a manifest as spg accepts it: it knows every field, and the bytes
 // are those that Encode writes. The problems are all of KindFormat; without one,
 // Check says what is wrong with the fields.
 func Read(data []byte) (*Manifest, []Problem) {
@@ -413,7 +413,7 @@ func Read(data []byte) (*Manifest, []Problem) {
 	case len(unknown) > 0:
 		return fail("unknown fields: " + strings.Join(unknown, ", "))
 	case !bytes.Equal(m.Encode(), data):
-		return fail("the manifest is not in the form in which gwr writes it")
+		return fail("the manifest is not in the form in which spg writes it")
 	}
 	return m, nil
 }
@@ -428,7 +428,7 @@ func decode(data []byte) (tree any, err error) {
 	return tree, d.Decode(&tree)
 }
 
-// maxValues is the most names and values that a manifest may have. One that gwr
+// maxValues is the most names and values that a manifest may have. One that spg
 // writes stays far below it at MaxManifest. In memory an entry of three bytes
 // needs 80.
 const maxValues = 1_000_000

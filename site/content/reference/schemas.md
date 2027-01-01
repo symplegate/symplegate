@@ -27,7 +27,7 @@ This site serves the schemas below `{{< site-url "schemas/v1alpha1/" >}}`, one f
 
 The schemas follow JSON Schema draft 2020-12. They refer to each other with relative `$ref`, so they work from any address as long as they stay together.
 
-Below `adapters/` lies one schema for each value of `implementation.filter` that a policy definition can name. `adapters/<filter>.json` describes the settings that this built-in filter accepts. gwr checks the merged settings of such a policy against it and against the `configSchema` of the definition.
+Below `adapters/` lies one schema for each value of `implementation.filter` that a policy definition can name. `adapters/<filter>.json` describes the settings that this built-in filter accepts. spg checks the merged settings of such a policy against it and against the `configSchema` of the definition.
 
 ## In your editor
 
@@ -39,7 +39,7 @@ Name the schema in a comment at the top of the file, as in this excerpt of a `gr
 
 ```yaml
 # yaml-language-server: $schema={{< site-url "schemas/v1alpha1/group.json" >}}
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 ```
 
@@ -65,26 +65,26 @@ The setting `yaml.schemas` of the YAML extension maps patterns of paths to schem
 }
 ```
 
-gwr reads the kind of a resource from its content, but the editor goes by the path of the file. Adapt the patterns to your arrangement.
+spg reads the kind of a resource from its content, but the editor goes by the path of the file. Adapt the patterns to your arrangement.
 
 ### A copy in your repository
 
-The schemas on this site belong to the version of gwr that this site describes. To use those of the gwr you run, write them into your repository with [gwr schema export](/reference/cli/gwr-schema-export/):
+The schemas on this site belong to the version of spg that this site describes. To use those of the spg you run, write them into your repository with [spg schema export](/reference/cli/spg-schema-export/):
 
-{{< output "gwr-schema-export/export" >}}
+{{< output "spg-schema-export/export" >}}
 
 A relative path in the comment starts at the file that holds it:
 
-{{< example "gwr-schema-export/groups/billing/group.yaml" >}}
+{{< example "spg-schema-export/groups/billing/group.yaml" >}}
 
 In `yaml.schemas`, a relative path starts at the root of the workspace, such as `schemas/group.json`.
 
 ## What a schema checks
 
-A schema checks the structure of a resource: the names and types of its fields, fixed values, required fields, and the form of values such as dates. gwr validate reports what a schema rejects as `SCHEMA`, and an invalid name as `LOAD_NAME`. Only gwr validate checks every other rule, such as whether the plan of a contract exists. A file that your editor accepts can therefore still have findings.
+A schema checks the structure of a resource: the names and types of its fields, fixed values, required fields, and the form of values such as dates. spg validate reports what a schema rejects as `SCHEMA`, and an invalid name as `LOAD_NAME`. Only spg validate checks every other rule, such as whether the plan of a contract exists. A file that your editor accepts can therefore still have findings.
 
 A date must exist in the calendar. A tool checks this only if it asserts `format`. Otherwise it checks the form `YYYY-MM-DD` alone.
 
 ## See also
 
-{{< next-steps "reference/cli/gwr-schema-export" "reference/resources" "reference/cli/gwr-validate" >}}
+{{< next-steps "reference/cli/spg-schema-export" "reference/resources" "reference/cli/spg-validate" >}}

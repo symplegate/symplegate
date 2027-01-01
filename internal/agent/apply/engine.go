@@ -8,17 +8,17 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // The volumes that the agent writes to for others.
 const (
 	Generated = "/etc/envoy/generated"
-	Data      = "/etc/gwr/files"
+	Data      = "/etc/spg/files"
 )
 
 // Engine writes targets to the disk. It is for one goroutine at a time.

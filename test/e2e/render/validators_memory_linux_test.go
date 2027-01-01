@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/oas"
+	"github.com/symplegate/symplegate/internal/oas"
 )
 
 // TestValidatorMemory holds the OpenAPI validator to its 512 MiB with a
@@ -48,17 +48,17 @@ func TestValidatorMemory(t *testing.T) {
       openapi: files/memory.yaml
       host: bulk.example.com
       upstream: http://bulk.internal
-      policies: [ { ref: gwr-oas-validation@1 }, { ref: gwr-size-limit@1, config: { maxRequestBytes: 8000000 } } ]
+      policies: [ { ref: spg-oas-validation@1 }, { ref: spg-size-limit@1, config: { maxRequestBytes: 8000000 } } ]
     uploads:
       openapi: files/memory.yaml
       host: uploads.example.com
       upstream: http://uploads.internal
-      policies: [ { ref: gwr-oas-validation@1 }, { ref: gwr-size-limit@1, config: { maxRequestBytes: 16777216 } } ]
+      policies: [ { ref: spg-oas-validation@1 }, { ref: spg-size-limit@1, config: { maxRequestBytes: 16777216 } } ]
     invoices:
       openapi: files/invoices.yaml
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-oas-validation@1 } ]
+      policies: [ { ref: spg-oas-validation@1 } ]
 `)
 	repo["groups/memory/files/memory.yaml"] = repoFile(t, "test/e2e/render/testdata/validators/memory.yaml")
 	repo["groups/memory/files/invoices.yaml"] = repoFile(t, "internal/oas/testdata/check/invoices-3.0.yaml")
@@ -91,7 +91,7 @@ func TestValidatorMemory(t *testing.T) {
 			})
 		}
 		body := map[string]string{"budget": "body"}
-		g.eventually("16 bodies of 8 MB hold the share for bodies", func() bool { return v.metric("gwr_proc_reserved_bytes", body) == 16*8_000_000 })
+		g.eventually("16 bodies of 8 MB hold the share for bodies", func() bool { return v.metric("spg_proc_reserved_bytes", body) == 16*8_000_000 })
 		got := g.send(small)
 		backends["invoices.internal"].reached(t, "a small valid request while 16 bodies hold the share", small, got)
 		var answered []response

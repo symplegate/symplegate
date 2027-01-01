@@ -30,7 +30,7 @@
       "file": "groups/sales/orders/group.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "SCHEMA",
@@ -38,7 +38,7 @@
       "file": "groups/support/east/group.prod.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     }
   ],
   "summary": {

@@ -16,13 +16,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "orders:orders"
           - "match":
               "path_separated_prefix": "/import"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "orders:orders"
             "name": "orders:orders /import"
             "route":
@@ -38,7 +38,7 @@
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
                   "filters":
-                    - "name": "gwr-size-limit"
+                    - "name": "spg-size-limit"
                       "typed_config":
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                         "max_request_bytes": 5000
@@ -46,7 +46,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "orders:orders"
             "name": "orders:orders default"
             "route":
@@ -59,7 +59,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-size-limit"
+                - "name": "spg-size-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                     "max_request_bytes": 5000
@@ -67,7 +67,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-rate-limit"
+                - "name": "spg-rate-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit"
                     "filter_enabled":

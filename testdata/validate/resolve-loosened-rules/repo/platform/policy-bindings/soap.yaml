@@ -1,10 +1,10 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: soap
 spec:
-  selector: { gatewright.org/group: soap }
+  selector: { symplegate.org/group: soap }
   require:
-    - ref: gwr-wsdl-validation@1
+    - ref: spg-wsdl-validation@1
       config: { rules: { targetAction: reject } }
   reason: Axis2 must not run the operation that the path names

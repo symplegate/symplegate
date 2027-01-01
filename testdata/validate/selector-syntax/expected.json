@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 57,
-      "message": "policyBindings.all.selector.gatewright.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
+      "message": "policyBindings.all.selector.symplegate.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
     },
     {
       "code": "SELECTOR_SYNTAX",
@@ -54,7 +54,7 @@
       "file": "platform/policy-bindings/under.yaml",
       "line": 6,
       "column": 21,
-      "message": "selector.team: Under is allowed only for gatewright.org/group"
+      "message": "selector.team: Under is allowed only for symplegate.org/group"
     },
     {
       "code": "SELECTOR_SYNTAX",
@@ -62,7 +62,7 @@
       "file": "platform/policy-bindings/under.yaml",
       "line": 6,
       "column": 60,
-      "message": "selector.gatewright.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
+      "message": "selector.symplegate.org/group: must be a group path, In [<path>, ...], NotIn [<path>, ...], Under [<path>, ...], Exists or DoesNotExist"
     },
     {
       "code": "SELECTOR_SYNTAX",
@@ -70,7 +70,7 @@
       "file": "platform/policy-bindings/under.yaml",
       "line": 6,
       "column": 98,
-      "message": "selector.gatewright.org/api: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
+      "message": "selector.symplegate.org/api: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist"
     },
     {
       "code": "SELECTOR_SYNTAX",

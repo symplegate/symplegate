@@ -8,9 +8,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "prod-baseline"
@@ -22,8 +22,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-message-logging",
-                  "definition": "gwr-message-logging@1.1.0",
+                  "id": "spg-message-logging",
+                  "definition": "spg-message-logging@1.1.0",
                   "directions": [
                     "request",
                     "response"
@@ -61,10 +61,10 @@
                 }
               ],
               "request": [
-                "gwr-message-logging"
+                "spg-message-logging"
               ],
               "response": [
-                "gwr-message-logging"
+                "spg-message-logging"
               ]
             }
           ],

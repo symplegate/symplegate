@@ -1,4 +1,4 @@
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 package jsonschema
 
@@ -273,7 +273,7 @@ func strVal(obj map[string]any, prop string) (string, bool) {
 }
 
 func isInteger(num any) bool {
-	// changed for gatewright: a float64 is an integer if it has no
+	// changed for symplegate: a float64 is an integer if it has no
 	// fraction, which is what its decimal form below says too, without
 	// building it.
 	if f, ok := num.(float64); ok {
@@ -293,7 +293,7 @@ func quote(s string) string {
 }
 
 func equals(v1, v2 any) (bool, ErrorKind) {
-	// Changed for gatewright: a float64 against a float64 or a json.Number
+	// Changed for symplegate: a float64 against a float64 or a json.Number
 	// without a big.Rat where the result is plain, see floatEquals.
 	if f, ok := v1.(float64); ok {
 		if equal, known := floatEquals(f, v2); known {
@@ -353,7 +353,7 @@ func equals(v1, v2 any) (bool, ErrorKind) {
 
 // floatEquals compares a finite float64 with a float64 or a json.Number as
 // equals does, and reports whether it could without a big.Rat (changed for
-// gatewright). equals compares the shortest decimal form of f, which rounds
+// symplegate). equals compares the shortest decimal form of f, which rounds
 // to f and to no other float64. So two float64 are equal exactly when they
 // are, and a json.Number that rounds to another float64, or to none, differs
 // from f. One that rounds to f equals it exactly when its digits and
@@ -380,7 +380,7 @@ func floatEquals(f float64, v any) (equal, known bool) {
 
 // sameDecimal reports whether two numbers in the decimal form of JSON are
 // the same number, as their big.Rat are, from their digits (changed for
-// gatewright).
+// symplegate).
 func sameDecimal(a, b string) bool {
 	negA, digitsA, expA := decimalParts(a)
 	negB, digitsB, expB := decimalParts(b)
@@ -394,7 +394,7 @@ func sameDecimal(a, b string) bool {
 // digits without the zeros in front and at the end, "" for 0, and the
 // exponent of 10 that makes 0.<digits> the number. The exponent stops at
 // ±1e15: a number of such an exponent that rounds to a float64 would need
-// more digits than memory holds (changed for gatewright).
+// more digits than memory holds (changed for symplegate).
 func decimalParts(s string) (neg bool, digits string, exp int64) {
 	if strings.HasPrefix(s, "-") {
 		neg, s = true, s[1:]
@@ -423,7 +423,7 @@ func decimalParts(s string) (neg bool, digits string, exp int64) {
 // exactFloat gives the float64 whose shortest decimal form is the number of
 // text, and false if no float64 has it as its shortest form, so that no
 // float64 equals the number as equals compares them (changed for
-// gatewright). A number beyond the range of float64, or one that rounds to
+// symplegate). A number beyond the range of float64, or one that rounds to
 // 0 without being 0, equals no float64; that test needs no big.Rat, whose
 // exponents can be costly.
 func exactFloat(text string) (float64, bool) {
@@ -443,7 +443,7 @@ func exactFloat(text string) (float64, bool) {
 // floatsIn gives a copy of a member of an enum or of a const in which each
 // number that is the shortest decimal form of a float64 is that float64,
 // so that equals compares it with a number of a body without a big.Rat
-// (changed for gatewright). Comparing [1e-300, …] of a body with such a
+// (changed for symplegate). Comparing [1e-300, …] of a body with such a
 // member took about 0.8 µs for each number before. A number that no float64
 // has as its shortest form stays as it is; inEnum counts exactUnits for
 // each, because floatEquals reads it and the float64 to compare their
@@ -472,7 +472,7 @@ func floatsIn(v any) any {
 
 // index sorts the members of e by the type of value that can equal them,
 // so that a string or a float64 is looked up and not compared with each
-// member (changed for gatewright). A float64 x equals a number exactly when
+// member (changed for symplegate). A float64 x equals a number exactly when
 // the number is the shortest decimal form of x, as equals compares them.
 // That form rounds to x, so the number is a key of floats under x: the
 // float64 it rounds to, if it is the shortest decimal form of that float64
@@ -507,7 +507,7 @@ func duplicates(arr []any) (int, int, ErrorKind) {
 // compares in l, and stops once l is spent; the result is then of no use.
 // A comparison of two items reads at most the values of the first.
 //
-// Changed for gatewright: new, see ValidateFirstWithin.
+// Changed for symplegate: new, see ValidateFirstWithin.
 func duplicatesWithin(arr []any, l *limit) (int, int, ErrorKind) {
 	if len(arr) <= 20 {
 		for i := 1; i < len(arr); i++ {
@@ -523,7 +523,7 @@ func duplicatesWithin(arr []any, l *limit) (int, int, ErrorKind) {
 		return -1, -1, nil
 	}
 
-	// Changed for gatewright: the first index of each hash, and a list only
+	// Changed for symplegate: the first index of each hash, and a list only
 	// for a hash that several distinct items share, instead of a list for
 	// every item. The release held a slice per item, which made the check
 	// of 8 MB of distinct numbers need more than the 128 bytes per value
@@ -536,7 +536,7 @@ func duplicatesWithin(arr []any, l *limit) (int, int, ErrorKind) {
 		writeHash(item, h)
 		hash := h.Sum64()
 		j, ok := first[hash]
-		// Changed for gatewright: the hash and each comparison read the
+		// Changed for symplegate: the hash and each comparison read the
 		// values of the item. A value hashed costs about three times what
 		// a schema met on a value costs, so it counts three units, and a
 		// number, which writeHash reads exactly, the units of an exact read
@@ -572,12 +572,12 @@ func duplicatesWithin(arr []any, l *limit) (int, int, ErrorKind) {
 }
 
 // hashUnits are the units of work for each value that duplicatesWithin
-// hashes or compares (changed for gatewright).
+// hashes or compares (changed for symplegate).
 const hashUnits = 3
 
 // exactReads gives the units of reading the numbers in v exactly, as
 // writeHash does: exactUnits and exponentUnits for each (changed for
-// gatewright).
+// symplegate).
 func exactReads(v any) int64 {
 	switch v := v.(type) {
 	case map[string]any:
@@ -598,7 +598,7 @@ func exactReads(v any) int64 {
 	return exactUnits + exponentUnits(v)
 }
 
-// jsonNumbers counts the json.Number in v (changed for gatewright).
+// jsonNumbers counts the json.Number in v (changed for symplegate).
 func jsonNumbers(v any) int64 {
 	switch v := v.(type) {
 	case map[string]any:
@@ -621,11 +621,11 @@ func jsonNumbers(v any) int64 {
 
 // values counts the units of hashing or comparing v: one for v itself and
 // for every value below it, and the share of the bytes of each string and
-// name (changed for gatewright).
+// name (changed for symplegate).
 func values(v any) int64 { return valuesUpTo(v, math.MaxInt64) }
 
 // valuesUpTo is values, but stops counting at most, so that it costs no
-// more than it gives (changed for gatewright).
+// more than it gives (changed for symplegate).
 func valuesUpTo(v any, most int64) int64 {
 	n := int64(1)
 	switch v := v.(type) {

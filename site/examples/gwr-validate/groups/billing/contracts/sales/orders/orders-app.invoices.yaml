@@ -1,7 +1,0 @@
-apiVersion: gatewright.org/v1alpha1
-kind: Contract
-spec:
-  client: sales/orders:orders-app
-  api: billing:invoices
-  plan: platinum
-  reason: Create invoices for orders

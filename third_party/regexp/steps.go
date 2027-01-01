@@ -1,4 +1,4 @@
-// This file is new for gatewright; see third_party/README.md.
+// This file is new for symplegate; see third_party/README.md.
 
 package regexp
 

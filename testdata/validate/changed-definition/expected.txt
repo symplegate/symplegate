@@ -8,5 +8,5 @@ groups/sales/orders/contracts/billing/billing-app.orders.yaml:6:9: error CONTRAC
 groups/sales/orders/group.prod.yaml:8:25: error API_UPSTREAM_TLS apis.orders.upstreamTls: needs an https upstream (in prod)
 groups/sales/orders/group.test.yaml:8:25: error API_UPSTREAM_TLS apis.orders.upstreamTls: needs an https upstream (in test)
 groups/sales/orders/group.yaml:6:10: error GROUP_OWNER owner: must be a single e-mail address without display name
-platform/policies/strict-jwt.yaml:6:8: error REF_VERSION ref: definition "gwr-jwt" has no version that matches gwr-jwt@9
+platform/policies/strict-jwt.yaml:6:8: error REF_VERSION ref: definition "spg-jwt" has no version that matches spg-jwt@9
 11 errors, 0 warnings in 13 files (scope: changed files; environments: all)

@@ -26,18 +26,18 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
-	"github.com/andreaseri/gatewright/sdk/internal/probe"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/probe"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // SocketDir holds the sockets of the local services (spec 010, Contract with
 // the pod).
-const SocketDir = "/var/run/gwr/proc"
+const SocketDir = "/var/run/spg/proc"
 
 // Options are what a service learns from the pod, or from the deployment of a
 // service outside it.
 type Options struct {
-	// Service is the name of the service, e.g. gwr-oas-validation-1-0-0.
+	// Service is the name of the service, e.g. spg-oas-validation-1-0-0.
 	Service string
 	// MemoryLimit is the limit of the container in bytes; all budgets follow
 	// from it.
@@ -57,7 +57,7 @@ type Options struct {
 	// certificate of one of them gets in. The library reads the files again
 	// every minute.
 	TLSCert, TLSKey, TLSClientCA string
-	// Version is the version of the image, for gwr_proc_build_info.
+	// Version is the version of the image, for spg_proc_build_info.
 	Version string
 	// Log gets the lines, standard output if nil.
 	Log io.Writer
@@ -71,21 +71,21 @@ type Options struct {
 // serviceName is the form of a service name (spec 001).
 var serviceName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-// OptionsFromEnv reads the variables GWR_PROC_SERVICE,
-// GWR_PROC_MEMORY_LIMIT and GWR_PROC_LISTEN, and for a service outside the pod
-// GWR_PROC_ADDRESS, GWR_PROC_TLS_CERT, GWR_PROC_TLS_KEY and
-// GWR_PROC_TLS_CLIENT_CA.
+// OptionsFromEnv reads the variables SPG_PROC_SERVICE,
+// SPG_PROC_MEMORY_LIMIT and SPG_PROC_LISTEN, and for a service outside the pod
+// SPG_PROC_ADDRESS, SPG_PROC_TLS_CERT, SPG_PROC_TLS_KEY and
+// SPG_PROC_TLS_CLIENT_CA.
 func OptionsFromEnv(version string) (Options, error) {
-	o := Options{Service: os.Getenv("GWR_PROC_SERVICE"), Listen: os.Getenv("GWR_PROC_LISTEN"), Version: version}
+	o := Options{Service: os.Getenv("SPG_PROC_SERVICE"), Listen: os.Getenv("SPG_PROC_LISTEN"), Version: version}
 	if !serviceName.MatchString(o.Service) {
-		return o, errors.New("GWR_PROC_SERVICE is no service name")
+		return o, errors.New("SPG_PROC_SERVICE is no service name")
 	}
-	limit, err := strconv.ParseInt(os.Getenv("GWR_PROC_MEMORY_LIMIT"), 10, 64)
+	limit, err := strconv.ParseInt(os.Getenv("SPG_PROC_MEMORY_LIMIT"), 10, 64)
 	if err != nil || limit <= 0 {
-		return o, errors.New("GWR_PROC_MEMORY_LIMIT is no number of bytes")
+		return o, errors.New("SPG_PROC_MEMORY_LIMIT is no number of bytes")
 	}
 	if o.Listen == "" {
-		return o, errors.New("GWR_PROC_LISTEN is empty")
+		return o, errors.New("SPG_PROC_LISTEN is empty")
 	}
 	o.MemoryLimit = limit
 	o.Socket = filepath.Join(SocketDir, o.Service+".sock")
@@ -93,7 +93,7 @@ func OptionsFromEnv(version string) (Options, error) {
 		name string
 		to   *string
 	}{
-		{"GWR_PROC_ADDRESS", &o.Address}, {tlsVariables[0], &o.TLSCert}, {tlsVariables[1], &o.TLSKey}, {tlsVariables[2], &o.TLSClientCA},
+		{"SPG_PROC_ADDRESS", &o.Address}, {tlsVariables[0], &o.TLSCert}, {tlsVariables[1], &o.TLSKey}, {tlsVariables[2], &o.TLSClientCA},
 	} {
 		set := false
 		if *v.to, set = os.LookupEnv(v.name); set && *v.to == "" {
@@ -108,13 +108,13 @@ func OptionsFromEnv(version string) (Options, error) {
 func (o Options) check() error {
 	switch {
 	case o.Address == "" && o.TLSCert+o.TLSKey+o.TLSClientCA != "":
-		return errors.New("GWR_PROC_TLS_CERT, GWR_PROC_TLS_KEY and GWR_PROC_TLS_CLIENT_CA need GWR_PROC_ADDRESS")
+		return errors.New("SPG_PROC_TLS_CERT, SPG_PROC_TLS_KEY and SPG_PROC_TLS_CLIENT_CA need SPG_PROC_ADDRESS")
 	case (o.TLSCert == "") != (o.TLSKey == ""):
-		return errors.New("GWR_PROC_TLS_CERT and GWR_PROC_TLS_KEY need each other")
+		return errors.New("SPG_PROC_TLS_CERT and SPG_PROC_TLS_KEY need each other")
 	case o.TLSClientCA != "" && o.TLSCert == "":
-		return errors.New("GWR_PROC_TLS_CLIENT_CA needs GWR_PROC_TLS_CERT and GWR_PROC_TLS_KEY")
+		return errors.New("SPG_PROC_TLS_CLIENT_CA needs SPG_PROC_TLS_CERT and SPG_PROC_TLS_KEY")
 	case o.Address != "" && o.Loader != nil:
-		return errors.New("the policy reads documents, which only the pod of a gateway has: it cannot run with GWR_PROC_ADDRESS")
+		return errors.New("the policy reads documents, which only the pod of a gateway has: it cannot run with SPG_PROC_ADDRESS")
 	}
 	return nil
 }
@@ -176,7 +176,7 @@ var listenSocket = listen
 func Main(version string, configure Configure, loader Loader) int {
 	switch args := os.Args[1:]; {
 	case slices.Equal(args, []string{"--probe"}):
-		if err := probe.Ready(os.Getenv("GWR_PROC_LISTEN")); err != nil {
+		if err := probe.Ready(os.Getenv("SPG_PROC_LISTEN")); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -440,20 +440,20 @@ func listen(path string) (net.Listener, error) {
 // register adds the metrics of the library to a registry.
 func (s *server) register(r *prometheus.Registry, o Options) {
 	r.MustRegister(s.metrics.requests, s.metrics.duration, prometheus.NewCounterFunc(prometheus.CounterOpts{
-		Name: "gwr_proc_log_dropped_total", Help: "Lines dropped because the buffer was full.",
+		Name: "spg_proc_log_dropped_total", Help: "Lines dropped because the buffer was full.",
 	}, func() float64 { return float64(s.logs.dropped.Load()) }))
 	s.documents.register(r)
 	r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-		Name: "gwr_proc_build_info", Help: "Always 1, with the service and its version.",
+		Name: "spg_proc_build_info", Help: "Always 1, with the service and its version.",
 		ConstLabels: prometheus.Labels{"service": o.Service, "version": o.Version},
 	}, func() float64 { return 1 }))
 	for name, b := range map[string]*budget{"body": s.bodies, "check": s.checks} {
 		labels := prometheus.Labels{"budget": name}
 		r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "gwr_proc_reserved_bytes", Help: "Bytes reserved now.", ConstLabels: labels,
+			Name: "spg_proc_reserved_bytes", Help: "Bytes reserved now.", ConstLabels: labels,
 		}, func() float64 { return float64(b.reserved()) }))
 		r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "gwr_proc_budget_bytes", Help: "Size of the budget.", ConstLabels: labels,
+			Name: "spg_proc_budget_bytes", Help: "Size of the budget.", ConstLabels: labels,
 		}, func() float64 { return float64(b.size) }))
 	}
 }

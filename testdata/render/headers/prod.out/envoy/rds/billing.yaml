@@ -16,13 +16,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices default"
             "route":
@@ -35,7 +35,7 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-header-mutation"
+                - "name": "spg-header-mutation"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.header_mutation.v3.HeaderMutation"
                     "mutations":
@@ -54,7 +54,7 @@
                         - "append":
                             "header":
                               "key": "via"
-                              "value": "gwr"
+                              "value": "spg"
                       "response_mutations":
                         - "remove": "server"
                         - "append":

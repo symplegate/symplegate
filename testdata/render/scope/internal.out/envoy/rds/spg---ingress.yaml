@@ -1,0 +1,15 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "spg---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "ops.example.com"
+        "name": "ops---main"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---ops"
+              "timeout": "0s"

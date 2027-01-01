@@ -36,7 +36,7 @@ func load(t *testing.T, files map[string]string, options ...string) *Result {
 }
 
 func groupDoc(name, body string) string {
-	return fmt.Sprintf("apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata:\n  name: %s\nspec:\n%s", name, body)
+	return fmt.Sprintf("apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata:\n  name: %s\nspec:\n%s", name, body)
 }
 
 func codes(r *Result) []string {
@@ -49,7 +49,7 @@ func codes(r *Result) []string {
 }
 
 func TestLoadNameClauses(t *testing.T) {
-	ruleset := "apiVersion: gatewright.org/v1alpha1\nkind: Ruleset\nmetadata:\n  name: style\nspec:\n  rules:\n    Bad_Rule: {}\n"
+	ruleset := "apiVersion: symplegate.org/v1alpha1\nkind: Ruleset\nmetadata:\n  name: style\nspec:\n  rules:\n    Bad_Rule: {}\n"
 	tests := []struct {
 		name string
 		body string
@@ -79,21 +79,21 @@ func TestLoadNameClauses(t *testing.T) {
 		}
 	})
 	t.Run("keys of an override", func(t *testing.T) {
-		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\n  environment: prod\nspec:\n  clients:\n    Bad: {}\n"
+		override := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\n  environment: prod\nspec:\n  clients:\n    Bad: {}\n"
 		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
 		if len(r.Findings) != 0 {
 			t.Errorf("got %v, want no LOAD_NAME for the keys of an override", r.Findings)
 		}
 	})
 	t.Run("name of an override", func(t *testing.T) {
-		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: Billing\n  group: billing\n  environment: prod\nspec: {}\n"
+		override := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: Billing\n  group: billing\n  environment: prod\nspec: {}\n"
 		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
 		if len(r.Findings) != 0 {
 			t.Errorf("got %v, want no LOAD_NAME for metadata.name of an override, which is SCHEMA only", r.Findings)
 		}
 	})
 	t.Run("segment of an override", func(t *testing.T) {
-		override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: Billing\n  environment: prod\nspec: {}\n"
+		override := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: Billing\n  environment: prod\nspec: {}\n"
 		r := load(t, map[string]string{"p/env.yaml": env, "g/billing.yaml": groupDoc("Billing", "  clients: {}\n"), "g/billing.prod.yaml": override}, "p:p", "g")
 		if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME g/billing.prod.yaml:4:10", "LOAD_NAME g/billing.yaml:4:9"}) {
 			t.Errorf("got %v", got)
@@ -123,11 +123,11 @@ func TestTheFirstDuplicateIsUsed(t *testing.T) {
 // metadata.group or spec.api alone; an api not in the form
 // <group-path>:<name> has no group, so REF_FORM reports it instead.
 func TestGroupWithoutCompleteIdentity(t *testing.T) {
-	contract := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  api: billing:invoices\n"
-	badName := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: billing:Invoices\n"
-	override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\nspec: {}\n"
+	contract := "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec:\n  api: billing:invoices\n"
+	badName := "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: billing:Invoices\n"
+	override := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: billing\nspec: {}\n"
 	// An override with metadata.name instead of metadata.group has no group.
-	nameOnly := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: billing\n  environment: prod\nspec: {}\n"
+	nameOnly := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  name: billing\n  environment: prod\nspec: {}\n"
 	r := load(t, map[string]string{"p/env.yaml": env, "s/contract.yaml": contract, "s/bad-name.yaml": badName, "s/override.yaml": override, "s/name-only.yaml": nameOnly}, "p:p", "sales=s")
 	if got := codes(r); !slices.Equal(got, []string{"SOURCE_GROUP s/contract.yaml:4:8", "SOURCE_GROUP s/override.yaml:4:10"}) {
 		t.Errorf("bound: got %v", got)
@@ -145,7 +145,7 @@ func TestGroupWithoutCompleteIdentity(t *testing.T) {
 func TestEmptyGroupPath(t *testing.T) {
 	group := groupDoc(`""`, "  clients: {}\n")
 	below := groupDoc("/orders", "  clients: {}\n")
-	override := "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: \"\"\n  environment: prod\nspec: {}\n"
+	override := "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata:\n  group: \"\"\n  environment: prod\nspec: {}\n"
 	r := load(t, map[string]string{"p/env.yaml": env, "s/group.yaml": group, "s/override.yaml": override}, "p:p", "sales=s")
 	if got := codes(r); !slices.Equal(got, []string{"LOAD_NAME s/group.yaml:4:9", "LOAD_NAME s/override.yaml:4:10", "SOURCE_GROUP s/group.yaml:4:9", "SOURCE_GROUP s/override.yaml:4:10"}) {
 		t.Errorf("bound: got %v", got)
@@ -164,8 +164,8 @@ func TestEmptyGroupPath(t *testing.T) {
 // wrong apiVersion, SOURCE_KIND, SOURCE_GROUP or LOAD_DUPLICATE leaves out;
 // a document of an unknown kind has no names to check.
 func TestNamesOfLeftOutDocuments(t *testing.T) {
-	binding := "apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: Bad\nspec: {}\n"
-	unknown := "apiVersion: gatewright.org/v1alpha1\nkind: Gatway\nmetadata:\n  name: Bad\nspec: {}\n"
+	binding := "apiVersion: symplegate.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: Bad\nspec: {}\n"
+	unknown := "apiVersion: symplegate.org/v1alpha1\nkind: Gatway\nmetadata:\n  name: Bad\nspec: {}\n"
 	files := map[string]string{
 		"p/env.yaml":     env,
 		"s/binding.yaml": binding,
@@ -227,9 +227,9 @@ func TestOverlapThroughALink(t *testing.T) {
 }
 
 func TestUnits(t *testing.T) {
-	binding := "apiVersion: gatewright.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: b\nspec: {}\n"
-	contract := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: sales:invoices\n"
-	nogroup := "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: invoices\n"
+	binding := "apiVersion: symplegate.org/v1alpha1\nkind: PolicyBinding\nmetadata:\n  name: b\nspec: {}\n"
+	contract := "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: sales:invoices\n"
+	nogroup := "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec:\n  client: sales:app\n  api: invoices\n"
 	files := map[string]string{
 		"p/env.yaml":           env,
 		"b/broken.yaml":        "a: [\n",
@@ -239,11 +239,11 @@ func TestUnits(t *testing.T) {
 		"u/a.yaml":             contract,
 		"u/b.yaml":             contract,
 		"u/orphan.yaml":        groupDoc("x/y", "  clients: {}\n"),
-		"u/unnamed-group.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: {}\nspec:\n  clients:\n    Bad: {}\n",
+		"u/unnamed-group.yaml": "apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: {}\nspec:\n  clients:\n    Bad: {}\n",
 		// a contract whose api has no group path belongs to its bound source
 		"b/c1.yaml":           nogroup,
 		"b/c2.yaml":           nogroup,
-		"b/billing.Prod.yaml": "apiVersion: gatewright.org/v1alpha1\nkind: GroupOverride\nmetadata: { group: billing, environment: Prod }\nspec: {}\n",
+		"b/billing.Prod.yaml": "apiVersion: symplegate.org/v1alpha1\nkind: GroupOverride\nmetadata: { group: billing, environment: Prod }\nspec: {}\n",
 	}
 	r := load(t, files, "p:p", "billing=b", "u")
 	got := map[string]string{}

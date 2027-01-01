@@ -4,11 +4,11 @@ description: "A stage such as test or prod, with its secret store."
 weight: 4
 ---
 
-An `Environment` describes a stage in which your APIs run, such as `test` or `prod`. gwr checks every group once per environment, with the overrides for it. The environment names its secret store, where the secrets of its clients and policies lie. [Environments and overrides](/docs/concepts/environments/) explains how one configuration serves several environments.
+An `Environment` describes a stage in which your APIs run, such as `test` or `prod`. spg checks every group once per environment, with the overrides for it. The environment names its secret store, where the secrets of its clients and policies lie. [Environments and overrides](/docs/concepts/environments/) explains how one configuration serves several environments.
 
 | Property | Value |
 | --- | --- |
-| `apiVersion` | `gatewright.org/v1alpha1` |
+| `apiVersion` | `symplegate.org/v1alpha1` |
 | `kind` | `Environment` |
 | Identity | `metadata.name`, such as `prod` |
 | Input | `--platform`; in the arrangement of these pages `platform/environments/<env>.yaml` |
@@ -30,13 +30,13 @@ The type of the secret store decides which other fields it takes:
 | `file` | `pathPrefix`, required |
 | `env` | no other field |
 
-Every credential path in groups, policies and `services` is relative to `pathPrefix`, so the same path works in every environment. gwr never connects to the store. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) connects a Vault.
+Every credential path in groups, policies and `services` is relative to `pathPrefix`, so the same path works in every environment. spg never connects to the store. [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/) connects a Vault.
 
-`trust` is optional. It declares the signers, each with a public key or a keyless identity. gwr validate checks its form. [gwr push](/reference/cli/gwr-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Only a signer with a public key makes a signature valid, for gwr push and for the agent. [Signatures and trust](/docs/concepts/signing/#the-trust-of-an-environment) explains the fields and the [modes](/docs/concepts/signing/#modes). [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) adds `trust` to an environment whose gateways run already.
+`trust` is optional. It declares the signers, each with a public key or a keyless identity. spg validate checks its form. [spg push](/reference/cli/spg-push/#push-a-bundle-that-needs-a-signature) `--existing` checks the signature of a bundle against it. Only a signer with a public key makes a signature valid, for spg push and for the agent. [Signatures and trust](/docs/concepts/signing/#the-trust-of-an-environment) explains the fields and the [modes](/docs/concepts/signing/#modes). [Sign and verify bundles](/docs/guides/platform/sign-and-verify/) adds `trust` to an environment whose gateways run already.
 
-The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change to them needs new pods. Without `trust` the agent checks no signature.
+The agent does not read this resource. spg workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change to them needs new pods. Without `trust` the agent checks no signature.
 
-`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. Envoy calls the service at that address. An environment without the entry cannot use the policy: gwr reports [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
+`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. Envoy calls the service at that address. An environment without the entry cannot use the policy: spg reports [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
 
 A change to `services` needs a new bundle, but no new pods. A new address, other certificates in `ca`, or a client certificate that is added or removed changes the routes of each group that uses the service. The rate limit counters of these groups start again, and their Wasm modules load again. A call to the service that began before such a change and is still open after [`drainTime`](/reference/agent/#settings) breaks off, as if the service had failed. `onFailure` then decides. Once part of a body has reached the service, the client gets `503` either way.
 
@@ -44,7 +44,7 @@ A change to `services` needs a new bundle, but no new pods. A new address, other
 
 ## Findings
 
-gwr validate reports these codes for an environment. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
+spg validate reports these codes for an environment. Any resource can also get `SCHEMA` when it breaks the JSON Schema of its kind. Any file can also get `LOAD_YAML`.
 
 | Code | Severity | Meaning |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ gwr validate reports these codes for an environment. Any resource can also get `
 | `POLICY_FILE_NOT_FOUND` | error | `tls.ca` of a service names no file. |
 | `ENV_SERVICE_UNUSED` | warning | No policy definition without `local` names the service, so its address has no effect. |
 | `TRUST_SIGNER_UNUSED` | warning | `trust` declares the signer but uses it nowhere. |
-| `TRUST_CLASS_UNVERIFIED` | warning | A class other than `bundle` asks for signatures, which this release of gwr does not check. |
+| `TRUST_CLASS_UNVERIFIED` | warning | A class other than `bundle` asks for signatures, which this release of spg does not check. |
 
 Other kinds get a finding when they name an environment that does not exist, such as `OVERRIDE_ENVIRONMENT` and `CONTRACT_ENVIRONMENT`. A `credential.version` in a group needs a `vault` store, or it is `CLIENT_CREDENTIAL_VERSION`.
 

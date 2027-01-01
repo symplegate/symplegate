@@ -5,14 +5,14 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 ## Library for local services
 
 - [x] `go 1.27.0` in `go.mod`, `.tool-versions` and CI
-- [x] gRPC server on the Unix socket: `GWR_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
+- [x] gRPC server on the Unix socket: `SPG_PROC_*` variables, removal of an old socket file, mode 0660, `/ready`, `/healthz`, `/metrics`, `SIGTERM`
 - [x] The argument `--probe` for the health check of the image (spec 016, criterion 14)
 - [x] Request stream: collect, hold the answer to the headers, return in pieces of 64 KiB with the end on its own, trailers, requests without body
-- [x] `x-gwr-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
+- [x] `x-spg-config` with cache, `context.maxRequestBytes`, `context.timeoutMs`
 - [x] Budgets for bodies and checks, waiting, `policy_overloaded`, Go memory limit
 - [x] Rejection with status, code and `detail`
 - [x] Mode `report`: violations pass, bodies above the limit are passed on
-- [x] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/gwr/files/`; `document_loaded` and `document_failed`, `gwr_proc_documents` and `gwr_proc_document_load_seconds`, the warning when documents take more than half of their share, a quarter of the memory limit
+- [x] Documents: cache by path, polling, one load per document, removal, retry after an error, restriction to `/etc/spg/files/`; `document_loaded` and `document_failed`, `spg_proc_documents` and `spg_proc_document_load_seconds`, the warning when documents take more than half of their share, a quarter of the memory limit
 - [x] Logs by the ground rule of spec 003: fields, levels, results, buffer, life cycle of the service and its configurations; metrics per request; the log test for custom policies (`internal/extproc/proctest`)
 
 ## Renderer (spec 003)
@@ -68,18 +68,18 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Pipeline and catalog
 
-- [x] `third_party/kin-openapi`: a copy of the packages of `kin-openapi` v0.154.0 in use, without the generators, under its own `go.mod` with a `replace`; `ReadFromHTTP` gone, both default readers refusing every URI, and `path_item.go` with the method names of `internal/httpmethod`, so that `gwr` links no function that opens a socket; its entry in `third_party/README.md`; the router's variables match whole escapes, with `TestCheckPathEscapes` and `FuzzPathEscapes` (the own router replaces this change, see R1 and S4)
-- [x] `internal/oasload`: the load of `internal/oas`, which builds the router but checks no request, and which `gwr` links (decided, Andreas, 2026-12-30); it refuses what the router reads otherwise than the library or cannot build, such as a template variable with a `:` or without a name, and a path or a server path that no request reaches, such as `/a%2Fb`; `TestLoadRoutes` and `FuzzLoadRoutes` show that every document the load accepts also routes
-- [x] The import guard lets `internal/value` of the XSD library import `unsafe` for `unsafe.Sizeof` alone, which it checks; its header names the loaders that `gwr` links, and the plan of spec 001 says so in CI
-- [x] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `gwr validate`, with lines and hints, also for form, multipart and text bodies: for each value of a property with `x-from: api.openapi` or `x-from: api.wsdl`, also one that an entry sets, loaded once from the files of the bundle
-- [x] `DOCUMENT_VERSION` (spec 009) in `gwr validate`, for every document that an API names
+- [x] `third_party/kin-openapi`: a copy of the packages of `kin-openapi` v0.154.0 in use, without the generators, under its own `go.mod` with a `replace`; `ReadFromHTTP` gone, both default readers refusing every URI, and `path_item.go` with the method names of `internal/httpmethod`, so that `spg` links no function that opens a socket; its entry in `third_party/README.md`; the router's variables match whole escapes, with `TestCheckPathEscapes` and `FuzzPathEscapes` (the own router replaces this change, see R1 and S4)
+- [x] `internal/oasload`: the load of `internal/oas`, which builds the router but checks no request, and which `spg` links (decided, Andreas, 2026-12-30); it refuses what the router reads otherwise than the library or cannot build, such as a template variable with a `:` or without a name, and a path or a server path that no request reaches, such as `/a%2Fb`; `TestLoadRoutes` and `FuzzLoadRoutes` show that every document the load accepts also routes
+- [x] The import guard lets `internal/value` of the XSD library import `unsafe` for `unsafe.Sizeof` alone, which it checks; its header names the loaders that `spg` links, and the plan of spec 001 says so in CI
+- [x] `API_DOCUMENT_INVALID` (spec 008), `DOCUMENT_UNSUPPORTED` and `DOCUMENT_UNCHECKED` in `spg validate`, with lines and hints, also for form, multipart and text bodies: for each value of a property with `x-from: api.openapi` or `x-from: api.wsdl`, also one that an entry sets, loaded once from the files of the bundle
+- [x] `DOCUMENT_VERSION` (spec 009) in `spg validate`, for every document that an API names
 - [x] `xs:redefine` counts as a reference (spec 001), so its file reaches the bundle
-- [x] `gwr render` stops at a document with an error: a finding of a load in a route chain of an API that it renders, and `DOCUMENT_VERSION` in a group that it can contain
+- [x] `spg render` stops at a document with an error: a finding of a load in a route chain of an API that it renders, and `DOCUMENT_VERSION` in a group that it can contain
 - [x] Golden cases of the four codes in `testdata/validate/`, the test of acceptance criterion 15, and `site/data/findings/codes.yaml` written again by `make site-data`
-- [x] The notices of `gwr` name `kin-openapi`, the XSD library and the W3C schemas of `internal/wsdl`, and `TestNoticesOf` has a row for `./cmd/gwr-oas-validation` (agreed with the spec 015 session); `test/release/image_test.go` builds and runs the image of `gwr-oas-validation`
-- [x] Images for both validators, built by the scripts of spec 015, Images: first the candidates, under the tags `validators/<name>/v1.0.0-rc.1`, e.g. `validators/gwr-oas-validation/v1.0.0-rc.1`, each pushed on its own once the owner agrees; `v1.0.0` comes with the first release (spec 015, Candidates)
-- [x] Definitions `gwr-oas-validation/1.0.0.yaml` and `gwr-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
-- [x] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `gwr validate --platform catalog/policy-definitions/` reports no finding, also no warning
+- [x] The notices of `spg` name `kin-openapi`, the XSD library and the W3C schemas of `internal/wsdl`, and `TestNoticesOf` has a row for `./cmd/spg-oas-validation` (agreed with the spec 015 session); `test/release/image_test.go` builds and runs the image of `spg-oas-validation`
+- [x] Images for both validators, built by the scripts of spec 015, Images: first the candidates, under the tags `validators/<name>/v1.0.0-rc.1`, e.g. `validators/spg-oas-validation/v1.0.0-rc.1`, each pushed on its own once the owner agrees; `v1.0.0` comes with the first release (spec 015, Candidates)
+- [x] Definitions `spg-oas-validation/1.0.0.yaml` and `spg-wsdl-validation/1.0.0.yaml`, which name the newest candidate image with its digest
+- [x] Both definitions follow spec 014, The catalog: the image begins with the release prefix, every property has a `description`, and `spg validate --platform catalog/policy-definitions/` reports no finding, also no warning
 - [x] Release order of spec 014, The first release: the images are published under their tags first, then a pull request writes their digests into the catalog
 
 ## The order of the paths and the work of a lookup
@@ -106,10 +106,10 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): `gwr-oas-validation` and `gwr-wsdl-validation`, each with its options, the switches of `rules`, an example and the error codes, and the page of `gwr-wsdl-validation` states that a name by which Axis2 takes the operation from the path, and which the document does not hold, passes, and that a route cannot stop it; Validate requests against OpenAPI or WSDL
+- [x] Its pages on the documentation site (spec 012): `spg-oas-validation` and `spg-wsdl-validation`, each with its options, the switches of `rules`, an example and the error codes, and the page of `spg-wsdl-validation` states that a name by which Axis2 takes the operation from the path, and which the document does not hold, passes, and that a route cannot stop it; Validate requests against OpenAPI or WSDL
 - [ ] Its page Build a policy as a service (spec 012), once a service can use `sdk/extproc` outside the repository (spec 019)
 
 ## Later, when a client needs it
 
 - [ ] A switch for a rule of the table Without a switch, named like its detail, as a minor version of the definition (spec 014, Versions of a definition)
-- [ ] A switch for operations that no request reaches: the document loads with a warning that names them, and no request for them passes unchecked. `gwr validate` then needs the rules of a binding (decided, Andreas, 2026-12-30)
+- [ ] A switch for operations that no request reaches: the document loads with a warning that names them, and no request for them passes unchecked. `spg validate` then needs the rules of a binding (decided, Andreas, 2026-12-30)

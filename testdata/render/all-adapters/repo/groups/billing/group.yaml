@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,14 +8,14 @@ spec:
       host: invoices.example.com
       upstream: https://invoices.internal/api/v1
       policies:
-        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com", "https://*.example.org"], allowMethods: [GET, POST], allowHeaders: [authorization, content-type], exposeHeaders: [x-total-count], maxAge: 10m, allowCredentials: true } }
-        - { ref: gwr-ip-allow-list@1, config: { deny: [192.0.2.0/24] } }
-        - { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/realms/x/certs" } }
-        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000000 } }
-        - { ref: gwr-header-mutation@1, config: { request: { set: { x-gateway: gwr } }, response: { remove: [server] } } }
+        - { ref: spg-cors@1, config: { allowOrigins: ["https://app.example.com", "https://*.example.org"], allowMethods: [GET, POST], allowHeaders: [authorization, content-type], exposeHeaders: [x-total-count], maxAge: 10m, allowCredentials: true } }
+        - { ref: spg-ip-allow-list@1, config: { deny: [192.0.2.0/24] } }
+        - { ref: spg-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/realms/x/certs" } }
+        - { ref: spg-size-limit@1, config: { maxRequestBytes: 1000000 } }
+        - { ref: spg-header-mutation@1, config: { request: { set: { x-gateway: spg } }, response: { remove: [server] } } }
       routes:
         - path: /invoices
           methods: [POST]
           policies:
-            - { ref: gwr-rate-limit@1, config: { requests: 100, per: 1m } }
+            - { ref: spg-rate-limit@1, config: { requests: 100, per: 1m } }
             - { ref: route-options@1, config: { timeout: 30s, rewrite: { path: /v2 } } }

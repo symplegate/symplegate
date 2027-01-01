@@ -2,13 +2,13 @@
   Shows a file that a command of an example wrote, as a code block with its
   name and a copy button:
 
-    {{< written "gwr-push/push/push-receipt.json" >}}
+    {{< written "spg-push/push/push-receipt.json" >}}
 
   The first part names the example below site/examples, the second a command
   of its commands.yaml, and the rest a path that the files of the command
   name. The block shows push.push-receipt.json, the file of the command by
   its last name, and the path as the name of the file. TestSiteExamples in
-  cmd/gwr compares that file with the one that the command wrote: a JSON file
+  cmd/spg compares that file with the one that the command wrote: a JSON file
   indented, and a time of the run as 2027-01-15T10:42:07Z.
 */ -}}
 {{- $arg := .Get 0 | default "" -}}
@@ -34,7 +34,7 @@
     {{- else if not (in $names $path) -}}
       {{- errorf "%s: written %q: the files of %s in site/%s do not name %s" .Position $arg (index $parts 1) $file $path -}}
     {{- else if not (resources.Get $written) -}}
-      {{- errorf "%s: written %q: site/%s does not exist; GWR_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/gwr writes it" .Position $arg $written -}}
+      {{- errorf "%s: written %q: site/%s does not exist; SPG_UPDATE_GOLDEN=1 go test -run TestSiteExamples ./cmd/spg writes it" .Position $arg $written -}}
     {{- else -}}
       {{- $lang := strings.TrimPrefix "." (path.Ext $path) | default "text" -}}
       {{- $content := (resources.Get $written).Content -}}

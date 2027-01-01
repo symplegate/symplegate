@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
 )
 
 // runRules collects the findings of the rules over the variants as a run
@@ -98,7 +98,7 @@ func writeRepo(t *testing.T, files map[string]string) {
 	}
 }
 
-const header = "apiVersion: gatewright.org/v1alpha1\n"
+const header = "apiVersion: symplegate.org/v1alpha1\n"
 
 // CONTRACT_PLAN is reported with the unit of the contract, and skipped when
 // the API cannot be found: it does not exist, its group is left out, or the
@@ -266,8 +266,8 @@ func TestReferencesToUnknownTargets(t *testing.T) {
 	writeRepo(t, map[string]string{
 		"platform/prod.yaml":         header + "kind: Environment\nmetadata: { name: prod }\nspec: { secretStore: { type: env } }\n",
 		"platform/rate-limit.yaml":   header + "kind: PolicyDefinition\nmetadata: { name: rate-limit, version: 1.0.0 }\nspec:\n  interface: { category: traffic, directions: [request], capabilities: [], configSchema: { type: object } }\n  implementation: { type: envoy, filter: envoy.filters.http.local_ratelimit }\n",
-		"platform/gone.yaml":         "apiVersion: gatewright.org/v1\nkind: Policy\nmetadata: { name: gone }\nspec: { ref: rate-limit@1 }\n",
-		"platform/gone-binding.yaml": "apiVersion: gatewright.org/v1\nkind: PolicyBinding\nmetadata: { name: gone-binding }\nspec: { selector: {}, reason: r }\n",
+		"platform/gone.yaml":         "apiVersion: symplegate.org/v1\nkind: Policy\nmetadata: { name: gone }\nspec: { ref: rate-limit@1 }\n",
+		"platform/gone-binding.yaml": "apiVersion: symplegate.org/v1\nkind: PolicyBinding\nmetadata: { name: gone-binding }\nspec: { selector: {}, reason: r }\n",
 		"platform/baseline.yaml":     header + "kind: PolicyBinding\nmetadata: { name: baseline }\nspec: { selector: {}, require: [{ policy: gone }], reason: r }\n",
 		"platform/skip.yaml":         header + "kind: Exemption\nmetadata: { name: skip }\nspec: { ref: rate-limit, binding: gone-binding, mode: skip, scope: { api: \"billing:invoices\" }, reason: r, expires: 2027-09-30 }\n",
 		"groups/billing.yaml": header + "kind: Group\nmetadata: { name: billing }\nspec:\n  owner: o@example.com\n  apis: 5\n  policyBindings: 5\n" +
@@ -281,7 +281,7 @@ func TestReferencesToUnknownTargets(t *testing.T) {
 	for _, f := range finding.Sort(fs) {
 		schema = append(schema, fmt.Sprintf("%s:%d %s", f.File, f.Line, f.Message))
 	}
-	wantSchema := []string{"groups/billing.yaml:6 apis: must be a map", "groups/billing.yaml:7 policyBindings: must be a map", "platform/gone-binding.yaml:1 apiVersion: must be gatewright.org/v1alpha1", "platform/gone.yaml:1 apiVersion: must be gatewright.org/v1alpha1"}
+	wantSchema := []string{"groups/billing.yaml:6 apis: must be a map", "groups/billing.yaml:7 policyBindings: must be a map", "platform/gone-binding.yaml:1 apiVersion: must be symplegate.org/v1alpha1", "platform/gone.yaml:1 apiVersion: must be symplegate.org/v1alpha1"}
 	if !slices.Equal(schema, wantSchema) {
 		t.Fatalf("the inputs:\n%q\nwant\n%q", schema, wantSchema)
 	}

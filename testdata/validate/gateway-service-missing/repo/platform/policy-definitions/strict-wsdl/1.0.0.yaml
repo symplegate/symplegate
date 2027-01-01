@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: strict-wsdl
@@ -12,10 +12,10 @@ spec:
       type: object
   implementation:
     type: extProc
-    service: gwr-wsdl-validation-1-0-0
+    service: spg-wsdl-validation-1-0-0
     timeout: 200ms
     onFailure: deny
     local:
-      image: registry.internal/gwr-wsdl-validation:1.0.0
+      image: registry.internal/spg-wsdl-validation:1.0.0
       digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     needs: [requestHeaders]

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
-const header = "apiVersion: gatewright.org/v1alpha1\n"
+const header = "apiVersion: symplegate.org/v1alpha1\n"
 
 func environment(name string) string {
 	return header + "kind: Environment\nmetadata:\n  name: " + name + "\nspec:\n  secretStore: { type: env }\n"

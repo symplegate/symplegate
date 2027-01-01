@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: baseline }
 spec:
@@ -6,5 +6,5 @@ spec:
   selector: {}
   exemptible: true
   require:
-    - { ref: gwr-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }
-    - { ref: gwr-size-limit@1, config: { maxRequestBytes: 10485760 } }
+    - { ref: spg-ip-allow-list@1, config: { allow: [10.0.0.0/8] } }
+    - { ref: spg-size-limit@1, config: { maxRequestBytes: 10485760 } }

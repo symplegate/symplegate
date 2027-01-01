@@ -16,10 +16,10 @@ type metrics struct {
 func newMetrics() *metrics {
 	return &metrics{
 		requests: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "gwr_proc_requests_total", Help: "Requests by what became of them.",
+			Name: "spg_proc_requests_total", Help: "Requests by what became of them.",
 		}, []string{"policy", "api", "mode", "result", "code"}),
 		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "gwr_proc_check_duration_seconds", Help: "Time from the end of the body, or from the headers for an answer before it, to the line, with the wait for memory.",
+			Name: "spg_proc_check_duration_seconds", Help: "Time from the end of the body, or from the headers for an answer before it, to the line, with the wait for memory.",
 			Buckets: prometheus.DefBuckets,
 		}, []string{"policy", "api"}),
 	}

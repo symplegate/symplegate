@@ -11,10 +11,10 @@ import (
 func run(*cobra.Command, []string) error { return nil }
 
 func TestCommands(t *testing.T) {
-	root := &cobra.Command{Use: "gwr"}
+	root := &cobra.Command{Use: "spg"}
 	root.SetHelpCommand(&cobra.Command{Use: "help [command]", RunE: run})
 	check := &cobra.Command{
-		Use:   "check --platform <path>...\n  gwr check --binding <name>",
+		Use:   "check --platform <path>...\n  spg check --binding <name>",
 		Short: "Check something",
 		RunE:  run,
 	}
@@ -42,14 +42,14 @@ func TestCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := slices.Sorted(maps.Keys(files)); !slices.Equal(got, []string{"gwr-check.yaml", "gwr-gateway-list.yaml"}) {
+	if got := slices.Sorted(maps.Keys(files)); !slices.Equal(got, []string{"spg-check.yaml", "spg-gateway-list.yaml"}) {
 		t.Fatalf("got files %v", got)
 	}
-	expect(t, string(files["gwr-check.yaml"]), `
-command: gwr check
+	expect(t, string(files["spg-check.yaml"]), `
+command: spg check
 use:
-- gwr check --platform <path>...
-- gwr check --binding <name> [flags]
+- spg check --platform <path>...
+- spg check --binding <name> [flags]
 short: Check something
 options:
 - name: changed
@@ -85,10 +85,10 @@ options:
   repeatable: false
   usage: treat warnings as errors
 `)
-	expect(t, string(files["gwr-gateway-list.yaml"]), `
-command: gwr gateway list
+	expect(t, string(files["spg-gateway-list.yaml"]), `
+command: spg gateway list
 use:
-- gwr gateway list [flags]
+- spg gateway list [flags]
 short: List the gateways
 options: []
 `)

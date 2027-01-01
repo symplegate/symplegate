@@ -31,7 +31,7 @@ func TestRepository(t *testing.T) {
 
 func TestValid(t *testing.T) {
 	for name, want := range map[string]bool{
-		"registry.internal/a": true, "registry.internal/gatewright/bundles/main": true, "REGISTRY:5000/a": true, "localhost/a": true,
+		"registry.internal/a": true, "registry.internal/symplegate/bundles/main": true, "REGISTRY:5000/a": true, "localhost/a": true,
 		"127.0.0.1:1/a": true, "a.b:65535/x__y/z.a-b--c": true,
 		"": false, "a": false, "bundles/main": false, "localhost": false, "registry.internal": false, "registry.internal/": false, "/a": false,
 		"a.b:0/a": false, "a.b:65536/a": false, "a.b:99999999999999999999/a": false, "a.b:/a": false, "a.b:x/a": false,

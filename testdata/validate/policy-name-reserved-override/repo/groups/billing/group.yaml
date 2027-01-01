@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
 spec:
   owner: team-billing@example.com
   policies:
-    gwr-audit: { ref: headers@1, config: { name: a } }
+    spg-audit: { ref: headers@1, config: { name: a } }

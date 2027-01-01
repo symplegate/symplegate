@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,22 +8,22 @@ spec:
       host: invoices.example.com
       upstream: http://orders.internal
       policies:
-        - { ref: gwr-rate-limit@1, id: audit, config: { requests: 1000, per: 1m } }
+        - { ref: spg-rate-limit@1, id: audit, config: { requests: 1000, per: 1m } }
       routes:
         - path: /invoices
           methods: [POST]
           policies:
-            - { ref: gwr-rate-limit@1, config: { requests: 100, per: 1m } }
+            - { ref: spg-rate-limit@1, config: { requests: 100, per: 1m } }
         - path: /invoices/bulk
           methods: [POST]
           policies:
-            - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1048576 } }
+            - { ref: spg-size-limit@1, config: { maxRequestBytes: 1048576 } }
         - path: /health
           methods: [GET]
           drop: [audit]
         - path: /reports
           policies:
-            - { ref: gwr-rate-limit@1, id: audit, config: { requests: 1000, per: 60s } }
+            - { ref: spg-rate-limit@1, id: audit, config: { requests: 1000, per: 60s } }
     payments:
       host: payments.example.com
       upstream: http://orders.internal

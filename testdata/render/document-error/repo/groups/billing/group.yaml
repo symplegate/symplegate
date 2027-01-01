@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -9,4 +9,4 @@ spec:
       upstream: https://orders.internal
       wsdl: wsdl/orders.wsdl  # no SOAP binding over HTTP
       wsdlVersion: 1.0.0
-      policies: [{ ref: gwr-wsdl-validation@1 }]
+      policies: [{ ref: spg-wsdl-validation@1 }]

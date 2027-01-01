@@ -1,7 +1,7 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: x }
 spec:
-  selector: { gatewright.org/group: billing }
+  selector: { symplegate.org/group: billing }
   require: [{ ref: acme-x@1.9.0 }]
   reason: An example

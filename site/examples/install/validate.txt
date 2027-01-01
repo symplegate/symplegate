@@ -1,7 +1,7 @@
 Check a configuration against the resource model
 
 Usage:
-  gwr validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>] [flags]
+  spg validate --platform <path>... [--source [<group-path>=]<path>]... [-f <file> | -f -]... [--group <path>[,<path>]...]... [--env <env>[,<env>]...]... [--changed-files <file> | --changed-files -] [--context repository|platform] [--base <dir>] [flags]
 
 Flags:
       --base string                 a directory with the state before the change

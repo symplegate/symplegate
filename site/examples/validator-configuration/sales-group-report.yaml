@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales
@@ -9,6 +9,6 @@ spec:
       reason: Only log the requests that break the OpenAPI document
       selector: {}
       require:
-        - ref: gwr-oas-validation@1
+        - ref: spg-oas-validation@1
           config:
             mode: report

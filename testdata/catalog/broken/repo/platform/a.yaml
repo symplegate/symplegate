@@ -1,7 +1,7 @@
 # Not reported: no other rule runs.
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
-metadata: { name: gwr-jwt, version: 1.0.0 }
+metadata: { name: spg-jwt, version: 1.0.0 }
 spec:
   interface:
     category: traffic

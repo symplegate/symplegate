@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry"
 )
 
 // Reading a pipe would wait for somebody who writes.

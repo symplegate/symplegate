@@ -75,7 +75,7 @@ func TestCertificates(t *testing.T) {
 	first := block("CERTIFICATE", other)
 	for name, data := range map[string]string{
 		"only blocks":           first + caPEM,
-		"text around them":      "old ${gwr:credential:x}\n" + first + "\nnew\n" + caPEM + "end\n",
+		"text around them":      "old ${spg:credential:x}\n" + first + "\nnew\n" + caPEM + "end\n",
 		"line endings":          strings.ReplaceAll(first+caPEM, "\n", "\r\n"),
 		"no line break at end":  strings.TrimSpace(first + caPEM),
 		"lines of other widths": strings.Replace(first, first[28:92], first[28:60]+"\n"+first[60:92], 1) + caPEM,

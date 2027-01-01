@@ -1,0 +1,19 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      description: Create and query invoices
+      host: invoices.example.com
+      upstream: https://backend.example.com
+      labels:
+        protocol: soap
+      policies:
+        - ref: spg-soap-fault@1
+      routes:
+        - path: /invoices
+          methods: [GET]
+          drop: [spg-soap-fault]

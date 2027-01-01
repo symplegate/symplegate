@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 // The forms of the marker of TestValidatorMarker: as logtest has it, without
@@ -60,15 +60,15 @@ func TestValidatorMarker(t *testing.T) {
 		if kind == "wsdl" {
 			out += "      wsdlVersion: 1.0.0\n"
 		}
-		return out + "      host: " + name + ".example.com\n      upstream: http://" + name + ".internal\n      policies: [ { ref: gwr-access-log@1 }, " + policies + " ]\n"
+		return out + "      host: " + name + ".example.com\n      upstream: http://" + name + ".internal\n      policies: [ { ref: spg-access-log@1 }, " + policies + " ]\n"
 	}
 	const (
-		oasReject  = "{ ref: gwr-oas-validation@1 }"
-		oasReport  = "{ ref: gwr-oas-validation@1, config: { mode: report } }"
-		wsdlReject = "{ ref: gwr-wsdl-validation@1 }"
-		wsdlReport = "{ ref: gwr-wsdl-validation@1, config: { mode: report } }"
-		limit      = ", { ref: gwr-size-limit@1, config: { maxRequestBytes: 104857600 } }"
-		faults     = ", { ref: gwr-soap-fault@1 }"
+		oasReject  = "{ ref: spg-oas-validation@1 }"
+		oasReport  = "{ ref: spg-oas-validation@1, config: { mode: report } }"
+		wsdlReject = "{ ref: spg-wsdl-validation@1 }"
+		wsdlReport = "{ ref: spg-wsdl-validation@1, config: { mode: report } }"
+		limit      = ", { ref: spg-size-limit@1, config: { maxRequestBytes: 104857600 } }"
+		faults     = ", { ref: spg-soap-fault@1 }"
 	)
 	repo := catalog(t, platform(t)).group("shop", "  apis:\n"+
 		api("orders", "orders.yaml", oasReject)+

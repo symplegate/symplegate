@@ -42,7 +42,7 @@
       "file": "groups/sales/group.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     },
     {
       "code": "GROUP_MISSING",
@@ -58,7 +58,7 @@
       "file": "platform/environments/dev.yaml",
       "line": 1,
       "column": 13,
-      "message": "apiVersion: must be gatewright.org/v1alpha1"
+      "message": "apiVersion: must be symplegate.org/v1alpha1"
     }
   ]
 }

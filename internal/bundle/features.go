@@ -25,9 +25,9 @@ var features = []Feature{
 	credentialsOf(FormatPrivateKey, "0.1.0"),
 }
 
-// Agents returns the oldest agent that can read a bundle of this gwr, and the parts
+// Agents returns the oldest agent that can read a bundle of this spg, and the parts
 // of the format that need a newer one in the bundles that use them (spec 015, The
-// release of gwr).
+// release of spg).
 func Agents() (oldest string, newer []Feature) { return agents(features) }
 
 func agents(all []Feature) (oldest string, newer []Feature) {

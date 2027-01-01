@@ -10,8 +10,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // Marker stands in every part of a request: a sender puts it into all that a

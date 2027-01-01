@@ -7,8 +7,8 @@ weight: 9
 A gateway is two things that change at different times: the bundle, which holds its APIs, and the workload, which runs it. A change to an API changes only the bundle, and the running pods load it. A change to the platform, such as a new Envoy, changes the workload and replaces the pods.
 
 ```text
-platform/ + groups/ ──► gwr render, bundle, push ──► registry ──► agent in the pod
-platform/           ──► gwr workload render     ──► Helm, Argo CD, Flux, kubectl ──► pod
+platform/ + groups/ ──► spg render, bundle, push ──► registry ──► agent in the pod
+platform/           ──► spg workload render     ──► Helm, Argo CD, Flux, kubectl ──► pod
 ```
 
 ## Which APIs a gateway serves
@@ -28,11 +28,11 @@ The API teams decide nothing about gateways. They set labels such as `exposure`,
 
 ## Bundles
 
-A gateway without `bundles` has one bundle per environment, with every API it serves. With `bundles`, each entry is a bundle with pods of its own. Here `edge` serves `billing` from the pods of `finance` and `sales` from those of `sales`. gwr gateway list prints one line per gateway, environment and bundle:
+A gateway without `bundles` has one bundle per environment, with every API it serves. With `bundles`, each entry is a bundle with pods of its own. Here `edge` serves `billing` from the pods of `finance` and `sales` from those of `sales`. spg gateway list prints one line per gateway, environment and bundle:
 
 {{< output "gateways/list" >}}
 
-The split stands in Git, so gwr can check it. An API that the gateway serves but no bundle holds is an error. A new top-level group therefore needs a line in `bundles`. [Define gateways](/docs/guides/platform/gateways/) shows how to split.
+The split stands in Git, so spg can check it. An API that the gateway serves but no bundle holds is an error. A new top-level group therefore needs a line in `bundles`. [Define gateways](/docs/guides/platform/gateways/) shows how to split.
 
 Each bundle has a repository of its own: `bundle.repository` with the name of the bundle appended. The agent follows the tag of its environment there, such as `prod`, and refuses a bundle with another name than its own.
 

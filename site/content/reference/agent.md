@@ -4,18 +4,18 @@ description: "Settings, endpoints and metrics of the agent."
 weight: 8
 ---
 
-The agent, the program `gwr-agent`, runs next to Envoy in every pod of a gateway. It comes as a container image, which [Project status](/docs/overview/status/#candidates) names. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
+The agent, the program `spg-agent`, runs next to Envoy in every pod of a gateway. It comes as a container image, which [Project status](/docs/overview/status/#candidates) names. The agent loads the [bundle](/docs/overview/terms/#bundle) that the [tag](/docs/overview/terms/#tag) of its environment names, inserts the secrets and writes the files for Envoy. If Envoy refuses the new files, the agent goes back to the previous ones.
 
 ## Settings
 
-The agent takes its settings from two environment variables. [gwr workload render](/reference/cli/gwr-workload-render/) writes both, from the gateway and its environment:
+The agent takes its settings from two environment variables. [spg workload render](/reference/cli/spg-workload-render/) writes both, from the gateway and its environment:
 
 | Variable | Content |
 | --- | --- |
-| `GWR_AGENT_CONFIG` | the settings below, as one JSON object |
-| `GWR_ENVOY_BOOTSTRAP` | the file with which Envoy starts, as YAML. It opens the admin socket at `/var/run/envoy/admin.sock`, takes the listeners from `/etc/envoy/generated/lds.yaml` and the clusters from `/etc/envoy/generated/cds.yaml`, loads the extension `envoy.bootstrap.internal_listener`, and sets the runtime value `re2.max_program_size.error_level` to 1000. The agent writes it to `/etc/envoy/generated/bootstrap.yaml`. |
+| `SPG_AGENT_CONFIG` | the settings below, as one JSON object |
+| `SPG_ENVOY_BOOTSTRAP` | the file with which Envoy starts, as YAML. It opens the admin socket at `/var/run/envoy/admin.sock`, takes the listeners from `/etc/envoy/generated/lds.yaml` and the clusters from `/etc/envoy/generated/cds.yaml`, loads the extension `envoy.bootstrap.internal_listener`, and sets the runtime value `re2.max_program_size.error_level` to 1000. The agent writes it to `/etc/envoy/generated/bootstrap.yaml`. |
 
-An example of `GWR_AGENT_CONFIG`:
+An example of `SPG_AGENT_CONFIG`:
 
 ```json
 {
@@ -24,7 +24,7 @@ An example of `GWR_AGENT_CONFIG`:
   "envoy": { "version": "1.40.2" },
   "bundle": { "repository": "registry.example.com/gateway/bundles/main" },
   "registry": {
-    "authFile": "/var/run/secrets/gwr/registry/config.json",
+    "authFile": "/var/run/secrets/spg/registry/config.json",
     "allowedSources": [
       "registry.example.com/gateway/bundles/main",
       "registry.example.com/gateway/policies/"
@@ -44,7 +44,7 @@ An example of `GWR_AGENT_CONFIG`:
 | `gateway`, `environment` | yes | | The gateway and the environment that the agent serves. It refuses a bundle for another one. |
 | `envoy.version` | yes | | The version of Envoy in the pod, such as `1.40.2`. |
 | `bundle.repository` | one of the two | | The repository with the bundles of this gateway. |
-| `bundle.layout` | one of the two | | A directory with an OCI image layout instead of a registry, such as [gwr bundle](/reference/cli/gwr-bundle/) writes. The agent then takes the Wasm modules from it too. gwr bundle does not put them there, so copy each one with `oras cp <image>@<digest> --to-oci-layout <directory>`. |
+| `bundle.layout` | one of the two | | A directory with an OCI image layout instead of a registry, such as [spg bundle](/reference/cli/spg-bundle/) writes. The agent then takes the Wasm modules from it too. spg bundle does not put them there, so copy each one with `oras cp <image>@<digest> --to-oci-layout <directory>`. |
 | `bundle.name` | no | | The name of the bundle, if the gateway has several. |
 | `bundle.tag` | no | the environment | The tag that names the current bundle. |
 | `bundle.pollInterval` | no | `30s` | How often the agent looks at the tag, from `5s` to `24h`. |
@@ -71,11 +71,11 @@ These paths are fixed:
 | Path | Content |
 | --- | --- |
 | `/etc/envoy/generated` | the files for Envoy, with the secrets in them. Mount a volume in memory, in Kubernetes an `emptyDir` with `medium: Memory` and 128 MiB. The agent writes the files with the mode `0640`, so Envoy has to run in the same group. |
-| `/etc/gwr/files` | the files for services. The agent writes them, and the services read them. |
-| `/var/lib/gwr` | the volume of the agent, with the last bundle |
+| `/etc/spg/files` | the files for services. The agent writes them, and the services read them. |
+| `/var/lib/spg` | the volume of the agent, with the last bundle |
 | `/var/run/envoy/admin.sock` | the admin socket of Envoy. Without it, the agent takes Envoy for stopped. |
-| `/var/run/gwr/proc/<service>.sock` | the socket of a service |
-| `/var/run/secrets/gwr/vault/token` | the token of the ServiceAccount of the pod, for the login to Vault |
+| `/var/run/spg/proc/<service>.sock` | the socket of a service |
+| `/var/run/secrets/spg/vault/token` | the token of the ServiceAccount of the pod, for the login to Vault |
 
 ## Endpoints
 
@@ -85,7 +85,7 @@ On `listen`:
 | --- | --- | --- |
 | `/status` | GET | What the gateway runs, as JSON. [Check status and health](/docs/guides/operations/status-and-health/) explains it. |
 | `/sync` | POST | `202`: the agent looks at the registry and the secret store now. `429` within 5 seconds of the last call. |
-| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. The health check of the image calls it with `gwr-agent --probe`. |
+| `/ready` | GET | `200` once the files for Envoy are written, or if Envoy runs already. For the startup probe of the agent. The health check of the image calls it with `spg-agent --probe`. |
 | `/healthz` | GET | `200` as long as the agent runs. For the liveness probe of the agent. |
 | `/envoy/ready` | GET | `200` if Envoy serves requests with a confirmed bundle and does not drain. For the readiness probe of Envoy. |
 | `/metrics` | GET | The metrics of the agent. |
@@ -123,32 +123,32 @@ No answer holds a secret. No endpoint asks for a login, so let a network policy 
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `gwr_agent_in_sync` | gauge | | 1 if Envoy runs the bundle that the tag named last, in the current time slice. |
-| `gwr_agent_bundle_info` | gauge | `state`, `digest`, `revision` | Always 1. The bundle that the tag named last (`state="desired"`) and the one that Envoy runs (`state="applied"`). |
-| `gwr_agent_build_info` | gauge | `version`, `formats`, `envoy` | Always 1. The version of the agent, the formats of bundles that it reads, and the version of Envoy in its settings. |
-| `gwr_agent_apply_total` | counter | `result` | Bundles, time slices and new secrets that were `applied`, `refused` by the agent, or `rejected` by Envoy. |
-| `gwr_agent_apply_duration_seconds` | histogram | | The time from the look at the registry to the last confirmation of Envoy. |
-| `gwr_agent_last_apply_timestamp_seconds` | gauge | | When the agent applied the bundle that runs. |
-| `gwr_agent_slice` | gauge | | The number of the time slice that runs. |
-| `gwr_agent_slice_from_timestamp_seconds` | gauge | | When this time slice began. Absent in slice 0. |
-| `gwr_agent_next_slice_timestamp_seconds` | gauge | | When the next time slice begins. Absent if there is none. |
-| `gwr_agent_credentials_missing` | gauge | | The number of secrets in `credentials.missing` of `/status`. |
-| `gwr_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | When a certificate for a backend or for a service outside the pods expires. |
-| `gwr_agent_signature_checks_total` | counter | `class`, `result` | [Checks of signatures](/docs/concepts/signing/#when-the-agent-refuses-a-bundle), by `class`: `bundle` for one from the registry, `state` for the stored one after a restart. The result is `valid`, `invalid` or `missing`. |
-| `gwr_agent_registry_throttled_total` | counter | | Answers with `429` from a registry. |
-| `gwr_agent_errors_total` | counter | `code` | Status codes with the level warning or error. |
-| `gwr_agent_envoy_live` | gauge | | 1 if Envoy answers that it is ready. |
+| `spg_agent_in_sync` | gauge | | 1 if Envoy runs the bundle that the tag named last, in the current time slice. |
+| `spg_agent_bundle_info` | gauge | `state`, `digest`, `revision` | Always 1. The bundle that the tag named last (`state="desired"`) and the one that Envoy runs (`state="applied"`). |
+| `spg_agent_build_info` | gauge | `version`, `formats`, `envoy` | Always 1. The version of the agent, the formats of bundles that it reads, and the version of Envoy in its settings. |
+| `spg_agent_apply_total` | counter | `result` | Bundles, time slices and new secrets that were `applied`, `refused` by the agent, or `rejected` by Envoy. |
+| `spg_agent_apply_duration_seconds` | histogram | | The time from the look at the registry to the last confirmation of Envoy. |
+| `spg_agent_last_apply_timestamp_seconds` | gauge | | When the agent applied the bundle that runs. |
+| `spg_agent_slice` | gauge | | The number of the time slice that runs. |
+| `spg_agent_slice_from_timestamp_seconds` | gauge | | When this time slice began. Absent in slice 0. |
+| `spg_agent_next_slice_timestamp_seconds` | gauge | | When the next time slice begins. Absent if there is none. |
+| `spg_agent_credentials_missing` | gauge | | The number of secrets in `credentials.missing` of `/status`. |
+| `spg_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | When a certificate for a backend or for a service outside the pods expires. |
+| `spg_agent_signature_checks_total` | counter | `class`, `result` | [Checks of signatures](/docs/concepts/signing/#when-the-agent-refuses-a-bundle), by `class`: `bundle` for one from the registry, `state` for the stored one after a restart. The result is `valid`, `invalid` or `missing`. |
+| `spg_agent_registry_throttled_total` | counter | | Answers with `429` from a registry. |
+| `spg_agent_errors_total` | counter | `code` | Status codes with the level warning or error. |
+| `spg_agent_envoy_live` | gauge | | 1 if Envoy answers that it is ready. |
 
 ## Status codes
 
-The agent reports these codes in its [log](/reference/log-formats/#lines-of-the-agent), in `lastError` of `/status` and in `gwr_agent_errors_total`. Unless a table says otherwise, the gateway keeps running what it has.
+The agent reports these codes in its [log](/reference/log-formats/#lines-of-the-agent), in `lastError` of `/status` and in `spg_agent_errors_total`. Unless a table says otherwise, the gateway keeps running what it has.
 
 ### Start
 
 | Code | Level | Meaning | What the agent does |
 | --- | --- | --- | --- |
 | `AGENT_CONFIG` | error, warning | A setting is wrong or missing. As a warning: `trust` names a keyless signer or `verify.wasm`, which the agent does not check. | It ends with code 1. After a warning it runs on without this check. |
-| `AGENT_BOOTSTRAP` | error | `GWR_ENVOY_BOOTSTRAP` is missing or is no YAML mapping, or its file cannot be written. | It ends with code 1. |
+| `AGENT_BOOTSTRAP` | error | `SPG_ENVOY_BOOTSTRAP` is missing or is no YAML mapping, or its file cannot be written. | It ends with code 1. |
 | `AGENT_STATE_SIGNATURE` | error | After a restart, the bundle in the volume of the agent is damaged or [its signature does not hold](/docs/concepts/signing/#after-a-restart). | It loads the bundle from the registry again. |
 
 ### Bundle
@@ -160,7 +160,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_REGISTRY` | warning | The registry does not answer, refuses the login, asks to wait, or does not have the bundle. | It tries again, less and less often. |
 | `AGENT_SIGNATURE` | error, warning | The bundle lacks a valid signature. As a warning: `trust` only warns. | It [refuses the bundle](/docs/concepts/signing/#when-the-agent-refuses-a-bundle) and looks for a signature that comes later. After a warning, it applies the bundle. |
 | `AGENT_TARGET` | error | The bundle is for another gateway, bundle or environment. | It refuses the bundle. |
-| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of [gwr render for a preview](/reference/cli/gwr-render/#render-a-preview). | It refuses the bundle. |
+| `AGENT_PARTIAL` | error | The bundle holds only a part of the APIs, from a run of [spg render for a preview](/reference/cli/spg-render/#render-a-preview). | It refuses the bundle. |
 | `AGENT_FORMAT` | error | The tag names something that is no bundle, its [`bundle.json`](/reference/bundle/#manifest) is invalid, or it has a format that the agent does not know. | It refuses the bundle. |
 | `AGENT_FORMAT_UNKNOWN_FIELD` | warning | The manifest has a field that the agent does not know. | It ignores the field and applies the bundle. |
 | `AGENT_VERSION` | error | The bundle needs a newer agent. | It refuses the bundle. |

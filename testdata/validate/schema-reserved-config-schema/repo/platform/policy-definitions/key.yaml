@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: key, version: 1.0.0 }
 spec:
@@ -6,5 +6,5 @@ spec:
     category: traffic
     directions: [request]
     capabilities: []
-    configSchema: { type: object, "${gwr:credential:x}": 1 }
+    configSchema: { type: object, "${spg:credential:x}": 1 }
   implementation: { type: wasm, image: registry.internal/key:1.0.0, digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }

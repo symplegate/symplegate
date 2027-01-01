@@ -5,8 +5,8 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // MinimumEnvoy is the oldest Envoy version that the renderer supports (spec

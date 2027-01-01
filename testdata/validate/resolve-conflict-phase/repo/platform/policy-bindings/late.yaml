@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: late
 spec:
-  selector: { gatewright.org/group: 'Under [sales]' }
+  selector: { symplegate.org/group: 'Under [sales]' }
   place:
     - ref: jwt-auth
       phase: post-auth

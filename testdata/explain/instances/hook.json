@@ -8,9 +8,9 @@
         {
           "api": "sales:portal",
           "labels": {
-            "gatewright.org/api": "portal",
-            "gatewright.org/group": "sales",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "portal",
+            "symplegate.org/group": "sales",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "baseline",

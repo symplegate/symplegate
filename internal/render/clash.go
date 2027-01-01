@@ -3,7 +3,7 @@ package render
 import (
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // Clash is what keeps a route chain from being rendered, whatever gateway

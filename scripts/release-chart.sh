@@ -36,10 +36,10 @@ revision=$(git rev-parse HEAD)
 created=$(TZ=UTC git log -1 --no-show-signature --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)
 
 # git archive gives every file the date of the commit.
-git archive -o "$dir/chart.tar" HEAD deploy/helm/gatewright
+git archive -o "$dir/chart.tar" HEAD deploy/helm/symplegate
 tar -xf "$dir/chart.tar" -C "$dir"
-"$HELM4" package "$dir/deploy/helm/gatewright" --version "$version" --destination "$dir" >&2
-"$HELM4" show chart "$dir/gatewright-$version.tgz" >"$dir/Chart.yaml"
+"$HELM4" package "$dir/deploy/helm/symplegate" --version "$version" --destination "$dir" >&2
+"$HELM4" show chart "$dir/symplegate-$version.tgz" >"$dir/Chart.yaml"
 go run ./scripts/release json "$dir/Chart.yaml" >"$dir/config.json"
 cd "$dir"
 "$ORAS" push --oci-layout "$layout:$version" --no-tty \
@@ -48,4 +48,4 @@ cd "$dir"
 	--annotation "org.opencontainers.image.source=$source" \
 	--annotation "org.opencontainers.image.version=$version" \
 	--annotation "org.opencontainers.image.revision=$revision" \
-	"gatewright-$version.tgz:application/vnd.cncf.helm.chart.content.v1.tar+gzip" >&2
+	"symplegate-$version.tgz:application/vnd.cncf.helm.chart.content.v1.tar+gzip" >&2

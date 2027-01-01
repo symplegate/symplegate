@@ -1,7 +1,7 @@
-// Package render_test lets Envoy run what gwr render writes, and sends
+// Package render_test lets Envoy run what spg render writes, and sends
 // requests to it (spec 003, Acceptance criteria). The tests need the binary of
 // Envoy in $ENVOY and are skipped without it: make e2e runs them. The tests
-// TestValidator* also need the validators in $GWR_VALIDATORS and the paths of
+// TestValidator* also need the validators in $SPG_VALIDATORS and the paths of
 // a pod: make e2e-validators runs them in a container (spec 010, plan,
 // Testing).
 package render_test
@@ -28,8 +28,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 const (
@@ -40,12 +40,12 @@ const (
 
 var (
 	envoy = os.Getenv("ENVOY")
-	// tools holds gwr, the validators and the Wasm modules, built for Linux;
-	// without it the tests build gwr and the modules themselves.
-	tools = os.Getenv("GWR_VALIDATORS")
-	// gwr and modules are built once: the program, and the Wasm modules by the
+	// tools holds spg, the validators and the Wasm modules, built for Linux;
+	// without it the tests build spg and the modules themselves.
+	tools = os.Getenv("SPG_VALIDATORS")
+	// spg and modules are built once: the program, and the Wasm modules by the
 	// name of their definition.
-	gwr     string
+	spg     string
 	modules = map[string][]byte{}
 )
 
@@ -57,18 +57,18 @@ func run(m *testing.M) int {
 	}
 	dir := tools
 	if dir == "" {
-		temp, err := os.MkdirTemp("", "gwr-e2e-")
+		temp, err := os.MkdirTemp("", "spg-e2e-")
 		if err != nil {
 			panic(err)
 		}
 		defer os.RemoveAll(temp)
 		dir = temp
 	}
-	gwr = filepath.Join(dir, "gwr")
+	spg = filepath.Join(dir, "spg")
 	if tools == "" {
-		build(root, nil, "-o", gwr, "./cmd/gwr")
+		build(root, nil, "-o", spg, "./cmd/spg")
 	}
-	for name, path := range map[string]string{"gwr-client-contract": "./policies/gwr-client-contract", "acme-probe": "./probe"} {
+	for name, path := range map[string]string{"spg-client-contract": "./policies/spg-client-contract", "acme-probe": "./probe"} {
 		file := filepath.Join(dir, name+".wasm")
 		if tools == "" {
 			build(root+"/wasm", []string{"GOOS=wasip1", "GOARCH=wasm"}, "-buildmode=c-shared", "-o", file, path)
@@ -143,12 +143,12 @@ func platform(t *testing.T) repository {
 		t.Fatalf("no definitions: %v", err)
 	}
 	out := repository{
-		"platform/test.yaml": `apiVersion: gatewright.org/v1alpha1
+		"platform/test.yaml": `apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata: { name: test }
 spec: { secretStore: { type: env } }
 `,
-		"platform/main.yaml": `apiVersion: gatewright.org/v1alpha1
+		"platform/main.yaml": `apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: main }
 spec:
@@ -171,13 +171,13 @@ spec:
 
 // group adds a group of the platform repository with the text of its spec.
 func (r repository) group(name, spec string) repository {
-	r["groups/"+name+"/group.yaml"] = "apiVersion: gatewright.org/v1alpha1\nkind: Group\nmetadata: { name: " + name + " }\nspec:\n  owner: team@example.com\n" + spec
+	r["groups/"+name+"/group.yaml"] = "apiVersion: symplegate.org/v1alpha1\nkind: Group\nmetadata: { name: " + name + " }\nspec:\n  owner: team@example.com\n" + spec
 	return r
 }
 
 // contract adds a contract. more are further fields.
 func (r repository) contract(client, api, plan, more string) repository {
-	r["groups/contracts/"+strings.NewReplacer("/", "-", ":", "-").Replace(client+"."+api)+".yaml"] = "apiVersion: gatewright.org/v1alpha1\nkind: Contract\nspec: { client: \"" + client + "\", api: \"" + api + "\", plan: " + plan + more + " }\n"
+	r["groups/contracts/"+strings.NewReplacer("/", "-", ":", "-").Replace(client+"."+api)+".yaml"] = "apiVersion: symplegate.org/v1alpha1\nkind: Contract\nspec: { client: \"" + client + "\", api: \"" + api + "\", plan: " + plan + more + " }\n"
 	return r
 }
 
@@ -193,7 +193,7 @@ func (r repository) edit(t *testing.T, path, old, new string) {
 // setup is what a test decides before its gateway starts.
 type setup struct {
 	repo repository
-	// args are further options of gwr render, --env test if empty.
+	// args are further options of spg render, --env test if empty.
 	args []string
 	// backends are the servers behind the hosts of the configuration, with a
 	// port if it is not that of http or https. No other host is reachable.
@@ -260,7 +260,7 @@ func start(t *testing.T, s setup) *gateway {
 	needEnvoy(t)
 	g := &gateway{setup: s, t: t, dir: t.TempDir(), port: freePort(t)}
 	g.root = g.dir
-	sockets, err := os.MkdirTemp("", "gwr")
+	sockets, err := os.MkdirTemp("", "spg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +286,7 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-// render runs gwr render on the repository.
+// render runs spg render on the repository.
 func (g *gateway) render() {
 	g.t.Helper()
 	dir := g.t.TempDir()
@@ -303,10 +303,10 @@ func (g *gateway) render() {
 	if len(args) == 0 {
 		args = []string{"--env", "test"}
 	}
-	cmd := exec.Command(gwr, append([]string{"render", "--platform", "platform", "--source", "groups", "--now", now, "-o", "out"}, args...)...)
+	cmd := exec.Command(spg, append([]string{"render", "--platform", "platform", "--source", "groups", "--now", now, "-o", "out"}, args...)...)
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
-		g.t.Fatalf("gwr render: %v\n%s", err, out)
+		g.t.Fatalf("spg render: %v\n%s", err, out)
 	}
 	files := map[string][]byte{}
 	out := filepath.Join(dir, "out")
@@ -348,7 +348,7 @@ func (g *gateway) local(data []byte) []byte {
 		g.open(filepath.Dir(ca))
 	}
 	text := strings.NewReplacer(
-		"/etc/envoy/generated/", g.root+"/etc/envoy/generated/", "/etc/gwr/files/", g.root+"/etc/gwr/files/", "/var/run/gwr/proc/", g.sockets+"/",
+		"/etc/envoy/generated/", g.root+"/etc/envoy/generated/", "/etc/spg/files/", g.root+"/etc/spg/files/", "/var/run/spg/proc/", g.sockets+"/",
 		"/etc/ssl/certs/ca-certificates.crt", ca,
 	).Replace(string(data))
 	if runtime.GOOS != "linux" {
@@ -407,7 +407,7 @@ func (g *gateway) boot() {
 		"admin": map[string]any{"address": map[string]any{"pipe": map[string]any{"path": g.sockets + "/admin.sock"}}},
 		"bootstrap_extensions": []any{map[string]any{"name": "envoy.bootstrap.internal_listener", "typed_config": map[string]any{
 			"@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"}}},
-		"layered_runtime": map[string]any{"layers": []any{map[string]any{"name": "gwr", "static_layer": map[string]any{"re2.max_program_size.error_level": 1000}}}},
+		"layered_runtime": map[string]any{"layers": []any{map[string]any{"name": "spg", "static_layer": map[string]any{"re2.max_program_size.error_level": 1000}}}},
 		"dynamic_resources": map[string]any{
 			"lds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.root + apply.Generated + "/lds.yaml"}},
 			"cds_config": map[string]any{"resource_api_version": "V3", "path_config_source": map[string]any{"path": g.root + apply.Generated + "/cds.yaml"}},

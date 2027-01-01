@@ -1,7 +1,7 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Contract
 spec:
   client: billing:orders-batch
   api: billing:orders
   plan: gold
-  overrides: { rules: "${gwr:credential:x}", "${gwr:credential:x}": 1, nested: { a: "${gwr:credential:x}" }, burst: 0 }
+  overrides: { rules: "${spg:credential:x}", "${spg:credential:x}": 1, nested: { a: "${spg:credential:x}" }, burst: 0 }

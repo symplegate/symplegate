@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
 )
 
 // minimal are the required fields.
 const minimal = `{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"},
-	"bundle": {"repository": "registry.internal/gatewright/bundles/main"},
-	"registry": {"allowedSources": ["registry.internal/gatewright/bundles/main", "registry.internal/gateway/policies/"]},
+	"bundle": {"repository": "registry.internal/symplegate/bundles/main"},
+	"registry": {"allowedSources": ["registry.internal/symplegate/bundles/main", "registry.internal/gateway/policies/"]},
 	"secretStore": {"type": "env"}}`
 
 func TestDefaults(t *testing.T) {
@@ -38,7 +38,7 @@ func TestDefaults(t *testing.T) {
 func TestAllFields(t *testing.T) {
 	c, err := Read(with(t, map[string]any{
 		"bundle":         map[string]any{"name": "finance", "repository": "registry.internal:5000/bundles/main/finance", "tag": "Prod_1", "pollInterval": "10s"},
-		"registry":       map[string]any{"authFile": "/var/run/secrets/gwr/registry/config.json", "allowedSources": []any{"registry.internal"}},
+		"registry":       map[string]any{"authFile": "/var/run/secrets/spg/registry/config.json", "allowedSources": []any{"registry.internal"}},
 		"caBundle":       certificate,
 		"secretStore":    map[string]any{"type": "vault", "address": "https://vault.internal:8200", "auth": map[string]any{"method": "kubernetes", "role": "gateway-agent", "audience": "vault", "mount": "clusters/one"}, "pathPrefix": "kv/gateway"},
 		"credentials":    map[string]any{"refreshInterval": "24h"},
@@ -306,8 +306,8 @@ func TestAllowed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for image, want := range map[string]bool{
-		"registry.internal/gatewright/bundles/main": true, "registry.internal/gateway/policies/x:1.0.0": true, "registry.internal/gatewright/bundles/main:prod": true,
-		"registry.internal/gatewright/bundles/main2": false, "registry.internal/gateway/policy/x:1.0.0": false,
+		"registry.internal/symplegate/bundles/main": true, "registry.internal/gateway/policies/x:1.0.0": true, "registry.internal/symplegate/bundles/main:prod": true,
+		"registry.internal/symplegate/bundles/main2": false, "registry.internal/gateway/policy/x:1.0.0": false,
 	} {
 		if c.Allowed(image) != want {
 			t.Errorf("Allowed(%q) != %t", image, want)
@@ -335,7 +335,7 @@ func TestCheckBootstrap(t *testing.T) {
 		"a: [":                              "it is not valid YAML",
 		"a: 1\n---\nb: 2\n":                 "it has more than one YAML document",
 		"a: 1\n---\nb: [\n":                 "it has more than one YAML document",
-		`{"a": "${gwr:credential:hidden}"}`: "it contains a placeholder of a bundle",
+		`{"a": "${spg:credential:hidden}"}`: "it contains a placeholder of a bundle",
 	} {
 		got := ""
 		if err := CheckBootstrap(text); err != nil {

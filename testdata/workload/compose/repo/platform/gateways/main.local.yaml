@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: local }
 spec:
@@ -7,7 +7,7 @@ spec:
   resources:
     envoy: { cpu: 250m, memory: 1Gi }
     services:
-      gwr-wsdl-validation-1-0-0: { memory: 200M }
+      spg-wsdl-validation-1-0-0: { memory: 200M }
   compose:
     layout: bundles/main
     credentialsEnvFile: credentials.env

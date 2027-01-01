@@ -5,8 +5,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // first returns the status of an agent that has done nothing yet.

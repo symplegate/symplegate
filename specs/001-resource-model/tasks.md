@@ -4,8 +4,8 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Setup
 
-- [x] Initialize Go module `github.com/andreaseri/gatewright`, Go 1.26
-- [x] Add `cmd/gwr` with cobra root command and `validate` and `schema export` subcommands (no logic yet)
+- [x] Initialize Go module `github.com/symplegate/symplegate`, Go 1.26
+- [x] Add `cmd/spg` with cobra root command and `validate` and `schema export` subcommands (no logic yet)
 - [x] Add CI workflow: `go vet`, `staticcheck`, `go test ./...`
 - [x] Pin the behaviour of the YAML and JSON Schema libraries with tests
 
@@ -19,7 +19,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] JSON and text writers with `summary`; `--format text|json`
 - [x] `[path]` (replaced by `--platform` and `--source`, see Inputs), `--now`, `--strict`; exit codes 0, 1 and 2; one line on standard error for exit code 2
 - [x] Pipeline: `index.Build` and `validate.Run`; the stages and rules follow in the next sections
-- [x] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `GWR_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
+- [x] Golden test harness (`args`, `stdin`, `exit`, `expected.*`, `SPG_UPDATE_GOLDEN`) and the meta test that every code defined so far has a case whose `expected.json` contains only that code
 - [x] Pin cobra `StringSlice` and `StringArray` and JSON `SetEscapeHTML(false)` with tests
 - [x] Test repository `valid-examples` with all examples from `spec.md`, no findings
 - [x] CI: smoke job, `test-offline` job with networking disabled, `make guard-imports`
@@ -48,7 +48,7 @@ Work through in order, one pull request per section. Tick off each task when its
 - [x] JSON Schema per kind (`Group`, `GroupOverride`, `Contract`, `Environment`, `PolicyDefinition`, `Policy`, `PolicyBinding`, `Exemption`, `LabelDefinition`, `Ruleset`) in `schemas/v1alpha1/`, embedded via `schemas/schemas.go`; fields of the policy kinds and `LabelDefinition` as in spec 002, of `Ruleset` as in spec 008, of `trust` as in spec 007
 - [x] Converter from the source tree to generic values; pin format assertion: `2027-02-30` fails `format: date`
 - [x] Validate each resource, map errors to node positions, finding `SCHEMA`
-- [x] `gwr schema export -o <dir>` and the export test; missing `-o` or unwritable `<dir>`: exit code 2
+- [x] `spg schema export -o <dir>` and the export test; missing `-o` or unwritable `<dir>`: exit code 2
 - [x] Leak test for every schema error kind (text and JSON; JUnit is added with the JUnit writer)
 
 ## Merge, model and index
@@ -79,7 +79,7 @@ Work through in order, one pull request per section. Tick off each task when its
 
 ## Rules: plans and contracts
 
-- [x] Names of the standard policies (decided, open decision 29 of the concept): `gwr-rate-limit`, `gwr-jwt` and `gwr-oas-validation` in `valid-examples`, its two variants and every case whose API has plans, and in the two descriptions in `schemas/v1alpha1/group.json` and `contract.json`
+- [x] Names of the standard policies (decided, open decision 29 of the concept): `spg-rate-limit`, `spg-jwt` and `spg-oas-validation` in `valid-examples`, its two variants and every case whose API has plans, and in the two descriptions in `schemas/v1alpha1/group.json` and `contract.json`
 - [x] `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION`
 - [x] `CONTRACT_ENVIRONMENT`, `CONTRACT_API_ENVIRONMENT`, `CONTRACT_SUSPENDED_REASON`, `CONTRACT_OVERRIDE`, `CONTRACT_EXPIRED`, `CONTRACT_EXPIRING`
 
@@ -158,14 +158,14 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 | Criterion | Tests |
 | --- | --- |
 | 1 | `valid-examples`, `valid-examples-arranged`, `valid-examples-per-group`; CI job `smoke` |
-| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; a clause whose finding always comes with another (decided in criterion 2): `policy-duplicate-in-chain-prefix`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/gwr/files_test.go`, `changed_test.go` and `internal/load` |
+| 2 | `TestEveryDefinedCodeHasACase`, `TestSpecCodesAreDefined`; a clause whose finding always comes with another (decided in criterion 2): `policy-duplicate-in-chain-prefix`; clauses a repository cannot hold: `TestFilesSymbolicLink` and the other table tests in `cmd/spg/files_test.go`, `changed_test.go` and `internal/load` |
 | 3 | `contract-plan`, `contract-expired-still-checked` |
 | 4 | `source-group-contract`, `source-group-group`, `source-group-unbound`, `source-kind` |
 | 5 | `override-structure-key` |
 | 6 | `plan-rate-limit-override` |
 | 7 | `policy-credential-literal`, `policy-credential-literal-masked` (with `expected.xml`); `TestCredentialValuesNeverAppear` in text, JSON and JUnit |
 | 8 | `contract-expired`, `contract-expired-strict`; `TestValidateExitCodesWithFindings` |
-| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/gwr`); `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `go install` (imports, cgo, code that is not Go and Go files only a cgo build compiles, direct system calls, and the socket functions each binary links) |
+| 9 | CI job `test-offline` (sandbox without network, and the traced sockets of the tests of `cmd/spg`); `make guard-imports` for linux, darwin and windows on amd64 and arm64, and for the binary of `go install` (imports, cgo, code that is not Go and Go files only a cgo build compiles, direct system calls, and the socket functions each binary links) |
 | 10 | `def-service-image-conflict`, `def-service-image-conflict-schema`, `schema-local-digest` |
 | 11 | `TestExportedSchemasAgreeWithTheGoldenCases`, `TestExportedDatesWithoutFormatAssertion`, `TestSchemaExportWritesTheFiles` |
 | 12 | `TestPerformance` |
@@ -189,4 +189,4 @@ Golden cases are those of `testdata/validate/`, run by `TestGolden`; the other n
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): its concepts, the guides for API, client and platform teams that use it, `gwr validate`, `gwr schema export`, its kinds and JSON Schemas
+- [x] Its pages on the documentation site (spec 012): its concepts, the guides for API, client and platform teams that use it, `spg validate`, `spg schema export`, its kinds and JSON Schemas

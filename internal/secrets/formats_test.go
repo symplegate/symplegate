@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle"
 )
 
 // of returns the values of a store that has an object at the path a.

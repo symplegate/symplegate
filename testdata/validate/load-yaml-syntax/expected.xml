@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr validate" tests="2" failures="1">
-  <testcase name="groups/billing/group.yaml" classname="gwr validate">
+<testsuite name="spg validate" tests="2" failures="1">
+  <testcase name="groups/billing/group.yaml" classname="spg validate">
     <failure type="LOAD_YAML" message="8:1: the file is not valid YAML"/>
   </testcase>
-  <testcase name="platform/environments/prod.yaml" classname="gwr validate"/>
+  <testcase name="platform/environments/prod.yaml" classname="spg validate"/>
 </testsuite>

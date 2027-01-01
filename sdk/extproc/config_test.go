@@ -9,7 +9,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // TestConfigs checks the cache of documents: the policy reads each document
@@ -73,7 +73,7 @@ func TestServerKeepsDocuments(t *testing.T) {
 	}
 }
 
-// TestOneDocument checks that a stream with two values of x-gwr-config ends
+// TestOneDocument checks that a stream with two values of x-spg-config ends
 // with an error: the library cannot know which one Envoy meant.
 func TestOneDocument(t *testing.T) {
 	ts := newTested(&policy{}, limit)

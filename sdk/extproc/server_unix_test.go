@@ -17,7 +17,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // TestStop checks SIGTERM: /ready answers 503, new streams are refused,
@@ -25,7 +25,7 @@ import (
 // checks have ended, also one whose stream has already been answered.
 func TestStop(t *testing.T) {
 	dir := socketDir(t)
-	s := &service{socket: filepath.Join(dir, "gwr-test-1-0-0.sock"), web: filepath.Join(dir, "web.sock"), done: make(chan struct{})}
+	s := &service{socket: filepath.Join(dir, "spg-test-1-0-0.sock"), web: filepath.Join(dir, "web.sock"), done: make(chan struct{})}
 	web, err := net.Listen("unix", s.web)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestStop(t *testing.T) {
 		return Outcome{}, nil
 	}}
 	out := &output{}
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Log: out}
+	o := Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Log: out}
 	go func() {
 		defer close(s.done)
 		s.err = serve(o, func(*policylog.Document) (Instance, error) { return p, nil }, web)

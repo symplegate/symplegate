@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// rateLimitDefinition is a gwr-rate-limit that needs burst for hours.
+// rateLimitDefinition is an spg-rate-limit that needs burst for hours.
 const rateLimitDefinition = `--- platform/definitions/rate.yaml
 ` + header + `kind: PolicyDefinition
-metadata: { name: gwr-rate-limit, version: 1.0.0 }
+metadata: { name: spg-rate-limit, version: 1.0.0 }
 spec:
   interface:
     category: traffic

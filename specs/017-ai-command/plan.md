@@ -1,6 +1,6 @@
 # 017 Plan
 
-How `gwr ai` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How `spg ai` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Packages
 
@@ -22,7 +22,7 @@ internal/ai/provider/
   claude.go            # Claude API
   openai.go            # OpenAI-compatible
   providertest/        # an endpoint for tests that returns fixed answers, in both interfaces
-cmd/gwr/ai.go          # cobra command "ai" with "new", "fix" and "explain"
+cmd/spg/ai.go          # cobra command "ai" with "new", "fix" and "explain"
 test/ai/               # the task set and its harness
 testdata/ai/<case>/    # repo/, the answers of the endpoint, and per run its arguments, requests, output and files
 ```
@@ -34,9 +34,9 @@ testdata/ai/<case>/    # repo/, the answers of the endpoint, and per run its arg
 - **Not `-f`.** The check does not reuse the code of `-f`. `-f` replaces by identity and skips the rules of a source (spec 001), and the spec names the two cases in which that shows less.
 - **One message per round.** A request holds a system text and one user message. No answer of the model is ever sent back as its turn, so no rule of an interface about earlier turns applies, and both adapters build the same conversation.
 - **The request is a value.** `request.go` builds the six parts once. An adapter turns them into its JSON, `--print` into Markdown. The golden files hold the bytes of each.
-- **The diff is our own.** `diff.go` compares lines and writes hunks with three lines of context. `gwr` starts no program (spec 001, plan, CI), so it cannot call `diff`.
+- **The diff is our own.** `diff.go` compares lines and writes hunks with three lines of context. `spg` starts no program (spec 001, plan, CI), so it cannot call `diff`.
 - **Writing** uses a temporary file next to the target and a rename. The name of the temporary file starts with `.`, so no input reads it if the run dies in between.
-- **Tokens** are read from the answer and never estimated. `gwr` holds no tokenizer; the limit of a request is in bytes for that reason.
+- **Tokens** are read from the answer and never estimated. `spg` holds no tokenizer; the limit of a request is in bytes for that reason.
 
 ### The two interfaces
 
@@ -58,7 +58,7 @@ Both adapters send one `POST` with a JSON body and read one JSON answer. Neither
 | Tokens out | `usage.output_tokens` | `usage.completion_tokens` |
 
 - Documented: the fields of the Claude API ([API keys](https://platform.claude.com/docs/en/manage-claude/api-keys), [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)) and `response_format` with `message.refusal` ([OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs)). Assessed: that every OpenAI-compatible endpoint names a cut-off answer with a `finish_reason` other than `stop`.
-- **No sampling parameter and no thinking parameter.** Current Claude models refuse `temperature`, `top_p` and `top_k` (documented), and some OpenAI-compatible models refuse values other than the default (assessed). `gwr` sends none.
+- **No sampling parameter and no thinking parameter.** Current Claude models refuse `temperature`, `top_p` and `top_k` (documented), and some OpenAI-compatible models refuse values other than the default (assessed). `spg` sends none.
 - **Cache marks on the Claude API.** The blocks that end part 4 and part 6 carry `cache_control: { type: ephemeral }`. The first prefix is the same for every call in a repository, the second for every round of a run. The cache lives five minutes and holds a prefix only above a size that depends on the model (documented). The schema of the answer never changes, because a change of `output_config.format` empties the cache (documented).
 - **The schema of the answer** uses only what both interfaces accept: objects with `additionalProperties: false`, every property required, strings and one array. The path is a plain string and no `enum` of the files of the task, so the schema is the same for every call.
 - **For `explain`** the adapters send no form of the answer.
@@ -71,16 +71,16 @@ Proposal: both adapters use `net/http` and no library of a provider. Open questi
 For plain HTTP:
 
 - One request shape per interface, about 150 lines each (assessed). The OpenAI-compatible adapter needs plain HTTP in any case, because it serves five kinds of endpoint.
-- `gwr` applies its own rules to the connection: TLS, no redirect, its repeats, its words for a failure. A library would have to be told to do none of that itself.
+- `spg` applies its own rules to the connection: TLS, no redirect, its repeats, its words for a failure. A library would have to be told to do none of that itself.
 - No new module in a binary that every pipeline runs, for a command that only runs at a desk.
 
 For the official Go library of Anthropic (tested 2026-12-30, `github.com/anthropics/anthropic-sdk-go/v2` v2.27.0, in a module of its own):
 
-- It needs 18 modules besides itself. `gwr` has three of them already; 15 are new, among them four of OpenTelemetry.
+- It needs 18 modules besides itself. `spg` has three of them already; 15 are new, among them four of OpenTelemetry.
 - It links no `os/exec`, no `plugin` and no `golang.org/x/sys` or `x/net` on linux, darwin and windows, and holds no cgo and no assembly. So `make guard-imports` could pass.
 - Eight of its packages import `unsafe` or `syscall` directly. Each needs an entry in the list of the guard, with a reason.
 - A person has to read the licenses of the library and of the 15 new modules for `third_party/licenses.txt` (spec 013). Those that the probe found are Apache 2.0, MIT and BSD; it found no license file for one module.
-- Anthropic maintains it with the API: new fields, new stop reasons and the version header come with an update. With plain HTTP, `gwr` pins `anthropic-version` and follows changes itself.
+- Anthropic maintains it with the API: new fields, new stop reasons and the version header come with an update. With plain HTTP, `spg` pins `anthropic-version` and follows changes itself.
 
 ### The connection
 
@@ -91,8 +91,8 @@ For the official Go library of Anthropic (tested 2026-12-30, `github.com/anthrop
 
 ## CI
 
-- **`make guard-imports`** builds `gwr` a second time with a `cmd/gwr/push.go` that does nothing (spec 001, plan, CI). That build replaces `cmd/gwr/ai.go` as well. What only these two files reach belongs to `push` and `ai`; every other command consists of the second build and opens no socket. `internal/ai/provider` and its endpoint for tests join the packages that may import `net/http`. `internal/ai` itself imports neither `net/http` nor `crypto/tls`.
-- **The traced tests.** The step that traces the sockets of the tests of `cmd/gwr` and `internal/registry` also traces `internal/ai/...`. The tests reach the endpoint through a connection in the process (`net.Pipe`), as the registry tests do.
+- **`make guard-imports`** builds `spg` a second time with a `cmd/spg/push.go` that does nothing (spec 001, plan, CI). That build replaces `cmd/spg/ai.go` as well. What only these two files reach belongs to `push` and `ai`; every other command consists of the second build and opens no socket. `internal/ai/provider` and its endpoint for tests join the packages that may import `net/http`. `internal/ai` itself imports neither `net/http` nor `crypto/tls`.
+- **The traced tests.** The step that traces the sockets of the tests of `cmd/spg` and `internal/registry` also traces `internal/ai/...`. The tests reach the endpoint through a connection in the process (`net.Pipe`), as the registry tests do.
 - **`make ai-eval`** is no part of `make check` and of no job. It needs a key and costs money.
 - **No new module** with the proposal above, so `make licenses` stays as it is.
 

@@ -1,11 +1,11 @@
 # The load stage leaves it out, but its name and version can be read.
-apiVersion: gatewright.org/v1
+apiVersion: symplegate.org/v1
 kind: PolicyDefinition
-metadata: { name: gwr-jwt, version: 1.0.0 }
+metadata: { name: spg-jwt, version: 1.0.0 }
 spec:
   interface:
     category: traffic
     directions: [request]
     capabilities: [can-reject]
     configSchema: { type: object, additionalProperties: false }
-  implementation: { type: envoy, filter: gwr.soap_fault }
+  implementation: { type: envoy, filter: spg.soap_fault }

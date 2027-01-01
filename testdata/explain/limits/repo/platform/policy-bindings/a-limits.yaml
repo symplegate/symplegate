@@ -1,10 +1,10 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: a-limits
 spec:
-  selector: { gatewright.org/group: billing }
+  selector: { symplegate.org/group: billing }
   require:
-    - ref: gwr-rate-limit@1
+    - ref: spg-rate-limit@1
       config: { requests: 100, per: 1s }
   reason: An example

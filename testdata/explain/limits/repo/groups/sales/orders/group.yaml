@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales/orders
@@ -8,7 +8,7 @@ spec:
     limits:
       selector: {}
       require:
-        - ref: gwr-rate-limit@1
+        - ref: spg-rate-limit@1
           config: { requests: 200 }
       reason: An example
   apis:
@@ -16,11 +16,11 @@ spec:
       host: orders.example.com
       upstream: https://orders.internal
       policies:
-        - ref: gwr-rate-limit@1
+        - ref: spg-rate-limit@1
           config: { requests: 100 }
       routes:
         - path: /orders
           methods: [POST]
           policies:
-            - ref: gwr-rate-limit@1
+            - ref: spg-rate-limit@1
               config: { requests: 5 }

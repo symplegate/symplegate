@@ -7,13 +7,13 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/selector"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/selector"
 )
 
 var versionSuffix = regexp.MustCompile(`^.+-(v(?:0|[1-9][0-9]*))$`)
 
-// Version returns the value of the label gatewright.org/version of an API:
+// Version returns the value of the label symplegate.org/version of an API:
 // the suffix -v<number> of its name without the hyphen, or v1.
 func Version(api string) string {
 	if m := versionSuffix.FindStringSubmatch(api); m != nil {

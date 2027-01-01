@@ -1,7 +1,7 @@
 name: site
 
 # Spec 012, Checks and Publishing: build and check the documentation site.
-# The paths name what the build and its checks read. gwr schema export
+# The paths name what the build and its checks read. spg schema export
 # takes the schemas from internal/schema. go.mod pins the HTML parser of
 # test/site.
 on:
@@ -10,7 +10,7 @@ on:
       - 'site/**'
       - 'schemas/**'
       - 'catalog/**'
-      - 'cmd/gwr/**'
+      - 'cmd/spg/**'
       - 'internal/schema/**'
       - 'internal/sitedata/**'
       - 'test/site/**'
@@ -25,7 +25,7 @@ on:
       - 'site/**'
       - 'schemas/**'
       - 'catalog/**'
-      - 'cmd/gwr/**'
+      - 'cmd/spg/**'
       - 'internal/schema/**'
       - 'internal/sitedata/**'
       - 'test/site/**'

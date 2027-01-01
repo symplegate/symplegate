@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 41,
-      "message": "policyBindings.none.selector.gatewright.org/group: group \"biling\" does not exist"
+      "message": "policyBindings.none.selector.symplegate.org/group: group \"biling\" does not exist"
     }
   ],
   "summary": {

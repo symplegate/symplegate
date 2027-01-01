@@ -46,8 +46,8 @@ func TestErrorRows(t *testing.T) {
 		{"upstream_timeout", 0, []string{"response_timeout", "upstream_per_try_timeout"}},
 		{"idle_timeout", 0, []string{"stream_idle_timeout"}},
 		{"gateway_overloaded", 0, []string{"overload"}},
-		{"body", 0, []string{"direct_response", "ext_authz_denied", "", "gwr.api_key_missing"}},
-		{"gateway_error", 0, []string{"route_configuration_not_found", "path_normalization_failed", "missing_host_header", "request_header_timeout", "maintenance_mode", "wasm_close_stream", "gwrx", "filter_chain_not_found", "response_payload_too_large"}},
+		{"body", 0, []string{"direct_response", "ext_authz_denied", "", "spg.api_key_missing"}},
+		{"gateway_error", 0, []string{"route_configuration_not_found", "path_normalization_failed", "missing_host_header", "request_header_timeout", "maintenance_mode", "wasm_close_stream", "spgx", "filter_chain_not_found", "response_payload_too_large"}},
 	} {
 		for _, d := range c.details {
 			if got, status := code(d); got != c.code || status != c.status {
@@ -114,7 +114,7 @@ func TestErrorMappers(t *testing.T) {
 			Error  string `xml:"Body>Fault>detail>error>code"`
 			Error2 string `xml:"Body>Fault>Detail>error>code"`
 		}
-		// Texts from outside gwr stand in CDATA sections.
+		// Texts from outside spg stand in CDATA sections.
 		body = strings.ReplaceAll(body, "<![CDATA[%", "<![CDATA[<&>%")
 		if err := xml.Unmarshal([]byte(command.ReplaceAllString(body, "body")), &fault); err != nil {
 			t.Errorf("%v in %s", err, body)
@@ -142,7 +142,7 @@ func TestErrorMappers(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	soap := "xds.route_metadata.filter_metadata['gatewright']['soap']"
+	soap := "xds.route_metadata.filter_metadata['symplegate']['soap']"
 	for i, want := range map[int]string{
 		0:  "response.code < 400",
 		1:  soap + " && request.headers['content-type'].contains('application/soap+xml') && (" + errorRows[1].expression() + ")",

@@ -160,7 +160,7 @@ func TestRPCSchema(t *testing.T) {
 		w("urn:a&b", "add", 10, p("a", nsXSD, "int"), p("b", "urn:types", "Money"), p("c", "", "Plain"), p("d", "urn:a&b", "Own")),
 		w("urn:a&b", "now", 20),
 	})
-	if len(gen) != 2 || gen[0].name != "gwr:rpc/1.xsd" || gen[1].name != "gwr:rpc/2.xsd" {
+	if len(gen) != 2 || gen[0].name != "spg:rpc/1.xsd" || gen[1].name != "spg:rpc/2.xsd" {
 		t.Fatalf("got %+v", gen)
 	}
 	want := `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p1="urn:types" xmlns:p2="urn:a&amp;b" targetNamespace="urn:a&amp;b">

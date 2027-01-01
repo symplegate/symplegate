@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 12,
       "column": 17,
-      "message": "apis.invoices.routes[0].path: must not contain ${gwr:credential:, which only gwr writes"
+      "message": "apis.invoices.routes[0].path: must not contain ${spg:credential:, which only spg writes"
     }
   ],
   "summary": {

@@ -8,9 +8,9 @@
         {
           "api": "billing:reports",
           "labels": {
-            "gatewright.org/api": "reports",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "reports",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "forbid-a",

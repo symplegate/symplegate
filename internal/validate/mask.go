@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The keys of a map below a property marked x-type: credential count as
@@ -25,7 +25,7 @@ import (
 // load stage leaves it out, so that neither an invalid configSchema nor a
 // definition that cannot be resolved switches masking off. A plan's
 // rateLimit and a contract's overrides are masked the same way with every
-// gwr-rate-limit definition.
+// spg-rate-limit definition.
 
 // maskedPath is the path of a node as messages write it, and the same path
 // with the keys below the credential property written <key>.
@@ -514,7 +514,7 @@ func (w *entryWalk) entry(e *source.Node, path string, group groupOf) {
 }
 
 // rateLimit visits a plan's rateLimit or a contract's overrides, which are
-// checked against gwr-rate-limit.
+// checked against spg-rate-limit.
 func (w *entryWalk) rateLimit(n *source.Node, path string) {
 	if n != nil && !w.collect {
 		w.config(n, path, w.schemas[rateLimitName])

@@ -6,9 +6,9 @@ import (
 
 	"google.golang.org/protobuf/reflect/protopath"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // This file writes and finds the placeholders that the agent replaces by

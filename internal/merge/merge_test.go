@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 func spec(t *testing.T, file, text string) *source.Node {

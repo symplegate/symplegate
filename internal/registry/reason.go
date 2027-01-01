@@ -20,9 +20,9 @@ import (
 	"oras.land/oras-go/v2/registry/remote/errcode"
 )
 
-// fault is an error with a text of gwr. The text quotes neither an address nor
+// fault is an error with a text of spg. The text quotes neither an address nor
 // a text of a server, because both can hold a secret. A server can choose the
-// name of a host and an error code, so gwr quotes only those that look like
+// name of a host and an error code, so spg quotes only those that look like
 // one.
 type fault struct {
 	text string

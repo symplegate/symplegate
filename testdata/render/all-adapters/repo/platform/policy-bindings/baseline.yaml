@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: baseline }
 spec:
@@ -6,5 +6,5 @@ spec:
   selector: {}
   exemptible: true
   require:
-    - { ref: gwr-access-log@1, config: { includeHeaders: true, headers: [user-agent] } }
-    - { ref: gwr-soap-fault@1 }
+    - { ref: spg-access-log@1, config: { includeHeaders: true, headers: [user-agent] } }
+    - { ref: spg-soap-fault@1 }

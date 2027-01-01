@@ -3,7 +3,7 @@
     {
       "code": "DEF_SCHEMA_INVALID",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 17,
       "column": 57,
       "message": "interface.configSchema.properties.per.default: must be a whole number of ms, s, m or h, such as 5s, of at most 2562047h"

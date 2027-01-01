@@ -24,7 +24,7 @@ type listed struct {
 	GoFiles, SFiles, HFiles, EmbedFiles []string
 }
 
-const own = "github.com/andreaseri/gatewright"
+const own = "github.com/symplegate/symplegate"
 
 var (
 	// termsFile finds a file with the terms of a license, which can also be called

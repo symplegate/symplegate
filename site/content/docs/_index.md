@@ -1,12 +1,12 @@
 ---
 title: "Docs"
-description: "How Gatewright works and how you use it, from the first configuration to your own policies."
+description: "How Symplegate works and how you use it, from the first configuration to your own policies."
 weight: 1
 menu:
   main:
     weight: 1
 ---
 
-How Gatewright works and how you use it, from the first configuration to your own policies.
+How Symplegate works and how you use it, from the first configuration to your own policies.
 
 {{< children >}}

@@ -1,8 +1,8 @@
 billing:orders in prod from 2027-01-15
 labels
-  gatewright.org/api      orders
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   none
 exemptions
@@ -18,4 +18,4 @@ changes
   none
 
 findings
-platform/policy-definitions/waf.yaml:10:42: error DEF_ADAPTER_UNKNOWN implementation.filter: no adapter has this name; gwr knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, gwr.access_log, gwr.contract_rate_limit, gwr.route, gwr.soap_fault
+platform/policy-definitions/waf.yaml:10:42: error DEF_ADAPTER_UNKNOWN implementation.filter: no adapter has this name; spg knows: envoy.filters.http.buffer, envoy.filters.http.cors, envoy.filters.http.header_mutation, envoy.filters.http.jwt_authn, envoy.filters.http.local_ratelimit, envoy.filters.http.rbac, spg.access_log, spg.contract_rate_limit, spg.route, spg.soap_fault

@@ -4,7 +4,7 @@ commands:
   - name: list
     args: ["gateway", "list", "--platform", "platform/", "--env", "prod"]
   - name: kubernetes
-    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kubernetes", "-o", "gatewright-main--finance.yaml"]
+    args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "kubernetes", "-o", "symplegate-main--finance.yaml"]
   - name: helm-values
     args: ["workload", "render", "--platform", "platform/", "--env", "prod", "--bundle", "finance", "--format", "helm-values", "-o", "finance.yaml"]
   - name: kustomize-patch

@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 26,
       "column": 18,
-      "message": "apis.invoices.policies[0].ref: policy gwr-cors and policy gwr-cors#2 both set the CORS headers on billing:invoices default (in prod)"
+      "message": "apis.invoices.policies[0].ref: policy spg-cors and policy spg-cors#2 both set the CORS headers on billing:invoices default (in prod)"
     }
   ],
   "summary": {

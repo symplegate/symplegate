@@ -28,9 +28,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/sdk/extproc"
-	"github.com/andreaseri/gatewright/sdk/policylog"
-	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/symplegate/symplegate/sdk/extproc"
+	"github.com/symplegate/symplegate/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog/logtest"
 )
 
 // readPiece is the size of the pieces in which the body arrives.
@@ -157,7 +157,7 @@ func call(service *extproc.Service, document []byte, messages []*procv3.Processi
 }
 
 func callWith(process func(procv3.ExternalProcessor_ProcessServer) error, document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, error) {
-	ctx, cancel := context.WithCancel(metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-gwr-config", string(document))))
+	ctx, cancel := context.WithCancel(metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-spg-config", string(document))))
 	defer cancel()
 	s := &stream{ctx: ctx, in: make(chan *procv3.ProcessingRequest, len(messages)), waits: make(chan struct{})}
 	for _, m := range messages {
@@ -216,7 +216,7 @@ type answer struct {
 
 // read checks that the answers keep the protocol of spec 003 and returns
 // what the client got. A rejection is the only answer, with the details
-// gwr.<code> and the detail, if any, as the only dynamic metadata. A request
+// spg.<code> and the detail, if any, as the only dynamic metadata. A request
 // that passes gets its headers unchanged first, then its body in pieces of
 // at most 64 KiB, and the end of the body as an empty piece of its own.
 func read(answers []*procv3.ProcessingResponse, hasBody bool) (answer, error) {
@@ -228,12 +228,12 @@ func read(answers []*procv3.ProcessingResponse, hasBody bool) (answer, error) {
 	}
 	if r := answers[0].GetImmediateResponse(); r != nil {
 		code := string(r.GetBody())
-		if len(answers) != 1 || r.GetDetails() != "gwr."+code {
+		if len(answers) != 1 || r.GetDetails() != "spg."+code {
 			return broke("a rejection with other answers or details %q", r.GetDetails())
 		}
 		a := answer{status: int(r.GetStatus().GetCode()), code: code}
 		if m := answers[0].GetDynamicMetadata(); m != nil {
-			fields := m.GetFields()["gatewright"].GetStructValue().GetFields()
+			fields := m.GetFields()["symplegate"].GetStructValue().GetFields()
 			a.detail = fields["detail"].GetStringValue()
 			if len(m.GetFields()) != 1 || len(fields) != 1 || a.detail == "" {
 				return broke("dynamic metadata other than the detail: %v", m)

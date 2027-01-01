@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
-  labels: { gatewright.org/group: x, gatewright.org/any: y }
+  labels: { symplegate.org/group: x, symplegate.org/any: y }
 spec:
   owner: team-billing@example.com
   apis:

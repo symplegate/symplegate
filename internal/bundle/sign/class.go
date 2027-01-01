@@ -7,7 +7,7 @@ import (
 )
 
 // Class is what an environment demands of the signatures of one class of
-// artifacts (spec 007, Trust configuration). gwr takes it from the Environment,
+// artifacts (spec 007, Trust configuration). spg takes it from the Environment,
 // the agent from its own configuration.
 type Class struct {
 	Mode    string // enforce, warn or off; "" is enforce

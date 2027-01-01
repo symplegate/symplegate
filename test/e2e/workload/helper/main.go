@@ -28,7 +28,7 @@ import (
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/grpc"
 
-	"github.com/andreaseri/gatewright/internal/probe"
+	"github.com/symplegate/symplegate/internal/probe"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 	case "backend":
 		backend()
 	case "--probe":
-		if err := probe.Ready(os.Getenv("GWR_PROC_LISTEN")); err != nil {
+		if err := probe.Ready(os.Getenv("SPG_PROC_LISTEN")); err != nil {
 			fatal(err)
 		}
 	case "client":
@@ -55,15 +55,15 @@ func main() {
 	}
 }
 
-const procDir = "/var/run/gwr/proc"
+const procDir = "/var/run/spg/proc"
 
 // service is a local service as spec 011 defines it: its socket in the
 // proc volume with mode 0660, and /ready, /healthz and /metrics on
-// GWR_PROC_LISTEN. It lets every message pass and counts the requests.
+// SPG_PROC_LISTEN. It lets every message pass and counts the requests.
 // /checks reports what it can reach in the pod, /open whether a connection to
 // an address opens, and /crash ends it.
 func service() {
-	name := os.Getenv("GWR_PROC_SERVICE")
+	name := os.Getenv("SPG_PROC_SERVICE")
 	socket := filepath.Join(procDir, name+".sock")
 	_ = os.Remove(socket) // left by an earlier run of the container
 	l, err := net.Listen("unix", socket)
@@ -100,7 +100,7 @@ func service() {
 	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, _ *http.Request) {})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, "gwr_helper_requests_total %d\n", requests.Load())
+		fmt.Fprintf(w, "spg_helper_requests_total %d\n", requests.Load())
 	})
 	mux.HandleFunc("GET /checks", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(checks(socket))
@@ -112,7 +112,7 @@ func service() {
 		fmt.Println("crash")
 		os.Exit(3)
 	})
-	fatal(http.ListenAndServe(os.Getenv("GWR_PROC_LISTEN"), mux))
+	fatal(http.ListenAndServe(os.Getenv("SPG_PROC_LISTEN"), mux))
 }
 
 // watchAgent returns when the agent stopped answering on its port, in
@@ -151,7 +151,7 @@ func checks(own string) map[string]any {
 	out := map[string]any{
 		"generated":      exists("/etc/envoy/generated"),
 		"adminSocket":    exists("/var/run/envoy/admin.sock"),
-		"token":          exists("/var/run/secrets/kubernetes.io/serviceaccount/token") || exists("/var/run/secrets/gwr/vault/token"),
+		"token":          exists("/var/run/secrets/kubernetes.io/serviceaccount/token") || exists("/var/run/secrets/spg/vault/token"),
 		"writeRoot":      writes("/helper-was-here"),
 		"writeTmp":       writes("/tmp/helper-was-here"),
 		"writeProc":      writes(filepath.Join(procDir, "helper-was-here")),

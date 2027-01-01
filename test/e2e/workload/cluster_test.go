@@ -1,5 +1,5 @@
 // Package workload_test checks the reference chart (spec 016) and runs what
-// gwr workload render writes in a kind cluster (spec 011, Cluster tests).
+// spg workload render writes in a kind cluster (spec 011, Cluster tests).
 // scripts/cluster.sh names Helm, the cluster and the images in the
 // environment; a test without what it needs is skipped.
 package workload_test
@@ -35,10 +35,10 @@ import (
 // The namespaces of the test. Only the gateways run in one that enforces
 // the Pod Security Standard restricted (criterion 17).
 const (
-	gateways   = "gwr-e2e"
-	infra      = "gwr-infra"
-	monitoring = "gwr-monitoring"
-	other      = "gwr-other"
+	gateways   = "spg-e2e"
+	infra      = "spg-infra"
+	monitoring = "spg-monitoring"
+	other      = "spg-other"
 )
 
 const (
@@ -52,14 +52,14 @@ const (
 // the test.
 type cluster struct {
 	*testing.T
-	kubeconfig, kubectl, gwr string
+	kubeconfig, kubectl, spg string
 	helm                     map[string]string // by major version
 	agent, helper            image
 	envoy, registry, vault   image
 	saKey                    string // the key of the cluster that signs tokens
 	repo                     string
 	ca                       *authority
-	push                     string // where gwr push reaches the registry
+	push                     string // where spg push reaches the registry
 	checks                   *atomic.Int64
 }
 
@@ -78,13 +78,13 @@ func parseImage(t *testing.T, ref string) image {
 }
 
 func setup(t *testing.T) *cluster {
-	kubeconfig := os.Getenv("GWR_CLUSTER_KUBECONFIG")
+	kubeconfig := os.Getenv("SPG_CLUSTER_KUBECONFIG")
 	if kubeconfig == "" {
 		t.Skip("scripts/cluster.sh runs these tests in a cluster")
 	}
-	c := &cluster{T: t, kubeconfig: kubeconfig, kubectl: os.Getenv("KUBECTL"), gwr: os.Getenv("GWR_CLUSTER_GWR"),
-		helm: map[string]string{"3": os.Getenv("HELM3"), "4": os.Getenv("HELM4")}, saKey: os.Getenv("GWR_CLUSTER_SA_KEY"), repo: t.TempDir(), checks: &atomic.Int64{}}
-	c.agent, c.helper = parseImage(t, os.Getenv("GWR_CLUSTER_AGENT")), parseImage(t, os.Getenv("GWR_CLUSTER_HELPER"))
+	c := &cluster{T: t, kubeconfig: kubeconfig, kubectl: os.Getenv("KUBECTL"), spg: os.Getenv("SPG_CLUSTER_SPG"),
+		helm: map[string]string{"3": os.Getenv("HELM3"), "4": os.Getenv("HELM4")}, saKey: os.Getenv("SPG_CLUSTER_SA_KEY"), repo: t.TempDir(), checks: &atomic.Int64{}}
+	c.agent, c.helper = parseImage(t, os.Getenv("SPG_CLUSTER_AGENT")), parseImage(t, os.Getenv("SPG_CLUSTER_HELPER"))
 	envoy, err := os.ReadFile("../../../scripts/envoy-image.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func setup(t *testing.T) *cluster {
 			c.vault = parseImage(t, ref)
 		}
 	}
-	c.ca = issue(t, "gwr-cluster-test", nil)
+	c.ca = issue(t, "spg-cluster-test", nil)
 	return c
 }
 
@@ -161,7 +161,7 @@ func (c *cluster) eventually(what string, timeout time.Duration, ok func() bool)
 	}
 }
 
-// tool runs gwr, helm or another program in the repository.
+// tool runs spg, helm or another program in the repository.
 func (c *cluster) tool(name string, args ...string) string {
 	c.Helper()
 	cmd := exec.Command(name, args...)
@@ -326,13 +326,13 @@ metadata: { name: `+other+` }
 func (c *cluster) repository() {
 	c.Helper()
 	gateway := func(name, load, listener, spec string) string {
-		return `apiVersion: gatewright.org/v1alpha1
+		return `apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: ` + name + ` }
 spec:
   apis: { selector: { load: "In [` + load + `]" } }
   listener: { port: 8080` + listener + ` }
-  bundle: { repository: ` + registryHost + `/gatewright/` + name + ` }
+  bundle: { repository: ` + registryHost + `/symplegate/` + name + ` }
   envoy: { image: "` + c.envoy.name + `", digest: "` + c.envoy.digest + `" }
   agent: { image: "` + c.agent.name + `", digest: "` + c.agent.digest + `", ca: ../files/ca.pem, pollInterval: 5s }
   drainTime: ` + drain.String() + `
@@ -355,9 +355,9 @@ spec:
     envoy: { cpu: 200m, memory: 512Mi }
     agent: { cpu: 20m, memory: 128Mi }
 `))
-	c.write("platform/definitions/gwr-size-limit.yaml", `apiVersion: gatewright.org/v1alpha1
+	c.write("platform/definitions/spg-size-limit.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
-metadata: { name: gwr-size-limit, version: 1.0.0 }
+metadata: { name: spg-size-limit, version: 1.0.0 }
 spec:
   interface:
     category: traffic
@@ -367,7 +367,7 @@ spec:
   implementation: { type: envoy, filter: envoy.filters.http.buffer }
 `)
 	for _, name := range []string{"acme-a", "acme-b"} {
-		c.write("platform/definitions/"+name+".yaml", `apiVersion: gatewright.org/v1alpha1
+		c.write("platform/definitions/"+name+".yaml", `apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: `+name+`, version: 1.0.0 }
 spec:
@@ -388,7 +388,7 @@ spec:
     onFailure: deny
 `)
 	}
-	c.write("platform/environments/test.yaml", `apiVersion: gatewright.org/v1alpha1
+	c.write("platform/environments/test.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata: { name: test }
 spec:
@@ -398,7 +398,7 @@ spec:
     auth: { method: kubernetes, role: gateway-agent, audience: vault }
     pathPrefix: kv/gateway
 `)
-	c.write("groups/billing/group.yaml", `apiVersion: gatewright.org/v1alpha1
+	c.write("groups/billing/group.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -414,7 +414,7 @@ spec:
 	c.write("groups/billing/files/ca.pem", string(c.ca.pem))
 	// infrastructure adds the authority of Vault.
 	c.write("platform/files/ca.pem", string(c.ca.pem))
-	c.write("groups/sales/group.yaml", `apiVersion: gatewright.org/v1alpha1
+	c.write("groups/sales/group.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: sales }
 spec:
@@ -426,7 +426,7 @@ spec:
       labels: { load: normal }
       policies: [ { ref: acme-a@1 } ]
 `)
-	c.write("groups/uploads/group.yaml", `apiVersion: gatewright.org/v1alpha1
+	c.write("groups/uploads/group.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: uploads }
 spec:
@@ -436,9 +436,9 @@ spec:
       host: uploads.example.com
       upstream: http://`+backendHost+`
       labels: { load: uploads }
-      policies: [ { ref: gwr-size-limit@1, config: { maxRequestBytes: 10485760 } } ]
+      policies: [ { ref: spg-size-limit@1, config: { maxRequestBytes: 10485760 } } ]
 `)
-	c.tool(c.gwr, "validate", "--platform", "platform", "--source", "groups")
+	c.tool(c.spg, "validate", "--platform", "platform", "--source", "groups")
 }
 
 // workload renders the workload of a gateway.
@@ -448,12 +448,12 @@ func (c *cluster) workload(format, gateway, bundle string) string {
 	if bundle != "" {
 		args = append(args, "--bundle", bundle)
 	}
-	cmd := exec.Command(c.gwr, args...)
+	cmd := exec.Command(c.spg, args...)
 	cmd.Dir = c.repo
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	if err := cmd.Run(); err != nil {
-		c.Fatalf("gwr %s: %v\n%s", strings.Join(args, " "), err, errs.String())
+		c.Fatalf("spg %s: %v\n%s", strings.Join(args, " "), err, errs.String())
 	}
 	return out.String()
 }
@@ -475,7 +475,7 @@ func (c *cluster) formats(t *testing.T) {
 	want := podOf(t, manifests)
 
 	c.write("chart/Chart.yaml", "apiVersion: v2\nname: gateway\nversion: 0.1.0\n")
-	c.write("chart/templates/deployment.yaml", `{{- $g := required "pass the values file of gwr workload render" .Values.gatewright }}
+	c.write("chart/templates/deployment.yaml", `{{- $g := required "pass the values file of spg workload render" .Values.symplegate }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -500,7 +500,7 @@ spec:
 		if got := podOf(t, out); !reflect.DeepEqual(got, want) {
 			t.Errorf("Helm %s gives another pod:\n%v\nwant\n%v", major, got, want)
 		}
-		if got := parse(t, out)["Deployment/gatewright-main--finance"]; got == nil || !reflect.DeepEqual(at(got, "spec", "selector"), at(parse(t, manifests)["Deployment/gatewright-main--finance"], "spec", "selector")) {
+		if got := parse(t, out)["Deployment/symplegate-main--finance"]; got == nil || !reflect.DeepEqual(at(got, "spec", "selector"), at(parse(t, manifests)["Deployment/symplegate-main--finance"], "spec", "selector")) {
 			t.Errorf("Helm %s gives another name or selector:\n%s", major, out)
 		}
 	}
@@ -509,7 +509,7 @@ spec:
 	// Envoy container of the base is replaced.
 	c.write("kustomize/base.yaml", `apiVersion: apps/v1
 kind: Deployment
-metadata: { name: gatewright-main--finance }
+metadata: { name: symplegate-main--finance }
 spec:
   selector: { matchLabels: { app: gateway } }
   template:
@@ -672,8 +672,8 @@ spec:
 	vaultCA := c.must("exec", "-n", infra, "deploy/vault", "--", "cat", "/tmp/certs/vault-ca.pem")
 	c.write("platform/files/ca.pem", string(c.ca.pem)+vaultCA)
 
-	// gwr push reaches the registry through a port on this machine, with
-	// plain HTTP, which gwr allows only for a loopback address.
+	// spg push reaches the registry through a port on this machine, with
+	// plain HTTP, which spg allows only for a loopback address.
 	ctx, cancel := context.WithCancel(context.Background())
 	c.Cleanup(cancel)
 	forward := exec.CommandContext(ctx, c.kubectl, "--kubeconfig", c.kubeconfig, "port-forward", "-n", infra, "svc/bundles", ":5002")
@@ -705,9 +705,9 @@ func (c *cluster) deliver(gateway, bundle, revision, to string) {
 	if bundle != "" {
 		args = append(args, "--bundle", bundle)
 	}
-	c.tool(c.gwr, args...)
-	c.tool(c.gwr, "bundle", dir+"/render", "--revision", revision, "-o", dir+"/layout")
-	c.tool(c.gwr, "push", dir+"/layout", "--to", c.push+"/gatewright/"+to)
+	c.tool(c.spg, args...)
+	c.tool(c.spg, "bundle", dir+"/render", "--revision", revision, "-o", dir+"/layout")
+	c.tool(c.spg, "push", dir+"/layout", "--to", c.push+"/symplegate/"+to)
 }
 
 // install installs a gateway with the reference chart, or upgrades it, with
@@ -718,7 +718,7 @@ func (c *cluster) install(major, gateway, bundle, more string) {
 	if err != nil {
 		c.Fatal(err)
 	}
-	release := "gatewright-" + gateway
+	release := "symplegate-" + gateway
 	if bundle != "" {
 		release += "--" + bundle
 	}
@@ -741,7 +741,7 @@ func (c *cluster) deploy() {
 		c.deliver(g[0], g[1], "111111111111", to)
 	}
 	for _, name := range []string{"main--finance", "main--sales", "limits", "overload"} {
-		c.rollout(gateways, "deploy/gatewright-"+name, 10*time.Minute)
+		c.rollout(gateways, "deploy/symplegate-"+name, 10*time.Minute)
 	}
 }
 
@@ -767,17 +767,17 @@ func (c *cluster) through(url, host string) map[string]any {
 // enforces restricted, and a request passes Envoy and both services. The
 // agent got the client certificate from Vault, so it found its token.
 func (c *cluster) traffic(t *testing.T) {
-	r := c.through("http://gatewright-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com")
+	r := c.through("http://symplegate-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com")
 	if status(r) != 200 || !strings.HasPrefix(fmt.Sprint(r["body"]), "backend "+backendHost) {
 		t.Fatalf("a request through the gateway: %v", r)
 	}
-	if r := c.through("http://gatewright-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
+	if r := c.through("http://symplegate-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
 		t.Errorf("a request through the bundle sales: %v", r)
 	}
 	_, ip := c.pod("main--finance")
 	for _, port := range []string{"8091", "8092"} {
 		r := c.check(monitoring, "get", "http://"+ip+":"+port+"/metrics")
-		if status(r) != 200 || strings.Contains(r["body"].(string), "gwr_helper_requests_total 0\n") {
+		if status(r) != 200 || strings.Contains(r["body"].(string), "spg_helper_requests_total 0\n") {
 			t.Errorf("the service on %s got no request: %v", port, r)
 		}
 	}
@@ -790,12 +790,12 @@ func (c *cluster) upgrade(t *testing.T) {
 		major, bundle := g[0], g[1]
 		instance := "main--" + bundle
 		revision := func() string {
-			return c.must("get", "-n", gateways, "deploy/gatewright-"+instance, "-o", "jsonpath={.metadata.generation}")
+			return c.must("get", "-n", gateways, "deploy/symplegate-"+instance, "-o", "jsonpath={.metadata.generation}")
 		}
 		pod, _ := c.pod(instance)
 		before := revision()
 		c.install(major, "main", bundle, "podDisruptionBudget: { create: true }\n")
-		if n := c.must("get", "pdb", "-n", gateways, "gatewright-"+instance, "-o", "jsonpath={.spec.maxUnavailable}"); n != "1" {
+		if n := c.must("get", "pdb", "-n", gateways, "symplegate-"+instance, "-o", "jsonpath={.spec.maxUnavailable}"); n != "1" {
 			t.Errorf("Helm %s: the disruption budget allows %s", major, n)
 		}
 		if after := revision(); after != before {
@@ -821,7 +821,7 @@ func (c *cluster) rights(t *testing.T) {
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("a service can\n%v\nwant\n%v", seen, want)
 	}
-	for _, path := range []string{"/var/run/secrets/kubernetes.io/serviceaccount/token", "/var/run/secrets/gwr/vault/token"} {
+	for _, path := range []string{"/var/run/secrets/kubernetes.io/serviceaccount/token", "/var/run/secrets/spg/vault/token"} {
 		if _, err := c.run("", "exec", "-n", gateways, name, "-c", "envoy", "--", "test", "-e", path); err == nil {
 			t.Errorf("Envoy finds %s", path)
 		}
@@ -874,11 +874,11 @@ func (c *cluster) agentStatus(instance string) string {
 }
 
 // Criterion 19: the pods of both bundles run in one namespace, and the
-// agent of finance refuses the bundle sales. gwr push refuses to put it
+// agent of finance refuses the bundle sales. spg push refuses to put it
 // there, so the test copies it in the registry.
 func (c *cluster) twoBundles(t *testing.T) {
 	repository := func(path string) *remote.Repository {
-		r, err := remote.NewRepository(c.push + "/gatewright/main/" + path)
+		r, err := remote.NewRepository(c.push + "/symplegate/main/" + path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -891,7 +891,7 @@ func (c *cluster) twoBundles(t *testing.T) {
 	c.eventually("the agent of finance refuses the bundle sales", 2*time.Minute, func() bool {
 		return strings.Contains(c.agentStatus("main--finance"), "AGENT_TARGET")
 	})
-	if r := c.check(other, "get", "http://gatewright-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com"); status(r) != 200 {
+	if r := c.check(other, "get", "http://symplegate-main--finance."+gateways+".svc:8080/invoices", "invoices.example.com"); status(r) != 200 {
 		t.Errorf("finance after the refusal: %v", r)
 	}
 	c.deliver("main", "finance", "222222222222", "main/finance")
@@ -907,7 +907,7 @@ func (c *cluster) twoBundles(t *testing.T) {
 // Criterion 12: with maxConnections 2 the third connection is closed, and
 // the two others reach their group.
 func (c *cluster) connectionLimit(t *testing.T) {
-	r := c.check(other, "connections", "gatewright-limits."+gateways+".svc:8080", "orders.example.com", "3")
+	r := c.check(other, "connections", "symplegate-limits."+gateways+".svc:8080", "orders.example.com", "3")
 	got := fmt.Sprint(r["results"])
 	if got != "[HTTP/1.1 200 HTTP/1.1 200 closed]" {
 		t.Errorf("three connections: %s", got)
@@ -950,7 +950,7 @@ func (c *cluster) restart(t *testing.T) {
 // Criterion 4: with the agent in front of the services the new pod never
 // becomes ready, while the old one keeps serving.
 func (c *cluster) order(t *testing.T) {
-	deployment := "deploy/gatewright-main--sales"
+	deployment := "deploy/symplegate-main--sales"
 	old, _ := c.pod("main--sales")
 	names := strings.Fields(c.must("get", "-n", gateways, deployment, "-o", "jsonpath={.spec.template.spec.initContainers[*].name}"))
 	agent := slices.Index(names, "gateway-agent")
@@ -972,7 +972,7 @@ func (c *cluster) order(t *testing.T) {
 	if strings.Count(ready, "=True") != 1 || !strings.Contains(ready, old+"=True") {
 		t.Errorf("pods: %s, want only %s ready", ready, old)
 	}
-	if r := c.check(other, "get", "http://gatewright-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
+	if r := c.check(other, "get", "http://symplegate-main--sales."+gateways+".svc:8080/orders", "orders.example.com"); status(r) != 200 {
 		t.Errorf("the old pod during the rollout: %v", r)
 	}
 }

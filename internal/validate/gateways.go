@@ -5,11 +5,11 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // The codes of the rules on a gateway itself (spec 011, Findings); those on

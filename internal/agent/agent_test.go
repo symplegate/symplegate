@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 const minimal = `{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"repository": "127.0.0.1:1/bundles/main"},
@@ -48,7 +48,7 @@ func (b *buffer) String() string {
 
 func TestRun(t *testing.T) {
 	// t.TempDir is too long for a socket on macOS.
-	root, err := os.MkdirTemp("", "gwr")
+	root, err := os.MkdirTemp("", "spg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestRun(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	for _, line := range []string{`gwr_agent_build_info{envoy="1.40.2",formats="1",version="dev"} 1`, `gwr_agent_errors_total{code="AGENT_CONFIG"} 2`} {
+	for _, line := range []string{`spg_agent_build_info{envoy="1.40.2",formats="1",version="dev"} 1`, `spg_agent_errors_total{code="AGENT_CONFIG"} 2`} {
 		if !strings.Contains(string(body), "\n"+line+"\n") {
 			t.Errorf("the metrics lack %s:\n%s", line, body)
 		}
@@ -126,8 +126,8 @@ func TestRunFails(t *testing.T) {
 		code status.Code
 		text string
 	}{
-		"no configuration":      {Options{Bootstrap: "a: 1"}, status.Config, "GWR_AGENT_CONFIG: it is missing"},
-		"no bootstrap":          {Options{Config: minimal + "}"}, status.Bootstrap, "GWR_ENVOY_BOOTSTRAP: it is missing"},
+		"no configuration":      {Options{Bootstrap: "a: 1"}, status.Config, "SPG_AGENT_CONFIG: it is missing"},
+		"no bootstrap":          {Options{Config: minimal + "}"}, status.Bootstrap, "SPG_ENVOY_BOOTSTRAP: it is missing"},
 		"an address of nobody":  {Options{Config: strings.Replace(minimal, "127.0.0.1:0", "192.0.2.1:1", 1) + "}", Bootstrap: "a: 1"}, status.Config, "listen: "},
 		"the other address":     {Options{Config: strings.Replace(minimal, "localhost:0", "192.0.2.1:1", 1) + "}", Bootstrap: "a: 1"}, status.Config, "drainListen: "},
 		"no directory to write": {Options{Config: minimal + "}", Bootstrap: "a: 1", Root: taken}, status.Bootstrap, "the bootstrap cannot be written: "},

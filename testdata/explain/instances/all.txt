@@ -1,8 +1,8 @@
 sales:portal in prod from 2027-01-15
 labels
-  gatewright.org/api      portal
-  gatewright.org/group    sales
-  gatewright.org/version  v1
+  symplegate.org/api      portal
+  symplegate.org/group    sales
+  symplegate.org/version  v1
 bindings
   platform binding baseline  An example
   group binding sales:own    An example

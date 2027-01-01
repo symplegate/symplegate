@@ -1,8 +1,8 @@
 billing:invoices in prod from 2027-01-15
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding baseline  An example
 exemptions
@@ -40,4 +40,4 @@ groups/prdo/group.yaml:8:22: error SCHEMA clients.app.clientId: must be a string
 groups/spec/group.prod.yaml:6:7: error SCHEMA spec: must be a map
 groups/spec/group.yaml:8:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client over:app has the same clientId
 groups/unowned/group.yaml:7:5: error CLIENT_ID_DUPLICATE clients.app: its clientId defaults to the name, and client over:app has the same clientId
-groups/version/group.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+groups/version/group.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

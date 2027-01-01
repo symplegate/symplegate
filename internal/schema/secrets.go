@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The credential values that a configSchema names itself, in a default, a

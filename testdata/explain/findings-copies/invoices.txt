@@ -1,8 +1,8 @@
 billing:invoices in prod from 2027-01-15
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding baseline  An example
 exemptions
@@ -24,4 +24,4 @@ groups/billing/group.prod.yaml:7:3: error SCHEMA exemptions: not allowed in a Gr
 groups/billing/group.yaml:15:16: error EXEMPTION_TOO_LONG exemptions.long.expires: more than 180 days after the validation date; the latest allowed is 2027-07-14
 groups/billing/z.yaml:4:9: error LOAD_DUPLICATE Group billing is already defined at groups/billing/group.yaml:4:9
 groups/billing/z.yaml:15:5: error LOAD_NAME exemptions: key "Of-invoices" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
-platform/exemptions/b.yaml:1:13: error SCHEMA apiVersion: must be gatewright.org/v1alpha1
+platform/exemptions/b.yaml:1:13: error SCHEMA apiVersion: must be symplegate.org/v1alpha1

@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/credentials"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/canonical"
+	"github.com/symplegate/symplegate/internal/agent/credentials"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/canonical"
 )
 
 // File is a file for Envoy as it should lie on the disk.
@@ -61,7 +61,7 @@ const (
 
 	clustersFile  = "cds.yaml"
 	listenersFile = "lds.yaml"
-	publicFile    = "rds/gwr---ingress.yaml"
+	publicFile    = "rds/spg---ingress.yaml"
 	bootstrapFile = "bootstrap.yaml"
 )
 

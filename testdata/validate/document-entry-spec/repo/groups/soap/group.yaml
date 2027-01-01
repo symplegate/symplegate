@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: soap }
 spec:
@@ -10,5 +10,5 @@ spec:
       wsdl: wsdl/api.wsdl  # not loaded: the entry sets spec
       wsdlVersion: 1.0.0
       policies:
-        - ref: gwr-wsdl-validation@1
+        - ref: spg-wsdl-validation@1
           config: { spec: wsdl/entry.wsdl }

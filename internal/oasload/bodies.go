@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	counted "github.com/andreaseri/gatewright/third_party/regexp"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
@@ -22,7 +22,7 @@ import (
 // bodiesURL names the one resource that holds the schemas of all request
 // bodies. Nothing is read from it: the compiler gets the resource itself,
 // and its loader refuses every URL.
-const bodiesURL = "https://bodies.gatewright.invalid/oas.json"
+const bodiesURL = "https://bodies.symplegate.invalid/oas.json"
 
 // The names of the entries of $defs that this file makes. A component name
 // cannot start with ~, so they never meet one.

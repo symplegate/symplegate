@@ -18,13 +18,13 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // FilesDir is where the agent writes the documents, and how a configuration
 // names them (spec 003, Data files).
-const FilesDir = "/etc/gwr/files/"
+const FilesDir = "/etc/spg/files/"
 
 // Loader reads the documents of one type (spec 010, Documents). Is runs on
 // the goroutine of the poll, and Load there or on a goroutine of its own, so
@@ -59,7 +59,7 @@ type Document interface {
 
 // WithDocument is an Instance that checks against a document. DocumentPath
 // is the path as its configuration states it,
-// /etc/gwr/files/<group-path>/@<digest>/<path> with a digest of 12 lower-case
+// /etc/spg/files/<group-path>/@<digest>/<path> with a digest of 12 lower-case
 // hexadecimal digits. Request.Document is then the loaded document.
 type WithDocument interface{ DocumentPath() string }
 
@@ -149,7 +149,7 @@ func newDocuments(loader Loader, files string, limit int64, now func() time.Time
 	return &documents{
 		loader: loader, files: files, warnAt: limit / 4, now: now, event: event,
 		took: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name: "gwr_proc_document_load_seconds", Help: "Time to load a document.",
+			Name: "spg_proc_document_load_seconds", Help: "Time to load a document.",
 			Buckets: []float64{0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60},
 		}),
 		byPath: map[string]*docEntry{}, dirs: map[string]string{}, stop: make(chan struct{}),
@@ -661,7 +661,7 @@ func (ds *documents) register(r *prometheus.Registry) {
 	r.MustRegister(ds.took)
 	for _, state := range []string{"loaded", "failed"} {
 		r.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "gwr_proc_documents", Help: "Documents in the cache, loaded or failed.", ConstLabels: prometheus.Labels{"state": state},
+			Name: "spg_proc_documents", Help: "Documents in the cache, loaded or failed.", ConstLabels: prometheus.Labels{"state": state},
 		}, func() float64 {
 			ds.mu.Lock()
 			defer ds.mu.Unlock()

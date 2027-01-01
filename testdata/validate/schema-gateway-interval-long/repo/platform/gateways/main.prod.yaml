@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: prod }
 spec: { drainTime: 86400s, agent: { pollInterval: 24h, credentialRefreshInterval: 1440m } }

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // The events of the lines for a request.

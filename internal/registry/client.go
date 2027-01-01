@@ -28,7 +28,7 @@ import (
 )
 
 // Testing replaces what a test must not use: the network, the certificates of
-// the system and the clock. gwr sets none of it.
+// the system and the clock. spg sets none of it.
 var Testing struct {
 	Dial    func(ctx context.Context, network, address string) (net.Conn, error)
 	Proxy   func(*http.Request) (*url.URL, error)
@@ -92,8 +92,8 @@ func client(host, repository string, plain bool, cred *Credentials, roots *x509.
 	}
 	return &auth.Client{
 		Client:   &http.Client{Transport: &transport{t, base, cred}, CheckRedirect: redirect},
-		Header:   http.Header{"User-Agent": {"gwr"}},
-		ClientID: "gwr",
+		Header:   http.Header{"User-Agent": {"spg"}},
+		ClientID: "spg",
 		// It finds the token also if the registry calls its scope otherwise.
 		Cache: auth.NewSingleContextCache(),
 		Credential: func(_ context.Context, asked string) (auth.Credential, error) {
@@ -199,7 +199,7 @@ func (w *way) startsTLS() {
 // transport holds the rules for every single request, also for those that
 // oras-go sends to a token service and those that follow a redirect. What goes
 // wrong is known best here, so the transport already returns the errors that
-// gwr reports.
+// spg reports.
 type transport struct {
 	next http.RoundTripper
 	base *url.URL // of the repository
@@ -407,7 +407,7 @@ func (t *transport) challenge(resp *http.Response) error {
 		return nil
 	}
 	f := answered("the registry", resp.StatusCode, codeOf(resp))
-	f.text += " and names no login that gwr knows"
+	f.text += " and names no login that spg knows"
 	return f
 }
 

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata: { name: edge }
 spec:
@@ -6,4 +6,4 @@ spec:
   bundle: { repository: registry.internal/bundles/edge }
   envoy: { image: envoyproxy/envoy:v1.40.2, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
   agent: { image: registry.internal/gateway-agent:0.1.0, digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa }
-  resources: { services: { gwr-oas-1: 5, gwr-oas-2: {} } }
+  resources: { services: { spg-oas-1: 5, spg-oas-2: {} } }

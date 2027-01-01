@@ -1,0 +1,9 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Contract
+spec:
+  client: sales/orders:orders-app
+  api: billing:invoices
+  plan: gold
+  reason: Create invoices for orders
+  overrides:
+    requests: 250

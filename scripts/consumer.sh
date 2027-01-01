@@ -17,7 +17,7 @@
 set -eu
 
 tag=${1:-}
-own=github.com/andreaseri/gatewright
+own=github.com/symplegate/symplegate
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' INT TERM # a shell that a signal ends does not run the trap above
@@ -58,13 +58,13 @@ author() {
 	# Without the checksum database, the hashes of the libraries count.
 	! grep -v "^$own/sdk " go.sum | grep -v -x -F -f "$hashes" || fail "sdk/go.sum does not hold these hashes"
 	go mod graph >"$dir/graph"
-	! grep -E "(^| )$own(/wasm)?(@| |\$)" "$dir/graph" || fail "it requires another module of Gatewright"
+	! grep -E "(^| )$own(/wasm)?(@| |\$)" "$dir/graph" || fail "it requires another module of Symplegate"
 }
 
 author country-check '^google\.golang\.org/grpc ' env GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o policy.wasm .
 
 author word-check '^github\.com/(proxy-wasm|tetratelabs)/' go build -o service .
 code=0
-GWR_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
+SPG_PROC_LISTEN=127.0.0.1:1 ./service --probe 2>"$dir/reason" || code=$?
 [ "$code" = 1 ] || fail "--probe ends with $code while nothing listens: $(cat "$dir/reason")"
 echo "two policies outside the clone build and pass their tests against ${tag:-the SDK}"

@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: sales }
 spec:
   owner: team-sales@example.com
   clients:
-    orders-app: { clientId: "\u0024{gwr:credential:x}" }
-    orders-batch: { clientId: "$${gwr:credential:x} and more" }
+    orders-app: { clientId: "\u0024{spg:credential:x}" }
+    orders-batch: { clientId: "$${spg:credential:x} and more" }

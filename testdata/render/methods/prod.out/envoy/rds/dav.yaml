@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "dav:files"
           - "match":
               "headers":
@@ -27,7 +27,7 @@
               "path_separated_prefix": "/files"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "dav:files"
             "name": "dav:files ACL,BIND,CHECKOUT,COPY,DELETE,GET,HEAD,LINK,LOCK,MERGE,MKACTIVITY,MKCALENDAR,MKCOL,MOVE,MSEARCH,NOTIFY,OPTIONS,PATCH,POST,PROPFIND,PROPPATCH,PURGE,PUT,REBIND,REPORT,SEARCH,SOURCE,SUBSCRIBE,TRACE,UNBIND,UNLINK,UNLOCK,UNSUBSCRIBE /files"
             "route":
@@ -39,7 +39,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "dav:files"
             "name": "dav:files default"
             "route":
@@ -60,13 +60,13 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "dav:other"
           - "match":
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "dav:other"
             "name": "dav:other default"
             "route":

@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
           - "match":
               "headers":
@@ -34,7 +34,7 @@
               "path_separated_prefix": "/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices POST /b preflight"
             "route":
@@ -62,7 +62,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices default preflight"
             "response_headers_to_add":
@@ -79,7 +79,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": true
                 "allow_headers": "authorization,content-type"
@@ -100,7 +100,7 @@
               "path_separated_prefix": "/b"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices POST /b"
             "route":
@@ -116,7 +116,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "billing:invoices"
             "name": "billing:invoices default"
             "response_headers_to_add":
@@ -133,7 +133,7 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "gwr-cors/cors":
+              "spg-cors/cors":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
                 "allow_credentials": true
                 "allow_headers": "authorization,content-type"
@@ -150,14 +150,14 @@
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-cors/cors"
+                - "name": "spg-cors/cors"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.Cors"
           "slot-02":
             "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
             "filter_chain":
               "filters":
-                - "name": "gwr-size-limit"
+                - "name": "spg-size-limit"
                   "typed_config":
                     "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer"
                     "max_request_bytes": 1000

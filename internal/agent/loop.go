@@ -15,14 +15,14 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/credentials"
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/agent/state"
-	"github.com/andreaseri/gatewright/internal/agent/status"
-	"github.com/andreaseri/gatewright/internal/secrets"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/credentials"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/agent/state"
+	"github.com/symplegate/symplegate/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/secrets"
 )
 
 // The times of the loop.
@@ -199,7 +199,7 @@ func (a *Agent) newLoop(release, root string) (*loop, error) {
 }
 
 // tokenFile is the ServiceAccount token for Vault (spec 004, Configuration).
-const tokenFile = "/var/run/secrets/gwr/vault/token"
+const tokenFile = "/var/run/secrets/spg/vault/token"
 
 // run runs the loop until ctx ends.
 func (l *loop) run(ctx context.Context, root string) {

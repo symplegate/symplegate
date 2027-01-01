@@ -1,7 +1,7 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: a }
 spec:
   reason: test
   selector: {}
-  require: [{ ref: gwr-size-limit@1, config: { maxRequestBytes: 209715200 } }]
+  require: [{ ref: spg-size-limit@1, config: { maxRequestBytes: 209715200 } }]

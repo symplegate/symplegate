@@ -9,7 +9,7 @@ import (
 )
 
 // The namespaces that the messages of the tests declare, as in the tests of
-// gwr-wsdl-validation.
+// spg-wsdl-validation.
 const (
 	shopNS = ` xmlns:t="urn:shop"`
 	upNS   = ` xmlns:t="urn:up" xmlns:xop="http://www.w3.org/2004/08/xop/include"`
@@ -21,7 +21,7 @@ const (
 
 // TestValidatorWSDL sends the messages of acceptance criteria 6, 7, 8, 10
 // and 19 of spec 010 through Envoy to the WSDL validator, in SOAP 1.1 and
-// 1.2, and lets gwr-soap-fault turn its refusals into SOAP faults (spec 003,
+// 1.2, and lets spg-soap-fault turn its refusals into SOAP faults (spec 003,
 // criterion 22).
 func TestValidatorWSDL(t *testing.T) {
 	needValidators(t)
@@ -38,14 +38,14 @@ func TestValidatorWSDL(t *testing.T) {
 		return "    " + name + ":\n      wsdl: files/" + document + "\n      wsdlVersion: 1.0.0\n      host: " + name + ".example.com\n      upstream: http://" + backend + ".internal\n      policies: [ " + policies + " ]\n"
 	}
 	const (
-		validator = "{ ref: gwr-wsdl-validation@1 }"
-		limit     = "{ ref: gwr-size-limit@1, config: { maxRequestBytes: 104857600 } }"
-		faults    = "{ ref: gwr-soap-fault@1 }"
+		validator = "{ ref: spg-wsdl-validation@1 }"
+		limit     = "{ ref: spg-size-limit@1, config: { maxRequestBytes: 104857600 } }"
+		faults    = "{ ref: spg-soap-fault@1 }"
 	)
 	repo := catalog(t, platform(t)).group("shipping", "  apis:\n"+
 		api("shipments", "shipments.wsdl", "shipments", validator)+
 		api("uploads", "uploads.wsdl", "uploads", validator+", "+limit)+
-		api("strict", "shipments.wsdl", "strict", "{ ref: gwr-wsdl-validation@1, config: { rules: { wsdlRequests: reject } } }")+
+		api("strict", "shipments.wsdl", "strict", "{ ref: spg-wsdl-validation@1, config: { rules: { wsdlRequests: reject } } }")+
 		api("fault", "shipments.wsdl", "fault", validator+", "+faults)+
 		api("upfault", "uploads.wsdl", "fault", validator+", "+limit+", "+faults)+
 		"    check: { host: check.example.com, upstream: http://check.internal, policies: [ { ref: acme-check@1 } ] }\n")

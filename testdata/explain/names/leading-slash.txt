@@ -1,9 +1,9 @@
 sales/orders:orders in prod from 2027-01-15
 labels
   exposure                partner       An example
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding baseline        An example
   platform binding sales/baseline  An example
@@ -23,9 +23,9 @@ changes
 sales/orders:orders in test from 2027-01-15
 labels
   exposure                partner       An example
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding baseline        An example
   platform binding sales/baseline  An example

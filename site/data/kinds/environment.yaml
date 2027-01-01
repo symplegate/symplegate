@@ -1,14 +1,14 @@
 kind: Environment
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: 'An environment, such as test or prod: where its secrets lie, which signers it trusts and where the policy services outside the pods run.'
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"Environment"'

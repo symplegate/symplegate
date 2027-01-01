@@ -1,9 +1,9 @@
 sales/orders:orders in prod from 2027-01-15
 labels
   exposure                partner       Who can reach the API
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding internal-networks  Sales is reached from the internal networks only
   platform binding prod-baseline      Baseline for APIs reachable from outside
@@ -12,29 +12,29 @@ exemptions
   orders-webhook  until 2027-06-30  The payment provider's webhook cannot send a client_id
 route POST /webhooks/payment
 request
-  auth        gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
-  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
-  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth        spg-hmac-signature@1.0.0       ← exemption orders-webhook, replaces spg-client-contract (until 2027-06-30)
+  post-auth   spg-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      spg-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
-  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+  pre-client  audit-log                      ← platform binding prod-baseline (spg-message-logging@1.1.0)
 route default
 request
-  auth        gwr-client-contract@1.3.0      ← platform binding prod-baseline
-  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
-  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth        spg-client-contract@1.3.0      ← platform binding prod-baseline
+  post-auth   spg-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      spg-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
-  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+  pre-client  audit-log                      ← platform binding prod-baseline (spg-message-logging@1.1.0)
 contracts
   billing:billing-app  basic  active
 changes
-  2027-07-01  route POST /webhooks/payment  auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
+  2027-07-01  route POST /webhooks/payment  auth  spg-client-contract@1.3.0 replaces spg-hmac-signature@1.0.0  ← exemption orders-webhook expires
 
 sales/orders:orders in test from 2027-01-15
 labels
   exposure                partner       Who can reach the API
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding internal-networks  Sales is reached from the internal networks only
   platform binding client-contract    plans and contracts need to know the calling client
@@ -43,16 +43,16 @@ exemptions
   none
 route POST /webhooks/payment
 request
-  auth       gwr-client-contract@1.3.0      ← platform binding client-contract
-  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding client-contract
-  custom     gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth       spg-client-contract@1.3.0      ← platform binding client-contract
+  post-auth  spg-contract-rate-limit@1.0.0  ← platform binding client-contract
+  custom     spg-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
   none
 route default
 request
-  auth       gwr-client-contract@1.3.0      ← platform binding client-contract
-  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding client-contract
-  custom     gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth       spg-client-contract@1.3.0      ← platform binding client-contract
+  post-auth  spg-contract-rate-limit@1.0.0  ← platform binding client-contract
+  custom     spg-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
   none
 contracts

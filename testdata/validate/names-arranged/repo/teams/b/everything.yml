@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -12,7 +12,7 @@ spec:
       plans:
         basic: { rateLimit: { requests: 10, per: 1s } }
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GroupOverride
 metadata:
   group: billing
@@ -20,7 +20,7 @@ metadata:
 spec:
   owner: Team Billing <team-billing@example.com>
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Contract
 spec:
   client: sales/orders:orders-app

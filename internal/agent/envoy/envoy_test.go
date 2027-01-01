@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy/envoytest"
+	"github.com/symplegate/symplegate/internal/agent/envoy/envoytest"
 )
 
 func start(t *testing.T) (*envoytest.Envoy, *Client) {

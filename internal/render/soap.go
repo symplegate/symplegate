@@ -13,7 +13,7 @@ import (
 	envoymatcher "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // soapVersion is a version of SOAP and how its faults look.
@@ -29,20 +29,20 @@ type soapVersion struct {
 	envelope string
 }
 
-// soapError is what gwr puts into a fault of every version.
-const soapError = `<e:error xmlns:e="https://gatewright.org/error"><e:code>CODE</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>DETAIL</e:detail></e:error>`
+// soapError is what spg puts into a fault of every version.
+const soapError = `<e:error xmlns:e="https://symplegate.org/error"><e:code>CODE</e:code><e:requestId>%REQ(x-request-id)%</e:requestId><e:detail>DETAIL</e:detail></e:error>`
 
 // soapVersions are in the order in which Envoy tries them.
 var soapVersions = []soapVersion{
 	{
-		condition:   "xds.route_metadata.filter_metadata['gatewright']['soap'] && request.headers['content-type'].contains('application/soap+xml')",
+		condition:   "xds.route_metadata.filter_metadata['symplegate']['soap'] && request.headers['content-type'].contains('application/soap+xml')",
 		contentType: "application/soap+xml; charset=utf-8",
 		client:      "Sender", server: "Receiver", clientStatus: 400,
 		envelope: `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body><s:Fault><s:Code><s:Value>s:FAULT</s:Value></s:Code><s:Reason><s:Text xml:lang="en">CODE</s:Text></s:Reason><s:Detail>` +
 			soapError + `</s:Detail></s:Fault></s:Body></s:Envelope>`,
 	},
 	{
-		condition:   "xds.route_metadata.filter_metadata['gatewright']['soap']",
+		condition:   "xds.route_metadata.filter_metadata['symplegate']['soap']",
 		contentType: "text/xml; charset=utf-8",
 		client:      "Client", server: "Server", clientStatus: 500,
 		envelope: `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:FAULT</faultcode><faultstring>CODE</faultstring><detail>` +
@@ -57,7 +57,7 @@ func (v soapVersion) mapper(r errorRow, client bool, filter *accesslog.AccessLog
 	if client {
 		fault, status = v.client, v.clientStatus
 	}
-	// Envoy cannot escape XML, and these texts are not those of gwr.
+	// Envoy cannot escape XML, and these texts are not those of spg.
 	code, detail := r.code, "<![CDATA["+detailFormat+"]]>"
 	if code == "" {
 		code = "<![CDATA[%LOCAL_REPLY_BODY%]]>"

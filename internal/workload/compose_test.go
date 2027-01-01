@@ -51,13 +51,13 @@ func TestComposeLayout(t *testing.T) {
 			"main.yaml": gatewayText("main", tt.rest+"  compose: { layout: \""+tt.layout+"\" }\n"), "prod.yaml": environmentText(envStore),
 		})
 		c := agentConfigOf(t, w)
-		if c.Bundle.Layout != "/etc/gwr/bundle/"+tt.name || c.Bundle.Repository != "" || c.Bundle.Name != tt.bundle {
+		if c.Bundle.Layout != "/etc/spg/bundle/"+tt.name || c.Bundle.Repository != "" || c.Bundle.Name != tt.bundle {
 			t.Errorf("%s: the agent reads %+v", tt.layout, c.Bundle)
 		}
 		if want := []string{strings.TrimSuffix("r.io/b/main/"+tt.bundle, "/")}; !slices.Equal(c.Registry.AllowedSources, want) {
 			t.Errorf("%s: allowed sources %q, want %q", tt.layout, c.Registry.AllowedSources, want)
 		}
-		mount := composeMounts(t, file, "gateway-agent")["/etc/gwr/bundle"]
+		mount := composeMounts(t, file, "gateway-agent")["/etc/spg/bundle"]
 		if mount["type"] != "bind" || mount["source"] != tt.dir || mount["read_only"] != true {
 			t.Errorf("%s: the mount is %v, want the source %s", tt.layout, mount, tt.dir)
 		}
@@ -66,7 +66,7 @@ func TestComposeLayout(t *testing.T) {
 	if c := agentConfigOf(t, w); c.Bundle.Layout != "" || c.Bundle.Repository != "r.io/b/main" {
 		t.Errorf("without a layout: %+v", c.Bundle)
 	}
-	if mount := composeMounts(t, file, "gateway-agent")["/etc/gwr/bundle"]; mount != nil {
+	if mount := composeMounts(t, file, "gateway-agent")["/etc/spg/bundle"]; mount != nil {
 		t.Errorf("without a layout: a mount %v", mount)
 	}
 }
@@ -91,7 +91,7 @@ func TestComposeFiles(t *testing.T) {
 		"oas.yaml":  definitionText("oas", "oas-1-0-0", ""),
 	})
 	c := agentConfigOf(t, w)
-	if c.Registry.AuthFile != "/var/run/secrets/gwr/registry/config.json" || c.SecretStore.Type != "file" || c.SecretStore.PathPrefix != "/var/run/x" {
+	if c.Registry.AuthFile != "/var/run/secrets/spg/registry/config.json" || c.SecretStore.Type != "file" || c.SecretStore.PathPrefix != "/var/run/x" {
 		t.Errorf("configuration %+v", c)
 	}
 	mounts := composeMounts(t, file, "gateway-agent")

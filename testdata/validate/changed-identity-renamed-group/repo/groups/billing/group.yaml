@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: invoicing
@@ -22,14 +22,14 @@ spec:
         basic: { rateLimit: { requests: 10, per: 1s } }
         gold:  { rateLimit: { requests: 100, per: 1s } }
       policies:
-        - ref: gwr-jwt@1
+        - ref: spg-jwt@1
           config: { issuer: https://login.example.com, audiences: [invoices] }
-        - ref: gwr-oas-validation@1            # takes the document from openapi (spec 008)
+        - ref: spg-oas-validation@1            # takes the document from openapi (spec 008)
       routes:
         - path: /invoices
           methods: [POST]
           policies:
-            - ref: gwr-rate-limit@1
+            - ref: spg-rate-limit@1
               config: { requests: 5, per: 1s }
 
   policies: {}                             # optional named policies of the group

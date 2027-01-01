@@ -1,5 +1,5 @@
-# Copied from gwr-size-limit 1.0.0, with a lower maximum and a default.
-apiVersion: gatewright.org/v1alpha1
+# Copied from spg-size-limit 1.0.0, with a lower maximum and a default.
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: upload-limit

@@ -9,7 +9,7 @@ Give your client a new secret without a single failed request. For a while, the 
 ## What you need
 
 - Your client, registered in your group. Here it is `orders-app` of `sales/orders`. See [Register a client](/docs/guides/consumers/register-a-client/).
-- The path of its hash in the secret store, and someone who may write there. Gatewright never writes to the store. See [Find the path of the secret](/docs/guides/consumers/register-a-client/#find-the-path-of-the-secret).
+- The path of its hash in the secret store, and someone who may write there. Symplegate never writes to the store. See [Find the path of the secret](/docs/guides/consumers/register-a-client/#find-the-path-of-the-secret).
 - The interval at which the agent reads the store: 15 minutes, unless the platform team sets [`agent.credentialRefreshInterval`](/reference/resources/gateway/#spec-agent) of the gateway. It can differ per environment.
 
 ## Steps
@@ -111,7 +111,7 @@ Check the configuration:
 
 {{< output "rotate-credentials/validate" >}}
 
-Only a `vault` store has versions. In an environment with a `file` or `env` store, gwr validate reports `CLIENT_CREDENTIAL_VERSION`.
+Only a `vault` store has versions. In an environment with a `file` or `env` store, spg validate reports `CLIENT_CREDENTIAL_VERSION`.
 
 Commit the change and open a pull request. Once every pod runs the new bundle, switch your application to the new secret. [Check status and health](/docs/guides/operations/status-and-health/) shows which bundle a pod runs.
 
@@ -138,7 +138,7 @@ date: Tue, 29 Dec 2026 12:37:37 GMT
 {"code":"invalid_client","requestId":"3db872cf-34a9-4fa7-a24a-d0ec9f2cf351","status":401}
 ```
 
-The new secret still gets `200`. In the [log](/docs/guides/operations/logs/#find-the-lines-of-the-policies), the line of [`gwr-client-contract`](/policies/gwr-client-contract/) for the refused request says `wrong secret`.
+The new secret still gets `200`. In the [log](/docs/guides/operations/logs/#find-the-lines-of-the-policies), the line of [`spg-client-contract`](/policies/spg-client-contract/) for the refused request says `wrong secret`.
 
 ## Related pages
 

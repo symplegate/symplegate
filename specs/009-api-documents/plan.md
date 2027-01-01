@@ -1,6 +1,6 @@
 # 009 Plan
 
-How versions and stages of API documents and `gwr document import` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How versions and stages of API documents and `spg document import` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Libraries
 
@@ -20,7 +20,7 @@ internal/document/
   version.go       # version and stage from info.version or wsdlVersion
   compare.go       # same content without comments and formatting, for document-immutable
   importer.go      # copy, set the field, remove unused versions
-cmd/gwr/document.go  # cobra command
+cmd/spg/document.go  # cobra command
 testdata/document/   # one directory per test case
 ```
 

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: soap
@@ -10,4 +10,4 @@ spec:
       upstream: https://soap-orders.internal
       wsdl: files/api-specs/orders.wsdl
       policies:
-        - ref: gwr-wsdl-validation@1
+        - ref: spg-wsdl-validation@1

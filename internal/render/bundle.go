@@ -6,10 +6,10 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // Target is what the manifest says besides the slices.
@@ -18,7 +18,7 @@ type Target struct {
 	Bundle string
 	// Partial is true if the slices lack a part of the bundle.
 	Partial bool
-	// Version is the release of gwr, "" for another build.
+	// Version is the release of spg, "" for another build.
 	Version string
 }
 
@@ -40,7 +40,7 @@ func Assemble(models []Model, t Target, each func(slice int, s *State) error) (*
 	envoy, _ := gateway.EnvoyVersion(models[0].Gateway.Envoy.V.Image.V)
 	m := &bundle.Manifest{
 		FormatVersion: bundle.FormatVersion, Gateway: models[0].Gateway.ID.Name, Bundle: t.Bundle, Environment: models[0].Environment.ID.Name,
-		Partial: t.Partial, Generator: bundle.Generator{Name: "gwr", Version: t.Version}, Envoy: bundle.Envoy{Version: envoy},
+		Partial: t.Partial, Generator: bundle.Generator{Name: "spg", Version: t.Version}, Envoy: bundle.Envoy{Version: envoy},
 		ReferenceTime: bundle.Instant(models[0].From),
 	}
 	m.Signature.Required, m.Status = trustOf(models[0].Environment)

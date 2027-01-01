@@ -8,7 +8,7 @@ Before any code. No model was called for the spec.
 
 - [ ] Build by hand the first request of the three examples of the spec: the API from a sentence, the contract with the wrong plan, the policy chain
 - [ ] Send each to one hosted model and to one model on a laptop with Ollama, with and without a raised context length
-- [ ] Note for each: whether the answer has the JSON form, whether the file is unchanged outside the change, whether the result passes `gwr validate`, and the tokens
+- [ ] Note for each: whether the answer has the JSON form, whether the file is unchanged outside the change, whether the result passes `spg validate`, and the tokens
 - [ ] Bring what the trial shows into `spec.md`
 - [ ] Settle open question 10 with the maintainer: plain HTTP or the official library
 
@@ -37,7 +37,7 @@ Before any code. No model was called for the spec.
 
 ## Providers
 
-- [ ] The model choice from `--model`, `GWR_AI_MODEL`, `--url` and `GWR_AI_URL`; the table of providers
+- [ ] The model choice from `--model`, `SPG_AI_MODEL`, `--url` and `SPG_AI_URL`; the table of providers
 - [ ] The key rule
 - [ ] The shared rules of a connection, no redirect, the repeats, `--timeout`
 - [ ] The adapter for the Claude API
@@ -49,8 +49,8 @@ Before any code. No model was called for the spec.
 - [ ] `internal/ai/diff.go`
 - [ ] Text output for `new` and `fix`, the lines on standard error, JSON
 - [ ] `--write`: targets, drafts, a draft that `-f` did not name, a target that changed, removing a draft
-- [ ] `gwr ai explain` for a policy chain and for findings
-- [ ] Command `gwr ai`: options, order of the cases of exit code 2, exit codes
+- [ ] `spg ai explain` for a policy chain and for findings
+- [ ] Command `spg ai`: options, order of the cases of exit code 2, exit codes
 - [ ] `scripts/guard-imports.sh`: the second build without `ai`, the new packages
 
 ## Acceptance
@@ -68,5 +68,5 @@ Before any code. No model was called for the spec.
 
 ## Documentation
 
-- [ ] Spec 012: the guide, the reference page of `gwr ai`, `*.invalid` in the `.gitignore` of the examples
+- [ ] Spec 012: the guide, the reference page of `spg ai`, `*.invalid` in the `.gitignore` of the examples
 - [ ] Set the status of `spec.md` to implemented

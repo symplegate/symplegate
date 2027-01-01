@@ -1,0 +1,11 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyBinding
+metadata:
+  name: soap-requests
+spec:
+  reason: Check SOAP requests against the WSDL document, and answer errors as SOAP faults
+  selector:
+    protocol: soap
+  require:
+    - ref: spg-wsdl-validation@1
+    - ref: spg-soap-fault@1

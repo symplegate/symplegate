@@ -1,0 +1,50 @@
+# What spg workload render --format helm-values writes. Pass that file with -f;
+# without it the chart stops.
+symplegate: {}
+
+# Everything below is for the platform. No option changes a container: images,
+# memory and variables come from the Gateway.
+
+serviceAccount:
+  # false: the platform owns the ServiceAccount that the values of spg name.
+  create: true
+  annotations: {}
+
+service:
+  type: ClusterIP
+  # The port that the Service offers. Without it, the port of the listener.
+  # port: 443
+  annotations: {}
+
+networkPolicy:
+  # false: the platform writes its network policies itself.
+  create: true
+
+podDisruptionBudget:
+  create: false
+  # A number of pods, or a share such as 25%.
+  maxUnavailable: 1
+
+autoscaling:
+  # Needs a Gateway without replicas.
+  create: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+
+pod:
+  # Added to the labels of the pods.
+  labels: {}
+  annotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+
+# Added to the labels of every resource of the chart, but not to those of the
+# pods or of extraObjects.
+labels: {}
+
+# Further manifests, written as they are and not read as templates.
+extraObjects: []

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Publishes a release of gwr on GitHub: the files that release-gwr.sh has written,
-# and the notes (spec 015, The release of gwr).
+# Publishes a release of spg on GitHub: the files that release-spg.sh has written,
+# and the notes (spec 015, The release of spg).
 #
 #   release-publish.sh <tag> <directory> <image of the agent> <digest>
 #
@@ -40,7 +40,7 @@ case $tag in
 *-*) kind=--prerelease latest= ;;
 *) kind= latest=make_latest=legacy ;; # the highest version, also when an older tag runs again
 esac
-gh release create "$tag" --draft --verify-tag --title "gwr $tag" --notes-file "$dir/notes.md" $kind "$files"/*.tar.gz "$files/checksums.txt"
+gh release create "$tag" --draft --verify-tag --title "spg $tag" --notes-file "$dir/notes.md" $kind "$files"/*.tar.gz "$files/checksums.txt"
 list
 [ "$(wc -l <"$dir/releases")" -eq 1 ] || { echo "GitHub does not list one draft of $tag" >&2; exit 1; }
 read -r id draft <"$dir/releases"

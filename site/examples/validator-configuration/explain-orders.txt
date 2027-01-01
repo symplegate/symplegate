@@ -1,9 +1,9 @@
 sales/orders:orders in test from 2027-01-01
 labels
   exposure                external      Who can reach the API
-  gatewright.org/api      orders
-  gatewright.org/group    sales/orders
-  gatewright.org/version  v1
+  symplegate.org/api      orders
+  symplegate.org/group    sales/orders
+  symplegate.org/version  v1
 bindings
   platform binding oas-report                   Log the requests that break the OpenAPI document of a REST API
   group binding sales/orders:strict-validation  Refuse the requests that break the OpenAPI document, in every environment
@@ -11,15 +11,15 @@ exemptions
   sales/orders:export-test-data  until 2027-02-28  The test client sends a timestamp where the export wants a date
 route GET /orders/export
 request
-  custom  gwr-oas-validation@1.0.0  ← platform binding oas-report; spec from api.openapi (groups/sales/orders/group.yaml:32)
+  custom  spg-oas-validation@1.0.0  ← platform binding oas-report; spec from api.openapi (groups/sales/orders/group.yaml:32)
 response
   none
 route default
 request
-  custom  gwr-oas-validation@1.0.0  ← group binding sales/orders:strict-validation; mode narrowed from platform binding oas-report; spec from api.openapi (groups/sales/orders/group.yaml:32)
+  custom  spg-oas-validation@1.0.0  ← group binding sales/orders:strict-validation; mode narrowed from platform binding oas-report; spec from api.openapi (groups/sales/orders/group.yaml:32)
 response
   none
 contracts
   none
 changes
-  2027-03-01  route GET /orders/export  custom  gwr-oas-validation@1.0.0 changed  ← exemption sales/orders:export-test-data expires
+  2027-03-01  route GET /orders/export  custom  spg-oas-validation@1.0.0 changed  ← exemption sales/orders:export-test-data expires

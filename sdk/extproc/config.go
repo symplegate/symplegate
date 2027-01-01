@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // configKey is the gRPC metadata with the document of the instance (spec 003,
 // Custom policies).
-const configKey = "x-gwr-config"
+const configKey = "x-spg-config"
 
 // config is a document of an instance with what the policy made of it.
 type config struct {
@@ -51,14 +51,14 @@ type configs struct {
 type entry struct {
 	key  [sha256.Size]byte
 	once sync.Once
-	c    *config // nil for a document that is not one of gwr
+	c    *config // nil for a document that is not one of spg
 }
 
 func newConfigs(configure Configure, limit int, newLog func(policylog.Context) *logline.Log) *configs {
 	return &configs{configure: configure, limit: limit, newLog: newLog, byKey: map[[sha256.Size]byte]*list.Element{}, order: list.New()}
 }
 
-// get returns the config of a document, nil for one that is not one of gwr.
+// get returns the config of a document, nil for one that is not one of spg.
 // The first use reads it, once, also if several requests arrive with it at
 // the same time.
 func (cs *configs) get(raw string) *config {
@@ -84,7 +84,7 @@ func (cs *configs) get(raw string) *config {
 
 // read parses a document and configures the policy with it. It writes
 // config_loaded or config_failed, and nothing for a document that is not
-// one of gwr: Envoy's line policy_failed shows that (spec 010, Logs and
+// one of spg: Envoy's line policy_failed shows that (spec 010, Logs and
 // metrics).
 func read(raw string, configure Configure, newLog func(policylog.Context) *logline.Log) *config {
 	c := &config{}

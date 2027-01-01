@@ -23,7 +23,7 @@ const RuleNameCase = "nameCase"
 // Jackson can bind such a name to the declared property, whose check the
 // body would then pass by.
 var nameCaseVocabulary = &jsonschema.Vocabulary{
-	URL: "https://bodies.gatewright.invalid/vocab/name-case",
+	URL: "https://bodies.symplegate.invalid/vocab/name-case",
 	Compile: func(_ *jsonschema.CompilerContext, obj map[string]any) (jsonschema.SchemaExt, error) {
 		names, _ := obj[RuleNameCase].([]any)
 		if len(names) == 0 {

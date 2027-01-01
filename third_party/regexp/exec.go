@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// This file was changed for gatewright; see third_party/README.md.
+// This file was changed for symplegate; see third_party/README.md.
 
 package regexp
 
@@ -47,7 +47,7 @@ type machine struct {
 	inputs inputs
 }
 
-// Changed for gatewright: a string is the only input.
+// Changed for symplegate: a string is the only input.
 type inputs struct {
 	// cached inputs, to avoid allocation
 	string inputString
@@ -66,7 +66,7 @@ func (i *inputs) init(s string) (input, int) {
 	return i.newString(s), len(s)
 }
 
-// Changed for gatewright: MatchString needs no captures, so ncap is 0, and
+// Changed for symplegate: MatchString needs no captures, so ncap is 0, and
 // the machine and its threads keep none (see get). The release cuts the
 // captures of every thread in the pool to ncap here, a walk over all the
 // threads that earlier matches of any pattern of the same size left in the
@@ -150,7 +150,7 @@ func (f lazyFlag) match(op syntax.EmptyOp) bool {
 // It reports whether a match was found.
 // If so, m.matchcap holds the submatch information.
 //
-// Changed for gatewright: step and add count their steps in c, and so does
+// Changed for symplegate: step and add count their steps in c, and so does
 // the search for a literal prefix; the match ends once c has stopped.
 func (m *machine) match(i input, pos int, c *steps) bool {
 	startCond := m.re.cond
@@ -186,7 +186,7 @@ func (m *machine) match(i input, pos int, c *steps) bool {
 			}
 			if len(m.re.prefix) > 0 && r1 != m.re.prefixRune && i.canCheckPrefix() {
 				// Match requires literal prefix; fast search for it.
-				// Changed for gatewright: the search counts the bytes
+				// Changed for symplegate: the search counts the bytes
 				// it read in c.
 				advance := i.index(m.re, pos)
 				if !c.scan(searched(m.re, i, pos, advance)) || advance < 0 {
@@ -240,7 +240,7 @@ func (m *machine) clear(q *queue) {
 // which starts at position pos and ends at nextPos.
 // nextCond gives the setting for the empty-width flags after c.
 //
-// Changed for gatewright: each thread counts a step in sc. Once sc has
+// Changed for symplegate: each thread counts a step in sc. Once sc has
 // stopped, each thread goes back to the pool as one that does not match,
 // so that the queues stay as the next match expects them.
 func (m *machine) step(runq, nextq *queue, pos, nextPos int, c rune, nextCond *lazyFlag, sc *steps) {
@@ -305,7 +305,7 @@ func (m *machine) step(runq, nextq *queue, pos, nextPos int, c rune, nextCond *l
 // empty-width conditions satisfied by cond.  pos gives the current position
 // in the input.
 //
-// Changed for gatewright: each instruction counts a step in c. Once c has
+// Changed for symplegate: each instruction counts a step in c. Once c has
 // stopped, add adds nothing more.
 func (m *machine) add(q *queue, pc uint32, pos int, cap []int, cond *lazyFlag, t *thread, c *steps) *thread {
 Again:
@@ -391,7 +391,7 @@ func freeOnePassMachine(m *onePassMachine) {
 
 // doOnePass implements r.find using the one-pass execution engine.
 //
-// Changed for gatewright: a string is the only input, and each instruction
+// Changed for symplegate: a string is the only input, and each instruction
 // counts a step in c, and so does the comparison with a literal prefix;
 // once c has stopped, there is no match.
 func (re *Regexp) doOnePass(is string, pos, ncap int, dstCap []int, c *steps) []int {
@@ -432,7 +432,7 @@ func (re *Regexp) doOnePass(is string, pos, ncap int, dstCap []int, c *steps) []
 	if pos == 0 && flag.match(syntax.EmptyOp(inst.Arg)) &&
 		len(re.prefix) > 0 && i.canCheckPrefix() {
 		// Match requires literal prefix; fast search for it.
-		// Changed for gatewright: the comparison counts the bytes of
+		// Changed for symplegate: the comparison counts the bytes of
 		// the prefix in c.
 		if !c.scan(len(re.prefix)) || !i.hasPrefix(re) {
 			goto Return
@@ -516,7 +516,7 @@ Return:
 
 // doMatch reports whether s matches the regexp.
 //
-// Changed for gatewright: a string is the only input, and the machines
+// Changed for symplegate: a string is the only input, and the machines
 // count their steps in c.
 func (re *Regexp) doMatch(s string, c *steps) bool {
 	return re.find(s, 0, 0, nil, c) != nil
@@ -527,7 +527,7 @@ func (re *Regexp) doMatch(s string, c *steps) bool {
 //
 // nil is returned if no matches are found and non-nil if matches are found.
 //
-// Changed for gatewright: a string is the only input, and the machines
+// Changed for symplegate: a string is the only input, and the machines
 // count their steps in c.
 func (re *Regexp) find(s string, pos int, ncap int, dstCap []int, c *steps) []int {
 	if dstCap == nil {

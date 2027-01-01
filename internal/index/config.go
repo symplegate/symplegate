@@ -1,8 +1,8 @@
 package index
 
 import (
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
 )
 
 type compiledConfig struct {

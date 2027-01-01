@@ -10,10 +10,10 @@ import (
 	"testing/fstest"
 	"unicode/utf8"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/oasload"
-	"github.com/andreaseri/gatewright/internal/wsdl"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/oasload"
+	"github.com/symplegate/symplegate/internal/wsdl"
 )
 
 // A version is semantic only with all three numbers and without a leading v
@@ -82,7 +82,7 @@ func TestLoadPosition(t *testing.T) {
 	}{
 		{loadFinding{File: "x/a.xsd", Line: 7}, finding.Position{File: "groups/a/x/a.xsd", Line: 7, Column: 1}},
 		{loadFinding{File: "soap/svc.wsdl", Line: 0}, finding.Position{File: "groups/a/soap/svc.wsdl", Line: 1, Column: 1}},
-		{loadFinding{File: "gwr:envelope11.xsd", Line: 12}, finding.Position{File: "groups/a/soap/svc.wsdl", Line: 1, Column: 1}},
+		{loadFinding{File: "spg:envelope11.xsd", Line: 12}, finding.Position{File: "groups/a/soap/svc.wsdl", Line: 1, Column: 1}},
 		{loadFinding{File: "", Line: 3}, finding.Position{File: "groups/a/soap/svc.wsdl", Line: 1, Column: 1}},
 	} {
 		if got := p.position(c.x); got != c.want {
@@ -93,7 +93,7 @@ func TestLoadPosition(t *testing.T) {
 
 // documentRepo holds one document that three APIs load, two through the
 // field of their API, in two environments, and one through an entry that
-// names another document. The definition is no validator of gwr: the x-from
+// names another document. The definition is no validator of spg: the x-from
 // of a property chooses the loader.
 func documentRepo(t *testing.T) Options {
 	t.Helper()
@@ -156,7 +156,7 @@ func swapLoader(t *testing.T, from string, l func(fs.FS, string) ([]loadFinding,
 	t.Cleanup(func() { loaders[from] = old })
 }
 
-// gwr loads each document once per run and loader, with the files of its
+// spg loads each document once per run and loader, with the files of its
 // pack, and reports each finding once, for the group of every API that
 // loads it, in no environment (spec 010, The same check in the pipeline).
 func TestDocumentLoads(t *testing.T) {
@@ -174,7 +174,7 @@ func TestDocumentLoads(t *testing.T) {
 		}
 		return []loadFinding{
 			{Code: wsdl.CodeDocumentInvalid, File: "x/a.xsd", Line: 0, Message: "bad\xff"},
-			{Code: wsdl.CodeDocumentUnchecked, File: "gwr:envelope11.xsd", Line: 4, Message: "unchecked"},
+			{Code: wsdl.CodeDocumentUnchecked, File: "spg:envelope11.xsd", Line: 4, Message: "unchecked"},
 		}, nil
 	})
 	res, err := Run(o)
@@ -210,13 +210,13 @@ func TestDocumentLoadFails(t *testing.T) {
 	}
 }
 
-// gwr explain lists no finding of a load, so it loads no document, and a
+// spg explain lists no finding of a load, so it loads no document, and a
 // loader that fails does not fail it.
 func TestExplainLoadsNothing(t *testing.T) {
 	o := documentRepo(t)
 	o.Envs = []string{"prod"}
 	swapLoader(t, "api.wsdl", func(fs.FS, string) ([]loadFinding, error) {
-		t.Error("gwr explain loads a document")
+		t.Error("spg explain loads a document")
 		return nil, errors.New("the compiler failed")
 	})
 	if _, err := Explain(o, Request{Group: "soap", API: "a"}); err != nil {
@@ -224,7 +224,7 @@ func TestExplainLoadsNothing(t *testing.T) {
 	}
 }
 
-// A code that no loader may report is a mistake of gwr.
+// A code that no loader may report is a mistake of spg.
 func TestUnknownLoadCode(t *testing.T) {
 	o := documentRepo(t)
 	swapLoader(t, "api.wsdl", func(fs.FS, string) ([]loadFinding, error) { return []loadFinding{{Code: "OTHER"}}, nil })
@@ -236,7 +236,7 @@ func TestUnknownLoadCode(t *testing.T) {
 	_, _ = Run(o)
 }
 
-// Both loaders write the codes of spec 010 as gwr defines them.
+// Both loaders write the codes of spec 010 as spg defines them.
 func TestLoadCodes(t *testing.T) {
 	for from, c := range loadCodes {
 		if string(c) != from || c.Severity() == 0 {
@@ -245,7 +245,7 @@ func TestLoadCodes(t *testing.T) {
 	}
 	for _, c := range []string{oasload.CodeDocumentInvalid, oasload.CodeDocumentUnsupported, oasload.CodeDocumentUnchecked} {
 		if _, ok := loadCodes[c]; !ok {
-			t.Errorf("the OpenAPI loader writes %s, which gwr does not know", c)
+			t.Errorf("the OpenAPI loader writes %s, which spg does not know", c)
 		}
 	}
 }

@@ -1,22 +1,22 @@
 #!/bin/sh
-# Runs what gwr workload render --format compose writes with Docker Compose
+# Runs what spg workload render --format compose writes with Docker Compose
 # (spec 016, Docker Compose). It needs Docker with Compose on this machine, and
 # oras from $ORAS or from its pinned release.
-# GWR_COMPOSE_RESTART is a command that restarts Docker, such as
+# SPG_COMPOSE_RESTART is a command that restarts Docker, such as
 # "sudo systemctl restart docker"; without it that check is left out, because
 # it stops every other container of the machine too.
 set -eu
 
-project=gatewright-compose-test # of the gateway in the test
+project=symplegate-compose-test # of the gateway in the test
 dir=$(mktemp -d)
 registry=
-GWR_COMPOSE_AGENT=
-GWR_COMPOSE_HELPER=
+SPG_COMPOSE_AGENT=
+SPG_COMPOSE_HELPER=
 clean() {
 	# A signal or a timeout ends the test without its own cleanup.
 	[ -z "$registry" ] || docker compose -p $project down --volumes --remove-orphans --timeout 1 >/dev/null 2>&1 || true
 	[ -z "$registry" ] || docker rm -fv "$registry" >/dev/null 2>&1 || true
-	for image in $GWR_COMPOSE_AGENT $GWR_COMPOSE_HELPER; do docker rmi "$image" >/dev/null 2>&1 || true; done
+	for image in $SPG_COMPOSE_AGENT $SPG_COMPOSE_HELPER; do docker rmi "$image" >/dev/null 2>&1 || true; done
 	rm -rf "$dir"
 }
 trap clean EXIT
@@ -43,12 +43,12 @@ image() { # <package> <tag>
 	"$ORAS" cp --no-tty --from-oci-layout "$1" "$2" >&2
 	echo "$2@$("$ORAS" resolve --oci-layout "$1")"
 }
-GWR_COMPOSE_AGENT=$(image ./cmd/gwr-agent 1.0.0)
-GWR_COMPOSE_HELPER=$(image ./test/e2e/workload/helper 1.0.0)
-go build -o "$dir/gwr" ./cmd/gwr
-(cd wasm && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$dir/gwr-client-contract.wasm" ./policies/gwr-client-contract)
-GWR_COMPOSE_TOOLS=$dir
-export GWR_COMPOSE_AGENT GWR_COMPOSE_HELPER GWR_COMPOSE_TOOLS
+SPG_COMPOSE_AGENT=$(image ./cmd/spg-agent 1.0.0)
+SPG_COMPOSE_HELPER=$(image ./test/e2e/workload/helper 1.0.0)
+go build -o "$dir/spg" ./cmd/spg
+(cd wasm && GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o "$dir/spg-client-contract.wasm" ./policies/spg-client-contract)
+SPG_COMPOSE_TOOLS=$dir
+export SPG_COMPOSE_AGENT SPG_COMPOSE_HELPER SPG_COMPOSE_TOOLS
 docker version --format 'Docker {{.Server.Version}} on {{.Server.Os}}/{{.Server.Arch}}'
 docker compose version
 TMPDIR=$dir go test -count=1 -v -timeout 15m ./test/e2e/compose

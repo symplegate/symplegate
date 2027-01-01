@@ -12,7 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // groupRoutes returns the routes of the APIs of a group with their policies,
@@ -187,8 +187,8 @@ func chainMetadata(a *resolve.API, c *resolve.Chain) *core.Metadata {
 	return routeMetadata(fields)
 }
 
-// metadataKey is the name under which gwr keeps metadata of its own.
-const metadataKey = "gatewright"
+// metadataKey is the name under which spg keeps metadata of its own.
+const metadataKey = "symplegate"
 
 func routeMetadata(fields map[string]*structpb.Value) *core.Metadata {
 	return &core.Metadata{FilterMetadata: map[string]*structpb.Struct{metadataKey: {Fields: fields}}}

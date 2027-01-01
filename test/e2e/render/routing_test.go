@@ -20,12 +20,12 @@ func TestClientAddress(t *testing.T) {
       host: invoices.example.com
       upstream: http://invoices.internal
       policies:
-        - { ref: gwr-ip-allow-list@1, config: { allow: [198.51.100.0/24, "2001:db8::/32"] } }
-        - { ref: gwr-access-log@1 }
+        - { ref: spg-ip-allow-list@1, config: { allow: [198.51.100.0/24, "2001:db8::/32"] } }
+        - { ref: spg-access-log@1 }
       routes:
         - path: /deny
-          drop: [gwr-ip-allow-list]
-          policies: [ { ref: gwr-ip-allow-list@1, id: deny, config: { deny: [203.0.113.0/24, "::/0"] } } ]
+          drop: [spg-ip-allow-list]
+          policies: [ { ref: spg-ip-allow-list@1, id: deny, config: { deny: [203.0.113.0/24, "::/0"] } } ]
 `)
 	repo.edit(t, "platform/main.yaml", "  apis: { selector: {} }\n", "  apis: { selector: {} }\n  listener: { trustedProxies: 1 }\n")
 	g := start(t, setup{repo: repo, backends: map[string]*backend{"invoices.internal": invoices}})
@@ -65,7 +65,7 @@ func TestClientAddress(t *testing.T) {
 func TestPaths(t *testing.T) {
 	invoices := serve(t, nil)
 	set := func(value string) string {
-		return "policies: [ { ref: gwr-header-mutation@1, config: { request: { set: { x-route: " + value + " } } } } ]"
+		return "policies: [ { ref: spg-header-mutation@1, config: { request: { set: { x-route: " + value + " } } } } ]"
 	}
 	g := start(t, setup{backends: map[string]*backend{"invoices.internal": invoices}, repo: platform(t).group("billing", `  apis:
     invoices:
@@ -152,7 +152,7 @@ func TestStream(t *testing.T) {
       host: invoices.example.com
       upstream: http://events.internal
       plans: { basic: { rateLimit: { requests: 1000, per: 1s } } }
-      policies: [ { ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 } ]
+      policies: [ { ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 } ]
 `).contract("sales:shop", "billing:invoices", "basic", "")})
 	g.send(request{headers: credential("web", "secret-2")}).expect(t, "before the contract", 403, "no_contract")
 
@@ -213,16 +213,16 @@ func TestListenerChange(t *testing.T) {
     invoices:
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-access-log@1 } ]
+      policies: [ { ref: spg-access-log@1 } ]
 `)
 	const drain = 10
 	g := start(t, setup{repo: repo, backends: map[string]*backend{"invoices.internal": invoices}, drain: drain})
 	listeners := g.version("envoy/lds.yaml")
 	var policies strings.Builder
 	for i := range 33 {
-		fmt.Fprintf(&policies, "        - { ref: gwr-header-mutation@1, id: h%d, config: { request: { set: { x-h%d: \"1\" } } } }\n", i, i)
+		fmt.Fprintf(&policies, "        - { ref: spg-header-mutation@1, id: h%d, config: { request: { set: { x-h%d: \"1\" } } } }\n", i, i)
 	}
-	repo.edit(t, "groups/billing/group.yaml", "policies: [ { ref: gwr-access-log@1 } ]\n", "policies:\n        - { ref: gwr-access-log@1 }\n"+policies.String())
+	repo.edit(t, "groups/billing/group.yaml", "policies: [ { ref: spg-access-log@1 } ]\n", "policies:\n        - { ref: spg-access-log@1 }\n"+policies.String())
 	answers := g.during(request{method: "POST", body: []byte("{}")}, func() {
 		g.change()
 		time.Sleep((drain + 1) * time.Second) // then the old listener is gone
@@ -263,7 +263,7 @@ func TestListenerChange(t *testing.T) {
 	t.Logf("%d requests, %d of them through the new listener", total, changed)
 }
 
-// Preflight requests pass gwr-cors and none of the policies that need a client.
+// Preflight requests pass spg-cors and none of the policies that need a client.
 func TestCORS(t *testing.T) {
 	invoices := serve(t, nil)
 	g := start(t, setup{backends: map[string]*backend{"invoices.internal": invoices}, credentials: map[string][]string{}, repo: platform(t).group("billing", `  apis:
@@ -271,8 +271,8 @@ func TestCORS(t *testing.T) {
       host: invoices.example.com
       upstream: http://invoices.internal
       policies:
-        - { ref: gwr-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST], exposeHeaders: [x-total] } }
-        - { ref: gwr-client-contract@1 }
+        - { ref: spg-cors@1, config: { allowOrigins: ["https://app.example.com"], allowMethods: [GET, POST], exposeHeaders: [x-total] } }
+        - { ref: spg-client-contract@1 }
 `)})
 	preflight := func(origin string) response {
 		return g.send(request{method: "OPTIONS", headers: [][2]string{{"origin", origin}, {"access-control-request-method", "POST"}}})

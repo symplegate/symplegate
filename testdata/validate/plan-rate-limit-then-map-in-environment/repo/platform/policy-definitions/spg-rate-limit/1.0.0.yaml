@@ -1,0 +1,22 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-rate-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      properties:
+        requests: { type: integer, minimum: 1 }
+        per: { type: object }
+        burst: { type: integer }
+      if: { properties: { per: { const: { unit: h } } }, required: [per] }
+      then: { required: [burst] }
+  implementation:
+    type: wasm
+    image: registry.internal/gateway/policies/example:1.0.0
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

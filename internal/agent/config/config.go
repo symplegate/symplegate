@@ -19,13 +19,13 @@ import (
 
 	"golang.org/x/mod/semver"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
-// Config is GWR_AGENT_CONFIG with its defaults. gwr workload render writes
+// Config is SPG_AGENT_CONFIG with its defaults. spg workload render writes
 // it with the same type (spec 011, Agent configuration); a field that is
 // zero is not written, so that the default of the agent applies.
 type Config struct {
@@ -179,7 +179,7 @@ func Read(text string) (*Config, error) {
 	if text == "" {
 		return nil, errors.New("it is missing")
 	}
-	// The agent is never older than the gwr that writes the configuration, so
+	// The agent is never older than the spg that writes the configuration, so
 	// a field that it does not know is a mistake.
 	if err := json.Unmarshal([]byte(text), c, json.RejectUnknownMembers(true), noNull); err != nil {
 		return nil, unreadable(err)

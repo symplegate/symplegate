@@ -1,20 +1,20 @@
 billing:invoices in prod from 2027-01-01
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   none
 exemptions
   none
 route default
 request
-  pre-auth       gwr-cors@1.0.0             ← api
-  auth           gwr-jwt@1.0.0              ← api
-  pre-upstream   gwr-header-mutation@1.0.0  ← api
+  pre-auth       spg-cors@1.0.0             ← api
+  auth           spg-jwt@1.0.0              ← api
+  pre-upstream   spg-header-mutation@1.0.0  ← api
 response
-  post-upstream  gwr-header-mutation@1.0.0  ← api
-  pre-client     gwr-cors@1.0.0             ← api
+  post-upstream  spg-header-mutation@1.0.0  ← api
+  pre-client     spg-cors@1.0.0             ← api
 contracts
   none
 changes

@@ -5,7 +5,7 @@
 // The kind schemas check structure only (spec 001, Common envelope): every
 // constraint that has a finding code of its own is checked by that rule, so
 // that each problem is reported once. Check reports what they find as
-// SCHEMA, with messages that gwr writes itself, because the library's texts
+// SCHEMA, with messages that spg writes itself, because the library's texts
 // contain values.
 package schema
 
@@ -19,19 +19,19 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/schemas"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/schemas"
 )
 
 // base is the URL under which the embedded files are added to the compiler,
 // so that their relative $ref resolve between them. Nothing is loaded from
 // it.
-const base = "https://gwr.invalid/v1alpha1/"
+const base = "https://spg.invalid/v1alpha1/"
 
-var errRefused = errors.New("gwr loads no schema from outside")
+var errRefused = errors.New("spg loads no schema from outside")
 
-// refusingLoader is the loader of every gwr compiler: the default loader
-// reads local files, and a schema must never make gwr read anything.
+// refusingLoader is the loader of every spg compiler: the default loader
+// reads local files, and a schema must never make spg read anything.
 type refusingLoader struct{}
 
 func (refusingLoader) Load(url string) (any, error) {
@@ -85,7 +85,7 @@ var compiled = sync.OnceValues(func() (*kindSchemas, error) {
 })
 
 // Files returns the embedded schemas of the kinds by file name, e.g.
-// group.json, and AdapterFiles those of the adapters, e.g. gwr.route.json.
+// group.json, and AdapterFiles those of the adapters, e.g. spg.route.json.
 func Files() (map[string][]byte, error)        { return files(schemas.Dir) }
 func AdapterFiles() (map[string][]byte, error) { return files(schemas.AdapterDir) }
 

@@ -63,7 +63,7 @@ func Say(format string, args ...any) Said {
 	return out
 }
 
-// addReason adds a reason with its whitespace as single spaces, as gwr
+// addReason adds a reason with its whitespace as single spaces, as spg
 // explain shows it, unless it is empty or already there.
 func addReason(reasons []string, r string) []string {
 	r = strings.Join(strings.Fields(r), " ")

@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata: { name: validation }
 spec:
-  ref: gwr-oas-validation
+  ref: spg-oas-validation
   mode: skip
   scope: { api: "billing:invoices" }
   expires: 2027-08-31

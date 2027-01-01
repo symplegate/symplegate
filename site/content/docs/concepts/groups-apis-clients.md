@@ -46,11 +46,11 @@ flowchart TD
 - A top-level group must set `owner`. A group below inherits the owner unless it sets its own. So the owner of `sales/orders` is `team-sales@example.com`.
 - A group inherits the bindings and the named policies of the groups above it. The team of `sales` can thus set rules for every API of `sales/orders`.
 
-Because a group inherits from the groups above it, gwr needs them to check it. Without `groups/sales/` among the inputs, gwr cannot check `sales/orders`:
+Because a group inherits from the groups above it, spg needs them to check it. Without `groups/sales/` among the inputs, spg cannot check `sales/orders`:
 
 {{< output "groups-apis-clients/validate-without-sales" >}}
 
-To check only some groups, keep every input and select the groups with the option `--group` of [gwr validate](/reference/cli/gwr-validate/).
+To check only some groups, keep every input and select the groups with the option `--group` of [spg validate](/reference/cli/spg-validate/).
 
 ## Clients
 
@@ -86,10 +86,10 @@ The version of an API is part of its name. An incompatible version is an API of 
 Resources name each other by name:
 
 - Within a group, the name is enough, such as `policy: audit-log` for a named policy.
-- A platform resource needs no prefix, such as `ref: gwr-rate-limit@1` for a policy definition.
+- A platform resource needs no prefix, such as `ref: spg-rate-limit@1` for a policy definition.
 - Across groups, the form is `<group-path>:<name>`, such as `sales/orders:orders-app`. The `:` marks where the group path ends, because the path itself contains `/`.
 
-Only a contract and the scope of an exemption may use this form. In a policy entry, gwr reports it as `REF_CROSS_GROUP`. The contract of this configuration names the client of `sales/orders` and the API of `billing`:
+Only a contract and the scope of an exemption may use this form. In a policy entry, spg reports it as `REF_CROSS_GROUP`. The contract of this configuration names the client of `sales/orders` and the API of `billing`:
 
 {{< example "groups-apis-clients/groups/billing/contracts/sales/orders/orders-app.invoices.yaml" >}}
 

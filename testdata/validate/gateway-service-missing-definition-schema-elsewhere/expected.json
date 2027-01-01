@@ -6,12 +6,12 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 132,
-      "message": "apis.invoices.policies[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod, test)"
+      "message": "apis.invoices.policies[0].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default (in prod, test)"
     },
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-oas-validation/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-oas-validation/1.0.0.yaml",
       "line": 16,
       "column": 14,
       "message": "implementation.timeout: must be a string"

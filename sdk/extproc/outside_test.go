@@ -31,7 +31,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // authority signs the certificates of a test.
@@ -207,7 +207,7 @@ func TestAddress(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir, p := socketDir(t), &policy{}
-			c.options.Address, c.options.Socket = anyPort, filepath.Join(dir, "gwr-test-1-0-0.sock")
+			c.options.Address, c.options.Socket = anyPort, filepath.Join(dir, "spg-test-1-0-0.sock")
 			s := startWith(t, dir, c.options, p)
 			want := map[string]any{"version": "1.0.0", "address": s.address, "tls": c.options.TLSCert != "", "clientCertificates": c.options.TLSClientCA != ""}
 			if got := eventsOf(decoded(t, s.out), "started"); len(got) != 1 || !reflect.DeepEqual(got[0]["data"], want) {
@@ -254,8 +254,8 @@ func TestAddressRefused(t *testing.T) {
 	// they take as it is.
 	good, garbage := ours.pem(), toPEM("CERTIFICATE", []byte("x"))
 	cutOff, typo, joined := good+good[:len(good)/2], good+strings.Replace(good, "MII", "M!I", 1), strings.TrimSpace(good)+good+good
-	address := "GWR_PROC_ADDRESS"
-	cert, key, ca := "GWR_PROC_TLS_CERT", "GWR_PROC_TLS_KEY", "GWR_PROC_TLS_CLIENT_CA"
+	address := "SPG_PROC_ADDRESS"
+	cert, key, ca := "SPG_PROC_TLS_CERT", "SPG_PROC_TLS_KEY", "SPG_PROC_TLS_CLIENT_CA"
 	for _, c := range []struct {
 		name   string
 		set    map[string]string
@@ -289,9 +289,9 @@ func TestAddressRefused(t *testing.T) {
 		{"client CAs joined without a new line", map[string]string{address: ":0", cert: files.cert, key: files.key, ca: file("joined", joined)}, nil, "of 3 PEM blocks"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("GWR_PROC_SERVICE", "gwr-test-1-0-0")
-			t.Setenv("GWR_PROC_MEMORY_LIMIT", "268435456")
-			t.Setenv("GWR_PROC_LISTEN", "127.0.0.1:0")
+			t.Setenv("SPG_PROC_SERVICE", "spg-test-1-0-0")
+			t.Setenv("SPG_PROC_MEMORY_LIMIT", "268435456")
+			t.Setenv("SPG_PROC_LISTEN", "127.0.0.1:0")
 			for name, value := range c.set {
 				t.Setenv(name, value)
 			}
@@ -301,7 +301,7 @@ func TestAddressRefused(t *testing.T) {
 				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 				defer cancel()
 				o.Log = io.Discard
-				o.Socket = filepath.Join(socketDir(t), "gwr-test-1-0-0.sock")
+				o.Socket = filepath.Join(socketDir(t), "spg-test-1-0-0.sock")
 				err = Run(ctx, o, nil)
 			}
 			if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -426,7 +426,7 @@ func TestNewCertificates(t *testing.T) {
 			}
 			return len(found) > 1
 		})
-		if found[0]["level"] != "error" || found[0]["runtime"] != "gwr-test-1-0-0" {
+		if found[0]["level"] != "error" || found[0]["runtime"] != "spg-test-1-0-0" {
 			t.Errorf("the line is %v", found[0])
 		}
 		expect("after "+what, caller, first)
@@ -567,7 +567,7 @@ func TestConnectionAge(t *testing.T) {
 	connectionAge = 100 * time.Millisecond
 	t.Cleanup(func() { connectionAge = old })
 	dir := socketDir(t)
-	for name, o := range map[string]Options{"address": {Address: anyPort}, "socket": {Socket: filepath.Join(dir, "gwr-test-1-0-0.sock")}} {
+	for name, o := range map[string]Options{"address": {Address: anyPort}, "socket": {Socket: filepath.Join(dir, "spg-test-1-0-0.sock")}} {
 		t.Run(name, func(t *testing.T) {
 			started, release := make(chan struct{}), make(chan struct{})
 			var first atomic.Bool

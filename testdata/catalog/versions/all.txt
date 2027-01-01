@@ -1,8 +1,8 @@
-added platform/definitions/gwr-access-log/1.10.0.yaml
-added platform/definitions/gwr-cors/1.2.0.yaml
-added platform/definitions/gwr-header-mutation/10.0.0.yaml
-added platform/definitions/gwr-header-mutation/9.1.0.yaml
-added platform/definitions/gwr-ip-allow-list/1.1.0.yaml
-added platform/definitions/gwr-ip-allow-list/2.0.0.yaml
-added platform/definitions/gwr-jwt/2.0.0.yaml
-7 definitions added, 0 errors, 0 warnings (catalog of this version of gwr)
+added platform/definitions/spg-access-log/1.10.0.yaml
+added platform/definitions/spg-cors/1.2.0.yaml
+added platform/definitions/spg-header-mutation/10.0.0.yaml
+added platform/definitions/spg-header-mutation/9.1.0.yaml
+added platform/definitions/spg-ip-allow-list/1.1.0.yaml
+added platform/definitions/spg-ip-allow-list/2.0.0.yaml
+added platform/definitions/spg-jwt/2.0.0.yaml
+7 definitions added, 0 errors, 0 warnings (catalog of this version of spg)

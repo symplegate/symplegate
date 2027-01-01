@@ -1,0 +1,9 @@
+billing:invoices in prod from 2027-01-01
+route GET,POST,PUT,DELETE /invoices
+request
+  pre-auth    spg-cors@1.0.0  ← api; allowOrigins narrowed from group binding billing:browser-pages
+  auth        spg-jwt@1.0.0   ← api
+response
+  pre-client  spg-cors@1.0.0  ← api; allowOrigins narrowed from group binding billing:browser-pages
+changes
+  none

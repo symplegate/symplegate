@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // root is testdata/workload, found before a test changes the working
@@ -67,7 +67,7 @@ func readFile(n *source.Node) ([]byte, bool) {
 }
 
 // The example of spec 011, criterion 1: the sidecars in their order, and the
-// values of the override for prod. TestWorkloadGolden in cmd/gwr compares
+// values of the override for prod. TestWorkloadGolden in cmd/spg compares
 // its bytes.
 func TestExample(t *testing.T) {
 	w := built(t, "example", "main", "prod", "")
@@ -75,7 +75,7 @@ func TestExample(t *testing.T) {
 	for _, c := range w.InitContainers {
 		names = append(names, c.Name)
 	}
-	want := []string{"service-gwr-oas-validation-1-0-0", "service-gwr-wsdl-validation-1-0-0", "gateway-agent"}
+	want := []string{"service-spg-oas-validation-1-0-0", "service-spg-wsdl-validation-1-0-0", "gateway-agent"}
 	if !slices.Equal(names, want) {
 		t.Errorf("sidecars %q, want %q", names, want)
 	}

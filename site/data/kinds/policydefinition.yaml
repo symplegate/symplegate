@@ -1,14 +1,14 @@
 kind: PolicyDefinition
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 description: 'One version of a policy: what it offers to teams, and how the gateway carries it out.'
 levels:
 - path: ''
   fields:
   - name: apiVersion
     type:
-    - text: '"gatewright.org/v1alpha1"'
+    - text: '"symplegate.org/v1alpha1"'
     required: true
-    description: 'The version of the resource format: gatewright.org/v1alpha1.'
+    description: 'The version of the resource format: symplegate.org/v1alpha1.'
   - name: kind
     type:
     - text: '"PolicyDefinition"'
@@ -32,7 +32,7 @@ levels:
     type:
     - text: string
     required: true
-    description: 'The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with gwr- belong to the policies that Gatewright ships.'
+    description: 'The name of the policy: lower-case letters, digits and hyphens, at most 63 characters. Names that start with spg- belong to the policies that Symplegate ships.'
   - name: version
     type:
     - text: string
@@ -91,7 +91,7 @@ levels:
     - text: object
     - text: boolean
     required: true
-    description: The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. gwr checks the config of every entry against it; false means that the policy takes no settings.
+    description: The settings that the policy accepts, as a JSON Schema of draft 2020-12 with the extensions x-merge, x-type and x-from. spg checks the config of every entry against it; false means that the policy takes no settings.
   - name: provides
     type:
     - text: list of string
@@ -101,7 +101,7 @@ levels:
     type:
     - text: list of string
     required: false
-    description: Facts that a policy earlier in the request chain must provide, such as client-identity. gwr validate reports every chain in which none does.
+    description: Facts that a policy earlier in the request chain must provide, such as client-identity. spg validate reports every chain in which none does.
 - path: spec.interface.defaultPhase
   fields:
   - name: request
@@ -153,7 +153,7 @@ levels:
     type:
     - text: string
     required: false
-    description: The built-in filter that carries out the policy, by name; only with type envoy. gwr schema export writes the settings that each filter accepts into adapters/<filter>.json.
+    description: The built-in filter that carries out the policy, by name; only with type envoy. spg schema export writes the settings that each filter accepts into adapters/<filter>.json.
   - name: image
     type:
     - text: string

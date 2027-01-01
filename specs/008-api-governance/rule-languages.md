@@ -6,11 +6,11 @@ As of 2026-12-21. Basis for open decision 21: in which language does the platfor
 
 Decided (Andreas, 2026-12-21; recorded in [docs/concept.md](../../docs/concept.md)): CEL for rules about API definitions, the Spectral format for OpenAPI documents.
 
-Gatewright is a new development without an existing OPA installation or Rego rules (Andreas, 2026-12-21). The main reason to choose Rego does not apply.
+Symplegate is a new development without an existing OPA installation or Rego rules (Andreas, 2026-12-21). The main reason to choose Rego does not apply.
 
 - **CEL** has the shortest rules for our case, is embedded in Kubernetes and Envoy, and is actively developed. Platform teams that write Kubernetes admission policies know it already.
 - **Rego** is the most mature choice with the largest community and the most regular releases. It pays off when an organization already uses OPA or needs rules across many resources. For conditions on single fields it is longer.
-- **The Spectral format** is what existing OpenAPI style guides are written in, and several API tools read it. The risk lies in the engines, not in the format: the original tool has a large backlog and mostly receives updates, and `vacuum` depends on one person. The engine is therefore an internal detail of `gwr` and can be replaced without changing a rule.
+- **The Spectral format** is what existing OpenAPI style guides are written in, and several API tools read it. The risk lies in the engines, not in the format: the original tool has a large backlog and mostly receives updates, and `vacuum` depends on one person. The engine is therefore an internal detail of `spg` and can be replaced without changing a rule.
 
 If the Spectral format loses support, OpenAPI rules can move to CEL with a further `target: operation`. Rulesets would then need only one language.
 
@@ -44,7 +44,7 @@ It sees one document at a time. Rules 1 and 2 need values of the environment, in
 ### Rego (rules 1 to 3)
 
 ```rego
-package gatewright.external_apis
+package symplegate.external_apis
 
 violations contains {"rule": "host-domain", "api": api.name, "msg": "Hosts of external APIs end with .example.com"} if {
 	some api in input.apis
@@ -145,26 +145,26 @@ Both were run on a document with the path `/invoiceItems` without `operationId` 
 | Existing style guides | can be used directly | have to be rewritten |
 | Comparison with the gateway | not possible, sees only the document | possible |
 
-That OPA reports no line numbers and does not resolve references is also what the author of an OPA bundle for OpenAPI describes ([Nordic APIs, 2022](https://nordicapis.com/how-to-validate-openapi-definitions-with-open-policy-agent-and-rego/)). `gwr` could resolve references and look up lines itself, but would then build what Spectral engines already do.
+That OPA reports no line numbers and does not resolve references is also what the author of an OPA bundle for OpenAPI describes ([Nordic APIs, 2022](https://nordicapis.com/how-to-validate-openapi-definitions-with-open-policy-agent-and-rego/)). `spg` could resolve references and look up lines itself, but would then build what Spectral engines already do.
 
-**Where a general language is better:** comparing the document with the gateway. Example: the document promises a bearer token, but no `gwr-jwt` policy runs. This works in Rego and in CEL alike, not in the Spectral format:
+**Where a general language is better:** comparing the document with the gateway. Example: the document promises a bearer token, but no `spg-jwt` policy runs. This works in Rego and in CEL alike, not in the Spectral format:
 
 ```yaml
 # CEL
 check: >-
   api.document.securitySchemes.all(n, api.document.securitySchemes[n].scheme != "bearer")
-  || api.routes.exists(r, r.policies.exists(p, p.name == "gwr-jwt"))
+  || api.routes.exists(r, r.policies.exists(p, p.name == "spg-jwt"))
 ```
 
 ```rego
 # Rego
 package cross
 
-deny contains sprintf("%s: the document promises %s, but no gwr-jwt policy runs on the gateway", [api.name, name]) if {
+deny contains sprintf("%s: the document promises %s, but no spg-jwt policy runs on the gateway", [api.name, name]) if {
 	some api in input.apis
 	some name, scheme in api.document.components.securitySchemes
 	scheme.scheme == "bearer"
-	not has_policy(api, "gwr-jwt")
+	not has_policy(api, "spg-jwt")
 }
 
 has_policy(api, definition) if {
@@ -209,5 +209,5 @@ For OPA, the search returned only part of the commits, so its number of people i
 
 - **CEL:** `cel-go` is still 0.x and changed its module path in 2026 from `github.com/google/cel-go` to `cel.dev/cel-go`. The language itself is specified separately. Most commits come from two people.
 - **Rego:** the founders and several developers of OPA moved from Styra to Apple in August 2025; the project stays with the CNCF ([OPA blog](https://blog.openpolicyagent.org/note-from-teemu-tim-and-torin-to-the-open-policy-agent-community-2dbbfe494371)). The monthly releases have continued since.
-- **Spectral (tool):** in July 2026, the API Evangelist started a fork because of little maintenance, telemetry and a security report without an answer ([post](https://apievangelist.com/2026/07/29/i-am-forking-spectral/)). The author runs the fork, so this is not a neutral source; the report was closed two days later. The project still publishes releases, but 43 % of its commits are automatic updates. `gwr` would not use this tool.
-- **`vacuum`:** 90 % of the commits come from one person. If it is abandoned, `gwr` needs another engine for the same format. The Spectral files of the platform stay valid.
+- **Spectral (tool):** in July 2026, the API Evangelist started a fork because of little maintenance, telemetry and a security report without an answer ([post](https://apievangelist.com/2026/07/29/i-am-forking-spectral/)). The author runs the fork, so this is not a neutral source; the report was closed two days later. The project still publishes releases, but 43 % of its commits are automatic updates. `spg` would not use this tool.
+- **`vacuum`:** 90 % of the commits come from one person. If it is abandoned, `spg` needs another engine for the same format. The Spectral files of the platform stay valid.

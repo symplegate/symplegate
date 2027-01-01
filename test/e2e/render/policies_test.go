@@ -21,13 +21,13 @@ func credential(id, secret string) [][2]string {
 func TestExample(t *testing.T) {
 	login, invoices, validator := newIssuer(t), serveTLS(t, "invoices.prod.internal", nil, nil), &service{}
 	repo := example(t)
-	repo.edit(t, "groups/billing/group.yaml", "      routes:\n", "      routes:\n        - { path: /open, drop: [gwr-jwt] }\n")
+	repo.edit(t, "groups/billing/group.yaml", "      routes:\n", "      routes:\n        - { path: /open, drop: [spg-jwt] }\n")
 	// No request of this test meets a limit that has filled up again.
 	repo.edit(t, "groups/billing/contracts/sales/orders/orders-app.invoices.yaml", "{ requests: 250 }", "{ requests: 250, per: 1h }")
 	g := start(t, setup{
 		repo: repo, args: []string{"--env", "prod", "--gateway", "main"},
 		backends:    map[string]*backend{"invoices.prod.internal": invoices, "login.example.com": login.server},
-		services:    map[string]*service{"gwr-oas-validation-1-0-0": validator},
+		services:    map[string]*service{"spg-oas-validation-1-0-0": validator},
 		credentials: map[string][]string{"sales.orders.orders-app": {"secret-1"}, "billing.billing-app": {"secret-2"}},
 	})
 	client := credential("orders-app", "secret-1")
@@ -61,7 +61,7 @@ func TestExample(t *testing.T) {
 			t.Fatalf("%s: the validator got %d messages, the backend %d", path, len(seen), len(calls))
 		}
 		if m := seen[0]; string(m.body) != `{"amount":1}` || m.attributes["filter_state['wasm.client_id']"] != "orders-app" || m.attributes["filter_state['wasm.plan']"] != "gold" ||
-			m.document.Context.API != "billing:invoices" || !strings.Contains(string(m.document.Config), "/etc/gwr/files/billing/@") && !strings.Contains(string(m.document.Config), g.dir) {
+			m.document.Context.API != "billing:invoices" || !strings.Contains(string(m.document.Config), "/etc/spg/files/billing/@") && !strings.Contains(string(m.document.Config), g.dir) {
 			t.Errorf("%s: the validator got %s, %v and %s", path, m.body, m.attributes, m.document.Config)
 		}
 		if h := calls[0].header; string(calls[0].body) != `{"amount":1}` || h.Get("x-client-secret") != "" || h.Get("x-client-id") != "orders-app" {
@@ -69,7 +69,7 @@ func TestExample(t *testing.T) {
 		}
 	}
 	r := g.send(request{method: "POST", path: "/open", headers: client})
-	r.expect(t, "a route without gwr-jwt", 200, "")
+	r.expect(t, "a route without spg-jwt", 200, "")
 
 	// The token is checked in front of the limit of the contract, 250 per hour.
 	for _, r := range g.burst(300, request{method: "POST", path: "/other", headers: client}) {
@@ -115,17 +115,17 @@ func TestContracts(t *testing.T) {
       plans:
         basic: { rateLimit: { requests: 10, per: 1s } }
         slow: { rateLimit: { requests: 10, per: 1m } }
-      policies: [ { ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 } ]
+      policies: [ { ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 } ]
     orders:
       host: orders.example.com
       upstream: http://invoices.internal
       plans: { slow: { rateLimit: { requests: 10, per: 1m } } }
-      policies: [ { ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 } ]
+      policies: [ { ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 } ]
     joined:
       host: joined.example.com
       upstream: http://invoices.internal
       plans: { slow: { rateLimit: { requests: 10, per: 1m } } }
-      policies: [ { ref: gwr-client-contract@1, config: { idHeader: authorization } }, { ref: gwr-contract-rate-limit@1 } ]
+      policies: [ { ref: spg-client-contract@1, config: { idHeader: authorization } }, { ref: spg-contract-rate-limit@1 } ]
 `).contract("sales:shop", "billing:invoices", "slow", "").contract("sales:web", "billing:invoices", "slow", "").
 		contract("sales:old", "billing:invoices", "basic", ", suspended: true, reason: not paid").
 		contract("sales:new", "billing:orders", "slow", "").contract("sales:shop", "billing:orders", "slow", ", overrides: { requests: 12 }").
@@ -223,10 +223,10 @@ func TestIdentity(t *testing.T) {
 ` + more
 	}
 	repo := platform(t).group("sales", "  clients: { shop: {} }\n").group("billing", "  apis:\n"+
-		api("before", "      labels: { probe: before }\n      policies: [ { ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 } ]\n")+
-		api("behind", "      policies: [ { ref: gwr-client-contract@1 }, { ref: gwr-contract-rate-limit@1 }, { ref: acme-probe@1 } ]\n")).
+		api("before", "      labels: { probe: before }\n      policies: [ { ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 } ]\n")+
+		api("behind", "      policies: [ { ref: spg-client-contract@1 }, { ref: spg-contract-rate-limit@1 }, { ref: acme-probe@1 } ]\n")).
 		contract("sales:shop", "billing:before", "gold", "").contract("sales:shop", "billing:behind", "gold", "")
-	repo["platform/probe.yaml"] = `apiVersion: gatewright.org/v1alpha1
+	repo["platform/probe.yaml"] = `apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata: { name: probe }
 spec: { reason: A policy in front of the contracts, selector: { probe: before }, require: [ { ref: acme-probe@1, phase: { request: pre-auth, response: custom } } ] }
@@ -297,7 +297,7 @@ func TestHeaderText(t *testing.T) {
     invoices:
       host: invoices.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-header-mutation@1, config: { request: { set: { x-text: "100% %REQ(authorization)%" } }, response: { set: { x-text: "%CEL(1)% %%" } } } } ]
+      policies: [ { ref: spg-header-mutation@1, config: { request: { set: { x-text: "100% %REQ(authorization)%" } }, response: { set: { x-text: "%CEL(1)% %%" } } } } ]
 `)})
 	r := g.send(request{headers: [][2]string{{"authorization", "Basic eA=="}}})
 	if got := invoices.got(r.id); len(got) != 1 || got[0].header.Get("x-text") != "100% %REQ(authorization)%" || r.header.Get("x-text") != "%CEL(1)% %%" {
@@ -319,9 +319,9 @@ func TestBodies(t *testing.T) {
       host: invoices.example.com
       upstream: http://invoices.internal
       routes:
-        - { path: /limit, policies: [ { ref: gwr-size-limit@1, config: { maxRequestBytes: 10485760 } } ] }
+        - { path: /limit, policies: [ { ref: spg-size-limit@1, config: { maxRequestBytes: 10485760 } } ] }
         - { path: /check, policies: [ { ref: acme-check@1 } ] }
-        - { path: /both, policies: [ { ref: gwr-size-limit@1, config: { maxRequestBytes: 20971520 } }, { ref: acme-check@1 } ] }
+        - { path: /both, policies: [ { ref: spg-size-limit@1, config: { maxRequestBytes: 20971520 } }, { ref: acme-check@1 } ] }
 `)})
 	text := make([]byte, 100<<20)
 	_, _ = rand.Read(text)

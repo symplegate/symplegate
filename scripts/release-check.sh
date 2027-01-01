@@ -30,11 +30,11 @@ wasm/*)
 	holds "wasm/policies/$name" || fail "there is no wasm/policies/$name"
 	;;
 validators/*)
-	case $name in gwr | gwr-agent) fail "$name is no validator" ;; esac
+	case $name in spg | spg-agent) fail "$name is no validator" ;; esac
 	holds "cmd/$name" || fail "there is no cmd/$name"
 	;;
 chart/*)
-	holds deploy/helm/gatewright || fail "there is no deploy/helm/gatewright"
+	holds deploy/helm/symplegate || fail "there is no deploy/helm/symplegate"
 	;;
 sdk/*)
 	holds scripts/release-sdk.sh || fail "there is no scripts/release-sdk.sh, which checks a version of the SDK"

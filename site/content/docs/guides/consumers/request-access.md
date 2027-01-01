@@ -10,7 +10,7 @@ Ask for access to an API with a pull request that adds a contract. Once the API 
 
 - Your client, registered in your group. Here it is `sales/orders:orders-app`. See [Register a client](/docs/guides/consumers/register-a-client/).
 - The API, written as `<group-path>:<name>`. Here it is `billing:invoices`.
-- gwr on your machine. See [Install gwr](/docs/get-started/install/).
+- spg on your machine. See [Install spg](/docs/get-started/install/).
 
 ## Steps
 
@@ -22,11 +22,11 @@ The plans of an API stand in the `group.yaml` of its group. Each plan has a rate
 
 {{< example "request-access/groups/billing/group.yaml" >}}
 
-`invoices` offers `basic`, 10 requests per second, and `gold`, 100 per second. The gateway applies these limits on the routes that run [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/). [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#define-the-plans) shows how it counts. If you are unsure which plan fits, ask the `owner` of the group, here `team-billing@example.com`.
+`invoices` offers `basic`, 10 requests per second, and `gold`, 100 per second. The gateway applies these limits on the routes that run [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/). [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/#define-the-plans) shows how it counts. If you are unsure which plan fits, ask the `owner` of the group, here `team-billing@example.com`.
 
 ### Write the contract
 
-The contract belongs to the group of the API, not to yours, because the API team decides who may call it. Put the file where that group keeps its contracts. In the arrangement of these pages, that is below `groups/billing/contracts/`. gwr takes nothing from the file name, so follow the names your repository uses.
+The contract belongs to the group of the API, not to yours, because the API team decides who may call it. Put the file where that group keeps its contracts. In the arrangement of these pages, that is below `groups/billing/contracts/`. spg takes nothing from the file name, so follow the names your repository uses.
 
 {{< example "request-access/groups/billing/contracts/sales/orders/orders-app.invoices.yaml" >}}
 
@@ -39,11 +39,11 @@ A contract in the directory of your own group fails with `SOURCE_GROUP` in a rep
 
 ### Check the contract
 
-Run gwr validate from the root of the configuration repository:
+Run spg validate from the root of the configuration repository:
 
 {{< output "request-access/validate" >}}
 
-gwr validate checks that the client, the API and the plan exist. A plan that the API does not offer gives `CONTRACT_PLAN`.
+spg validate checks that the client, the API and the plan exist. A plan that the API does not offer gives `CONTRACT_PLAN`.
 
 ### Open a pull request
 
@@ -53,7 +53,7 @@ Commit the file on a branch and open a pull request. The API team reviews it and
 
 ## Check that it works
 
-After the merge, gwr explain lists your client among the contracts of the API, with the plan `gold` and the status `active`. `--now` sets the [reference date](/docs/overview/terms/#reference-date). Without it, gwr takes today.
+After the merge, spg explain lists your client among the contracts of the API, with the plan `gold` and the status `active`. `--now` sets the [reference date](/docs/overview/terms/#reference-date). Without it, spg takes today.
 
 {{< output "request-access/explain" >}}
 

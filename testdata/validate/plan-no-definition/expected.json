@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 13,
       "column": 7,
-      "message": "apis.invoices.plans: plans need a definition of gwr-rate-limit, and none exists"
+      "message": "apis.invoices.plans: plans need a definition of spg-rate-limit, and none exists"
     }
   ],
   "summary": {

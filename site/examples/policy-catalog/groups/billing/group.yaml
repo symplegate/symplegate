@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -10,11 +10,11 @@ spec:
       host: invoices.example.com
       upstream: https://backend.example.com
       policies:
-        - ref: gwr-jwt@1
+        - ref: spg-jwt@1
           config:
             issuer: https://login.example.com
             jwksUri: https://login.example.com/keys
             audiences: [invoices]
-        - ref: gwr-size-limit@1
+        - ref: spg-size-limit@1
           config:
             maxRequestBytes: 1048576

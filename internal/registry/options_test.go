@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 // reader opens a repository as the agent does.
@@ -313,7 +313,7 @@ func TestDamaged(t *testing.T) {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}
-	// gwr push asks again, also for a signature: it is no wrong one.
+	// spg push asks again, also for a signature: it is no wrong one.
 	n, reg := registrytest.NewNet(t), registrytest.New()
 	reg.Put("x/main", "", mediaType, theOther)
 	asks := 0

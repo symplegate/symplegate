@@ -7,24 +7,24 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/changed"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/imageref"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/render"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/trust"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/changed"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/imageref"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/render"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/trust"
 )
 
-// Target names the gateway and the bundle that gwr render renders, as the
+// Target names the gateway and the bundle that spg render renders, as the
 // options give them: each "" for the only one.
 type Target struct{ Gateway, Bundle string }
 
-// Rendering is what gwr render renders and what it found.
+// Rendering is what spg render renders and what it found.
 type Rendering struct {
 	// Target names what is rendered, Bundle "" for a gateway without bundles.
 	Target
@@ -43,7 +43,7 @@ type Rendering struct {
 	gateway *index.GatewayVariant
 }
 
-// Render checks the inputs as gwr validate does, and returns the slices of a
+// Render checks the inputs as spg validate does, and returns the slices of a
 // bundle in the only environment of o with the findings that count for it
 // (spec 003, Command). An error means that the run could not be done, which
 // is exit code 2.
@@ -172,13 +172,13 @@ func listOf(noun string, names []string) string {
 	return noun + " " + strings.Join(names, ", ")
 }
 
-// The codes that only gwr render reports, because they need the finished
+// The codes that only spg render reports, because they need the finished
 // bundle.
 var (
 	codeRenderSubscriptions = finding.Define("RENDER_SUBSCRIPTIONS", finding.Error, "Envoy has to watch more files of the bundle at once than `envoy.maxSubscriptions` of the gateway allows, 60 by default.")
 	codeBundleSize          = finding.Define("BUNDLE_SIZE", finding.Error, "The bundle has more than 64 MiB of files, or more than 10000 files, the most that the agent accepts by default.")
 	codeBundleAgentVersion  = finding.Define("BUNDLE_AGENT_VERSION", finding.Error, "The bundle needs a newer agent than the version in the gateway's `agent.image`.")
-	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND", finding.Warning, "The agent in the gateway's `agent.image` is older than this gwr.")
+	codeBundleAgentBehind   = finding.Define("BUNDLE_AGENT_BEHIND", finding.Warning, "The agent in the gateway's `agent.image` is older than this spg.")
 )
 
 // Finished is what Limits needs to know of a finished bundle.
@@ -191,7 +191,7 @@ type Finished struct {
 	Watched int
 	// Needs is the feature that needs the newest agent.
 	Needs bundle.Feature
-	// Version is the release of gwr, "" for another build.
+	// Version is the release of spg, "" for another build.
 	Version string
 }
 
@@ -233,7 +233,7 @@ func (r *Rendering) Limits(b Finished) []finding.Finding {
 	case !bundle.Understands(agent, b.Needs.Since):
 		add(codeBundleAgentVersion, image.Node, "%s: agent %s is too old, %s needs at least %s", image.Path, agent, b.Needs.Name, b.Needs.Since)
 	case b.Version != "" && bundle.Compare(agent, b.Version) < 0:
-		add(codeBundleAgentBehind, image.Node, "%s: agent %s is older than gwr %s, upgrade the agents first", image.Path, agent, b.Version)
+		add(codeBundleAgentBehind, image.Node, "%s: agent %s is older than spg %s, upgrade the agents first", image.Path, agent, b.Version)
 	}
 	return finding.Sort(out)
 }

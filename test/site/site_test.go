@@ -3,7 +3,7 @@
 // $HUGO and are skipped without it: make site-check runs them.
 // TestCompleteness reads only the sources and always runs.
 //
-// GWR_SITE names, as an absolute path, a site directory other than site/ of
+// SPG_SITE names, as an absolute path, a site directory other than site/ of
 // this repository, such as a copy with a mistake that a test must find. The
 // copy needs the schemas next to it, as in the repository, because the site
 // mounts them from there.
@@ -33,7 +33,7 @@ const root = "../.."
 var (
 	hugo = os.Getenv("HUGO")
 	// siteDir is the directory of the site, absolute.
-	siteDir = cmp.Or(os.Getenv("GWR_SITE"), root+"/site")
+	siteDir = cmp.Or(os.Getenv("SPG_SITE"), root+"/site")
 	// dir holds the builds.
 	dir string
 )
@@ -55,7 +55,7 @@ func run(m *testing.M) int {
 			panic(err)
 		}
 	}
-	if dir, err = os.MkdirTemp("", "gwr-site-"); err != nil {
+	if dir, err = os.MkdirTemp("", "spg-site-"); err != nil {
 		panic(err)
 	}
 	defer os.RemoveAll(dir)

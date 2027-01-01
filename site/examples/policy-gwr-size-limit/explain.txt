@@ -1,8 +1,0 @@
-billing:invoices in prod from 2027-01-01
-route POST /invoices
-request
-  custom  gwr-size-limit@1.0.0  ← route; maxRequestBytes narrowed from platform binding size-limit
-response
-  none
-changes
-  none

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 const (
@@ -78,8 +78,8 @@ func (bomb) MarshalJSON() ([]byte, error) { panic("MARKER") }
 func TestLines(t *testing.T) {
 	var got []string
 	l := Log{
-		Context: policylog.Context{Gateway: "main", Environment: "prod", Group: "billing", API: "billing:invoices", Definition: "gwr-oas-validation@1.0.0", ID: "oas", LogLevel: policylog.Debug},
-		Type:    "extProc", Runtime: "gwr-oas-validation-1-0-0",
+		Context: policylog.Context{Gateway: "main", Environment: "prod", Group: "billing", API: "billing:invoices", Definition: "spg-oas-validation@1.0.0", ID: "oas", LogLevel: policylog.Debug},
+		Type:    "extProc", Runtime: "spg-oas-validation-1-0-0",
 		Write: func(_ policylog.Level, line []byte) { got = append(got, string(line)) },
 		Now:   func() time.Time { return time.Date(2026, 12, 23, 16, 5, 11, 482999999, time.FixedZone("", 3600)) },
 	}
@@ -93,7 +93,7 @@ func TestLines(t *testing.T) {
 	l.Event(policylog.Info, "started", "x", bomb{})
 	l.Verdict(policylog.Request{RequestID: id}, policylog.Report("request_invalid", "m", nil), "", 0)
 	who := `"gateway":"main","environment":"prod","group":"billing","api":"billing:invoices",`
-	policy := `"policy":"gwr-oas-validation","version":"1.0.0","id":"oas","type":"extProc","runtime":"gwr-oas-validation-1-0-0"`
+	policy := `"policy":"spg-oas-validation","version":"1.0.0","id":"oas","type":"extProc","runtime":"spg-oas-validation-1-0-0"`
 	ids := `"clientId":"orders-app","plan":"gold","requestId":"` + id + `","correlationId":"order-4711","traceId":"` + trace + `"`
 	want := []string{
 		`"level":"warning","event":"policy","result":"rejected","message":"body /amount/currency: enum",` + who + `"route":"billing:invoices POST /invoices","direction":"request",` + policy + `,` + ids + `,"code":"request_invalid","status":400,"durationMs":3.1,"data":{"document":"1.4.2"}}`,

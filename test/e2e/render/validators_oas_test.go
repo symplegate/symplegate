@@ -24,14 +24,14 @@ func TestValidatorOAS(t *testing.T) {
 		backends[name+".internal"] = serve(t, nil)
 	}
 	api := func(name, document, config string, more ...string) string {
-		policies := "{ ref: gwr-oas-validation@1" + config + " }"
+		policies := "{ ref: spg-oas-validation@1" + config + " }"
 		for _, m := range more {
 			policies += ", " + m
 		}
 		return "    " + name + ":\n      openapi: files/" + document + "\n      host: " + name + ".example.com\n      upstream: http://" + name + ".internal\n      policies: [ " + policies + " ]\n"
 	}
 	limit := func(n int) string {
-		return "{ ref: gwr-size-limit@1, config: { maxRequestBytes: " + strconv.Itoa(n) + " } }"
+		return "{ ref: spg-size-limit@1, config: { maxRequestBytes: " + strconv.Itoa(n) + " } }"
 	}
 	repo := catalog(t, platform(t)).group("billing", "  apis:\n"+
 		api("invoices", "invoices.yaml", "")+

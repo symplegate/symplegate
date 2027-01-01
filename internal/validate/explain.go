@@ -5,17 +5,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/explain"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/explain"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
-// Request is what gwr explain shows of an API: the route chain that a method
+// Request is what spg explain shows of an API: the route chain that a method
 // and a path use, or every one without them. With Slices it shows every time
 // slice.
 type Request struct {
@@ -24,8 +24,8 @@ type Request struct {
 	Slices       bool
 }
 
-// Explain resolves an API in the environments of o as gwr validate does, and
-// returns what gwr explain shows of it. o has no scope. An error means that
+// Explain resolves an API in the environments of o as spg validate does, and
+// returns what spg explain shows of it. o has no scope. An error means that
 // the run could not be done, which is exit code 2.
 func Explain(o Options, q Request) (*explain.API, error) {
 	loaded, err := loadFor(o, func(l *load.Result) error {
@@ -167,7 +167,7 @@ func matched(ix *index.Index, r *resolve.Resolver, b *resolve.Binding) []string 
 	return out
 }
 
-// loadFor reads the inputs of gwr explain and checks in the order of spec
+// loadFor reads the inputs of spg explain and checks in the order of spec
 // 001, Exit codes, what is asked for and then the environments.
 func loadFor(o Options, known func(*load.Result) error) (*load.Result, error) {
 	if err := load.Check(o.Inputs); err != nil {
@@ -222,10 +222,10 @@ func chainOf(chains []*resolve.Chain, route *model.Route) *resolve.Chain {
 // one of the table Exemptions of spec 002, not of Resolution.
 func aboutExemption(f chainFinding) bool { return strings.HasPrefix(string(f.code), "EXEMPTION_") }
 
-// listed returns the findings that gwr explain lists, as gwr validate
+// listed returns the findings that spg explain lists, as spg validate
 // reports them: those of resolution with an occurrence that is shown, and
 // the errors, and for an API EXEMPTION_UNUSED, at a place that counts. The
-// findings of documents are left to gwr validate (spec 010, The same check
+// findings of documents are left to spg validate (spec 010, The same check
 // in the pipeline).
 func (a *analysis) listed(counts func(place, seen) bool, shown func(chainFinding) bool) []finding.Finding {
 	everything := &scope{all: true}
@@ -251,7 +251,7 @@ func (a *analysis) listed(counts func(place, seen) bool, shown func(chainFinding
 	return finding.Sort(out)
 }
 
-// explainKnowledge tells the output of gwr explain what the run knows of the
+// explainKnowledge tells the output of spg explain what the run knows of the
 // values in a config.
 type explainKnowledge struct {
 	files *files

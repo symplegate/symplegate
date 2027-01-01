@@ -1,5 +1,5 @@
 # The Wasm module wasm/probe: it does what the header x-mode says.
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata: { name: acme-probe, version: 1.0.0 }
 spec:

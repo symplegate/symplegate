@@ -1,7 +1,7 @@
 {{- /*
   Says which versions of a policy the catalog holds, the highest first.
 
-    {{< versions "gwr-cors" >}}
+    {{< versions "spg-cors" >}}
 
   The argument names a file of data/policies without .yaml, which make
   site-data writes from the catalog. A name without a file fails the
@@ -10,7 +10,7 @@
 
 {{- $name := .Get 0 | default "" -}}
 {{- if not $name -}}
-  {{- errorf "versions needs the name of a policy, such as gwr-cors (%s)" .Position -}}
+  {{- errorf "versions needs the name of a policy, such as spg-cors (%s)" .Position -}}
 {{- end -}}
 {{- $policy := index (site.Data.policies | default dict) $name -}}
 {{- if not $policy -}}

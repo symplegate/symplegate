@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GatewayOverride
 metadata: { gateway: main, environment: prod }
-spec: { policyContainers: [gwr-oas-validation, header-guard, gwr-wsdl-validaton, gwr-oas-validation@1, "sales:audit"] }
+spec: { policyContainers: [spg-oas-validation, header-guard, spg-wsdl-validaton, spg-oas-validation@1, "sales:audit"] }

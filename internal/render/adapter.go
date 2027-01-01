@@ -7,17 +7,17 @@ import (
 	cors "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
 )
 
 // The adapters that are more than a filter in a slot.
 const (
 	corsAdapter     = "envoy.filters.http.cors"
-	routeAdapter    = "gwr.route"
-	logAdapter      = "gwr.access_log"
-	soapAdapter     = "gwr.soap_fault"
-	contractAdapter = "gwr.contract_rate_limit"
+	routeAdapter    = "spg.route"
+	logAdapter      = "spg.access_log"
+	soapAdapter     = "spg.soap_fault"
+	contractAdapter = "spg.contract_rate_limit"
 	limitAdapter    = "envoy.filters.http.local_ratelimit"
 	sizeAdapter     = "envoy.filters.http.buffer"
 )

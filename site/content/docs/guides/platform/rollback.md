@@ -15,7 +15,7 @@ The new backend fails, and so do the requests of `orders-app`. You return to the
 ## What you need
 
 - The repository of the gateway's bundles, here `registry.example.com/gateway/bundles/main`. `spec.bundle.repository` of the `Gateway` names it. For a gateway with `bundles`, add `/` and the name of the bundle.
-- A login that may push to this repository, in the file that `docker login` writes. gwr push starts no credential helper, so the file itself must hold the login. See [gwr push](/reference/cli/gwr-push/#registry-access).
+- A login that may push to this repository, in the file that `docker login` writes. spg push starts no credential helper, so the file itself must hold the login. See [spg push](/reference/cli/spg-push/#registry-access).
 - A checkout of the main branch of your configuration repository, for `--platform`.
 - Access to port 8081 of the pods of the gateway.
 
@@ -25,7 +25,7 @@ The new backend fails, and so do the requests of `orders-app`. You return to the
 
 ### Find the previous bundle
 
-Every bundle keeps an [immutable tag](/docs/overview/terms/#immutable-tag): the environment, a hyphen and the first 12 characters of its [revision](/docs/overview/terms/#revision). Each run of the pipeline rendered, packed and pushed its commit, and gwr push printed the tags:
+Every bundle keeps an [immutable tag](/docs/overview/terms/#immutable-tag): the environment, a hyphen and the first 12 characters of its [revision](/docs/overview/terms/#revision). Each run of the pipeline rendered, packed and pushed its commit, and spg push printed the tags:
 
 {{< tabs >}}
 {{< tab name="3f2c1ab9" >}}
@@ -40,7 +40,7 @@ The second push moved `prod` to the bundle of `8d41c07b`. The bundle before it h
 
 Two other places name the tag:
 
-- **The [receipt](/reference/cli/gwr-push/#receipt).** gwr push writes `push-receipt.json` into the directory that holds `bundle/`. Its `tags` hold the immutable tag first. If your pipeline keeps the file of each run, `jq -r '.tags[0]' push-receipt.json` prints the tag.
+- **The [receipt](/reference/cli/spg-push/#receipt).** spg push writes `push-receipt.json` into the directory that holds `bundle/`. Its `tags` hold the immutable tag first. If your pipeline keeps the file of each run, `jq -r '.tags[0]' push-receipt.json` prints the tag.
 - **The registry.** It lists the tags of every bundle in the repository:
 
   ```sh
@@ -57,15 +57,15 @@ Then name the immutable tag with `--existing`:
 
 {{< output "rollback/rollback" >}}
 
-gwr push finds the bundle in the registry, uploads nothing and moves `prod` to it. The line names the digest of the first push and both tags. gwr push writes `push-receipt.json` into the current directory.
+spg push finds the bundle in the registry, uploads nothing and moves `prod` to it. The line names the digest of the first push and both tags. spg push writes `push-receipt.json` into the current directory.
 
-- `--platform` names the platform of the main branch. gwr push uses only the environment of the bundle from it, so a mistake in another resource does not stop the rollback. A file that is no valid YAML does, because it could hold the environment.
-- If the environment sets `trust.verify.bundle`, gwr push first checks the signature of the bundle against its signers. With `mode: enforce`, the default, it moves no tag without a valid one and reports `PUSH_SIGNATURE_INVALID`. Your pipeline signed the bundle when it delivered it. The check fails for a bundle from the time before signatures, or for one whose signer you have removed since. Then [sign its digest](/docs/guides/platform/sign-and-verify/#roll-back-to-a-bundle-from-before-signatures) with the key of a listed signer, and run the command again. [Keep a signer](/docs/concepts/signing/#several-signers-and-a-new-key) as long as you may roll back to one of its bundles.
-- gwr push ignores fields of the manifest that it does not know. So it also moves the tag to a bundle that another release of gwr packed.
+- `--platform` names the platform of the main branch. spg push uses only the environment of the bundle from it, so a mistake in another resource does not stop the rollback. A file that is no valid YAML does, because it could hold the environment.
+- If the environment sets `trust.verify.bundle`, spg push first checks the signature of the bundle against its signers. With `mode: enforce`, the default, it moves no tag without a valid one and reports `PUSH_SIGNATURE_INVALID`. Your pipeline signed the bundle when it delivered it. The check fails for a bundle from the time before signatures, or for one whose signer you have removed since. Then [sign its digest](/docs/guides/platform/sign-and-verify/#roll-back-to-a-bundle-from-before-signatures) with the key of a listed signer, and run the command again. [Keep a signer](/docs/concepts/signing/#several-signers-and-a-new-key) as long as you may roll back to one of its bundles.
+- spg push ignores fields of the manifest that it does not know. So it also moves the tag to a bundle that another release of spg packed.
 
 A change can reach several gateways and environments. Each gateway has a repository of its own, and so does each bundle of a gateway with `bundles`. Each environment has a tag in it. Move every tag that got the change.
 
-`--existing` takes the immutable tag as gwr push printed it. With the whole hash of the commit, it finds no tag and ends with exit code 2:
+`--existing` takes the immutable tag as spg push printed it. With the whole hash of the commit, it finds no tag and ends with exit code 2:
 
 {{< output "rollback/rollback-whole-hash" >}}
 
@@ -104,8 +104,8 @@ Ask the agent of each pod for its status:
 curl http://localhost:8081/status
 ```
 
-In `applied`, `digest` is the one that gwr push printed, `sha256:149ab9dd…`, and `revision` is `3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2`. `inSync` is `true`. [Check status and health](/docs/guides/operations/status-and-health/) explains the other fields.
+In `applied`, `digest` is the one that spg push printed, `sha256:149ab9dd…`, and `revision` is `3f2c1ab9e0d47a5c8b6e1f2d3c4b5a6978e0f1a2`. `inSync` is `true`. [Check status and health](/docs/guides/operations/status-and-health/) explains the other fields.
 
 ## Related pages
 
-{{< next-steps "docs/concepts/delivery" "reference/cli/gwr-push" "docs/guides/operations/status-and-health" "docs/guides/platform/sign-and-verify" >}}
+{{< next-steps "docs/concepts/delivery" "reference/cli/spg-push" "docs/guides/operations/status-and-health" "docs/guides/platform/sign-and-verify" >}}

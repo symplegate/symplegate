@@ -30,7 +30,7 @@
       "file": "platform/bindings/a.yaml",
       "line": 7,
       "column": 47,
-      "message": "require[1].ref: definition \"gwr-size-limit\" is also in require[0], and neither has an id"
+      "message": "require[1].ref: definition \"spg-size-limit\" is also in require[0], and neither has an id"
     }
   ],
   "summary": {

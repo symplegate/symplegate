@@ -1,0 +1,44 @@
+{{- $g := .Values.symplegate }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ toYaml $g.name }}
+  labels: {{- include "symplegate.labels" . | nindent 4 }}
+spec:
+  {{- if hasKey $g "replicas" }}
+  replicas: {{ toYaml $g.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "symplegate.yaml" (list "symplegate.labels" $g.labels) | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels: {{- include "symplegate.withLabels" (dict "root" . "option" "pod.labels" "value" .Values.pod.labels) | nindent 8 }}
+      {{- with .Values.pod.annotations }}
+      annotations: {{- include "symplegate.yaml" (list "pod.annotations" .) | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- include "symplegate.yaml" (list "symplegate.pod" $g.pod) | nindent 6 }}
+      {{- with .Values.pod.priorityClassName }}
+      priorityClassName: {{ toYaml . }}
+      {{- end }}
+      {{- with .Values.pod.nodeSelector }}
+      nodeSelector: {{- include "symplegate.yaml" (list "pod.nodeSelector" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.tolerations }}
+      tolerations: {{- include "symplegate.yaml" (list "pod.tolerations" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.affinity }}
+      affinity: {{- include "symplegate.yaml" (list "pod.affinity" .) | nindent 8 }}
+      {{- end }}
+      {{- with .Values.pod.topologySpreadConstraints }}
+      topologySpreadConstraints: {{- include "symplegate.yaml" (list "pod.topologySpreadConstraints" .) | nindent 8 }}
+      {{- end }}
+      initContainers: {{- include "symplegate.yaml" (list "symplegate.initContainers" $g.initContainers) | nindent 8 }}
+      containers:
+        - name: envoy
+          {{- include "symplegate.yaml" (list "symplegate.envoy" $g.envoy) | nindent 10 }}
+      volumes: {{- include "symplegate.yaml" (list "symplegate.volumes" $g.volumes) | nindent 8 }}

@@ -13,10 +13,10 @@ resources:
             "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute
             filter_chain:
               filters:
-                - name: gwr-rate-limit
+                - name: spg-rate-limit
                   typed_config:
                     "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-                    stat_prefix: tenant-a---app-a---gwr-rate-limit
+                    stat_prefix: tenant-a---app-a---spg-rate-limit
                     token_bucket: { max_tokens: 10, tokens_per_fill: 10, fill_interval: 1s }
                     filter_enabled: { default_value: { numerator: 100, denominator: HUNDRED } }
                     filter_enforced: { default_value: { numerator: 100, denominator: HUNDRED } }

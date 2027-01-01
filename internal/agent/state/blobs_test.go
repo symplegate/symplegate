@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/agent/files"
+	"github.com/symplegate/symplegate/internal/agent/files"
 )
 
 func TestBlobs(t *testing.T) {

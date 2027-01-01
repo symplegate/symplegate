@@ -2,14 +2,14 @@
 
 Status: draft
 
-Anyone can build a policy in a repository of their own, and a platform team can run it: as a Wasm module, as an `ext_proc` service in the pod of the gateway, or as an `ext_proc` service of its own. This spec says what such a policy consists of, what each way of running it needs, which helpers Gatewright offers its author, how examples prove every way, and how the documentation tests itself against them.
+Anyone can build a policy in a repository of their own, and a platform team can run it: as a Wasm module, as an `ext_proc` service in the pod of the gateway, or as an `ext_proc` service of its own. This spec says what such a policy consists of, what each way of running it needs, which helpers Symplegate offers its author, how examples prove every way, and how the documentation tests itself against them.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Choosing an Implementation Type", "Custom Policy Contract" and "Layout of the Tool Repository", and open decision 33. The contract of a custom policy is in [spec 003](../003-renderer/spec.md) (Custom policies, Logging of custom policies) and [spec 010](../010-validators/spec.md) (Contract with the pod). The agent loads modules by [spec 004](../004-agent/spec.md), the pod gets its containers by [spec 011](../011-workload/spec.md), a release follows [spec 015](../015-release/spec.md), and the pages belong to [spec 012](../012-documentation-site/spec.md).
 
 Decided (Andreas, 2026-12-31):
 
 1. The community builds Wasm modules and `ext_proc` services in repositories of their own and uses them.
-2. The modules and validators of Gatewright stay in the tool repository.
+2. The modules and validators of Symplegate stay in the tool repository.
 3. The platform team decides what it adopts.
 4. The helpers stay optional.
 5. All of this belongs to the MVP.
@@ -18,7 +18,7 @@ Decided (Andreas, 2026-12-31):
 8. The documentation says how to run each type, with several examples: what the digest, the signature and the definition need, what a policy is handed, how a Wasm module is packed for the registry, and how a service is added to the pod of the gateway.
 9. The documentation tests itself against the examples.
 10. `v0.1.0` waits for this spec.
-11. The names stand as this spec writes them: the module `sdk` with the packages `policylog`, `wasmpolicy` and `extproc`, the field `Environment.spec.services.<name>.tls`, and the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`. From `v0.1.0` of `gwr` on, the contract only grows.
+11. The names stand as this spec writes them: the module `sdk` with the packages `policylog`, `wasmpolicy` and `extproc`, the field `Environment.spec.services.<name>.tls`, and the variables `SPG_PROC_ADDRESS` and `SPG_PROC_TLS_*`. From `v0.1.0` of `spg` on, the contract only grows.
 12. There are five examples, two of them without the SDK.
 13. Plain `http` to a service of its own is allowed, without a finding.
 14. The line writer of the SDK stays internal for the first tag.
@@ -26,7 +26,7 @@ Decided (Andreas, 2026-12-31):
 
 What is not marked as decided is a proposal.
 
-Statements are marked. **Tested** means tried on 2026-12-31 with Go 1.27.5, Envoy 1.40.2, oras 1.5.0 and a `gwr` built from `main` (ba92105d), in a copy of the repository. **Documented** refers to the documentation of a project. **Assessed** is neither. The documentation session ran a design of its own for the helpers, with its own copy and tests, and posted the result on pull request #137. Where a statement rests on that run, it says so. What the renderer writes for a service of its own was tried on 2027-01-01, with the `gwr` that renders it, and so were the test of a built file and the library on an address (A service of its own on the library).
+Statements are marked. **Tested** means tried on 2026-12-31 with Go 1.27.5, Envoy 1.40.2, oras 1.5.0 and an `spg` built from `main` (ba92105d), in a copy of the repository. **Documented** refers to the documentation of a project. **Assessed** is neither. The documentation session ran a design of its own for the helpers, with its own copy and tests, and posted the result on pull request #137. Where a statement rests on that run, it says so. What the renderer writes for a service of its own was tried on 2027-01-01, with the `spg` that renders it, and so were the test of a built file and the library on an address (A service of its own on the library).
 
 ## Requirements covered
 
@@ -37,7 +37,7 @@ Statements are marked. **Tested** means tried on 2026-12-31 with Go 1.27.5, Envo
 | E-02 | `ext_proc` services | a service of its own, outside the pod of the gateway | MVP (decided, Andreas, 2026-12-31; V1 before); `extAuthz` stays V1 |
 | E-10 | SDK and test harness for custom Wasm policies | the helpers and the log test become E-16; the harness with fuzzing stays | V1 for the harness |
 | E-14 | Uniform, complete logs of all custom policies | an author outside the repository can run the log test | MVP |
-| D-05 | Examples whose commands and outputs are run | builds, packing and requests through a gateway join the commands of `gwr` | MVP |
+| D-05 | Examples whose commands and outputs are run | builds, packing and requests through a gateway join the commands of `spg` | MVP |
 | E-01, E-11 | Wasm modules, and services in the pod | unchanged | MVP |
 
 ## Scope
@@ -48,9 +48,9 @@ Out of scope:
 
 - `extAuthz`. It stays V1 (spec 003).
 - Verifying the signature of a module or an image. That is V1 (spec 007). This spec says who signs and what the pages tell a platform until then.
-- The workload of a service of its own. The platform deploys it; `gwr workload render` writes nothing for it.
+- The workload of a service of its own. The platform deploys it; `spg workload render` writes nothing for it.
 - Data files and credentials for a service of its own.
-- An index of external policies, and a command that imports their definitions. `gwr catalog import --from <dir>` was rejected (Andreas, 2026-12-29; spec 014), and a platform copies a definition as a file.
+- An index of external policies, and a command that imports their definitions. `spg catalog import --from <dir>` was rejected (Andreas, 2026-12-29; spec 014), and a platform copies a definition as a file.
 - Helpers in other languages than Go, and a tool that tests a finished module of any language (E-10, V1). The SDK tests the built file of an author who writes Go (point 15).
 - A library for policies that change a message or act on responses. The library of spec 010 checks complete requests.
 
@@ -66,20 +66,20 @@ author's repository                       tool repository
         │
         │  platform team: review, copy the definition, choose where a service runs
         ▼
-  configuration repository ──► gwr validate, render, bundle, push ──► gateway ──► service of its own
+  configuration repository ──► spg validate, render, bundle, push ──► gateway ──► service of its own
 ```
 
 ## Three origins, one kind
 
 | Origin | Built by | Lives in | Name | Reaches a platform by |
 | --- | --- | --- | --- | --- |
-| standard policy | Gatewright | the tool repository | prefix `gwr-` | `gwr catalog import` (spec 014) |
-| own policy | the organization | its own repository | free, without `gwr-` | a definition that the platform team writes |
-| external policy | someone else | their repository | free, without `gwr-` | a definition that the platform team copies |
+| standard policy | Symplegate | the tool repository | prefix `spg-` | `spg catalog import` (spec 014) |
+| own policy | the organization | its own repository | free, without `spg-` | a definition that the platform team writes |
+| external policy | someone else | their repository | free, without `spg-` | a definition that the platform team copies |
 
-- **`gwr` knows two of them.** A name with `gwr-` must stand on the list of standard policies (`POLICY_NAME_RESERVED`, spec 002). An own and an external policy are the same to `gwr`: a `PolicyDefinition` among the platform inputs.
-- **The platform team decides** (decided). `gwr` reads definitions only from `--platform` (spec 001), so no team and no author can add a policy on their own.
-- **The own modules stay** (decided). `gwr-client-contract` and the two validators are built and released from the tool repository as before.
+- **`spg` knows two of them.** A name with `spg-` must stand on the list of standard policies (`POLICY_NAME_RESERVED`, spec 002). An own and an external policy are the same to `spg`: a `PolicyDefinition` among the platform inputs.
+- **The platform team decides** (decided). `spg` reads definitions only from `--platform` (spec 001), so no team and no author can add a policy on their own.
+- **The own modules stay** (decided). `spg-client-contract` and the two validators are built and released from the tool repository as before.
 
 ## Three ways to run a policy
 
@@ -95,9 +95,9 @@ The author chooses between a module and a service. The platform team chooses whe
 | Platform allows | the repository in `bundle.allowedSources` | the service in `policyContainers`, if the gateway lists them | the address in `Environment.spec.services` |
 | Registry credentials | `kubernetes.registrySecret`, read by the agent | the same Secret, as `imagePullSecrets` | the platform's |
 | Signature verified by | the agent, class `wasm`, from V1 on | the admission controller of the cluster (I-08) | the platform |
-| Reached over | – | the Unix socket `/var/run/gwr/proc/<service>.sock` | HTTP/2 to the address, with or without TLS |
-| Gets its settings | the JSON document, as the configuration of the plugin | the JSON document, in `x-gwr-config` of every call | the same |
-| Gets from the pod | nothing | `GWR_PROC_SERVICE`, `GWR_PROC_MEMORY_LIMIT`, `GWR_PROC_LISTEN`; `/var/run/gwr/proc/` and `/etc/gwr/files/` | nothing |
+| Reached over | – | the Unix socket `/var/run/spg/proc/<service>.sock` | HTTP/2 to the address, with or without TLS |
+| Gets its settings | the JSON document, as the configuration of the plugin | the JSON document, in `x-spg-config` of every call | the same |
+| Gets from the pod | nothing | `SPG_PROC_SERVICE`, `SPG_PROC_MEMORY_LIMIT`, `SPG_PROC_LISTEN`; `/var/run/spg/proc/` and `/etc/spg/files/` | nothing |
 | Data files (`x-type: file`) | no | yes | no |
 | Credentials | settings marked `x-type: credential`, and the hashes of client secrets | none | none |
 | A new version needs | a bundle | new pods, then a bundle | a deployment of the service |
@@ -132,7 +132,7 @@ oras push <registry>/<repository>:<version> \
   policy.wasm:application/wasm
 ```
 
-- **Tested:** a module built outside the repository and pushed this way into an OCI image layout was accepted by `gwr render --wasm-dir`, and Envoy ran it. `config.json` held `{}`.
+- **Tested:** a module built outside the repository and pushed this way into an OCI image layout was accepted by `spg render --wasm-dir`, and Envoy ran it. `config.json` held `{}`.
 - **The digest of the definition is that of the manifest,** which `oras push` prints and `oras resolve` returns. It is not the checksum of the file. The agent pulls `image@digest`, so the tag does not count (spec 004).
 - **A fixed date gives a fixed digest.** Without the annotation, two pushes of one file gave two digests (tested, spec 015). Any tool that writes this form will do.
 - **Limits.** One layer, at most 32 MiB by the agent's default (`limits.wasmBytes`, spec 004).
@@ -143,9 +143,9 @@ oras push <registry>/<repository>:<version> \
 
 Decided: the helpers are optional. A policy must keep the contract, by whatever means and in whatever language.
 
-- **Nothing in the gateway knows the helpers.** No package of `gwr`, the renderer, the bundle, the workload or the agent imports them (tested, by search). The renderer writes one generic filter per type and passes one JSON document (spec 003).
-- **Tested with `gwr` of `main`:** a Wasm definition whose image lies in `ghcr.io/acme/policies/` and an `extProc` definition whose image lies in `ghcr.io/acme/services/` pass `gwr validate`, `gwr render`, `gwr bundle` and `gwr workload render`. The manifest lists the module under `artifacts` and the service under `services`. The pod gets the container with its three variables and both probes. Without the source in `bundle.allowedSources`, the module is `GATEWAY_SOURCE`.
-- **Tested with Envoy:** a Wasm policy built in a module outside the repository, against a version of the SDK, ran with the configuration that `gwr render` wrote. Envoy answered `403 country_not_allowed` for a caller off the list and passed one on the list to the next policy. A route with a shorter list held its own. The module wrote its line with every fixed field.
+- **Nothing in the gateway knows the helpers.** No package of `spg`, the renderer, the bundle, the workload or the agent imports them (tested, by search). The renderer writes one generic filter per type and passes one JSON document (spec 003).
+- **Tested with `spg` of `main`:** a Wasm definition whose image lies in `ghcr.io/acme/policies/` and an `extProc` definition whose image lies in `ghcr.io/acme/services/` pass `spg validate`, `spg render`, `spg bundle` and `spg workload render`. The manifest lists the module under `artifacts` and the service under `services`. The pod gets the container with its three variables and both probes. Without the source in `bundle.allowedSources`, the module is `GATEWAY_SOURCE`.
+- **Tested with Envoy:** a Wasm policy built in a module outside the repository, against a version of the SDK, ran with the configuration that `spg render` wrote. Envoy answered `403 country_not_allowed` for a caller off the list and passed one on the list to the next policy. A route with a shorter list held its own. The module wrote its line with every fixed field.
 - **Not tested yet:** an agent that pulls a module from another registry, and a foreign image in a pod. The demo closes this gap.
 
 What an author without the helpers builds alone:
@@ -153,8 +153,8 @@ What an author without the helpers builds alone:
 | Way | The policy itself does |
 | --- | --- |
 | Wasm | reads the JSON document from the plugin configuration; acts only in the directions of `context.directions`; keeps the IDs of the request for later lines; answers a rejection with status and code; refuses a document it cannot use; writes the log lines of spec 003 with all fixed fields; catches its own crashes |
-| Service | reads the document from `x-gwr-config`; holds its answer to the headers until the verdict; enforces `context.timeoutMs` and its memory budget; never ends a stream with OK before its last answer; writes the log lines to standard output |
-| Service in the pod, in addition | opens `/var/run/gwr/proc/<service>.sock` with mode 0660 and removes an old one first; answers `/ready` and `/healthz` on `GWR_PROC_LISTEN`; stops on `SIGTERM` |
+| Service | reads the document from `x-spg-config`; holds its answer to the headers until the verdict; enforces `context.timeoutMs` and its memory budget; never ends a stream with OK before its last answer; writes the log lines to standard output |
+| Service in the pod, in addition | opens `/var/run/spg/proc/<service>.sock` with mode 0660 and removes an old one first; answers `/ready` and `/healthz` on `SPG_PROC_LISTEN`; stops on `SIGTERM` |
 
 These lists are the contract of specs 003 and 010, not new rules. A mistake in the second lets requests pass unchecked or hang (tested, spec 003).
 
@@ -182,8 +182,8 @@ spec:
 
 - **The address belongs to the environment.** One definition then serves every environment, and test and production reach different services. An environment without the entry cannot use the policy: that stays `RENDER_SERVICE_ADDRESS` (spec 003). An entry with a `SCHEMA` finding gets no other finding, and neither does a use of its policy.
 - **`ENV_SERVICE_TLS`** (error) reports `tls` with an `http` URL, and what `API_UPSTREAM_TLS` reports for a backend.
-- **`ENV_SERVICE_UNUSED`** (warning) reports an entry whose key no definition names as `service`, or only definitions with `local`. Such an entry does nothing, and a typing mistake would otherwise show only where a team uses the policy. The warning is left out while an error leaves open what a definition names (spec 001), and in `gwr push`, which checks only the `Environment` (spec 005).
-- **No files.** A service of its own cannot read `/etc/gwr/files/`. A mark `x-type: file` in the `configSchema` of a definition without `local` is `DEF_ADAPTER_SCHEMA`, as it is for a Wasm module (spec 003).
+- **`ENV_SERVICE_UNUSED`** (warning) reports an entry whose key no definition names as `service`, or only definitions with `local`. Such an entry does nothing, and a typing mistake would otherwise show only where a team uses the policy. The warning is left out while an error leaves open what a definition names (spec 001), and in `spg push`, which checks only the `Environment` (spec 005).
+- **No files.** A service of its own cannot read `/etc/spg/files/`. A mark `x-type: file` in the `configSchema` of a definition without `local` is `DEF_ADAPTER_SCHEMA`, as it is for a Wasm module (spec 003).
 - **No credentials,** as for every service (`RENDER_CREDENTIAL_TARGET`, spec 003).
 - **The cluster** is `service---<name>---<12 hex>`. Its address follows the rules of a backend (spec 003, Clusters): a host name gives `STRICT_DNS` with `dns_lookup_family: V4_PREFERRED`, an IP address `STATIC`; HTTP/2; a connect timeout of 5 s. With `https`, Envoy checks the certificate against `tls.ca`, or against the certificates of its image, and against the host, which it also sends as SNI unless it is an IP address. Like the cluster of a service in the pod it limits nothing: with Envoy's default of 1024 calls at the same time, the next one would get `503` (spec 003).
 - **A change of the entry makes a new cluster.** The 12 hex digits are a hash of scheme, host, port, the certificates of `tls.ca` and whether the entry has a client certificate. Envoy ends every call that is open on a cluster whose content changes: with an unchanged name, a new address cost 11 requests in four runs, each a `503`. With a new name the agent keeps the old cluster for `drainTime` (spec 004, The wait before stage 5), and 15 runs lost none (tested). A call that is still open after that ends with `503` (tested). A cluster for a JWKS host has such a name as well (spec 003).
@@ -193,7 +193,7 @@ spec:
 - **The agent does not ask whether the service is there.** The manifest lists only the services of the pod under `services` (spec 005). A service of its own may be down when a bundle arrives, and `onFailure` decides. A client certificate is a credential like any other: without its value the agent refuses the bundle (spec 004, Missing values).
 - **A new address needs no rollout.** Adding or removing a service of its own, or giving it another address, needs only a bundle (tested). The address stands in `cds.yaml`. The name of the cluster and the `authority` stand in the route files of the groups that use the policy. A new address, other certificates in `tls.ca`, or a client certificate that is added or removed therefore resets the rate limit counters of these groups and loads their Wasm policies again (spec 003).
 - **Moving a service into the pod or out of it needs a rollout.** A service that leaves the pod is a removed local service of spec 011: first the bundle, then the pods. One that enters it is a new local service: first the pods. A definition holds in every environment, and `DEF_SERVICE_IMAGE_CONFLICT` refuses a `service` with and without `local`. Environments that move at different times need a second version of the definition with a `service` of its own.
-- **Envoy's memory.** Envoy may hold on the way back what a service has collected, wherever the service runs. `gwr` does not know the memory of a service of its own and does not count it (spec 011). The platform adds its budget to `resources.envoy.memory`.
+- **Envoy's memory.** Envoy may hold on the way back what a service has collected, wherever the service runs. `spg` does not know the memory of a service of its own and does not count it (spec 011). The platform adds its budget to `resources.envoy.memory`.
 - **The network.** The NetworkPolicy of spec 011 limits only incoming traffic. A platform that limits outgoing traffic opens the way itself.
 - **Plain `http` is allowed** (decided, point 13). Bodies of clients then cross the network unencrypted. The page for platform teams says so and shows `https` first.
 
@@ -201,7 +201,7 @@ Tested with Envoy 1.40.2 and a service on TCP, first with a hand-written configu
 
 | Case | Result |
 | --- | --- |
-| `http`, host name, `STRICT_DNS` | a request passed with `200`, a rejection came back as `400` with its body; the service read the document from `x-gwr-config`; a body of 5 MiB passed, because the service accepts messages of any size (spec 003) |
+| `http`, host name, `STRICT_DNS` | a request passed with `200`, a rejection came back as `400` with its body; the service read the document from `x-spg-config`; a body of 5 MiB passed, because the service accepts messages of any size (spec 003) |
 | `http`, IP address, `STATIC` | the same |
 | `https`, CA, host checked and sent as SNI | the same |
 | `https` with a client certificate that the service requires | the same; the service saw the name of the certificate. Without the certificate: `503`; the response details say only `connection_termination` |
@@ -212,7 +212,7 @@ Tested with Envoy 1.40.2 and a service on TCP, first with a hand-written configu
 | The service stopped, then started again | `503`, then `200`, without a new configuration |
 | A service that never answers | the request got no answer: not within 8 s with a `message_timeout` of 2 s, and not within 20 s with a `timeout` of 3 s on the gRPC service as well. A service enforces its own time limit (decided, spec 003) |
 
-The response details stand in the line of `gwr-access-log`. The line `policy_failed` has only `ext_proc_error_gRPC_error_14`, because its details end before the first `{` (spec 003, If a policy cannot run at all).
+The response details stand in the line of `spg-access-log`. The line `policy_failed` has only `ext_proc_error_gRPC_error_14`, because its details end before the first `{` (spec 003, If a policy cannot run at all).
 
 **A connection that dies without a word.** Envoy then waits for an answer that never comes, and every further call joins the wait. HTTP/2 can ask whether the peer is alive ([`connection_keepalive`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto)). The clusters of these services have `connection_idle_interval: 10s` and `timeout: 5s`: if nothing has arrived for 10 s, Envoy asks before it sends the next call, and gives the connection up if no answer comes within 5 s.
 
@@ -234,20 +234,20 @@ Tested with Envoy 1.40.2, a service on grpc-go 1.84.0 with its default settings,
 
 ## Adopting a policy
 
-The platform team takes these steps. None needs a release of `gwr`.
+The platform team takes these steps. None needs a release of `spg`.
 
 1. **Review.** See below.
-2. **Copy the definition** into the platform inputs and commit it. The name may change, as long as it has no `gwr-`: the name of a definition belongs to the platform.
+2. **Copy the definition** into the platform inputs and commit it. The name may change, as long as it has no `spg-`: the name of a definition belongs to the platform.
 3. **Mirror, if wanted.** `oras cp` copies a module into the platform's registry and keeps its digest (tested, spec 015); for an image this is assessed. The definition then needs only another `image`. A mirror also keeps the gateway independent of the author's registry, and lets the platform sign with its own key.
 4. **Give access.** A module: its repository in `Gateway.spec.bundle.allowedSources` (spec 011). A private registry: one entry per host in the Secret of `kubernetes.registrySecret`, which serves the agent and the image pulls (specs 004 and 011).
 5. **Place a service.** In the pod: keep `local`, name the service in `policyContainers` if the gateway lists them, and roll out the pods before the bundle (spec 011). On its own: remove `local` from every version with that `service`, deploy the service, and name its address in each `Environment`. If it ran in the pod before, take it out of `policyContainers` and `resources.services` as well.
-6. **Check.** `gwr validate`, and `gwr render --validation-dir --wasm-dir` with the real module (spec 003).
+6. **Check.** `spg validate`, and `spg render --validation-dir --wasm-dir` with the real module (spec 003).
 
 What the review asks, because nothing else does:
 
 - **The source at a commit, and how it was built.** A build with `-trimpath` gives the same module from two clones (tested, spec 015), so a platform can build it again and compare.
 - **The capabilities.** Envoy enforces those of a service as far as it can and those of a Wasm module not at all (tested, spec 003). The definition must state what the code does.
-- **The logs.** `gwr` cannot see whether a policy logs (spec 003). A policy on the SDK shows a passing log test. Any other shows its lines from a run.
+- **The logs.** `spg` cannot see whether a policy logs (spec 003). A policy on the SDK shows a passing log test. Any other shows its lines from a run.
 - **For a service without the library:** that it sends no `StreamedImmediateResponse` and changes no body without `modifies-body` (spec 003).
 - **The signature.** `cosign verify` with the author's key, by hand. From V1 on the platform names the signer in `Environment.spec.trust` and the agent verifies each module (spec 007). Until then the digest in the definition pins the bytes, and the signed bundle pins the digest.
 
@@ -265,22 +265,22 @@ The SDK is a Go module of its own in the tool repository. It holds the helpers t
 | `sdk/extproc/proctest` | `internal/extproc/proctest` | runs the log test for a service, and sends single requests as Envoy does |
 
 - **Why a module of its own.** Go lets only code below the repository's path import a package below `internal/` (documented, [internal directories](https://pkg.go.dev/cmd/go#hdr-Internal_Directories)). An author could import `wasm/policy`, but its `Configure` and `Handler` named types of `internal/policylog`, whose import Go refuses. The library `internal/extproc` could not be imported at all (both tested). A `replace` counts only in the main module (documented, [go.mod reference](https://go.dev/ref/mod#go-mod-file-replace)), so the one in `wasm/go.mod` did not reach an author, and `go` then failed on the root module's version `v0.0.0` (tested).
-- **Tested in a copy of the repository:** with the six packages moved into `sdk/`, the SDK passes its tests, the root module builds, and `gwr-client-contract` builds and passes its tests. A Wasm policy and a service, each in a module `example.com/acme/…` outside the copy and without a `replace`, build against the version `v0.1.0-rc.1` and pass the log test with `go test`. The service answers `--probe`.
+- **Tested in a copy of the repository:** with the six packages moved into `sdk/`, the SDK passes its tests, the root module builds, and `spg-client-contract` builds and passes its tests. A Wasm policy and a service, each in a module `example.com/acme/…` outside the copy and without a `replace`, build against the version `v0.1.0-rc.1` and pass the log test with `go test`. The service answers `--probe`.
 - **The author requires one module.** `go mod tidy` adds the libraries of that way as indirect lines, 2 for a Wasm policy and 17 for a service (tested). Go loads only the modules a build needs (documented, [graph pruning](https://go.dev/ref/mod#graph-pruning)). The Wasm policy's `go.sum` named no gRPC module, and the service's named no proxy-wasm module (tested). The libraries of the other way still stand in the author's module graph and set the lowest version the author may choose of each (tested by the documentation session). That is accepted: nothing of them is downloaded or linked.
-- **The SDK depends on nothing else of Gatewright.** Its `go.mod` has no `replace` and does not require the root module. No exported name of the SDK has a type from a package below `internal/`.
-- **The root module requires the SDK** with a `replace` to `./sdk`, as it already replaces two libraries with their copies in `third_party/`. Its `go.mod` and `go.sum` then name no proxy-wasm module (tested), and the binary of `gwr` links none. `go mod graph` does list the proxy-wasm SDK, because it prints every requirement of every module (both tested by the documentation session). The rule of the concept, that `gwr` must not depend on the proxy-wasm SDK, therefore reads: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module.
+- **The SDK depends on nothing else of Symplegate.** Its `go.mod` has no `replace` and does not require the root module. No exported name of the SDK has a type from a package below `internal/`.
+- **The root module requires the SDK** with a `replace` to `./sdk`, as it already replaces two libraries with their copies in `third_party/`. Its `go.mod` and `go.sum` then name no proxy-wasm module (tested), and the binary of `spg` links none. `go mod graph` does list the proxy-wasm SDK, because it prints every requirement of every module (both tested by the documentation session). The rule of the concept, that `spg` must not depend on the proxy-wasm SDK, therefore reads: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module.
 - **The module in `wasm/` requires only the SDK** and the two libraries that come with it as indirect lines, with a `replace` to `../sdk`. It no longer needs the root module (tested). The decision of 2026-12-27 that `internal/` serves both modules ends with this.
-- **The own policies use the SDK** like any author: `gwr-client-contract`, the probe module and both validators import the packages above and nothing in their place. So every release of Gatewright tests the SDK.
+- **The own policies use the SDK** like any author: `spg-client-contract`, the probe module and both validators import the packages above and nothing in their place. So every release of Symplegate tests the SDK.
 - **`--probe` of the agent stays** in `internal/probe`. The SDK holds its own copy of these 45 lines below `sdk/internal/`. A test runs both copies and compares their exit codes.
-- **The bytes change.** A package path is part of a binary. The module of `gwr-client-contract` built from the copy differed from the one built from `main` (tested). Each module and validator therefore gets a new candidate, with a new digest in the catalog (spec 015).
+- **The bytes change.** A package path is part of a binary. The module of `spg-client-contract` built from the copy differed from the one built from `main` (tested). Each module and validator therefore gets a new candidate, with a new digest in the catalog (spec 015).
 - **The contract states every rule that the library enforces.** An author without the library must be able to keep them. One was missing: the library leaves out a `detail` that holds `<`, `>`, `&` or U+FFFD. Spec 003 now states the full rule. It also refuses U+FFFE and U+FFFF, which XML does not allow; the library let them pass until then (tested).
 - **The line writer lies below `sdk/internal/`.** It builds the line with every fixed field. Only the two frames and the log test use it; the validators, the commands and the renderer use the types of the document and the verdicts alone (read by the documentation session). It stays internal for the first tag (decided, point 14). A name can be added in any version, and one that authors use cannot be taken back. A policy outside the limits of the frames writes its lines itself, as two of the examples do.
 - **A constructor for a verdict that only reports.** `policylog.Report` joins `Pass`, `Reject` and `Fail`. Without it a policy that reports writes the struct by hand. `unchecked` has none: a policy writes it as a struct.
 - **`policytest.Host.Started()`** says whether the policy started. A test of the start then imports no package of the proxy-wasm SDK.
-- **A test of the built file** (proposed by the documentation session; decided, point 15). `policytest.StartWasm` and `CheckWasm` run the log test against the `.wasm` file that the author pushes, in the WebAssembly runtime that the proxy-wasm SDK brings for tests. That runtime is wazero, and `sdk/go.mod` asks for a newer version than the proxy-wasm SDK does, because the old one breaks a correct module on some Intel processors (tested, plan.md). The emulator alone runs the Go code and never the file. All cases run in one VM, as each worker of Envoy keeps one for all instances of a module: nearly all the time of a start goes into compiling the file. The log test of `gwr-client-contract`, 10 cases at four levels, passed against its file in 0.9 s (tested). The file of another policy failed with the answer it gave, and one built without `-buildmode=c-shared` failed with `module closed with exit_code(0)` (tested). The helper names the build command when the file does not start. It is the one check an author has of the file without an Envoy. A tool for modules of other languages stays V1 (E-10).
+- **A test of the built file** (proposed by the documentation session; decided, point 15). `policytest.StartWasm` and `CheckWasm` run the log test against the `.wasm` file that the author pushes, in the WebAssembly runtime that the proxy-wasm SDK brings for tests. That runtime is wazero, and `sdk/go.mod` asks for a newer version than the proxy-wasm SDK does, because the old one breaks a correct module on some Intel processors (tested, plan.md). The emulator alone runs the Go code and never the file. All cases run in one VM, as each worker of Envoy keeps one for all instances of a module: nearly all the time of a start goes into compiling the file. The log test of `spg-client-contract`, 10 cases at four levels, passed against its file in 0.9 s (tested). The file of another policy failed with the answer it gave, and one built without `-buildmode=c-shared` failed with `module closed with exit_code(0)` (tested). The helper names the build command when the file does not start. It is the one check an author has of the file without an Envoy. A tool for modules of other languages stays V1 (E-10).
 - **`go 1.26.0` in `sdk/go.mod`,** the rule of 2026-12-22 (concept, Tool chain). The root module needs 1.27 for the XSD library and for `encoding/json/v2`. The packages of the SDK use neither, and `go vet` reports a name that is newer than the line. Every library that the SDK names asks for 1.26.0 or less (read from their `go.mod` files at the versions of the root module). The tests of the SDK pass with Go 1.26.0 (tested). A test fails when the line changes, so that each raise is a choice. `wasm/go.mod` keeps its line.
 - **`sdk/NOTICE`.** Go puts the `LICENSE` of the repository's root into the archive of a module in a subdirectory, but not `NOTICE` (documented, [LICENSE files](https://go.dev/ref/mod#vcs-license); read by the documentation session in the source of `go`). The license wants `NOTICE` passed on (spec 013). So `sdk/` holds a copy, and `make licenses` compares it with the one in the root.
-- **The name.** In this spec "the SDK" is Gatewright's. The other one is always "the proxy-wasm SDK". Spec 003 said "the SDK" for both, and follows.
+- **The name.** In this spec "the SDK" is Symplegate's. The other one is always "the proxy-wasm SDK". Spec 003 said "the SDK" for both, and follows.
 - **Pinned libraries.** The SDK names the Envoy types, gRPC and its other libraries in the versions of the root module, and the proxy-wasm SDK in that of `wasm/`. Dependabot reads `/sdk` as it reads `/` and `/wasm`, and leaves to a person what it leaves there (spec 013).
 
 ### A service of its own on the library
@@ -289,13 +289,13 @@ One image runs both ways, unless its policy reads documents. The variables decid
 
 | Variable | Effect |
 | --- | --- |
-| `GWR_PROC_ADDRESS` | an address such as `:8443`. The library then listens there for the gateway and opens no socket |
-| `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY` | PEM files with the certificate and the key. With them the library speaks TLS, without them plain HTTP/2 |
-| `GWR_PROC_TLS_CLIENT_CA` | a PEM file of CA certificates. With it the library accepts only callers with a certificate of one of them |
+| `SPG_PROC_ADDRESS` | an address such as `:8443`. The library then listens there for the gateway and opens no socket |
+| `SPG_PROC_TLS_CERT`, `SPG_PROC_TLS_KEY` | PEM files with the certificate and the key. With them the library speaks TLS, without them plain HTTP/2 |
+| `SPG_PROC_TLS_CLIENT_CA` | a PEM file of CA certificates. With it the library accepts only callers with a certificate of one of them |
 
-- **The other variables stay.** `GWR_PROC_SERVICE`, `GWR_PROC_MEMORY_LIMIT` and `GWR_PROC_LISTEN` keep their meaning (spec 010). The platform's deployment sets them.
-- **Half a configuration is refused** (decided, Andreas, 2027-01-01). The service does not start with only one of certificate and key, with a client CA but no certificate, with a TLS variable but no `GWR_PROC_ADDRESS`, or with one of the four variables set but empty. A mistake in the deployment would otherwise leave it without TLS, or open to every caller, and no request would show it. It does not start either with files that it cannot use: a key that does not fit the certificate, a certificate that has ended, or a file with a damaged block, which Go would leave out without a word. The message on standard error names the variable or the file. A misspelt variable is not refused, so `started` says in `data` how the service listens: `address`, `tls` and `clientCertificates`.
-- **No documents.** A policy that reads documents does not start with `GWR_PROC_ADDRESS`: the agent writes them only into the pod.
+- **The other variables stay.** `SPG_PROC_SERVICE`, `SPG_PROC_MEMORY_LIMIT` and `SPG_PROC_LISTEN` keep their meaning (spec 010). The platform's deployment sets them.
+- **Half a configuration is refused** (decided, Andreas, 2027-01-01). The service does not start with only one of certificate and key, with a client CA but no certificate, with a TLS variable but no `SPG_PROC_ADDRESS`, or with one of the four variables set but empty. A mistake in the deployment would otherwise leave it without TLS, or open to every caller, and no request would show it. It does not start either with files that it cannot use: a key that does not fit the certificate, a certificate that has ended, or a file with a damaged block, which Go would leave out without a word. The message on standard error names the variable or the file. A misspelt variable is not refused, so `started` says in `data` how the service listens: `address`, `tls` and `clientCertificates`.
+- **No documents.** A policy that reads documents does not start with `SPG_PROC_ADDRESS`: the agent writes them only into the pod.
 - **New certificates need no restart** (decided, Andreas, 2027-01-01). The library reads the files again every minute. A new connection gets what they say then, and one that is open stays as it is. The library then writes `certificates_loaded` at `info`, with the end of the certificate in `data.notAfter`. If it cannot use the files, it keeps what it has and writes `certificates_failed` at `error`, every minute until it can, and then `certificates_loaded` again. It writes `certificates_failed` also once the certificate in use has ended. The start gives no such line. No connection resumes a TLS session: the service shows no certificate then, and the caller would go on with the old one.
 - **A CA that leaves the file ends no connection at once.** A caller that is connected stays until its connection ends. Only a restart of the service locks it out at once.
 - **A question every 5 s is accepted,** also without an open call (see A connection that dies without a word). Of 30 calls that began in five rounds, 11 s apart, with no answer before the last round, each got its answer; with the default settings of gRPC, calls got `503` (tested with Envoy).
@@ -319,18 +319,18 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 | What | Rule |
 | --- | --- |
 | Tag | `sdk/v0.1.0`. Go finds a module in a subdirectory by a tag with the directory in front (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)) |
-| Fetch | `go get <repository>/sdk@v0.1.0`. Tested with a Git repository that held the tags `sdk/v0.1.0-rc.1` and `wasm/gwr-client-contract/v1.0.0-rc.9`: `go` listed the one version of the SDK and built against it |
+| Fetch | `go get <repository>/sdk@v0.1.0`. Tested with a Git repository that held the tags `sdk/v0.1.0-rc.1` and `wasm/spg-client-contract/v1.0.0-rc.9`: `go` listed the one version of the SDK and built against it |
 | Import path | the address of the repository at GitHub, none at a host of the project (decided, Andreas, 2027-01-01; spec 013, Home of the project) |
-| Own version | the SDK does not share the version of `gwr`, like modules, validators and the chart |
+| Own version | the SDK does not share the version of `spg`, like modules, validators and the chart |
 | Candidates | until the first release, the SDK is published only as a candidate, such as `sdk/v0.1.0-rc.1` (spec 015). The path of the module holds owner and project, so a new name changes every import |
 | Private repository | while the tool repository is private, an author needs access to it and `GOPRIVATE` (documented, [private modules](https://go.dev/ref/mod#private-modules)); tested with a local Git repository |
 | A tag never moves | once the repository is public, Go's module mirror can keep a version even after its tag is deleted (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)) |
 
-- **Releases around this spec.** `v0.1.0` waits for it (point 10). The tags of rc.1 do not wait, because nothing changes for a gateway that runs. That is a proposal; the release session reports on pull request #137 that Andreas agreed. The build then needs candidates of its own. The move changes the bytes of the module (tested) and of both validators (assessed: a Go binary holds the paths of its packages). So each gets a new candidate, and the catalog gets their digests. `gwr` carries the catalog and gains the schema and the clusters of a service of its own, so a further candidate of `gwr` follows them, `v0.1.0-rc.2` as things stand. `v0.1.0` comes after it.
-- **When the candidates come.** Proposal: none of them before parts A and B are on `main` and the name is final (spec 013, F-09), because the name is in the path of the module and in the addresses of the images. The SDK comes first: the examples name a published version, and `word-filter` needs the variables of part B. The module, the validators and `gwr` follow after the trial, so that their candidates hold what it corrects. They come before the demo, because `v0.1.0-rc.1` of `gwr` refuses `Environment.spec.services` (read: its schema). Until then the catalog names artifacts that do not exist under the final name. No test fails for that; a tag of `gwr` does (`scripts/catalog-digests.sh`). The chart gets a candidate before that `gwr`, because the rename changes a key of its values (spec 015, Order of a release).
+- **Releases around this spec.** `v0.1.0` waits for it (point 10). The tags of rc.1 do not wait, because nothing changes for a gateway that runs. That is a proposal; the release session reports on pull request #137 that Andreas agreed. The build then needs candidates of its own. The move changes the bytes of the module (tested) and of both validators (assessed: a Go binary holds the paths of its packages). So each gets a new candidate, and the catalog gets their digests. `spg` carries the catalog and gains the schema and the clusters of a service of its own, so a further candidate of `spg` follows them, `v0.1.0-rc.2` as things stand. `v0.1.0` comes after it.
+- **When the candidates come.** Proposal: none of them before parts A and B are on `main` and the name is final (spec 013, F-09), because the name is in the path of the module and in the addresses of the images. The SDK comes first: the examples name a published version, and `word-filter` needs the variables of part B. The module, the validators and `spg` follow after the trial, so that their candidates hold what it corrects. They come before the demo, because `v0.1.0-rc.1` of `spg` refuses `Environment.spec.services` (read: its schema). Until then the catalog names artifacts that do not exist under the final name. No test fails for that; a tag of `spg` does (`scripts/catalog-digests.sh`). The chart gets a candidate before that `spg`, because the rename changes a key of its values (spec 015, Order of a release).
 - **A tag of the SDK is checked before it is pushed.** For a module of Go the tag is the release. A check that fails after the push takes nothing back, and once the repository is public the mirror can keep the version (see the table). The plan names the steps.
 - **Semantic versions.** A patch version changes no exported name. Before `v1.0.0`, a minor version may change one. The message of the tag says which (spec 015, The SDK).
-- **The contract only grows** (decided, point 11). A policy ignores fields of the document that it does not know (decided, spec 003). From `v0.1.0` of `gwr` on, a release adds to the contract and removes or renames nothing. The release notes of `gwr` name each change to the contract under a heading of its own.
+- **The contract only grows** (decided, point 11). A policy ignores fields of the document that it does not know (decided, spec 003). From `v0.1.0` of `spg` on, a release adds to the contract and removes or renames nothing. The release notes of `spg` name each change to the contract under a heading of its own.
 - **One version covers three APIs.** A break in `extproc` is a new minor version for the author of a Wasm policy too. The SDK stays at `v0` at least until the first release, which fixes the names (spec 015, Candidates). If it is ever split into several modules, that happens before `v1`.
 - **Types of others in the API.** `wasmpolicy` and `policytest` show types of the proxy-wasm SDK, which has no tagged version, and `extproc` shows types of go-control-plane, which are pinned to Envoy. The promise of `v0` leaves these types out. What `v1` promises about them is decided before `v1`.
 
@@ -357,7 +357,7 @@ examples/policies/
 └── configuration/              # platform/ and groups/: one API that uses all five
 ```
 
-- **Two keep the contract by their own code,** to prove that the helpers are optional. They import no package of Gatewright, and each does something the helpers do not cover.
+- **Two keep the contract by their own code,** to prove that the helpers are optional. They import no package of Symplegate, and each does something the helpers do not cover.
 - **They are not part of the root module.** Each has its own `go.mod`, whose path does not start with that of the tool repository, and names the SDK by a published version.
 - **The definitions hold the digests of a real run.** The demo replaces them with those of its own builds.
 
@@ -368,14 +368,14 @@ A check in the tool repository runs on every commit.
 - A script copies `examples/policies/` to a directory outside the clone. It packs `sdk/` of the working tree as a version into a directory in the form of a module proxy and points `GOPROXY` at it, before the public proxy. The three examples on the SDK then build and run their log tests against this version. This is how the tests of this spec ran.
 - The copy drops the lines of the SDK from each `go.sum`, because the hash of a published version does not fit the working tree (assessed). `go` adds the new ones with `-mod=mod`. The check runs no `go mod tidy`: that fetches the modules of the tests of every library, which no other check needs, so the check would need a network (tested). Each run starts with an empty module cache, so that no run meets the version an earlier run packed.
 - The check fails for an exported name with an internal type, for a `replace` in `sdk/go.mod`, for a requirement on the root module anywhere in the graph of an example, and for a `go` line in `sdk/go.mod` that the test does not expect. It fails when the `go.sum` of a Wasm example names a gRPC module, or that of a service example a proxy-wasm module. It runs in `make check`.
-- It builds both Wasm examples for `wasip1` and runs `CheckWasm` against the file of `country-allow-list`. `response-stamp` imports nothing of Gatewright, so the trial alone tests its file. With warm caches the check takes about 15 s, `CheckWasm` included (measured with two policies).
+- It builds both Wasm examples for `wasip1` and runs `CheckWasm` against the file of `country-allow-list`. `response-stamp` imports nothing of Symplegate, so the trial alone tests its file. With warm caches the check takes about 15 s, `CheckWasm` included (measured with two policies).
 
 ### The trial
 
 A test sends requests through a gateway that runs all five policies. It runs with the binary of Envoy, like the acceptance of spec 003, on every pull request that changes code.
 
 1. Run `build.sh`, `test.sh` and `pack.sh` of every example, into an OCI image layout.
-2. `gwr validate` and `gwr render --wasm-dir` for `configuration/`.
+2. `spg validate` and `spg render --wasm-dir` for `configuration/`.
 3. Start Envoy, the two services of the pod on their sockets, and `word-filter` on a TCP port with TLS.
 4. Send the requests of the table and compare.
 
@@ -392,12 +392,12 @@ For the first request, each of the five policies writes its line with the same r
 
 ### The demo
 
-Decided: the session that builds this spec tries it once with a demo. `make demo` runs it on one machine, with Docker Compose (spec 016) and a registry on that machine. The `gwr`, the agent and the Envoy are those of a candidate, unchanged.
+Decided: the session that builds this spec tries it once with a demo. `make demo` runs it on one machine, with Docker Compose (spec 016) and a registry on that machine. The `spg`, the agent and the Envoy are those of a candidate, unchanged.
 
 1. Copy `examples/policies/` out of the clone and build there. `go` fetches the SDK by its published version.
 2. Push the two modules and the three images to the registry, and write their digests into the definitions.
-3. `gwr validate`, `gwr render`, `gwr bundle` and `gwr push`. The `Gateway` allows the repository of the modules.
-4. `gwr workload render --format compose`, add the Compose service of `word-filter`, and start. The agent pulls the bundle and both modules from the registry.
+3. `spg validate`, `spg render`, `spg bundle` and `spg push`. The `Gateway` allows the repository of the modules.
+4. `spg workload render --format compose`, add the Compose service of `word-filter`, and start. The agent pulls the bundle and both modules from the registry.
 5. Send the requests of the trial and compare.
 
 The demo also runs in the job that tests Compose. The session writes the results into this spec, marked as tested, and names what failed on the way.
@@ -431,12 +431,12 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 
 ## The documentation tests itself
 
-Decided: the documentation tests itself against the examples. Spec 012 already runs the commands of `gwr` that a page shows and compares their output (Checks, 4). These rules extend that to builds, packing and requests.
+Decided: the documentation tests itself against the examples. Spec 012 already runs the commands of `spg` that a page shows and compares their output (Checks, 4). These rules extend that to builds, packing and requests.
 
 1. **A page types nothing.** Every command, file and output on the pages of this spec comes from a file, through the shortcodes `example`, `output` and `written`. A test of the site fails for a fenced block on these pages that is no diagram.
 2. **Commands are scripts.** What a reader types stands in `build.sh`, `test.sh` and `pack.sh` of an example, and the page shows the script. The trial runs these files and no copy of them.
 3. **Answers are recorded.** The trial writes each answer of its table, and the line of each policy for the first request, into files below `site/examples/external-policies/`, with times and IDs replaced by fixed values. It fails if a file differs from the committed one. `make golden-update` rewrites them.
-4. **`gwr` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `gwr` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request.
+4. **`spg` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `spg` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request.
 5. **Nothing is left over.** Every example is shown by a published page, and every page of the table above that names an example shows a file of it. A test of the site checks both.
 6. **A change to an example counts as code.** `examples/` and `site/examples/external-policies/` start the trial in CI, also in a pull request that otherwise changes only documents.
 
@@ -445,18 +445,18 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 1. A Go module whose path does not start with the path of the tool repository, and whose `go.mod` has no `replace`, requires the SDK by a version, builds a Wasm policy for `wasip1` and passes the log test with `go test`.
 2. Such a module builds a service on `sdk/extproc`, passes the log test, and its binary answers `--probe` with 1 while nothing listens.
 3. `sdk/go.mod` has no `replace`, no requirement on the root module and the line `go 1.26.0`. No exported name of the SDK has a type from a package below `internal/`. The consumer check fails if one of these is broken.
-4. `internal/policylog`, `internal/extproc` and `wasm/policy` no longer exist. `gwr-client-contract`, the probe module and both validators import the SDK.
-5. `go.mod` and `go.sum` of the root module name no proxy-wasm module, and `gwr` and `gwr-agent` link none. The `go.sum` of `country-allow-list` names no gRPC module, and that of `json-depth-limit` no proxy-wasm module.
+4. `internal/policylog`, `internal/extproc` and `wasm/policy` no longer exist. `spg-client-contract`, the probe module and both validators import the SDK.
+5. `go.mod` and `go.sum` of the root module name no proxy-wasm module, and `spg` and `spg-agent` link none. The `go.sum` of `country-allow-list` names no gRPC module, and that of `json-depth-limit` no proxy-wasm module.
 6. `go get <repository>/sdk@<version>` works from a copy of the examples outside the clone, for the tag `sdk/<version>` of a commit on `main`.
-7. An `Environment` with `services` passes `gwr validate`. A path in `url`, `tls` with `http`, and an entry that no definition without `local` names each give their finding. A use of the policy in an environment without the entry is `RENDER_SERVICE_ADDRESS`.
-8. For a service of its own, `cds.yaml` holds the cluster `service---<name>---<12 hex>` with the address, HTTP/2 and, with `https`, the checks of the table; the filter names the host as `authority`. The manifest holds a client certificate under `credentials`. `gwr workload render` writes no container for it, and the manifest lists it nowhere under `services`.
+7. An `Environment` with `services` passes `spg validate`. A path in `url`, `tls` with `http`, and an entry that no definition without `local` names each give their finding. A use of the policy in an environment without the entry is `RENDER_SERVICE_ADDRESS`.
+8. For a service of its own, `cds.yaml` holds the cluster `service---<name>---<12 hex>` with the address, HTTP/2 and, with `https`, the checks of the table; the filter names the host as `authority`. The manifest holds a client certificate under `credentials`. `spg workload render` writes no container for it, and the manifest lists it nowhere under `services`.
 9. A definition without `local` whose `configSchema` marks a file is `DEF_ADAPTER_SCHEMA`.
 10. With Envoy, a service of its own gives every result of the table under A service of its own, and a connection that dies silently is given up 5 s after the first call that follows 10 s of silence. A new address loses no request that ends within `drainTime`.
-11. A service on `sdk/extproc` with `GWR_PROC_ADDRESS` listens on TCP, with and without TLS, refuses a caller without a certificate when a client CA is set, and passes the log test. It does not start with half a configuration, uses new certificates without a restart, names the reason when it refuses a caller, ends a connection after about 5 minutes without cutting a call, and loses no request that ends within 9 s when it stops after its address has left.
+11. A service on `sdk/extproc` with `SPG_PROC_ADDRESS` listens on TCP, with and without TLS, refuses a caller without a certificate when a client CA is set, and passes the log test. It does not start with half a configuration, uses new certificates without a restart, names the reason when it refuses a caller, ends a connection after about 5 minutes without cutting a call, and loses no request that ends within 9 s when it stops after its address has left.
 12. The trial gives the six results of its table, and the five policies each write a line for the first request with the same request ID.
-13. The demo gives the same results with a `gwr`, an agent and an Envoy that know nothing of the examples, and with artifacts that the agent and Compose pull from a registry.
-14. The definitions of the examples pass `gwr validate`. Without the entry in `bundle.allowedSources`, each Wasm policy gives one `GATEWAY_SOURCE`.
-15. `response-stamp` and `request-tag` import no package of Gatewright.
+13. The demo gives the same results with an `spg`, an agent and an Envoy that know nothing of the examples, and with artifacts that the agent and Compose pull from a registry.
+14. The definitions of the examples pass `spg validate`. Without the entry in `bundle.allowedSources`, each Wasm policy gives one `GATEWAY_SOURCE`.
+15. `response-stamp` and `request-tag` import no package of Symplegate.
 16. After the move, every test of the tool repository passes, and each module and validator has a new candidate whose digest stands in the catalog.
 17. The pages of Documentation are published. None holds a typed command, file or output. A changed script, answer or log line of an example fails a test until the page's file follows.
 18. Each page for platform teams states the digest, the signature, the definition, the settings of the platform and what the policy is handed, for its way of running a policy.
@@ -469,7 +469,7 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | --- | --- |
 | Leave the helpers internal and document only the contract | every author writes the protocol and the lines again; the platform reviews that code each time; nobody outside can run the log test |
 | Names of its own in `wasm/policy` that stand for the internal types | an author still needs the root module, at a version that `wasm/go.mod` reaches only through its `replace`; it does nothing for `internal/extproc` |
-| Public packages in the root module | the helpers would share the version of `gwr`, and every author would require all of `gwr`; a Wasm helper there makes `gwr` name the proxy-wasm SDK, which the concept excludes |
+| Public packages in the root module | the helpers would share the version of `spg`, and every author would require all of `spg`; a Wasm helper there makes `spg` name the proxy-wasm SDK, which the concept excludes |
 | Three modules: log, Wasm, service | three tags and requirements between them; graph pruning already keeps the libraries of one way out of the other (tested) |
 | The version of the SDK in the line `config_loaded` | the line is written at `debug`, and the default level is `info` (read: `wasm/policy/policy.go`, `internal/extproc/config.go`, spec 003); the own policies would state `v0.0.0`, because they build with a `replace` (tested by the documentation session) |
 | The line writer as a public package | six more names to keep, used by nobody but the frames today; it can become public when an author needs it |
@@ -492,9 +492,9 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | 003 | Logging of custom policies names the lines of the certificates; External services gets the address, the cluster, `authority` and the rule for files, also where `DEF_ADAPTER_SCHEMA`, the cluster limits, the placeholders and the file subscriptions are described; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one | with the implementation |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
 | 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/`; Out of scope names the SDK; 107 pages | done before the build |
-| 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `gwr`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation |
+| 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `spg`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation |
 | 013 | Dependabot reads `/sdk`; `sdk/NOTICE` and its check in `make licenses` | with the implementation |
-| 004, 005 | a client certificate can belong to a service of its own; a new address makes a new cluster; `gwr push` leaves out `ENV_SERVICE_UNUSED` | with the implementation |
+| 004, 005 | a client certificate can belong to a service of its own; a new address makes a new cluster; `spg push` leaves out `ENV_SERVICE_UNUSED` | with the implementation |
 | 011 | Envoy's memory does not count a service of its own | with the implementation |
 | 004, 016, plan of 001 | the plans name `sdk/extproc`, the copy of the probe and the checks of `sdk/` | with the implementation |
 | 002, 014 | none | – |

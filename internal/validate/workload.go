@@ -5,21 +5,21 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
-	"github.com/andreaseri/gatewright/internal/workload"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
+	"github.com/symplegate/symplegate/internal/workload"
 )
 
-// The codes that only gwr workload render reports (spec 011, Findings).
+// The codes that only spg workload render reports (spec 011, Findings).
 var (
 	codeWorkloadSecretStore = finding.Define("WORKLOAD_SECRET_STORE", finding.Error, "The agent cannot use the secret store of the environment. In a pod, `env` does not work and `file` needs `kubernetes.credentialsVolume` in the gateway. With Docker Compose, `vault` does not work and `file` needs `compose.credentialsDirectory`.")
-	codeWorkloadEnvSize     = finding.Define("WORKLOAD_ENV_SIZE", finding.Error, "`GWR_ENVOY_BOOTSTRAP` or `GWR_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.")
+	codeWorkloadEnvSize     = finding.Define("WORKLOAD_ENV_SIZE", finding.Error, "`SPG_ENVOY_BOOTSTRAP` or `SPG_AGENT_CONFIG` does not fit into the 128 KiB that Linux takes for an environment variable.")
 )
 
-// Workloading is what gwr workload render builds and what it found.
+// Workloading is what spg workload render builds and what it found.
 type Workloading struct {
 	// Target names what is built, Bundle "" for a gateway without bundles.
 	Target
@@ -108,7 +108,7 @@ func Workload(o Options, t Target, format string) (*Workloading, error) {
 	return w, nil
 }
 
-// workloadConcerns decides which findings count for gwr workload render:
+// workloadConcerns decides which findings count for spg workload render:
 // those of the resources that it reads (spec 011, Findings).
 type workloadConcerns struct{ *renderConcerns }
 
@@ -234,10 +234,10 @@ func secretStoreFinding(in workload.Input) (finding.Finding, bool) {
 func envSizes(in workload.Input, w *workload.Workload) []finding.Finding {
 	g, where := in.Gateway, suffix(in)
 	var out []finding.Finding
-	if !workload.FitsEnv("GWR_ENVOY_BOOTSTRAP", w.Bootstrap) {
+	if !workload.FitsEnv("SPG_ENVOY_BOOTSTRAP", w.Bootstrap) {
 		out = append(out, at(codeWorkloadEnvSize, g.Envoy.Key, nil, "%s: the bootstrap of Envoy has %d bytes, more than an environment variable takes%s", g.Envoy.Path, len(w.Bootstrap), where))
 	}
-	if !workload.FitsEnv("GWR_AGENT_CONFIG", w.AgentConfig) {
+	if !workload.FitsEnv("SPG_AGENT_CONFIG", w.AgentConfig) {
 		n, path := w.Largest()
 		if n == nil {
 			n, path = g.Agent.Key, g.Agent.Path

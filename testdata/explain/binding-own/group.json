@@ -65,7 +65,7 @@
       "file": "groups/billing/group.yaml",
       "line": 43,
       "column": 17,
-      "message": "apis.orders.labels: key \"gatewright.org/x\" has the prefix gatewright.org/, which is reserved for built-in labels"
+      "message": "apis.orders.labels: key \"symplegate.org/x\" has the prefix symplegate.org/, which is reserved for built-in labels"
     }
   ]
 }

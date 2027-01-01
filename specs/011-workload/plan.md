@@ -1,6 +1,6 @@
 # 011 Plan
 
-How `gwr workload render` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How `spg workload render` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Packages
 
@@ -15,8 +15,8 @@ internal/workload/
   format.go            # the five output formats
   compose.go           # the format compose (spec 016)
 internal/validate/workload.go # which findings count, WORKLOAD_SECRET_STORE and WORKLOAD_ENV_SIZE, the overrides for the summary
-cmd/gwr/workload.go    # cobra command "workload" with the subcommand "render", -o
-cmd/gwr/gateway.go     # cobra command "gateway" with the subcommand "list"
+cmd/spg/workload.go    # cobra command "workload" with the subcommand "render", -o
+cmd/spg/gateway.go     # cobra command "gateway" with the subcommand "list"
 schemas/               # v1alpha1/gateway.json, v1alpha1/gatewayoverride.json (named as in spec 001)
 testdata/workload/     # one directory per golden case
 test/e2e/workload/     # tests with a cluster
@@ -25,7 +25,7 @@ test/e2e/workload/     # tests with a cluster
 Reused:
 
 - `internal/merge` (spec 001) for `Gateway` and `GatewayOverride`, with a switch that allows keys the base does not have and lists of another length.
-- `internal/agent/config` (spec 004) for `GWR_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `gwr` would link its Vault and registry clients. Times have a `MarshalText`, and every field that may be left out has `omitzero`, because the agent refuses `null`. The workload reads what it wrote with `config.Read`, as the agent does, and stops with an internal error if the agent would refuse it.
+- `internal/agent/config` (spec 004) for `SPG_AGENT_CONFIG`. Command and agent share one Go type, so a renamed field breaks the build and not the gateway. The package must not import anything else of the agent, or `spg` would link its Vault and registry clients. Times have a `MarshalText`, and every field that may be left out has `omitzero`, because the agent refuses `null`. The workload reads what it wrote with `config.Read`, as the agent does, and stops with an internal error if the agent would refuse it.
 - `internal/imageref` for names of images and repositories and for the sources that cover them.
 - `internal/canonical` (spec 003) for canonical YAML.
 - Reading images: tag and version come from one function that `render` uses for `RENDER_ENVOY_VERSION` and `BUNDLE_AGENT_VERSION` as well.
@@ -34,7 +34,7 @@ Reused:
 
 ## Own types instead of `k8s.io/api`
 
-The output uses about 40 fields of the Kubernetes API. `k8s.io/api` would add a large dependency to `gwr`, and its types write fields nobody set, such as `status: {}` and `creationTimestamp: null` (assessed). The structs in `pod.go` have exactly the fields of the spec, in a fixed order. A test in CI checks them with a server-side dry run against a real API server, which also finds a misspelled field (`--validate=strict`).
+The output uses about 40 fields of the Kubernetes API. `k8s.io/api` would add a large dependency to `spg`, and its types write fields nobody set, such as `status: {}` and `creationTimestamp: null` (assessed). The structs in `pod.go` have exactly the fields of the spec, in a fixed order. A test in CI checks them with a server-side dry run against a real API server, which also finds a misspelled field (`--validate=strict`).
 
 `kubernetes.credentialsVolume` is passed on as a generic tree, because it can be any volume source.
 

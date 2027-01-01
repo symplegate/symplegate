@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "policies: key \"gwr-audit\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "policies: key \"spg-audit\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "POLICY_NAME_RESERVED",
@@ -14,39 +14,39 @@
       "file": "groups/billing/group.yaml",
       "line": 16,
       "column": 39,
-      "message": "apis.invoices.policies[1].id: \"gwr-headers\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "apis.invoices.policies[1].id: \"spg-headers\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "POLICY_NAME_RESERVED",
       "severity": "error",
-      "file": "platform/policies/gwr-audit.yaml",
+      "file": "platform/policies/spg-audit.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-audit\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "metadata.name: \"spg-audit\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "POLICY_NAME_RESERVED",
       "severity": "error",
-      "file": "platform/policies/gwr-jwt.yaml",
+      "file": "platform/policies/spg-jwt.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-jwt\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "metadata.name: \"spg-jwt\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "POLICY_NAME_RESERVED",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-geo-block/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-geo-block/1.0.0.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-geo-block\" has the prefix gwr-, which is reserved for standard policies, and this version of gwr knows none of this name"
+      "message": "metadata.name: \"spg-geo-block\" has the prefix spg-, which is reserved for standard policies, and this version of spg knows none of this name"
     },
     {
       "code": "POLICY_NAME_RESERVED",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-geo-block/1.1.0.yaml",
+      "file": "platform/policy-definitions/spg-geo-block/1.1.0.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-geo-block\" has the prefix gwr-, which is reserved for standard policies, and this version of gwr knows none of this name"
+      "message": "metadata.name: \"spg-geo-block\" has the prefix spg-, which is reserved for standard policies, and this version of spg knows none of this name"
     }
   ],
   "summary": {

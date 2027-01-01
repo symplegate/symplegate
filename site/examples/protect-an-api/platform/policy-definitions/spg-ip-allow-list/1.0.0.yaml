@@ -1,0 +1,43 @@
+# A standard policy of Symplegate. To change it, copy it under a name of your own.
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: spg-ip-allow-list
+  version: 1.0.0
+spec:
+  interface:
+    category: authorization
+    directions: [request]
+    defaultPhase:
+      request: pre-auth
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        allow:
+          description: The networks whose clients may pass, such as 10.0.0.0/8. A client from any other network is rejected.
+          type: array
+          minItems: 1
+          items:
+            type: string
+            x-type: cidr
+          x-merge: intersect
+        deny:
+          description: The networks whose clients are rejected, such as 10.1.0.0/16, also if allow contains them.
+          type: array
+          minItems: 1
+          items:
+            type: string
+            x-type: cidr
+        requireHeaders:
+          description: The names of the headers that every request must have, with a value that is not empty. Upper and lower case do not matter.
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+  implementation:
+    type: envoy
+    filter: envoy.filters.http.rbac

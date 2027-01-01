@@ -1,7 +1,7 @@
 // Package oas checks requests against an OpenAPI 3.0 or 3.1 document (spec
 // 010, Checking OpenAPI requests). It knows nothing about ext_proc:
-// cmd/gwr-oas-validation wires it into sdk/extproc. It loads a
-// document with internal/oasload, which gwr validate links alone, and adds
+// cmd/spg-oas-validation wires it into sdk/extproc. It loads a
+// document with internal/oasload, which spg validate links alone, and adds
 // the router of its servers.
 package oas
 
@@ -14,7 +14,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/oasload"
+	"github.com/symplegate/symplegate/internal/oasload"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/routers"

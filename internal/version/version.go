@@ -1,4 +1,4 @@
-// Package version names the build of gwr and of the agent in messages.
+// Package version names the build of spg and of the agent in messages.
 package version
 
 import (
@@ -9,18 +9,18 @@ import (
 	"golang.org/x/mod/semver"
 )
 
-// Phrase names this build in a message: "gwr v1.4.0" for a release, "this
-// version of gwr" for any other build. The Go tool chain records the
+// Phrase names this build in a message: "spg v1.4.0" for a release, "this
+// version of spg" for any other build. The Go tool chain records the
 // version of a build from the tagged commit.
 func Phrase() string {
 	if v, ok := Release(); ok {
-		return "gwr v" + v
+		return "spg v" + v
 	}
-	return "this version of gwr"
+	return "this version of spg"
 }
 
-// Line is what --version prints for a program: "gwr v1.4.0" for a release, and
-// "gwr (no release)" with the commit for any other build (spec 001, Command).
+// Line is what --version prints for a program: "spg v1.4.0" for a release, and
+// "spg (no release)" with the commit for any other build (spec 001, Command).
 func Line(program string) string {
 	info, _ := debug.ReadBuildInfo()
 	return line(program, info)

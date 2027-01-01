@@ -14,7 +14,7 @@ import (
 func TestCatalogUnchanged(t *testing.T) {
 	script := script(t, "catalog-unchanged.sh")
 	run := newRepository(t)
-	const jwt, cors = "catalog/policy-definitions/gwr-jwt/1.0.0.yaml", "catalog/policy-definitions/gwr-cors/1.0.0.yaml"
+	const jwt, cors = "catalog/policy-definitions/spg-jwt/1.0.0.yaml", "catalog/policy-definitions/spg-cors/1.0.0.yaml"
 	set := func(path, text string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -53,17 +53,17 @@ func TestCatalogUnchanged(t *testing.T) {
 	set("catalog/catalog.go", "package catalog\n")
 	commit()
 	is("before the first release")
-	// None of these is a release of gwr.
+	// None of these is a release of spg.
 	run("git", "tag", "v1")
 	run("git", "tag", "v9.0.0-rc.1")
-	run("git", "tag", "validators/gwr-oas-validation/v9.0.0")
+	run("git", "tag", "validators/spg-oas-validation/v9.0.0")
 	set(jwt, "a: 1\nb: 1\nc: 2\n")
 	commit()
 	is("a change without a release")
 
 	run("git", "tag", "v0.9.0")
 	is("the commit of the release")
-	set("catalog/policy-definitions/gwr-jwt/1.1.0.yaml", "a: 1\nb: 1\nc: 3\n")
+	set("catalog/policy-definitions/spg-jwt/1.1.0.yaml", "a: 1\nb: 1\nc: 3\n")
 	commit()
 	is("a new version")
 	set("catalog/catalog.go", "package catalog // changed\n")
@@ -94,7 +94,7 @@ func TestCatalogUnchanged(t *testing.T) {
 	}
 	commit()
 	is("a version that is gone")
-	run("git", "mv", jwt, "catalog/policy-definitions/gwr-jwt/2.0.0.yaml")
+	run("git", "mv", jwt, "catalog/policy-definitions/spg-jwt/2.0.0.yaml")
 	commit()
 	is("a version under another name")
 	if err := os.Symlink("2.0.0.yaml", jwt); err != nil {

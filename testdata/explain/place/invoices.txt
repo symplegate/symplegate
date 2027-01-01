@@ -1,15 +1,15 @@
 billing:invoices in prod from 2027-01-15
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   none
 exemptions
   none
 route default
 request
-  auth  gwr-jwt@1.0.0  ← api
+  auth  spg-jwt@1.0.0  ← api
 response
   none
 contracts

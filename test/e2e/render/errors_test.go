@@ -19,12 +19,12 @@ func TestLifecycle(t *testing.T) {
       upstream: http://invoices.internal
       docs: https://developer.example.com/invoices
       lifecycle: { deprecated: 2027-04-01, sunset: 2027-12-31, afterSunset: gone, successor: invoices-v2 }
-      routes: [ { path: /closed, policies: [ { ref: gwr-client-contract@1 } ] } ]
+      routes: [ { path: /closed, policies: [ { ref: spg-client-contract@1 } ] } ]
     invoices-v2: { host: v2.example.com, upstream: http://invoices.internal, docs: "https://developer.example.com/v2" }
     soap:
       host: soap.example.com
       upstream: http://invoices.internal
-      policies: [ { ref: gwr-soap-fault@1 } ]
+      policies: [ { ref: spg-soap-fault@1 } ]
       docs: https://developer.example.com/invoices
       lifecycle: { deprecated: 2027-04-01, sunset: 2027-12-31, afterSunset: gone, successor: invoices-v2 }
     keep:
@@ -153,7 +153,7 @@ func TestErrors(t *testing.T) {
         - { path: /slow, policies: [ { ref: route-options@1, config: { timeout: 200ms } } ] }
         - { path: /retry, policies: [ { ref: route-options@1, config: { retries: { max: 2, on: [gateway-error] } } } ] }
         - { path: /old, policies: [ { ref: route-options@1, config: { redirect: { path: /new } } } ] }
-        - { path: /jwt, policies: [ { ref: gwr-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/jwks" } } ] }
+        - { path: /jwt, policies: [ { ref: spg-jwt@1, config: { issuer: "https://login.example.com", audiences: [invoices], jwksUri: "https://login.example.com/jwks" } } ] }
     gone: { host: gone.example.com, upstream: http://nobody.internal }
 `)})
 	if r := g.send(request{}); r.status != 418 || string(r.body) != "short and stout" {
@@ -242,16 +242,16 @@ func TestSOAPFault(t *testing.T) {
     orders:
       host: invoices.example.com
       upstream: http://orders.internal
-      policies: [ { ref: gwr-soap-fault@1 } ]
+      policies: [ { ref: spg-soap-fault@1 } ]
       routes:
-        - { path: /401, policies: [ { ref: gwr-client-contract@1 } ] }
-        - { path: /429, policies: [ { ref: gwr-rate-limit@1, config: { requests: 1, per: 10m } } ] }
+        - { path: /401, policies: [ { ref: spg-client-contract@1 } ] }
+        - { path: /429, policies: [ { ref: spg-rate-limit@1, config: { requests: 1, per: 10m } } ] }
         - { path: /503, policies: [ { ref: acme-probe@1 } ] }
         - { path: /check, policies: [ { ref: acme-check@1 } ] }
-        - { path: /json, drop: [gwr-soap-fault], policies: [ { ref: gwr-client-contract@1 } ] }
-        - { path: /json/404, drop: [gwr-soap-fault] }
-        - { path: /json/check, drop: [gwr-soap-fault], policies: [ { ref: acme-check@1 } ] }
-    gone: { host: gone.example.com, upstream: http://nobody.internal, policies: [ { ref: gwr-soap-fault@1 } ] }
+        - { path: /json, drop: [spg-soap-fault], policies: [ { ref: spg-client-contract@1 } ] }
+        - { path: /json/404, drop: [spg-soap-fault] }
+        - { path: /json/check, drop: [spg-soap-fault], policies: [ { ref: acme-check@1 } ] }
+    gone: { host: gone.example.com, upstream: http://nobody.internal, policies: [ { ref: spg-soap-fault@1 } ] }
 `
 	g := start(t, setup{backends: map[string]*backend{"orders.internal": orders}, services: map[string]*service{"acme-check": check}, credentials: map[string][]string{},
 		repo: platform(t).group("billing", spec)})
@@ -306,10 +306,10 @@ func TestSOAPFault(t *testing.T) {
 	}
 
 	listeners := g.version("envoy/lds.yaml")
-	g.repo.group("billing", strings.Replace(spec, "policies: [ { ref: gwr-soap-fault@1 } ]\n      routes", "routes", 1))
-	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json, drop: [gwr-soap-fault], ", "        - { path: /json, ")
-	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/404, drop: [gwr-soap-fault] }\n", "")
-	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/check, drop: [gwr-soap-fault], ", "        - { path: /json/check, ")
+	g.repo.group("billing", strings.Replace(spec, "policies: [ { ref: spg-soap-fault@1 } ]\n      routes", "routes", 1))
+	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json, drop: [spg-soap-fault], ", "        - { path: /json, ")
+	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/404, drop: [spg-soap-fault] }\n", "")
+	g.repo.edit(t, "groups/billing/group.yaml", "        - { path: /json/check, drop: [spg-soap-fault], ", "        - { path: /json/check, ")
 	g.change()
 	if g.version("envoy/lds.yaml") != listeners {
 		t.Error("the policy changes the listeners")

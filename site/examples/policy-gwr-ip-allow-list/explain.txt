@@ -1,8 +1,0 @@
-billing:invoices in prod from 2027-01-01
-route POST /invoices
-request
-  pre-auth  gwr-ip-allow-list@1.0.0  ← api, route; allow narrowed from platform binding internal-networks
-response
-  none
-changes
-  none

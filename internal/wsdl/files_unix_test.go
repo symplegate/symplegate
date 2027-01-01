@@ -12,7 +12,7 @@ import (
 )
 
 // TestLinkAndPipe checks a symbolic link and a named pipe reached through
-// xs:include in the file system of gwr validate (acceptance criterion 23,
+// xs:include in the file system of spg validate (acceptance criterion 23,
 // design 3.1 step 1). Each is refused at its include before it is opened:
 // opening the pipe would wait for a writer.
 func TestLinkAndPipe(t *testing.T) {

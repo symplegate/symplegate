@@ -9,9 +9,9 @@
           "api": "sales/shipping:shipments",
           "labels": {
             "exposure": "partner",
-            "gatewright.org/api": "shipments",
-            "gatewright.org/group": "sales/shipping",
-            "gatewright.org/version": "v1",
+            "symplegate.org/api": "shipments",
+            "symplegate.org/group": "sales/shipping",
+            "symplegate.org/version": "v1",
             "protocol": "soap"
           },
           "bindings": [
@@ -24,8 +24,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-wsdl-validation",
-                  "definition": "gwr-wsdl-validation@1.0.0",
+                  "id": "spg-wsdl-validation",
+                  "definition": "spg-wsdl-validation@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -82,7 +82,7 @@
                 }
               ],
               "request": [
-                "gwr-wsdl-validation"
+                "spg-wsdl-validation"
               ],
               "response": []
             }

@@ -1,0 +1,24 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "name": "spg---ingress"
+    "request_headers_to_remove":
+      - "x-forwarded-host"
+    "virtual_hosts":
+      - "domains":
+          - "files.example.com"
+        "name": "dav---files"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---dav"
+              "timeout": "0s"
+      - "domains":
+          - "other.example.com"
+        "name": "dav---other"
+        "routes":
+          - "match":
+              "prefix": "/"
+            "route":
+              "cluster": "hcm---dav"
+              "timeout": "0s"

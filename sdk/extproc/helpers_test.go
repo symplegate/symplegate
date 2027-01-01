@@ -16,8 +16,8 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/sdk/internal/logline"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/internal/logline"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // policy is a policy for the tests. Its fields say what it does.
@@ -95,8 +95,8 @@ func (t *tested) recorded() []record {
 // context is the context of the tests' documents.
 func testContext() policylog.Context {
 	return policylog.Context{
-		Gateway: "main", Environment: "prod", Group: "billing", API: "billing:invoices", Definition: "gwr-oas-validation@1.0.0",
-		ID: "gwr-oas-validation", Directions: []string{"request"}, LogLevel: policylog.Info,
+		Gateway: "main", Environment: "prod", Group: "billing", API: "billing:invoices", Definition: "spg-oas-validation@1.0.0",
+		ID: "spg-oas-validation", Directions: []string{"request"}, LogLevel: policylog.Info,
 		TimeoutMs: 300, OnFailure: "deny", MaxRequestBytes: 1 << 20,
 	}
 }
@@ -297,12 +297,12 @@ func rejected(t *testing.T, out []*procv3.ProcessingResponse, status int, code, 
 		t.Fatalf("the answers are no single rejection: %v", out)
 	}
 	r := out[0].GetImmediateResponse()
-	if int(r.GetStatus().GetCode()) != status || string(r.GetBody()) != code || r.GetDetails() != "gwr."+code {
+	if int(r.GetStatus().GetCode()) != status || string(r.GetBody()) != code || r.GetDetails() != "spg."+code {
 		t.Errorf("the rejection is %d %q %q, want %d %q", r.GetStatus().GetCode(), r.GetBody(), r.GetDetails(), status, code)
 	}
 	got := ""
 	if m := out[0].GetDynamicMetadata(); m != nil {
-		got = m.GetFields()["gatewright"].GetStructValue().GetFields()["detail"].GetStringValue()
+		got = m.GetFields()["symplegate"].GetStructValue().GetFields()["detail"].GetStringValue()
 	}
 	if got != detail {
 		t.Errorf("the detail is %q, want %q", got, detail)

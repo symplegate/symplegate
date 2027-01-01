@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: a
@@ -6,7 +6,7 @@ spec:
   ref: api-key@1
   config: { key: { credential: gateway/a } }
 ---
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: b

@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales
@@ -6,7 +6,7 @@ spec:
   owner: team-sales@example.com
   exemptions:
     orders-without-validation:
-      ref: gwr-oas-validation
+      ref: spg-oas-validation
       scope:
         api: sales/orders:orders
       environments: [prod]

@@ -8,7 +8,7 @@ package policylog
 import "encoding/json"
 
 // Document is what the renderer gives to an instance of a custom policy. A
-// policy ignores fields that are not here: gwr can be newer than the policy.
+// policy ignores fields that are not here: spg can be newer than the policy.
 type Document struct {
 	Context Context         `json:"context"`
 	Config  json.RawMessage `json:"config"`

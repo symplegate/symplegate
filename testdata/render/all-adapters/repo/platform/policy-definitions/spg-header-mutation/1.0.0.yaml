@@ -1,0 +1,17 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: spg-header-mutation, version: 1.0.0 }
+spec:
+  interface:
+    category: transformation
+    directions: [request, response]
+    defaultPhase: { request: pre-upstream, response: post-upstream }
+    capabilities: []
+    configSchema:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        request: { type: object, minProperties: 1, additionalProperties: false, properties: { remove: { type: array, minItems: 1, items: { type: string } }, set: { type: object }, append: { type: object } } }
+        response: { type: object, minProperties: 1, additionalProperties: false, properties: { remove: { type: array, minItems: 1, items: { type: string } }, set: { type: object }, append: { type: object } } }
+  implementation: { type: envoy, filter: envoy.filters.http.header_mutation }

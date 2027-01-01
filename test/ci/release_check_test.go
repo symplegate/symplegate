@@ -81,15 +81,15 @@ func TestReleaseCheck(t *testing.T) {
 	if err := os.Symlink(unchanged, "scripts/catalog-unchanged.sh"); err != nil {
 		t.Fatal(err)
 	}
-	const definition = "catalog/policy-definitions/gwr-jwt/1.0.0.yaml"
-	write("wasm/policies/gwr-client-contract/main.go", "")
-	write("cmd/gwr-wsdl-validation/main.go", "")
-	write("cmd/gwr/main.go", "")
-	write("cmd/gwr-agent/main.go", "")
+	const definition = "catalog/policy-definitions/spg-jwt/1.0.0.yaml"
+	write("wasm/policies/spg-client-contract/main.go", "")
+	write("cmd/spg-wsdl-validation/main.go", "")
+	write("cmd/spg/main.go", "")
+	write("cmd/spg-agent/main.go", "")
 	write(definition, "a: 1\n")
 	docsFirst := commit("README.md", "0", "success", "skipped")
 	noBundle := commit("a.go", "1", "success", "success")
-	write("deploy/helm/gatewright/Chart.yaml", "")
+	write("deploy/helm/symplegate/Chart.yaml", "")
 	write("scripts/release-sdk.sh", "")
 	good := commit("testdata/bundles/0.1.0/x", "", "success", "success")
 	docs := commit("README.md", "1", "success", "skipped")
@@ -103,7 +103,7 @@ func TestReleaseCheck(t *testing.T) {
 	run("git", "update-ref", "refs/remotes/origin/main", "HEAD")
 	beside := commit("a.go", "5", "success", "success")
 
-	const wasm, validator = "wasm/gwr-client-contract/", "validators/gwr-wsdl-validation/"
+	const wasm, validator = "wasm/spg-client-contract/", "validators/spg-wsdl-validation/"
 	for _, tt := range []struct{ name, tag, commit, reason string }{
 		{"a release", "v0.1.0", good, ""},
 		{"a candidate", "v0.1.0-rc.1", good, ""},
@@ -124,18 +124,18 @@ func TestReleaseCheck(t *testing.T) {
 		{"a leading zero in a candidate", "v0.1.0-rc.01", good, "a tag has the form"},
 		{"an empty pre-release part", "v0.1.0-", good, "a tag has the form"},
 		{"another family", "charts/v0.1.0", good, "a tag has the form"},
-		{"a name in the family of the chart", "chart/gatewright/v0.1.0", good, "a tag has the form"},
+		{"a name in the family of the chart", "chart/symplegate/v0.1.0", good, "a tag has the form"},
 		{"two numbers for the chart", "chart/v0.1", good, "a tag has the form"},
-		{"no chart yet", "chart/v0.1.0", noBundle, "there is no deploy/helm/gatewright"},
+		{"no chart yet", "chart/v0.1.0", noBundle, "there is no deploy/helm/symplegate"},
 		{"a package of the SDK", "sdk/policylog/v0.1.0", good, "a tag has the form"},
 		{"no check of the SDK yet", "sdk/v0.1.0", noBundle, "there is no scripts/release-sdk.sh"},
-		{"a policy without a version", "wasm/gwr-client-contract", good, "a tag has the form"},
+		{"a policy without a version", "wasm/spg-client-contract", good, "a tag has the form"},
 		{"no such tag", "v0.2.0", "", "there is no such tag"},
 		{"no such policy", "wasm/nope/v1.0.0", good, "there is no wasm/policies/nope"},
-		{"a file of a policy", "wasm/gwr-client-contract/main/v1.0.0", good, "a tag has the form"},
+		{"a file of a policy", "wasm/spg-client-contract/main/v1.0.0", good, "a tag has the form"},
 		{"no such validator", "validators/nope/v1.0.0", good, "there is no cmd/nope"},
-		{"gwr as a validator", "validators/gwr/v1.0.0", good, "gwr is no validator"},
-		{"the agent as a validator", "validators/gwr-agent/v1.0.0", good, "gwr-agent is no validator"},
+		{"spg as a validator", "validators/spg/v1.0.0", good, "spg is no validator"},
+		{"the agent as a validator", "validators/spg-agent/v1.0.0", good, "spg-agent is no validator"},
 		{"no golden bundle", "v0.1.0", noBundle, "there is no testdata/bundles/0.1.0"},
 		{"the golden bundle of another version", "v0.1.1", good, "there is no testdata/bundles/0.1.1"},
 		{"a commit beside main", "v0.1.0", beside, "does not lie on main"},

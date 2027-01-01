@@ -1,9 +1,9 @@
 billing:invoices in prod from 2027-01-01
 labels
   exposure                partner   Who can reach the API
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding client-contract  Plans and contracts need to know the calling client
   platform binding prod-baseline    Baseline for APIs reachable from outside
@@ -11,9 +11,9 @@ exemptions
   none
 route default
 request
-  auth       gwr-client-contract@1.3.0      ← platform binding client-contract
-  post-auth  gwr-contract-rate-limit@1.0.0  ← platform binding client-contract
-  custom     gwr-rate-limit@1.0.0           ← platform binding prod-baseline
+  auth       spg-client-contract@1.3.0      ← platform binding client-contract
+  post-auth  spg-contract-rate-limit@1.0.0  ← platform binding client-contract
+  custom     spg-rate-limit@1.0.0           ← platform binding prod-baseline
 response
   none
 contracts

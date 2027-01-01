@@ -1,8 +1,8 @@
-# The documentation site for users of Gatewright (spec 012). Hugo and Hextra
+# The documentation site for users of Symplegate (spec 012). Hugo and Hextra
 # are pinned together: Hugo in .tool-versions, Hextra in go.mod and _vendor/.
-baseURL: https://andreaseri.github.io/gatewright/
+baseURL: https://symplegate.org/
 languageCode: en
-title: Gatewright
+title: Symplegate
 enableRobotsTXT: true
 disableKinds: [taxonomy, term, rss]
 
@@ -18,7 +18,7 @@ module:
         - { source: data, target: data }
         - { source: i18n, target: i18n }
         - { source: layouts, target: layouts }
-  # The schemas are served as gwr schema export writes them: the kinds and,
+  # The schemas are served as spg schema export writes them: the kinds and,
   # below them, the adapters. The shortcodes example, output, written and
   # change read the examples as assets, so that hugo server rebuilds a page
   # when its example changes. An asset is published only if a template asks
@@ -65,14 +65,14 @@ menu:
         type: search
     - name: GitHub
       weight: 11
-      url: https://github.com/andreaseri/gatewright
+      url: https://github.com/symplegate/symplegate
       params:
         icon: github
 
 params:
   # The description of the home page, word for word: llms.txt shows this
   # one, the home page its own. TestSiteDescription compares them.
-  description: Describe APIs, clients, contracts and policies as YAML in Git, and let gwr check every change and write the configuration for Envoy.
+  description: Describe APIs, clients, contracts and policies as YAML in Git, and let spg check every change and write the configuration for Envoy.
   navbar:
     displayTitle: true
     displayLogo: true
@@ -102,7 +102,7 @@ params:
     js: js/vendor/mermaid.min.js
   editURL:
     enable: true
-    base: https://github.com/andreaseri/gatewright/edit/main/site/content
+    base: https://github.com/symplegate/symplegate/edit/main/site/content
   highlight:
     copy:
       enable: true

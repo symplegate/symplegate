@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/sdk/extproc"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/extproc"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // words is a policy on the library. It rejects a body with "bad", and holds one

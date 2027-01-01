@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: billing
@@ -7,14 +7,14 @@ spec:
   policyBindings:
     all:
       selector: {}
-      require: [{ ref: headers@1, id: gwr-group }]
+      require: [{ ref: headers@1, id: spg-group }]
       reason: An example
   exemptions:
     invoices:
       ref: headers
       scope: { api: invoices }
       mode: replace
-      replacement: { ref: headers@1, id: gwr-group-instead }
+      replacement: { ref: headers@1, id: spg-group-instead }
       reason: An example
       expires: 2027-10-01
   apis:
@@ -22,8 +22,8 @@ spec:
       host: invoices.example.com
       upstream: https://invoices.internal
       policies:
-        - { ref: headers@1, id: gwr-jwt }
+        - { ref: headers@1, id: spg-jwt }
         - { ref: headers@1, id: plain }
       routes:
         - path: /invoices
-          policies: [{ ref: headers@1, id: gwr-route }]
+          policies: [{ ref: headers@1, id: spg-route }]

@@ -265,7 +265,7 @@ func TestBodiesMemory(t *testing.T) {
 
 // memoryRowEnv names, in a test process of its own, the row of a memory
 // test that the process measures (measureRows).
-const memoryRowEnv = "GWR_OAS_MEMORY_ROW"
+const memoryRowEnv = "SPG_OAS_MEMORY_ROW"
 
 // memoryRow is a row of a memory test: its name, the verdict that its check
 // must give, and the function that builds the check in the test process

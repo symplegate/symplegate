@@ -1,8 +1,8 @@
 sales:offers in prod from 2027-01-15
 labels
-  gatewright.org/api      offers
-  gatewright.org/group    sales
-  gatewright.org/version  v1
+  symplegate.org/api      offers
+  symplegate.org/group    sales
+  symplegate.org/version  v1
 bindings
   platform binding sales-jwt-late  Sales checks JWTs only after the client contract
 exemptions

@@ -1,2 +1,2 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 metadata: { name: x }

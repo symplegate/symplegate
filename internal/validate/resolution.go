@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/resolve"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/resolve"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The findings of resolution (spec 002, Reporting). They do not go through
@@ -71,7 +71,7 @@ type chainKey struct {
 type resolution struct {
 	findings []chainFinding
 	// rendering are those about rendering a route chain and about the APIs
-	// behind a gateway, which gwr explain does not list.
+	// behind a gateway, which spg explain does not list.
 	rendering []chainFinding
 	// uses are what each exemption meets, and noEffect the exemptions that an
 	// error leaves without effect.

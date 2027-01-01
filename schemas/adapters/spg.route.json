@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "spg.route",
+  "description": "Options of the route: timeouts, retries, rewrite and redirect.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "timeout": {
+      "description": "Time for the whole response of the backend; default 15s.",
+      "type": "string",
+      "pattern": "^0*[1-9][0-9]{0,4}(ms|s|m|h)$"
+    },
+    "idleTimeout": {
+      "description": "Time without a byte in either direction.",
+      "type": "string",
+      "pattern": "^0*[1-9][0-9]{0,4}(ms|s|m|h)$"
+    },
+    "retries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max"],
+      "properties": {
+        "max": { "description": "Further attempts after the first.", "type": "integer", "minimum": 1, "maximum": 5 },
+        "on": {
+          "description": "When to try again; default: connect-failure.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["connect-failure", "reset-before-request", "reset", "gateway-error", "5xx"] }
+        },
+        "perTryTimeout": { "description": "Time for each attempt.", "type": "string", "pattern": "^0*[1-9][0-9]{0,4}(ms|s|m|h)$" }
+      }
+    },
+    "rewrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "path": {
+          "description": "Replaces the path of the route, behind the path of the upstream.",
+          "type": "string",
+          "pattern": "^/$|^(/[A-Za-z0-9._~-]+)+$",
+          "not": { "pattern": "/[.]{1,2}(/|$)" }
+        },
+        "host": {
+          "description": "The Host header for the backend.",
+          "type": "string",
+          "maxLength": 259,
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$"
+        }
+      }
+    },
+    "redirect": {
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [{ "required": ["host"] }, { "required": ["path"] }],
+      "properties": {
+        "scheme": { "description": "Default https.", "enum": ["http", "https"] },
+        "host": {
+          "description": "Default: the host of the request.",
+          "type": "string",
+          "maxLength": 259,
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$"
+        },
+        "path": {
+          "description": "Replaces the path of the route.",
+          "type": "string",
+          "pattern": "^/$|^(/[A-Za-z0-9._~-]+)+$",
+          "not": { "pattern": "/[.]{1,2}(/|$)" }
+        },
+        "status": { "description": "Default 307.", "enum": [301, 302, 303, 307, 308] }
+      }
+    }
+  }
+}

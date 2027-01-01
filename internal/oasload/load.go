@@ -1,8 +1,8 @@
 // Package oasload loads an OpenAPI 3.0 or 3.1 document for the validator
-// of spec 010 and for gwr validate (spec 010, The same check in the
+// of spec 010 and for spg validate (spec 010, The same check in the
 // pipeline): it parses the document, compiles the schemas of its bodies and
 // parameters, and gives the findings. It builds no router and links no
-// net/http, so gwr links it and still opens no socket. internal/oas adds
+// net/http, so spg links it and still opens no socket. internal/oas adds
 // the router and the check of requests.
 package oasload
 
@@ -35,7 +35,7 @@ const (
 	CodeDocumentUnchecked   = "DOCUMENT_UNCHECKED"
 )
 
-// Finding is a problem of a document, for gwr validate and for the line of a
+// Finding is a problem of a document, for spg validate and for the line of a
 // load that failed.
 type Finding struct {
 	Code    string // API_DOCUMENT_INVALID, DOCUMENT_UNSUPPORTED, DOCUMENT_UNCHECKED
@@ -115,7 +115,7 @@ func (d *Document) Routes() map[string]*openapi3.PathItem { return d.routes }
 // two differ.
 func (d *Document) Names() map[string]string { return d.names }
 
-// Warnings gives the DOCUMENT_UNCHECKED findings, for gwr validate. The
+// Warnings gives the DOCUMENT_UNCHECKED findings, for spg validate. The
 // first call loads the document again with the lines of its elements, which
 // the normal load leaves out to stay lean; without its directory the
 // findings have no line.
@@ -359,7 +359,7 @@ const vroot = "/@doc"
 
 // escapeMark is the Opaque of a URL that JoinFunc made for a reference that
 // leads above the directory.
-const escapeMark = "gwr-escape:"
+const escapeMark = "spg-escape:"
 
 // reader is the only way the loader reads files (spec 010, Documents): from
 // dir, the paths that the root and its relative references give, and

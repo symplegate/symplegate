@@ -7,7 +7,7 @@ commands:
     args: ["bundle", "out/", "--revision", "333333333333", "-o", "bundle/"]
     in: render
   - name: push
-    args: ["push", "bundle/", "--to", "registry.example.com/gatewright/bundles/main"]
+    args: ["push", "bundle/", "--to", "registry.example.com/symplegate/bundles/main"]
     in: bundle
   - name: helm-values
     args: ["workload", "render", "--platform", "platform/", "--env", "test", "--format", "helm-values", "-o", "values.yaml"]

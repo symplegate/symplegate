@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata: { name: billing }
 spec:
@@ -8,13 +8,13 @@ spec:
       host: invoices.example.com
       upstream: http://orders.internal
       policies:
-        - { ref: gwr-soap-fault@1 }
-        - { ref: gwr-size-limit@1, config: { maxRequestBytes: 1000 } }
+        - { ref: spg-soap-fault@1 }
+        - { ref: spg-size-limit@1, config: { maxRequestBytes: 1000 } }
       routes:
         - path: /upload
           methods: [POST]
         - path: /json
-          drop: [gwr-soap-fault]
+          drop: [spg-soap-fault]
     payments:
       host: payments.example.com
       upstream: http://orders.internal

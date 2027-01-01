@@ -1,18 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Gateway",
-  "description": "A gateway: the APIs it serves, its bundles, and the images and resources of its pods. gwr accepts it only from a platform input.",
+  "description": "A gateway: the APIs it serves, its bundles, and the images and resources of its pods. spg accepts it only from a platform input.",
   "$comment": "Defined in spec 011.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
   "properties": {
-    "apiVersion": { "description": "The version of the resource format: gatewright.org/v1alpha1.", "const": "gatewright.org/v1alpha1" },
+    "apiVersion": { "description": "The version of the resource format: symplegate.org/v1alpha1.", "const": "symplegate.org/v1alpha1" },
     "kind": { "description": "The kind of the resource: Gateway.", "const": "Gateway" },
     "metadata": {
       "description": "The name of the gateway, and labels for information.",
       "$ref": "policy.json#/$defs/metadata",
-      "properties": { "name": { "description": "The name of the gateway, which gwr render takes with --gateway. It has lower-case letters, digits and hyphens, at most 63 characters, but never two hyphens in a row.", "$ref": "#/$defs/noDoubleHyphen" } }
+      "properties": { "name": { "description": "The name of the gateway, which spg render takes with --gateway. It has lower-case letters, digits and hyphens, at most 63 characters, but never two hyphens in a row.", "$ref": "#/$defs/noDoubleHyphen" } }
     },
     "spec": {
       "description": "The APIs that the gateway serves, its bundles, and what its pods need.",
@@ -100,7 +100,7 @@
           "properties": {
             "image": { "description": "The Envoy image, such as envoyproxy/envoy:v1.40.2. Its tag is the Envoy version: v and MAJOR.MINOR.PATCH. Set it together with digest.", "$ref": "policydefinition.json#/$defs/image" },
             "digest": { "description": "The digest of the image: sha256: followed by 64 lower-case hex digits. Set it together with image.", "$ref": "policydefinition.json#/$defs/digest" },
-            "maxSubscriptions": { "description": "The most configuration files that Envoy may watch, default 60; the gateway pods on a node share a Linux limit of 128 by default. gwr render reports a bundle with more files.", "$ref": "#/$defs/positive" }
+            "maxSubscriptions": { "description": "The most configuration files that Envoy may watch, default 60; the gateway pods on a node share a Linux limit of 128 by default. spg render reports a bundle with more files.", "$ref": "#/$defs/positive" }
           }
         },
         "agent": {
@@ -125,7 +125,7 @@
             "envoy": { "description": "The CPU and memory of the Envoy container. Default: cpu 1, memory 512Mi plus a quarter of the memory of each local service in the pod; a memory below 256Mi plus that quarter is an error.", "$ref": "policydefinition.json#/$defs/resources" },
             "agent": { "description": "The CPU and memory of the agent container. Default: cpu 100m, memory 320Mi.", "$ref": "policydefinition.json#/$defs/resources" },
             "services": {
-              "description": "The CPU and memory of local services by service name, such as gwr-wsdl-validation-1-0-0. Default: local.resources of the policy definition, otherwise cpu 250m, memory 512Mi.",
+              "description": "The CPU and memory of local services by service name, such as spg-wsdl-validation-1-0-0. Default: local.resources of the policy definition, otherwise cpu 250m, memory 512Mi.",
               "$comment": "Which services exist is checked by GATEWAY_SERVICE_UNKNOWN.",
               "type": "object",
               "additionalProperties": { "$ref": "policydefinition.json#/$defs/resources" }
@@ -137,9 +137,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "serviceAccount": { "description": "The name of the ServiceAccount of the pods, which the secret store knows. Default gatewright-<gateway>, or gatewright-<gateway>--<bundle> with bundles.", "$ref": "group.json#/$defs/api/properties/host" },
+            "serviceAccount": { "description": "The name of the ServiceAccount of the pods, which the secret store knows. Default symplegate-<gateway>, or symplegate-<gateway>--<bundle> with bundles.", "$ref": "group.json#/$defs/api/properties/host" },
             "registrySecret": { "description": "The name of a Secret of type kubernetes.io/dockerconfigjson with the credentials of the registry, for the agent and for pulling images.", "$ref": "group.json#/$defs/api/properties/host" },
-            "credentialsVolume": { "description": "The Kubernetes volume with the credentials of a secret store of type file, such as { secret: { secretName: gatewright-credentials } }. An override replaces it as a whole.", "$ref": "#/$defs/volume" },
+            "credentialsVolume": { "description": "The Kubernetes volume with the credentials of a secret store of type file, such as { secret: { secretName: symplegate-credentials } }. An override replaces it as a whole.", "$ref": "#/$defs/volume" },
             "monitoringNamespaces": {
               "description": "The namespaces that may read the metrics of the pods. Default none.",
               "type": "array",
@@ -148,7 +148,7 @@
           }
         },
         "compose": {
-          "description": "Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. gwr reads none of them. A relative path starts at the directory of the Compose file.",
+          "description": "Settings that only a workload with Docker Compose needs: paths on the machine that runs the containers. spg reads none of them. A relative path starts at the directory of the Compose file.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -232,7 +232,7 @@
       "not": { "pattern": "(?:^|/)\\.{1,2}$" }
     },
     "volume": {
-      "description": "One Kubernetes volume source of a kind that the Pod Security Standard restricted allows. gwr does not check what stands below its key.",
+      "description": "One Kubernetes volume source of a kind that the Pod Security Standard restricted allows. spg does not check what stands below its key.",
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // The limits of spec 001, Expiry and validation date: an expiry is close

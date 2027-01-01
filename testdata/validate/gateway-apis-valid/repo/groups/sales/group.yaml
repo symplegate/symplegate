@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: sales
 spec:
   owner: sales@example.com
   apis:
-    offers: { host: offers.example.com, upstream: https://offers.internal, labels: { exposure: partner }, policies: [{ ref: gwr-wsdl-validation@1 }] }
+    offers: { host: offers.example.com, upstream: https://offers.internal, labels: { exposure: partner }, policies: [{ ref: spg-wsdl-validation@1 }] }

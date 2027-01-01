@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: GroupOverride
 metadata:
   group: billing
@@ -6,4 +6,4 @@ metadata:
 spec:
   apis:
     invoices:
-      routes: [{ path: /open, policies: [{ ref: gwr-client-contract@1 }, { ref: gwr-rate-limit@1, config: { requests: 100, per: 1s } }] }]
+      routes: [{ path: /open, policies: [{ ref: spg-client-contract@1 }, { ref: spg-rate-limit@1, config: { requests: 100, per: 1s } }] }]

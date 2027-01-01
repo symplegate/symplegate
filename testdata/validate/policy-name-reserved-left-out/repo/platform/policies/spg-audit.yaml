@@ -1,0 +1,6 @@
+apiVersion: symplegate.org/v1
+kind: Policy
+metadata:
+  name: spg-audit
+spec:
+  ref: headers@1

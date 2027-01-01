@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/catalog"
+	"github.com/symplegate/symplegate/catalog"
 )
 
 // push writes a small image into the registry, with one entry for each
@@ -52,12 +52,12 @@ func (r *repository) forget() {
 func TestCatalogDigests(t *testing.T) {
 	r, reg := clone(t), newRegistry(t)
 	r.forget()
-	module := r.push(reg, "policies/gwr-client-contract:9.0.0", "amd64")
-	service := r.push(reg, "validators/gwr-oas-validation:9.0.0", "amd64", "arm64")
-	amd64 := r.push(reg, "validators/gwr-oas-validation:9.0.1", "amd64")
-	arm64 := r.push(reg, "validators/gwr-oas-validation:9.0.2", "arm64")
+	module := r.push(reg, "policies/spg-client-contract:9.0.0", "amd64")
+	service := r.push(reg, "validators/spg-oas-validation:9.0.0", "amd64", "arm64")
+	amd64 := r.push(reg, "validators/spg-oas-validation:9.0.1", "amd64")
+	arm64 := r.push(reg, "validators/spg-oas-validation:9.0.2", "arm64")
 
-	const wasm, local = "gwr-client-contract/9.0.0.yaml", "gwr-oas-validation/9.0.0.yaml"
+	const wasm, local = "spg-client-contract/9.0.0.yaml", "spg-oas-validation/9.0.0.yaml"
 	define := func(file, image, digest string) {
 		t.Helper()
 		line := "type: wasm, image: '" + catalog.ImagePrefix + "/" + image + "', digest: '" + digest + "'"
@@ -70,7 +70,7 @@ func TestCatalogDigests(t *testing.T) {
 		}
 		r.write(path, "spec: {implementation: {"+line+"}}\n")
 	}
-	const moduleImage, serviceImage = "policies/gwr-client-contract:9.0.0", "validators/gwr-oas-validation:9.0.0"
+	const moduleImage, serviceImage = "policies/spg-client-contract:9.0.0", "validators/spg-oas-validation:9.0.0"
 	for _, tt := range []struct {
 		name               string
 		wasm, wasmDigest   string
@@ -78,11 +78,11 @@ func TestCatalogDigests(t *testing.T) {
 		reasons            []string
 	}{
 		{"everything is there", moduleImage, module, serviceImage, service, nil},
-		{"a module that the registry lacks", "policies/gwr-client-contract:9.0.1", module, serviceImage, service, []string{"gwr-client-contract@9.0.0: ", "not found"}},
-		{"another digest", moduleImage, service, serviceImage, service, []string{"gwr-client-contract@9.0.0: ", "has the digest " + module + ", and the definition states " + service}},
-		{"a service without arm64", moduleImage, module, "validators/gwr-oas-validation:9.0.1", amd64, []string{"gwr-oas-validation@9.0.0: ", "lacks linux/arm64"}},
-		{"a service without amd64", moduleImage, module, "validators/gwr-oas-validation:9.0.2", arm64, []string{"gwr-oas-validation@9.0.0: ", "lacks linux/amd64"}},
-		{"two problems", moduleImage, service, "validators/nope:1.0.0", service, []string{"gwr-client-contract@9.0.0: ", "gwr-oas-validation@9.0.0: "}},
+		{"a module that the registry lacks", "policies/spg-client-contract:9.0.1", module, serviceImage, service, []string{"spg-client-contract@9.0.0: ", "not found"}},
+		{"another digest", moduleImage, service, serviceImage, service, []string{"spg-client-contract@9.0.0: ", "has the digest " + module + ", and the definition states " + service}},
+		{"a service without arm64", moduleImage, module, "validators/spg-oas-validation:9.0.1", amd64, []string{"spg-oas-validation@9.0.0: ", "lacks linux/arm64"}},
+		{"a service without amd64", moduleImage, module, "validators/spg-oas-validation:9.0.2", arm64, []string{"spg-oas-validation@9.0.0: ", "lacks linux/amd64"}},
+		{"two problems", moduleImage, service, "validators/nope:1.0.0", service, []string{"spg-client-contract@9.0.0: ", "spg-oas-validation@9.0.0: "}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			define(wasm, tt.wasm, tt.wasmDigest)
@@ -182,13 +182,13 @@ func TestPublish(t *testing.T) {
 
 	// The catalog of the release names one module.
 	r.forget()
-	const example = "testdata/render/example/repo/platform/policy-definitions/gwr-client-contract/1.3.0.yaml"
-	module, moduleDigest := reg.repository("policies/gwr-client-contract:1.3.0"), r.push(reg, "policies/gwr-client-contract:1.3.0", "amd64")
-	if err := os.MkdirAll(filepath.Join(r.dir, "catalog/policy-definitions/gwr-client-contract"), 0o755); err != nil {
+	const example = "testdata/render/example/repo/platform/policy-definitions/spg-client-contract/1.3.0.yaml"
+	module, moduleDigest := reg.repository("policies/spg-client-contract:1.3.0"), r.push(reg, "policies/spg-client-contract:1.3.0", "amd64")
+	if err := os.MkdirAll(filepath.Join(r.dir, "catalog/policy-definitions/spg-client-contract"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r.write("catalog/policy-definitions/gwr-client-contract/1.3.0.yaml", strings.NewReplacer(
-		"registry.internal/gateway/policies/gwr-client-contract:1.3.0", module,
+	r.write("catalog/policy-definitions/spg-client-contract/1.3.0.yaml", strings.NewReplacer(
+		"registry.internal/gateway/policies/spg-client-contract:1.3.0", module,
 		"sha256:4b1e0000000000000000000000000000000000000000000000000000000000aa", moduleDigest).Replace(r.read(example)))
 	r.git("add", "-A")
 	r.git("commit", "--quiet", "-m", "x")
@@ -196,7 +196,7 @@ func TestPublish(t *testing.T) {
 	const tag = "v0.1.0-rc.1"
 	r.git("tag", tag)
 	files := filepath.Join(t.TempDir(), "files")
-	r.run("sh", "scripts/release-gwr.sh", tag, files)
+	r.run("sh", "scripts/release-spg.sh", tag, files)
 	image, digest, err := r.release(tag, reg.host)
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestPublish(t *testing.T) {
 	r.env = env
 	publish("after two runs that failed", tag, "delete 2, create 3, publish 3 -F draft=false --jq .html_url", "")
 	is("3/.prerelease", true)
-	if got, want := strings.TrimSpace(r.read(filepath.Join(releases, "3/.title"))), "gwr "+tag; got != want {
+	if got, want := strings.TrimSpace(r.read(filepath.Join(releases, "3/.title"))), "spg "+tag; got != want {
 		t.Errorf("the title is %q, want %q", got, want)
 	}
 	notes := r.read(filepath.Join(releases, "3/.notes"))
@@ -255,25 +255,25 @@ func TestPublish(t *testing.T) {
 		verify("notes with an artifact that the registry lacks", tag, "not found")
 	}
 	write(filepath.Join(releases, "3/.notes"), notes)
-	write(filepath.Join(releases, "3/checksums.txt"), strings.Repeat("0", 64)+"  gwr_0.1.0-rc.1_linux_amd64.tar.gz\n")
+	write(filepath.Join(releases, "3/checksums.txt"), strings.Repeat("0", 64)+"  spg_0.1.0-rc.1_linux_amd64.tar.gz\n")
 	verify("a checksum of another archive", tag, "FAILED")
 
-	// Archives with another gwr, and checksums that fit them.
+	// Archives with another spg, and checksums that fit them.
 	other := filepath.Join(releases, "9")
 	if err := os.Mkdir(other, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	write(filepath.Join(other, ".tag"), "v0.2.0-rc.1\n")
 	write(filepath.Join(other, ".notes"), notes)
-	archive := "gwr_0.2.0-rc.1_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+	archive := "spg_0.2.0-rc.1_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
 	for _, tt := range []struct{ what, version, fails, reason string }{
-		{"a gwr that works", "v0.2.0-rc.1", "nothing", ""},
-		{"a gwr of another version", "v0.2.0", "nothing", "gwr --version prints gwr v0.2.0"},
+		{"an spg that works", "v0.2.0-rc.1", "nothing", ""},
+		{"an spg of another version", "v0.2.0", "nothing", "spg --version prints spg v0.2.0"},
 		{"a catalog that cannot be imported", "v0.2.0-rc.1", "catalog", "catalog fails"},
 		{"a catalog that is not valid", "v0.2.0-rc.1", "validate", "validate fails"},
 	} {
-		write(filepath.Join(bin, "gwr"), "#!/bin/sh\ncase $1 in\n--version) echo gwr "+tt.version+" ;;\n"+tt.fails+") echo $1 fails; exit 1 ;;\nesac\n")
-		r.run("tar", "-czf", filepath.Join(other, archive), "-C", bin, "gwr")
+		write(filepath.Join(bin, "spg"), "#!/bin/sh\ncase $1 in\n--version) echo spg "+tt.version+" ;;\n"+tt.fails+") echo $1 fails; exit 1 ;;\nesac\n")
+		r.run("tar", "-czf", filepath.Join(other, archive), "-C", bin, "spg")
 		r.run("sh", "-c", `cd "$1" && sha256sum "$2" >checksums.txt`, "sh", other, archive)
 		verify(tt.what, "v0.2.0-rc.1", tt.reason)
 	}

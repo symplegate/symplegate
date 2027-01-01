@@ -27,7 +27,7 @@ type Envoy struct {
 func New(t testing.TB) *Envoy {
 	t.Helper()
 	// t.TempDir is too long for a socket on macOS.
-	dir, err := os.MkdirTemp("", "gwr")
+	dir, err := os.MkdirTemp("", "spg")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func New(t testing.TB) *Envoy {
 	t.Cleanup(e.Stop)
 	e.Answer("/ready", http.StatusOK, "LIVE\n")
 	e.Answer("/server_info", http.StatusOK, `{"version": "b2d89e0a/1.40.2/Clean/RELEASE/BoringSSL"}`)
-	e.Answer("/stats", http.StatusOK, `{"stats":[{"name":"listener_manager.lds.version_text","value":"v-1"},{"name":"http.gwr---ingress.rds.gwr---ingress.version_text","value":"v-2"}]}`)
+	e.Answer("/stats", http.StatusOK, `{"stats":[{"name":"listener_manager.lds.version_text","value":"v-1"},{"name":"http.spg---ingress.rds.spg---ingress.version_text","value":"v-2"}]}`)
 	e.Handle("/stats/prometheus", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=UTF-8")
 		_, _ = w.Write([]byte("# TYPE envoy_x counter\nenvoy_x{} 1\n"))

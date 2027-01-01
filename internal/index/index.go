@@ -1,4 +1,4 @@
-// Package index builds what the rules of gwr validate look at: it loads the
+// Package index builds what the rules of spg validate look at: it loads the
 // inputs of a configuration, checks the resources against their schemas,
 // merges the overrides and indexes the result, once for the base and once
 // per environment. It reports the findings of these stages, including
@@ -13,12 +13,12 @@ import (
 	"slices"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/merge"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/schema"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/merge"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/schema"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Index holds the resources of one variant: the base group.yaml files, or

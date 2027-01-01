@@ -94,7 +94,7 @@
       "file": "platform/policies/strict-jwt.yaml",
       "line": 6,
       "column": 8,
-      "message": "ref: definition \"gwr-jwt\" has no version that matches gwr-jwt@9"
+      "message": "ref: definition \"spg-jwt\" has no version that matches spg-jwt@9"
     }
   ],
   "summary": {

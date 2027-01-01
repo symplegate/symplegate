@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata:
   name: files
 spec:
   secretStore:
     type: file
-    pathPrefix: /var/run/secrets/gatewright
+    pathPrefix: /var/run/secrets/symplegate

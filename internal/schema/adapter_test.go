@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // Every schema in schemas/adapters belongs to an adapter and the other way
@@ -81,8 +81,8 @@ func TestAdapterOf(t *testing.T) {
 		typ, filter string
 		want        bool
 	}{
-		{"envoy", "gwr.route", true}, {"envoy", "envoy.filters.http.waf", false}, {"envoy", "wasm", false}, {"envoy", "", false},
-		{"wasm", "", true}, {"extProc", "", true}, {"extAuthz", "", false}, {"gwr.route", "", false}, {"", "", false},
+		{"envoy", "spg.route", true}, {"envoy", "envoy.filters.http.waf", false}, {"envoy", "wasm", false}, {"envoy", "", false},
+		{"wasm", "", true}, {"extProc", "", true}, {"extAuthz", "", false}, {"spg.route", "", false}, {"", "", false},
 	} {
 		if a := AdapterOf(c.typ, c.filter); (a != nil) != c.want {
 			t.Errorf("AdapterOf(%q, %q) = %v", c.typ, c.filter, a)

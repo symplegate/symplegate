@@ -16,7 +16,7 @@
                 "regex": ".*//.+|.+//"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "sales:orders"
                   "policies":
                     "slot-01": "audit@1.0.0"
@@ -25,7 +25,7 @@
               "prefix": "/"
             "metadata":
               "filter_metadata":
-                "gatewright":
+                "symplegate":
                   "api": "sales:orders"
                   "policies":
                     "slot-01": "audit@1.0.0"
@@ -50,13 +50,13 @@
                         "authority": "audit.policies.test:8443"
                         "cluster_name": "service---audit---5f6cf504ce3e"
                       "initial_metadata":
-                        - "key": "x-gwr-config"
+                        - "key": "x-spg-config"
                           "value": "{\"config\":{},\"context\":{\"api\":\"sales:orders\",\"definition\":\"audit@1.0.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"test\",\"gateway\":\"main\",\"group\":\"sales\",\"id\":\"audit\",\"logLevel\":\"info\",\"onFailure\":\"allow\",\"timeoutMs\":500}}"
                     "message_timeout": "0.500s"
                     "metadata_options":
                       "receiving_namespaces":
                         "untyped":
-                          - "gatewright"
+                          - "symplegate"
                     "mutation_rules":
                       "allow_expression":
                         "regex": "retry-after"
@@ -94,13 +94,13 @@
                         "authority": "10.0.0.7:50051"
                         "cluster_name": "service---word-filter---eb14e359250c"
                       "initial_metadata":
-                        - "key": "x-gwr-config"
+                        - "key": "x-spg-config"
                           "value": "{\"config\":{},\"context\":{\"api\":\"sales:orders\",\"definition\":\"word-filter@1.0.0\",\"directions\":[\"request\"],\"environment\":\"test\",\"gateway\":\"main\",\"group\":\"sales\",\"id\":\"word-filter\",\"logLevel\":\"info\",\"maxRequestBytes\":1048576,\"onFailure\":\"deny\",\"timeoutMs\":500}}"
                     "message_timeout": "0.500s"
                     "metadata_options":
                       "receiving_namespaces":
                         "untyped":
-                          - "gatewright"
+                          - "symplegate"
                     "mutation_rules":
                       "allow_expression":
                         "regex": "retry-after"

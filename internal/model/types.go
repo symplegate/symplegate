@@ -1,8 +1,8 @@
 package model
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The typed resources of spec 001, as Decode reads them from a document or

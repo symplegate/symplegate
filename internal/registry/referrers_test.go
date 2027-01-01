@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/bundle/sign"
-	"github.com/andreaseri/gatewright/internal/bundle/sign/signtest"
-	"github.com/andreaseri/gatewright/internal/registry"
-	"github.com/andreaseri/gatewright/internal/registry/registrytest"
+	"github.com/symplegate/symplegate/internal/bundle/sign"
+	"github.com/symplegate/symplegate/internal/bundle/sign/signtest"
+	"github.com/symplegate/symplegate/internal/registry"
+	"github.com/symplegate/symplegate/internal/registry/registrytest"
 )
 
 const (

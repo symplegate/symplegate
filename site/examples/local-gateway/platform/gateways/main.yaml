@@ -1,4 +1,4 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Gateway
 metadata:
   name: main
@@ -6,13 +6,13 @@ spec:
   apis:
     selector: {}
   bundle:
-    repository: registry.example.com/gatewright/bundles/main
-    allowedSources: [ghcr.io/andreaseri/gatewright/policies]
+    repository: registry.example.com/symplegate/bundles/main
+    allowedSources: [ghcr.io/symplegate/policies]
   envoy:
     image: envoyproxy/envoy:v1.40.2
     digest: sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
   agent:
-    image: ghcr.io/andreaseri/gatewright/gwr-agent:0.1.0-rc.1
+    image: ghcr.io/symplegate/spg-agent:0.1.0-rc.1
     digest: sha256:3afa66348d9fe37d5a17d2da6a1dbb844d8a530583f5326d1c883b9c0642bd26
   compose:
     layout: bundles/main

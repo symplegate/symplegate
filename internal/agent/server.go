@@ -14,8 +14,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/andreaseri/gatewright/internal/agent/envoy"
-	"github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/envoy"
+	"github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // endpoints are those on listen (spec 004, Endpoints).
@@ -26,7 +26,7 @@ func (a *Agent) endpoints() http.Handler {
 	mux.HandleFunc("GET /envoy/ready", func(w http.ResponseWriter, _ *http.Request) { answer(w, a.envoyReady()) })
 	metrics := promhttp.HandlerFor(a.report.Registry, promhttp.HandlerOpts{})
 	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) {
-		a.serves() // sets gwr_agent_envoy_live, also where nothing probes Envoy
+		a.serves() // sets spg_agent_envoy_live, also where nothing probes Envoy
 		metrics.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("GET /envoy/metrics", a.envoyMetrics)
@@ -95,7 +95,7 @@ const readyLimit = 500 * time.Millisecond
 
 // served are the two files without which Envoy answers no host. An Envoy that
 // refuses one of them at its start is LIVE nevertheless.
-const served = `^(listener_manager\.lds|http\.[a-z0-9-]+\.rds\.gwr---ingress)\.version_text$`
+const served = `^(listener_manager\.lds|http\.[a-z0-9-]+\.rds\.spg---ingress)\.version_text$`
 
 // readiness is the last answer of Envoy to a check.
 type readiness struct {

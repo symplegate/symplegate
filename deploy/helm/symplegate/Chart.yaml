@@ -1,0 +1,8 @@
+apiVersion: v2
+name: symplegate
+description: Runs a Symplegate gateway from the values that spg workload render writes.
+type: application
+# A release sets the version from its tag, chart/v<version>. 0.0.0 is no release.
+version: 0.0.0
+# The first version of Kubernetes that starts native sidecars by default.
+kubeVersion: ">=1.29.0-0"

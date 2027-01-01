@@ -20,7 +20,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 // The namespaces in which import and include refer to files, and the one in
@@ -355,7 +355,7 @@ var encodingPattern = regexp.MustCompile(`\bencoding\s*=\s*(?:"([^"]*)"|'([^']*)
 // xmlRefs returns the location and schemaLocation of every import and
 // include element of WSDL 1.1, WSDL 2.0 and XML Schema, and of every
 // redefine element of XML Schema, nil if the document is not well-formed
-// XML or declares an encoding gwr does not read or that differs from its
+// XML or declares an encoding spg does not read or that differs from its
 // byte-order mark (spec 001, Files, How references are read). The white
 // space of a schemaLocation of XML Schema is collapsed.
 func xmlRefs(data []byte, m mark) []ref {
@@ -386,7 +386,7 @@ func xmlRefs(data []byte, m mark) []ref {
 			case a.Name.Space != "":
 			case a.Name.Local == "schemaLocation" && el.Name.Space == nsXMLSchema:
 				// An xs:anyURI: XML Schema collapses its white space, and
-				// so does the loader of gwr-wsdl-validation.
+				// so does the loader of spg-wsdl-validation.
 				out = append(out, ref{strings.Join(strings.FieldsFunc(a.Value, xmlSpace), " "), true})
 			case a.Name.Local == "schemaLocation", a.Name.Local == "location" && el.Name.Local != "redefine":
 				// redefine has a schemaLocation only.

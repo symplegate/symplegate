@@ -1,34 +1,34 @@
 billing:invoices in prod from 2027-01-01
 labels
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   none
 exemptions
   none
 route /invoices/exports
 request
-  auth    gwr-jwt@1.0.0         ← api
-  custom  gwr-rate-limit@1.0.0  ← route; requests narrowed from api
+  auth    spg-jwt@1.0.0         ← api
+  custom  spg-rate-limit@1.0.0  ← route; requests narrowed from api
 response
   none
 route POST /invoices
 request
-  auth    gwr-jwt@1.0.0         ← api
-  custom  gwr-rate-limit@1.0.0  ← route; requests narrowed from api
+  auth    spg-jwt@1.0.0         ← api
+  custom  spg-rate-limit@1.0.0  ← route; requests narrowed from api
 response
   none
 route GET /health
 request
-  custom  gwr-rate-limit@1.0.0  ← api
+  custom  spg-rate-limit@1.0.0  ← api
 response
   none
-dropped gwr-jwt ← route
+dropped spg-jwt ← route
 route default
 request
-  auth    gwr-jwt@1.0.0         ← api
-  custom  gwr-rate-limit@1.0.0  ← api
+  auth    spg-jwt@1.0.0         ← api
+  custom  spg-rate-limit@1.0.0  ← api
 response
   none
 contracts

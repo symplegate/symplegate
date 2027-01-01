@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 8,
       "column": 5,
-      "message": "policies: key \"gwr-jwt\" has the prefix gwr-, which is reserved for standard policies"
+      "message": "policies: key \"spg-jwt\" has the prefix spg-, which is reserved for standard policies"
     },
     {
       "code": "LOAD_NAME",
@@ -14,7 +14,7 @@
       "file": "platform/policy-definitions/geo.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-Geo\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+      "message": "metadata.name: \"spg-Geo\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
     },
     {
       "code": "POLICY_NAME_RESERVED",
@@ -22,7 +22,7 @@
       "file": "platform/policy-definitions/geo.yaml",
       "line": 4,
       "column": 9,
-      "message": "metadata.name: \"gwr-Geo\" has the prefix gwr-, which is reserved for standard policies, and this version of gwr knows none of this name"
+      "message": "metadata.name: \"spg-Geo\" has the prefix spg-, which is reserved for standard policies, and this version of spg knows none of this name"
     }
   ],
   "summary": {

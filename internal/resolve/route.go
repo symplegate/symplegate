@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/model"
+	"github.com/symplegate/symplegate/internal/model"
 )
 
 // Route returns the declared route of an API that a request uses, nil for the

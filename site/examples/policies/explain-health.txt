@@ -1,10 +1,10 @@
 billing:invoices in prod from 2027-01-01
 route GET /health
 request
-  auth          gwr-client-contract@1.3.0  ← platform binding client-contract
+  auth          spg-client-contract@1.3.0  ← platform binding client-contract
   pre-upstream  audit-log                  ← api (message-log@1.0.0)
 response
   pre-client    audit-log                  ← api (message-log@1.0.0)
-dropped gwr-jwt ← route
+dropped spg-jwt ← route
 changes
   none

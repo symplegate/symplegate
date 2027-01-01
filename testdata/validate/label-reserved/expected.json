@@ -6,7 +6,7 @@
       "file": "groups/billing/group.yaml",
       "line": 9,
       "column": 19,
-      "message": "policyBindings.all.selector: key \"gatewright.org/owner\" has the prefix gatewright.org/, and no built-in label has this name"
+      "message": "policyBindings.all.selector: key \"symplegate.org/owner\" has the prefix symplegate.org/, and no built-in label has this name"
     },
     {
       "code": "LABEL_RESERVED",
@@ -14,7 +14,7 @@
       "file": "groups/billing/group.yaml",
       "line": 17,
       "column": 9,
-      "message": "apis.invoices-v2.labels: key \"gatewright.org/group\" has the prefix gatewright.org/, which is reserved for built-in labels"
+      "message": "apis.invoices-v2.labels: key \"symplegate.org/group\" has the prefix symplegate.org/, which is reserved for built-in labels"
     },
     {
       "code": "LABEL_RESERVED",
@@ -22,7 +22,7 @@
       "file": "groups/billing/group.yaml",
       "line": 18,
       "column": 9,
-      "message": "apis.invoices-v2.labels: key \"gatewright.org/anything\" has the prefix gatewright.org/, which is reserved for built-in labels"
+      "message": "apis.invoices-v2.labels: key \"symplegate.org/anything\" has the prefix symplegate.org/, which is reserved for built-in labels"
     },
     {
       "code": "LABEL_RESERVED",
@@ -30,7 +30,7 @@
       "file": "platform/policy-bindings/stage.yaml",
       "line": 6,
       "column": 15,
-      "message": "selector: key \"gatewright.org/stage\" has the prefix gatewright.org/, and no built-in label has this name"
+      "message": "selector: key \"symplegate.org/stage\" has the prefix symplegate.org/, and no built-in label has this name"
     },
     {
       "code": "LABEL_RESERVED",
@@ -38,7 +38,7 @@
       "file": "platform/policy-bindings/stage.yaml",
       "line": 6,
       "column": 45,
-      "message": "selector: key \"gatewright.org/zone\" has the prefix gatewright.org/, and no built-in label has this name"
+      "message": "selector: key \"symplegate.org/zone\" has the prefix symplegate.org/, and no built-in label has this name"
     }
   ],
   "summary": {

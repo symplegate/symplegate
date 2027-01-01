@@ -9,13 +9,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/load"
-	"github.com/andreaseri/gatewright/internal/oas"
-	"github.com/andreaseri/gatewright/internal/wsdl"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/load"
+	"github.com/symplegate/symplegate/internal/oas"
+	"github.com/symplegate/symplegate/internal/wsdl"
 )
 
-// goldenRepos are the repositories of the golden cases of gwr validate,
+// goldenRepos are the repositories of the golden cases of spg validate,
 // explain and render whose definitions name x-from, so that an instance can
 // load a document. The others load nothing.
 func goldenRepos(t *testing.T) []string {
@@ -52,12 +52,12 @@ func isDir(name string) bool {
 	return err == nil && info.IsDir()
 }
 
-// The validators load what gwr validate accepts (spec 010, acceptance
-// criterion 15): gwr runs every golden case that can load a document, and
+// The validators load what spg validate accepts (spec 010, acceptance
+// criterion 15): spg runs every golden case that can load a document, and
 // each pack whose load has no error is written to a directory and loaded
 // again through os.OpenRoot, as on the gateway, with the loader of its
 // validator: oas.Load, which builds the router as well, or wsdl.Load. Both
-// must accept it with the warnings that gwr reported. The rows of
+// must accept it with the warnings that spg reported. The rows of
 // DOCUMENT_UNSUPPORTED are the golden case document-unsupported; the rows
 // of the WSDL limits that no case can reach hold on the shared code
 // (plan of spec 010, Testing).
@@ -87,12 +87,12 @@ func TestAcceptedDocumentsLoad(t *testing.T) {
 		},
 	}
 	accepted := map[string]int{}
-	// cur is the subtest that runs gwr, which the loaders below report to.
+	// cur is the subtest that runs spg, which the loaders below report to.
 	cur := t
 	for from, validator := range validators {
-		gwr := loaders[from]
+		spg := loaders[from]
 		swapLoader(t, from, func(dir fs.FS, name string) ([]loadFinding, error) {
-			found, err := gwr(dir, name)
+			found, err := spg(dir, name)
 			if err != nil || slices.ContainsFunc(found, func(x loadFinding) bool { return loadCodes[x.Code].Severity() == finding.Error }) {
 				return found, err
 			}
@@ -114,13 +114,13 @@ func TestAcceptedDocumentsLoad(t *testing.T) {
 			defer root.Close()
 			got, err := validator(root.FS(), name)
 			if le, ok := errors.AsType[*oas.LoadError](err); ok {
-				cur.Errorf("%s: gwr accepts %s, its validator refuses it: %+v", from, name, le.Findings)
+				cur.Errorf("%s: spg accepts %s, its validator refuses it: %+v", from, name, le.Findings)
 			} else if le, ok := errors.AsType[*wsdl.LoadError](err); ok {
-				cur.Errorf("%s: gwr accepts %s, its validator refuses it: %+v", from, name, le.Findings)
+				cur.Errorf("%s: spg accepts %s, its validator refuses it: %+v", from, name, le.Findings)
 			} else if err != nil {
-				cur.Errorf("%s: gwr accepts %s, its validator fails: %v", from, name, err)
+				cur.Errorf("%s: spg accepts %s, its validator fails: %v", from, name, err)
 			} else if !slices.Equal(got, found) {
-				cur.Errorf("%s: %s gives the warnings %+v, gwr %+v", from, name, got, found)
+				cur.Errorf("%s: %s gives the warnings %+v, spg %+v", from, name, got, found)
 			}
 			return found, nil
 		})
@@ -129,7 +129,7 @@ func TestAcceptedDocumentsLoad(t *testing.T) {
 	for _, repo := range repos {
 		t.Run(filepath.Base(filepath.Dir(repo)), func(t *testing.T) {
 			cur = t
-			// The inputs of golden_test.go in cmd/gwr: platform/, or an
+			// The inputs of golden_test.go in cmd/spg: platform/, or an
 			// empty directory, and groups/ if there is one.
 			platform := t.TempDir()
 			t.Chdir(repo)

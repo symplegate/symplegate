@@ -17,7 +17,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // Configure turns the document of an instance into an instance of the

@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: c
 spec:
-  selector: { gatewright.org/api: reports }
+  selector: { symplegate.org/api: reports }
   require: [{ policy: unreadable }, { policy: nothing }]
   reason: An example

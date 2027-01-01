@@ -1,4 +1,4 @@
-added platform/new/directory/gwr-ip-allow-list/1.1.0.yaml
-added platform/new/directory/gwr-ip-allow-list/2.0.0.yaml
-added platform/new/directory/gwr-jwt/2.0.0.yaml
-3 definitions added, 0 errors, 0 warnings (catalog of this version of gwr)
+added platform/new/directory/spg-ip-allow-list/1.1.0.yaml
+added platform/new/directory/spg-ip-allow-list/2.0.0.yaml
+added platform/new/directory/spg-jwt/2.0.0.yaml
+3 definitions added, 0 errors, 0 warnings (catalog of this version of spg)

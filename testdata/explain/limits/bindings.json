@@ -7,9 +7,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [
             "a-limits",
@@ -22,8 +22,8 @@
               },
               "instances": [
                 {
-                  "id": "gwr-rate-limit",
-                  "definition": "gwr-rate-limit@1.0.0",
+                  "id": "spg-rate-limit",
+                  "definition": "spg-rate-limit@1.0.0",
                   "directions": [
                     "request"
                   ],
@@ -59,7 +59,7 @@
                 }
               ],
               "request": [
-                "gwr-rate-limit"
+                "spg-rate-limit"
               ],
               "response": []
             }

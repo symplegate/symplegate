@@ -1,6 +1,6 @@
 # 008 Plan
 
-How rulesets, the comparison with a base and `gwr report` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How rulesets, the comparison with a base and `spg report` are built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Libraries
 
@@ -10,11 +10,11 @@ How rulesets, the comparison with a base and `gwr report` are built. The spec in
 | OpenAPI rules in Spectral format | `github.com/daveshanley/vacuum` v0.43 | MIT, usable as a library; needs Go 1.26 |
 | Incompatible OpenAPI changes | `github.com/oasdiff/oasdiff` v1.46 | Apache-2.0, usable as a library; needs Go 1.26; one identifier per kind of change, supports `x-sunset` |
 
-- `vacuum` and `oasdiff` need Go 1.26, which `go.mod` states already. They are used only by `gwr`, not by the agent.
+- `vacuum` and `oasdiff` need Go 1.26, which `go.mod` states already. They are used only by `spg`, not by the agent.
 - `vacuum` describes itself as inspired by Spectral. The example ruleset of the spec works with v0.43.2 and reports the right lines (tested); how completely it covers the rulesets an organization uses is to be tested with those rulesets.
-- The `vacuum` command line tool is a binary of about 130 MB. How much its library adds to `gwr` is to be measured before the decision.
-- `vacuum` can load rulesets from URLs and run JavaScript. `gwr` checks the Spectral file before passing it on: only allowed `extends`, no `functions`, no remote references.
-- Alternative to `oasdiff`: the package `what-changed` of `github.com/pb33f/libopenapi`, which `vacuum` uses anyway. It no longer saves a parser: the validators load documents with `github.com/getkin/kin-openapi` (spec 010), `gwr validate` uses the same loader for `API_DOCUMENT_INVALID`, and `oasdiff` builds on it. To be compared with real documents before the implementation.
+- The `vacuum` command line tool is a binary of about 130 MB. How much its library adds to `spg` is to be measured before the decision.
+- `vacuum` can load rulesets from URLs and run JavaScript. `spg` checks the Spectral file before passing it on: only allowed `extends`, no `functions`, no remote references.
+- Alternative to `oasdiff`: the package `what-changed` of `github.com/pb33f/libopenapi`, which `vacuum` uses anyway. It no longer saves a parser: the validators load documents with `github.com/getkin/kin-openapi` (spec 010), `spg validate` uses the same loader for `API_DOCUMENT_INVALID`, and `oasdiff` builds on it. To be compared with real documents before the implementation.
 
 ## Module layout
 
@@ -32,7 +32,7 @@ internal/validate/lifecycle.go  # findings of the lifecycle
 internal/resolve/slices.go      # the sunset as a boundary
 internal/render/lifecycle.go    # headers and 410
 internal/governance/     # report model, text, JSON and Markdown output
-cmd/gwr/report.go        # cobra command
+cmd/spg/report.go        # cobra command
 schemas/v1alpha1/ruleset.json
 catalog/rulesets/<name>.yaml
 testdata/ruleset/        # one directory per test case
@@ -47,7 +47,7 @@ testdata/ruleset/        # one directory per test case
 3. **Evaluate:** for every environment, API and matching ruleset, evaluate the rules for every target. Change rules only for targets that are new or whose input differs from the base.
 4. **Compare:** for violations with `enforce: new`, evaluate the same rule for the same target in the base. This is needed only for violations, not for every rule.
 5. **Exemptions:** match active and expired exemptions, then determine the severity with the table of the spec.
-6. **Report:** `validate` outputs the violations. `gwr report` outputs all results, including the rules that are met.
+6. **Report:** `validate` outputs the violations. `spg report` outputs all results, including the rules that are met.
 
 - **OpenAPI documents** do not depend on the environment and are checked once per document and Spectral file, in parallel. Only documents of APIs in scope are checked.
 - **Types:** own type provider for CEL instead of the `NativeTypes` extension, because dates must be nullable and `rateLimit` and `config` are maps with free content.

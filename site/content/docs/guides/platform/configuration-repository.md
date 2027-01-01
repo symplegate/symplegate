@@ -4,13 +4,13 @@ description: "Choose an arrangement for the files of your configuration and give
 weight: 1
 ---
 
-Set up the Git repository that holds your configuration, so that every team changes only its own part. gwr validate then rejects a change that defines resources of another team. Your Git host asks the right team for each review.
+Set up the Git repository that holds your configuration, so that every team changes only its own part. spg validate then rejects a change that defines resources of another team. Your Git host asks the right team for each review.
 
 ## What you need
 
 - A Git repository on a host that assigns reviewers by path, such as GitHub with a `CODEOWNERS` file.
 - The list of teams and the groups each one owns. Here the platform team owns the platform. The teams of `billing`, `sales` and `sales/orders` own their groups.
-- gwr on your machine. See [Install gwr](/docs/get-started/install/).
+- spg on your machine. See [Install spg](/docs/get-started/install/).
 
 ## Steps
 
@@ -18,7 +18,7 @@ Set up the Git repository that holds your configuration, so that every team chan
 
 ### Choose an arrangement
 
-gwr reads only the files and directories that you name on the command line. It learns what a resource is from its content, never from the name or place of its file. Any arrangement works. These pages use this one:
+spg reads only the files and directories that you name on the command line. It learns what a resource is from its content, never from the name or place of its file. Any arrangement works. These pages use this one:
 
 ```text
 platform/                          # the platform team
@@ -42,11 +42,11 @@ groups/
 
 Give each team its own directory, the platform team too. Nest the directories as the groups nest. The contracts for an API lie with the group of the API, because its team approves them. See [Request access to an API](/docs/guides/consumers/request-access/).
 
-Keep other YAML files, such as your pipeline's configuration, out of these directories. gwr warns about a YAML file below an input that is no resource and that no resource names (`FILE_UNUSED`).
+Keep other YAML files, such as your pipeline's configuration, out of these directories. spg warns about a YAML file below an input that is no resource and that no resource names (`FILE_UNUSED`).
 
 ### Put the platform in its directory
 
-The platform team writes its [environments](/docs/guides/platform/environments-and-secrets/), policy definitions, named policies, bindings, exemptions, label definitions and gateways below `platform/`. It [imports](/docs/guides/platform/policy-catalog/) the definitions of the standard policies. gwr accepts these [platform resources](/docs/overview/terms/#platform-resource) only from an input named with `--platform`. In a source, gwr reports them as `SOURCE_KIND`.
+The platform team writes its [environments](/docs/guides/platform/environments-and-secrets/), policy definitions, named policies, bindings, exemptions, label definitions and gateways below `platform/`. It [imports](/docs/guides/platform/policy-catalog/) the definitions of the standard policies. spg accepts these [platform resources](/docs/overview/terms/#platform-resource) only from an input named with `--platform`. In a source, spg reports them as `SOURCE_KIND`.
 
 ### Give every group its group.yaml
 
@@ -54,11 +54,11 @@ Create a `group.yaml` for each group, with the group path and the e-mail address
 
 {{< example "configuration-repository/groups/sales/group.yaml" >}}
 
-A top-level group needs an `owner`. A group below another inherits that owner unless it sets its own. A group above another needs its own `group.yaml`, even if it has no clients or APIs. Without `groups/sales/group.yaml`, gwr reports `GROUP_MISSING` for `sales/orders`.
+A top-level group needs an `owner`. A group below another inherits that owner unless it sets its own. A group above another needs its own `group.yaml`, even if it has no clients or APIs. Without `groups/sales/group.yaml`, spg reports `GROUP_MISSING` for `sales/orders`.
 
 ### Bind every source to its group
 
-Name the platform with `--platform` and the directory of each team with `--source <group-path>=<path>`, a [bound source](/docs/concepts/configuration/#bound-sources). A bound source accepts only the groups, overrides and contracts of its group and the groups below it. Run gwr from the root of the repository, because paths in options are relative to the working directory.
+Name the platform with `--platform` and the directory of each team with `--source <group-path>=<path>`, a [bound source](/docs/concepts/configuration/#bound-sources). A bound source accepts only the groups, overrides and contracts of its group and the groups below it. Run spg from the root of the repository, because paths in options are relative to the working directory.
 
 {{< output "configuration-repository/validate" >}}
 
@@ -80,10 +80,10 @@ For each file, the last matching line wins. The line of `groups/sales/orders/` t
 
 ### Keep the inputs in one place
 
-gwr has no default inputs. Every command, and every job of your pipeline, needs the same `--platform` and `--source` options. Write them down once, for example in a script. For every new team, add a `--source` and a line in `CODEOWNERS`.
+spg has no default inputs. Every command, and every job of your pipeline, needs the same `--platform` and `--source` options. Write them down once, for example in a script. For every new team, add a `--source` and a line in `CODEOWNERS`.
 
 {{< callout type="warning" >}}
-gwr checks only the files and directories that `--platform` and `--source` name.
+spg checks only the files and directories that `--platform` and `--source` name.
 {{< /callout >}}
 
 {{% /steps %}}
@@ -96,12 +96,12 @@ Then check that a team cannot define what belongs to another. Here the team of `
 
 {{< example "configuration-repository-wrong-source/groups/sales/orders/contracts/orders-app.invoices.yaml" >}}
 
-gwr validate rejects it, because a contract belongs to the group of its API:
+spg validate rejects it, because a contract belongs to the group of its API:
 
 {{< output "configuration-repository-wrong-source/validate" >}}
 
-With `--source groups/` alone, gwr accepts the moved file. Then only the review of the `sales/orders` team, which asks for the access, stands between the file and the main branch.
+With `--source groups/` alone, spg accepts the moved file. Then only the review of the `sales/orders` team, which asks for the access, stands between the file and the main branch.
 
 ## Related pages
 
-{{< next-steps "docs/concepts/configuration" "docs/concepts/groups-apis-clients" "reference/cli/gwr-validate" >}}
+{{< next-steps "docs/concepts/configuration" "docs/concepts/groups-apis-clients" "reference/cli/spg-validate" >}}

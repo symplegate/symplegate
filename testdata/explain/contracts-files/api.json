@@ -7,9 +7,9 @@
         {
           "api": "billing:invoices",
           "labels": {
-            "gatewright.org/api": "invoices",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "invoices",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [],
           "routes": [
@@ -63,7 +63,7 @@
     {
       "code": "DEF_MERGE",
       "severity": "error",
-      "file": "platform/policy-definitions/gwr-rate-limit/1.0.0.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 17,
       "column": 41,
       "message": "interface.configSchema.properties.size.x-merge: intersect needs type: array"

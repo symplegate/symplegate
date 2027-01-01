@@ -2,7 +2,7 @@
 
 The two-stage example [`envoy-two-stage-multi-hcm-example.yaml`](../envoy-two-stage-multi-hcm-example.yaml), ported to the design of [spec 003](../../../specs/003-renderer/spec.md): internal listeners instead of loopback ports, policies in slots that the route file fills, file-based xDS with one file per route configuration, and the admin interface on a Unix socket.
 
-It is written by hand to show the structure. `gwr render` does not exist yet, and where this example and spec 003 differ, the spec applies.
+It is written by hand to show the structure. `spg render` does not exist yet, and where this example and spec 003 differ, the spec applies.
 
 ## Scenario
 
@@ -14,11 +14,11 @@ The same as in the old example: three hosts, each with its own rate limit, all w
 | `b.example.com` | `tenant-b` | `app-b` | 100 requests per second |
 | `c.example.com` | `tenant-c` | `app-c` | 1000 requests per second |
 
-In Gatewright, each tenant is a group with one API. This is the resource of the first one; `gwr validate` accepts all three together with an `Environment` and the definition `gwr-rate-limit`:
+In Symplegate, each tenant is a group with one API. This is the resource of the first one; `spg validate` accepts all three together with an `Environment` and the definition `spg-rate-limit`:
 
 ```yaml
 # groups/tenant-a/group.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Group
 metadata:
   name: tenant-a
@@ -29,7 +29,7 @@ spec:
       host: a.example.com
       upstream: http://httpbin.org
       policies:
-        - ref: gwr-rate-limit@1
+        - ref: spg-rate-limit@1
           config: { requests: 10, per: 1s }
 ```
 
@@ -43,7 +43,7 @@ envoy-slots-example/
 ├── lds.yaml                  # public listener and one internal listener per group, each with 32 empty slots
 ├── cds.yaml                  # hairpin cluster per group, upstream cluster per API
 └── rds/
-    ├── gwr---ingress.yaml    # public routes: host -> group
+    ├── spg---ingress.yaml    # public routes: host -> group
     ├── tenant-a.yaml         # routes of the group with its policies: the rate limit in slot-01
     ├── tenant-b.yaml
     └── tenant-c.yaml
@@ -53,11 +53,11 @@ envoy-slots-example/
 client
    │ Host: a.example.com
    ▼
-listener gwr---ingress  0.0.0.0:8080            one HCM, router only
-   │ rds/gwr---ingress.yaml: virtual host per API host
+listener spg---ingress  0.0.0.0:8080            one HCM, router only
+   │ rds/spg---ingress.yaml: virtual host per API host
    │
    ├─► cluster hcm---tenant-a ─► internal listener tenant-a    HCM with slot-01 … slot-32, router
-   │                               rds/tenant-a.yaml: slot-01 = gwr-rate-limit, 10 per second
+   │                               rds/tenant-a.yaml: slot-01 = spg-rate-limit, 10 per second
    │                               └─► cluster upstream---tenant-a---app-a ─► httpbin.org:80
    ├─► cluster hcm---tenant-b ─► internal listener tenant-b    … 100 per second
    └─► cluster hcm---tenant-c ─► internal listener tenant-c    … 1000 per second
@@ -94,10 +94,10 @@ The old layout has one filter list per tenant. With slots, the virtual host carr
                 "@type": type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute
                 filter_chain:
                   filters:
-                    - name: gwr-rate-limit
+                    - name: spg-rate-limit
                       typed_config:
                         "@type": type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit
-                        stat_prefix: tenant-a---app-a---gwr-rate-limit
+                        stat_prefix: tenant-a---app-a---spg-rate-limit
                         token_bucket: { max_tokens: 2, tokens_per_fill: 2, fill_interval: 1s }
                         filter_enabled: { default_value: { numerator: 100, denominator: HUNDRED } }
                         filter_enforced: { default_value: { numerator: 100, denominator: HUNDRED } }
@@ -115,7 +115,7 @@ The old layout has one filter list per tenant. With slots, the virtual host carr
             route: { cluster: upstream---tenant-a---app-a, timeout: 15s, host_rewrite_literal: httpbin.org, append_x_forwarded_host: true }
 ```
 
-In Gatewright these are a route with its own `gwr-rate-limit` entry and a route with `drop: [gwr-rate-limit]`.
+In Symplegate these are a route with its own `spg-rate-limit` entry and a route with `drop: [spg-rate-limit]`.
 
 ## Left out
 
@@ -156,7 +156,7 @@ Host `a` answers ten of them with `200` and twenty with `429`, the other two ans
 
 With Envoy 1.40.2 and these files, with a local server in place of `httpbin.org`:
 
-- Envoy starts and lists the listeners `gwr---ingress::0.0.0.0:8080`, `tenant-a::envoy://tenant-a/`, `tenant-b::envoy://tenant-b/` and `tenant-c::envoy://tenant-c/`.
+- Envoy starts and lists the listeners `spg---ingress::0.0.0.0:8080`, `tenant-a::envoy://tenant-a/`, `tenant-b::envoy://tenant-b/` and `tenant-c::envoy://tenant-c/`.
 - 30 parallel requests to `a.example.com` give 10 times `200` and 20 times `429`. 150 to `b.example.com` give a little more than 100 times `200`, because the bucket refills during the burst, and 150 to `c.example.com` all give `200`. An unknown host gets `404`.
 - The backend sees `host: httpbin.org` and `x-forwarded-host: a.example.com`.
 - Replacing `rds/tenant-a.yaml` while Envoy runs raises `http.tenant-a.rds.tenant-a.update_success` to 2; `listener_manager.listener_modified` stays 0 and the other groups are not updated.

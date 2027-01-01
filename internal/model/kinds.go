@@ -6,7 +6,7 @@ import (
 )
 
 // APIVersion is the apiVersion of every resource.
-const APIVersion = "gatewright.org/v1alpha1"
+const APIVersion = "symplegate.org/v1alpha1"
 
 // Kind is the kind of a resource.
 type Kind string

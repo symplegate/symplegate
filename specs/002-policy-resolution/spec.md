@@ -2,7 +2,7 @@
 
 Status: implemented
 
-`gwr` resolves, for every environment, API and route, which policies apply, in which order, with which configuration and where each of them comes from. Resolution combines policy definitions, named policies, bindings and exemptions of the platform and of the groups above an API with the policies of the API and its routes, after `group.<env>.yaml` has been merged. `gwr validate` runs it and reports its findings, `gwr render` (spec 003) renders its result, and `gwr explain` shows it.
+`spg` resolves, for every environment, API and route, which policies apply, in which order, with which configuration and where each of them comes from. Resolution combines policy definitions, named policies, bindings and exemptions of the platform and of the groups above an API with the policies of the API and its routes, after `group.<env>.yaml` has been merged. `spg validate` runs it and reports its findings, `spg render` (spec 003) renders its result, and `spg explain` shows it.
 
 Background: [docs/concept.md](../../docs/concept.md), sections "Groups and References", "Enforcing Policies" and "Draft: Standard Policy Format". The resource model and the checks that run before resolution are in [spec 001](../001-resource-model/spec.md).
 
@@ -13,7 +13,7 @@ Background: [docs/concept.md](../../docs/concept.md), sections "Groups and Refer
 | G-03 | Environments override values only | resolution per environment, after merging `group.<env>.yaml` |
 | G-04 | Reusable policy sets | named policies, bindings with label selectors |
 | G-05 | Mandatory platform policies that teams cannot remove | `require`, `forbid`, cascade, exemptions |
-| G-06 | Readable diff of changes in the pull request | `gwr explain` output for pull requests (partly) |
+| G-06 | Readable diff of changes in the pull request | `spg explain` output for pull requests (partly) |
 | G-09 | Ownership per group and source | inheritance through the group tree |
 | C-01 | `validate` | resolution findings |
 | C-13 | `explain` | the command |
@@ -32,7 +32,7 @@ In scope:
 - Exemptions.
 - Contracts that grant access to an API in an environment.
 - Time slices: the states that follow from expiry dates.
-- Findings and the command `gwr explain`.
+- Findings and the command `spg explain`.
 
 Out of scope:
 
@@ -88,12 +88,12 @@ apis:
 ```
 
 - Keys and values follow the name pattern of spec 001 (lowercase letters, digits and `-`).
-- **Built-in labels:** every API has `gatewright.org/group` with the path of its owning group, `gatewright.org/api` with its name and `gatewright.org/version` with its version, e.g. `v2` for `invoices-v2` and `v1` for a name without suffix (spec 008). Teams cannot set keys with the prefix `gatewright.org/`.
-- **Version.** `gatewright.org/version` is `v` with the number of the suffix `-v<number>` of the name, where `<number>` is `0` or digits without a leading zero, taken as text. Every other name has `v1`: `a-v0` gives `v0`, `a-v10` gives `v10`, `a-v2-v3` gives `v3`, and `a-v02`, `a-v` and `v2` give `v1`. The family of an API and `API_VERSION_DUPLICATE` come with spec 008 (decided, Andreas, 2026-12-26).
-- **Stage.** An API with an OpenAPI or WSDL document gets `gatewright.org/stage` with `development` or `stable`, from the version of the document in this environment. The label comes with spec 009, which reads that version. Until spec 009 is implemented, no API has it and a selector with this key is `LABEL_RESERVED`, so that no binding on a stage is silently without effect. With spec 009, a document whose version cannot be read because of a finding makes the label unknown, and the chains of an API whose bindings depend on it are incomplete, as for a selector with an error (decided, Andreas, 2026-12-26).
+- **Built-in labels:** every API has `symplegate.org/group` with the path of its owning group, `symplegate.org/api` with its name and `symplegate.org/version` with its version, e.g. `v2` for `invoices-v2` and `v1` for a name without suffix (spec 008). Teams cannot set keys with the prefix `symplegate.org/`.
+- **Version.** `symplegate.org/version` is `v` with the number of the suffix `-v<number>` of the name, where `<number>` is `0` or digits without a leading zero, taken as text. Every other name has `v1`: `a-v0` gives `v0`, `a-v10` gives `v10`, `a-v2-v3` gives `v3`, and `a-v02`, `a-v` and `v2` give `v1`. The family of an API and `API_VERSION_DUPLICATE` come with spec 008 (decided, Andreas, 2026-12-26).
+- **Stage.** An API with an OpenAPI or WSDL document gets `symplegate.org/stage` with `development` or `stable`, from the version of the document in this environment. The label comes with spec 009, which reads that version. Until spec 009 is implemented, no API has it and a selector with this key is `LABEL_RESERVED`, so that no binding on a stage is silently without effect. With spec 009, a document whose version cannot be read because of a finding makes the label unknown, and the chains of an API whose bindings depend on it are incomplete, as for a selector with an error (decided, Andreas, 2026-12-26).
 - `metadata.labels` of any kind stay informational and are never used by selectors.
-- An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `gatewright.org/group`.
-- **Labels with a finding.** An API with `LABEL_VALUE`, `LABEL_RESERVED` or `LABEL_MISSING` is still resolved. A `SCHEMA` finding on a label leaves out the whole API (spec 001, Follow-up findings), which is then not resolved (see APIs that are not resolved). A label with `LABEL_VALUE` keeps its value for selectors, and a missing label counts as missing, so a selector with `NotIn` still matches the API. A key with `LABEL_RESERVED` is ignored: a built-in label always has the value that `gwr` computes (decided, Andreas, 2026-12-26).
+- An API's labels in an environment are its labels after merging `group.<env>.yaml`, plus the built-in labels. Labels are not inherited from groups; the group is selected with `symplegate.org/group`.
+- **Labels with a finding.** An API with `LABEL_VALUE`, `LABEL_RESERVED` or `LABEL_MISSING` is still resolved. A `SCHEMA` finding on a label leaves out the whole API (spec 001, Follow-up findings), which is then not resolved (see APIs that are not resolved). A label with `LABEL_VALUE` keeps its value for selectors, and a missing label counts as missing, so a selector with `NotIn` still matches the API. A key with `LABEL_RESERVED` is ignored: a built-in label always has the value that `spg` computes (decided, Andreas, 2026-12-26).
 
 ### LabelDefinition
 
@@ -101,7 +101,7 @@ Decided: optional. For labels that platform rules rely on, the platform team can
 
 ```yaml
 # platform/label-definitions/exposure.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: LabelDefinition
 metadata:
   name: exposure
@@ -113,7 +113,7 @@ spec:
 
 | Field | Required | Notes |
 | --- | --- | --- |
-| `description` | yes | shown in `gwr explain` |
+| `description` | yes | shown in `spg explain` |
 | `values` | no | list of unique allowed values; without it, any value is allowed; `[]` allows none |
 | `required` | no | default `false`; `true` means every API must set the label |
 
@@ -144,7 +144,7 @@ selector:
 
 # a whole subtree of groups
 selector:
-  gatewright.org/group: Under [sales]
+  symplegate.org/group: Under [sales]
 
 # all APIs in the binding's reach
 selector: {}
@@ -157,15 +157,15 @@ selector: {}
 | `NotIn [a, b]` | does not have the label, or has it with another value |
 | `Exists` | has the label, with any value |
 | `DoesNotExist` | does not have the label |
-| `Under [a, b/c]` | only for `gatewright.org/group`: belongs to one of the groups or to a group below it |
+| `Under [a, b/c]` | only for `symplegate.org/group`: belongs to one of the groups or to a group below it |
 
 - All keys of a selector must match. `{}` matches every API in the binding's reach: all APIs for a platform binding, the APIs of the group's subtree for a group binding.
 - `In`, `NotIn`, `Exists` and `DoesNotExist` have the semantics of Kubernetes set-based selectors, where `notin` also selects resources without the key (documented, [Kubernetes labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/)). The short form corresponds to `matchLabels`.
 - The short form cannot be confused with an operator, because label values are lowercase and operators start with an uppercase letter.
 - `Under [sales]` matches `sales` and `sales/orders`, but not `salesforce`.
-- **Grammar.** An expression is a value, `Exists`, `DoesNotExist`, or one of `In`, `NotIn` and `Under` followed by a list in brackets that holds one or more values separated by commas. Spaces at the start and end of the expression and around its brackets, commas and values are ignored, and none is required: `In[a,b]` is `In [a, b]`. Other white space, such as a tab or the line break at the end of a `|` block, is not allowed. Operators are written exactly as in the table. A value has the name pattern and no quotes; for `gatewright.org/group` it is a group path. Anything else is `SELECTOR_SYNTAX`, also an empty expression, an empty list or item as in `In []` and `In [a,]`, and text after the closing bracket. A value listed twice counts once and is no finding. An expression that is no string in YAML, such as `tier: 2`, `pci: true` or `team: [a, b]`, is `SCHEMA` (spec 001) (decided, Andreas, 2026-12-26).
-- **Group paths.** For `gatewright.org/group`, a value is a group path in every operator: segments with the name pattern, separated by `/`, with an optional leading `/`, which is ignored. `gatewright.org/group: sales/orders` matches the APIs of exactly this group, `Under [sales/orders]` also those of the groups below it. `Under [/]`, `Under [sales/]` and `Under [Sales]` are `SELECTOR_SYNTAX`, and so is a value with `/` for any other key (decided, Andreas, 2026-12-26).
-- **Built-in labels in selectors.** The prefix `gatewright.org/` is allowed in a selector only for the built-in labels. Any other key with it is `LABEL_RESERVED` at the key, and its expression is not checked. Every operator except `Under` can be used with every built-in label. `gwr` does not check whether an API or a version that a selector names exists; for a group path see `BINDING_NO_MATCH` (decided, Andreas, 2026-12-26).
+- **Grammar.** An expression is a value, `Exists`, `DoesNotExist`, or one of `In`, `NotIn` and `Under` followed by a list in brackets that holds one or more values separated by commas. Spaces at the start and end of the expression and around its brackets, commas and values are ignored, and none is required: `In[a,b]` is `In [a, b]`. Other white space, such as a tab or the line break at the end of a `|` block, is not allowed. Operators are written exactly as in the table. A value has the name pattern and no quotes; for `symplegate.org/group` it is a group path. Anything else is `SELECTOR_SYNTAX`, also an empty expression, an empty list or item as in `In []` and `In [a,]`, and text after the closing bracket. A value listed twice counts once and is no finding. An expression that is no string in YAML, such as `tier: 2`, `pci: true` or `team: [a, b]`, is `SCHEMA` (spec 001) (decided, Andreas, 2026-12-26).
+- **Group paths.** For `symplegate.org/group`, a value is a group path in every operator: segments with the name pattern, separated by `/`, with an optional leading `/`, which is ignored. `symplegate.org/group: sales/orders` matches the APIs of exactly this group, `Under [sales/orders]` also those of the groups below it. `Under [/]`, `Under [sales/]` and `Under [Sales]` are `SELECTOR_SYNTAX`, and so is a value with `/` for any other key (decided, Andreas, 2026-12-26).
+- **Built-in labels in selectors.** The prefix `symplegate.org/` is allowed in a selector only for the built-in labels. Any other key with it is `LABEL_RESERVED` at the key, and its expression is not checked. Every operator except `Under` can be used with every built-in label. `spg` does not check whether an API or a version that a selector names exists; for a group path see `BINDING_NO_MATCH` (decided, Andreas, 2026-12-26).
 - The expression is a string. In a YAML flow mapping, an expression with brackets must be quoted: `{ exposure: "NotIn [internal]" }`.
 - **Fail closed:** a binding that adds protection selects with `NotIn`, so an API without the label gets the stricter policies. Labels that bindings rely on should have a `LabelDefinition` with `required: true`. A gateway that selects APIs with the same form does the opposite and selects narrowly with `In`, so an unlabeled API is never exposed by accident.
 - **A selector with an error.** A binding whose selector has `SELECTOR_SYNTAX`, `SELECTOR_VALUE` or `LABEL_RESERVED` is left out, because it is unknown which APIs it should match. The chains of every API in its reach are incomplete in its environments (see Incomplete chains). The APIs are still resolved, so that other errors stay visible (decided, Andreas, 2026-12-26).
@@ -177,24 +177,24 @@ selector: {}
 
 ### Reserved names
 
-Decided (Andreas, 2026-12-23; concept, "Names of Policies"): the prefix `gwr-` belongs to the policies that Gatewright ships, such as `gwr-jwt`. The check (decided, Andreas, 2026-12-26):
+Decided (Andreas, 2026-12-23; concept, "Names of Policies"): the prefix `spg-` belongs to the policies that Symplegate ships, such as `spg-jwt`. The check (decided, Andreas, 2026-12-26):
 
-- A `PolicyDefinition` whose name starts with `gwr-` must be a standard policy. `gwr` checks against the list of their names. The definitions come from the configuration repository (concept, open decision 12); those that `gwr` carries serve only `gwr catalog import` ([spec 014](../014-catalog-import/spec.md)). Any other name with the prefix is `POLICY_NAME_RESERVED`. The message names the version of `gwr`, because an older `gwr` does not know a policy that a newer catalog brings; a build without a version writes "this version of gwr". The finding on a `Policy` or an `id` names no version, because no version allows the prefix there.
-- **The list** holds every name of the table "Standard policies" in the concept, whatever its phase: `gwr-client-contract`, `gwr-jwt`, `gwr-ip-allow-list`, `gwr-contract-rate-limit`, `gwr-rate-limit`, `gwr-size-limit`, `gwr-oas-validation`, `gwr-wsdl-validation`, `gwr-cors`, `gwr-header-mutation`, `gwr-access-log`, `gwr-soap-fault`, `gwr-message-logging` and `gwr-hmac-signature`. A name is added together with its row in that table, also before a release ships the policy, and stays on the list when a later release no longer ships it.
-- A `Policy`, on the platform or in a group, and the `id` of an entry never start with `gwr-`. The id of an instance is the name of its definition, the name of its named policy or the entry's `id` (see Ids), so `gwr-jwt` in a log line, in `drop` or in the output of `gwr explain` always means the standard policy.
-- `gwr` compares names only, byte by byte: `gwr` and `gwrx` are free. An own definition may use the image or the service of a standard policy, e.g. to offer other defaults.
+- A `PolicyDefinition` whose name starts with `spg-` must be a standard policy. `spg` checks against the list of their names. The definitions come from the configuration repository (concept, open decision 12); those that `spg` carries serve only `spg catalog import` ([spec 014](../014-catalog-import/spec.md)). Any other name with the prefix is `POLICY_NAME_RESERVED`. The message names the version of `spg`, because an older `spg` does not know a policy that a newer catalog brings; a build without a version writes "this version of spg". The finding on a `Policy` or an `id` names no version, because no version allows the prefix there.
+- **The list** holds every name of the table "Standard policies" in the concept, whatever its phase: `spg-client-contract`, `spg-jwt`, `spg-ip-allow-list`, `spg-contract-rate-limit`, `spg-rate-limit`, `spg-size-limit`, `spg-oas-validation`, `spg-wsdl-validation`, `spg-cors`, `spg-header-mutation`, `spg-access-log`, `spg-soap-fault`, `spg-message-logging` and `spg-hmac-signature`. A name is added together with its row in that table, also before a release ships the policy, and stays on the list when a later release no longer ships it.
+- A `Policy`, on the platform or in a group, and the `id` of an entry never start with `spg-`. The id of an instance is the name of its definition, the name of its named policy or the entry's `id` (see Ids), so `spg-jwt` in a log line, in `drop` or in the output of `spg explain` always means the standard policy.
+- `spg` compares names only, byte by byte: `spg` and `spgx` are free. An own definition may use the image or the service of a standard policy, e.g. to offer other defaults.
 - **Places.** `POLICY_NAME_RESERVED` is one finding per place: at the value of `metadata.name` of every such `PolicyDefinition` document, so once per version, and of a platform `Policy`; at the key in `policies` of a `Group`; and at the value of `id` of an entry, wherever entries stand, also in a `replacement` and in a list that `group.<env>.yaml` sets. A key of `policies` that an override repeats is reported in the `Group` only. Documents and parts that spec 001 leaves out, entries with `POLICY_ENTRY_FORM` and the `replacement` of an exemption without `ref` are not checked. The finding leaves the resource or entry in: everything else is checked and resolved as if the name were allowed.
 
 ### Policy
 
 ```yaml
 # platform/policies/audit-log.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: audit-log
 spec:
-  ref: gwr-message-logging@1
+  ref: spg-message-logging@1
   config: { includeHeaders: false }
   directions: [response]          # optional
 ```
@@ -207,7 +207,7 @@ spec:
 
 ```yaml
 # platform/policy-bindings/prod-baseline.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: prod-baseline
@@ -216,14 +216,14 @@ spec:
   selector:
     exposure: NotIn [internal]
   require:
-    - ref: gwr-client-contract@1      # insert, with configuration
+    - ref: spg-client-contract@1      # insert, with configuration
       phase: auth
       config: { idHeader: x-client-id }
-    - ref: gwr-contract-rate-limit@1
+    - ref: spg-contract-rate-limit@1
       phase: post-auth
     - policy: audit-log               # insert a named platform policy
     - category: authentication        # assert, the owning team chooses how
-      oneOf: [gwr-client-contract@1, gwr-jwt@1]
+      oneOf: [spg-client-contract@1, spg-jwt@1]
   forbid:
     capabilities: [logs-headers, logs-body]
     definitions: [debug-echo]
@@ -233,15 +233,15 @@ spec:
 
 ```yaml
 # platform/policy-bindings/sales-jwt-late.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: sales-jwt-late
 spec:
   selector:
-    gatewright.org/group: Under [sales]
+    symplegate.org/group: Under [sales]
   place:
-    - ref: gwr-jwt                    # moves gwr-jwt wherever it is used, inserts nothing
+    - ref: spg-jwt                    # moves spg-jwt wherever it is used, inserts nothing
       phase: { request: post-auth }
   reason: Sales checks JWTs only after the client contract
 ```
@@ -256,7 +256,7 @@ spec:
 | `forbid.definitions` | no | `name` (any version) or `name@major` |
 | `place` | no | only in platform bindings; items `{ ref, phase }` that move every instance of the definition `ref` (`name` or `name@major`) to `phase` without inserting it |
 | `exemptible` | no | default `true`; `false` rejects every exemption from this binding |
-| `reason` | yes | shown in findings and in `gwr explain` |
+| `reason` | yes | shown in findings and in `spg explain` |
 
 - A binding needs at least one of `require`, `forbid` and `place`. Empty lists and maps count as missing, so `require: []` next to `forbid: { capabilities: [] }` is `BINDING_EMPTY`. A group binding with the key `place` gets only `POLICY_PHASE_OUTSIDE_BINDING` (spec 001), and entries that a finding of spec 001 leaves out still count (decided, Andreas, 2026-12-26).
 - A group binding applies to the APIs of its group and of all groups below it. It cannot set `phase` and has no `place`.
@@ -268,19 +268,19 @@ spec:
 
 ```yaml
 # platform/exemptions/orders-webhook.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: orders-webhook
 spec:
-  ref: gwr-client-contract
+  ref: spg-client-contract
   binding: prod-baseline               # optional
   scope:
     api: sales/orders:orders           # <group-path>:<api>, see below
     routes: [{ path: /webhooks/payment, methods: [POST] }]   # optional, empty = all routes
   environments: [test, prod]           # optional, default: all
   mode: replace                        # skip, replace or allow
-  replacement: { ref: gwr-hmac-signature@1 }
+  replacement: { ref: spg-hmac-signature@1 }
   reason: The payment provider's webhook cannot send a client_id
   ticket: SEC-1234                     # optional
   expires: 2027-06-30
@@ -288,12 +288,12 @@ spec:
 
 ```yaml
 # platform/exemptions/invoices-incident-logging.yaml
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: invoices-incident-logging
 spec:
-  ref: gwr-message-logging
+  ref: spg-message-logging
   binding: prod-baseline
   scope:
     api: billing:invoices
@@ -315,7 +315,7 @@ spec:
 | `environments` | no | default: all environments; `[]` is none, and a name listed twice counts once |
 | `mode` | with `ref` | `skip` or `replace` for a requirement, `allow` for a prohibition |
 | `replacement` | with `replace` | an entry of the form `ref` or `policy` |
-| `reason` | yes | shown in findings and in `gwr explain` |
+| `reason` | yes | shown in findings and in `spg explain` |
 | `ticket` | no | free text |
 | `expires` | yes | at most 180 days after the validation date (spec 001) |
 
@@ -352,9 +352,9 @@ Each API has one route chain per declared route and one for the default route. A
 1. **Collect** the entries that apply: the `ref` and `policy` entries in `require` of every matching binding, the API's `policies`, and, for a declared route, the route's `policies`. Entries that active `skip` and `replace` exemptions cover are removed (see Exemptions), and a declared route leaves out the API's entries that its `drop` names (see Dropping a policy on a route). The default route has no route entries.
 2. **Group** the entries that remain into instances:
    - `ref` entries without `id` and with the same definition name form one instance, across all levels.
-   - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `gwr-header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
+   - `ref` entries with the same `id` form one instance, across all levels. An `id` gives a policy its own instance next to the one of the same definition without `id`: a team can add its own `spg-header-mutation` next to the one the platform requires, instead of tightening it. Entries with one `id` must reference the same definition.
    - `policy` entries with the same policy name, resolved to the same named policy, form one instance. A named policy cannot be tightened by lower levels; listing it again changes nothing but its directions.
-   - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and the owning team's own `ref: gwr-message-logging@1`.
+   - A definition can thus appear in several instances, e.g. a required `policy: audit-log` and the owning team's own `ref: spg-message-logging@1`.
    - **A definition twice in one list.** If one list holds the same definition more than once as `ref` without `id` (`POLICY_DUPLICATE_IN_CHAIN`, spec 001), each of these entries forms an instance of its own, also with different versions. This works only while no other list of the route chain, of any level, has a `ref` entry without `id` for this definition, because it would be unclear which instance such an entry tightens. An entry in a later list is then `RESOLVE_AMBIGUOUS`. If an earlier list has one, the first entry of the doubled list joins its instance, every further one is `RESOLVE_AMBIGUOUS`, and an entry in a list after the doubled one joins the instance of the earlier list as well. An `id` at the reported entry solves both cases. Entries that the route drops do not count. An entry that is left out because of an error counts as for the ids (see Ids), so that solving the error does not change which instance another entry belongs to; if the route's `drop` names its id, it does not count (decided, Andreas, 2026-12-26).
 3. **Version:** all entries of one instance must resolve to the same definition and version. `@1` resolves to the highest version 1.x, as in spec 001. Every entry is compared with the first entry of the instance, and each one that resolves to another definition or version is one `RESOLVE_VERSION_CONFLICT`. The versions the references resolve to are compared, not their form: `@1` and `@1.3.0` agree as long as 1.3.0 is the highest version 1.x. The reported entry is left out of the instance, so the instance has the version of its first entry and is merged from the entries of this version (decided, Andreas, 2026-12-26).
 4. **Configuration:** merged from the highest level down, see Merging configuration.
@@ -369,9 +369,9 @@ Decided: both are possible. Listing a required policy again without `id` in a gr
 apis:
   orders:
     policies:
-      - ref: gwr-rate-limit@1
+      - ref: spg-rate-limit@1
         config: { requests: 100 }          # tightens the required 1000 per second
-      - ref: gwr-header-mutation@1
+      - ref: spg-header-mutation@1
         id: add-team-headers               # own instance next to the platform's
         config: { request: { set: { x-team: orders } } }
 ```
@@ -382,10 +382,10 @@ Route chains do not inherit from each other. The chain of `/invoices/export` con
 
 A chain holds a definition in two instances if an entry has an `id`, if a named policy stands next to a `ref` entry or another named policy, if one list names the definition twice, or if an exemption puts a replacement next to another instance. No such instance changes the settings of a required one, because its entries do not merge with it. What the two do to one request depends on the policy (proposal):
 
-- **Policies that only reject.** Each instance checks on its own, and a request must pass both, so the second one can only reject more. This holds for `gwr-client-contract`, `gwr-jwt`, `gwr-ip-allow-list`, `gwr-rate-limit`, `gwr-contract-rate-limit` and `gwr-size-limit`. Next to a second instance with a higher limit, the required limit of `gwr-rate-limit` and of `gwr-size-limit` still rejects (tested with Envoy 1.40.2; assessed for the others).
-- **Policies that set one thing for the whole route.** A chain holds one instance of `gwr-cors`, of `gwr-access-log` and of `gwr-soap-fault`. A second one is `RENDER_CONFLICT` (spec 003, Route features), whatever it sets. Otherwise the gateway would do what either instance allows: a second `gwr-cors` with `allowCredentials: true` would let pages read answers with cookies where a binding requires `false` (tested, spec 003, `cors`).
-- **`gwr-header-mutation`.** Its instances change the headers one after the other. On the response the required instance runs last, so its changes stay. On the request it runs first, so a later instance can set a header that it removes (tested with Envoy 1.40.2). A lower level can do the same inside the required instance, because the policy removes before it sets (spec 003, `header_mutation`). A binding therefore cannot keep a header away from the backend with this policy.
-- **Custom policies.** `gwr` does not know what a policy of the type `wasm`, `extProc` or `extAuthz` does, and has no rule for a second instance of it (see Open questions).
+- **Policies that only reject.** Each instance checks on its own, and a request must pass both, so the second one can only reject more. This holds for `spg-client-contract`, `spg-jwt`, `spg-ip-allow-list`, `spg-rate-limit`, `spg-contract-rate-limit` and `spg-size-limit`. Next to a second instance with a higher limit, the required limit of `spg-rate-limit` and of `spg-size-limit` still rejects (tested with Envoy 1.40.2; assessed for the others).
+- **Policies that set one thing for the whole route.** A chain holds one instance of `spg-cors`, of `spg-access-log` and of `spg-soap-fault`. A second one is `RENDER_CONFLICT` (spec 003, Route features), whatever it sets. Otherwise the gateway would do what either instance allows: a second `spg-cors` with `allowCredentials: true` would let pages read answers with cookies where a binding requires `false` (tested, spec 003, `cors`).
+- **`spg-header-mutation`.** Its instances change the headers one after the other. On the response the required instance runs last, so its changes stay. On the request it runs first, so a later instance can set a header that it removes (tested with Envoy 1.40.2). A lower level can do the same inside the required instance, because the policy removes before it sets (spec 003, `header_mutation`). A binding therefore cannot keep a header away from the backend with this policy.
+- **Custom policies.** `spg` does not know what a policy of the type `wasm`, `extProc` or `extAuthz` does, and has no rule for a second instance of it (see Open questions).
 
 ### Ids
 
@@ -399,25 +399,25 @@ In a route chain, an id names one instance. `drop`, log lines, the renderer and 
 
 ### Dropping a policy on a route
 
-Decided. A declared route can leave out a policy that its own API sets, e.g. `gwr-jwt` on a public health check:
+Decided. A declared route can leave out a policy that its own API sets, e.g. `spg-jwt` on a public health check:
 
 ```yaml
 apis:
   orders:
     policies:
-      - ref: gwr-jwt@1
+      - ref: spg-jwt@1
         config: { issuer: https://login.example.com, audiences: [orders], jwksUri: https://login.example.com/jwks }
     routes:
       - path: /health
         methods: [GET]
-        drop: [gwr-jwt]
+        drop: [spg-jwt]
 ```
 
-- `drop` lists ids as in the resolved model: the definition name, also with a suffix, the entry's `id` or the policy name. `drop: ["gwr-header-mutation#2"]` leaves out only the second entry of a doubled definition, `drop: [gwr-header-mutation]` only the first.
+- `drop` lists ids as in the resolved model: the definition name, also with a suffix, the entry's `id` or the policy name. `drop: ["spg-header-mutation#2"]` leaves out only the second entry of a doubled definition, `drop: [spg-header-mutation]` only the first.
 - `drop` leaves out the API's entries for these instances. The route's own entries stay: a route can drop a policy of its API and set its own, e.g. with a higher limit; what bindings require still applies (decided, Andreas, 2026-12-26).
 - **Required policies stay.** Only the API's own entries can be dropped. If an entry of a binding remains for the instance after exemptions, `drop` has no effect for this id: the instance is built as on a route without `drop`, and the finding is `RESOLVE_DROP_REQUIRED`; leaving out a required policy needs an `Exemption` (decided, Andreas, 2026-12-26).
 - **With an exemption.** If exemptions with `mode: skip` or `replace`, one or several together, cover all entries of bindings for the instance on this route, there is no `RESOLVE_DROP_REQUIRED` in any slice, also after some or all of them have expired, as long as they are among the inputs. Otherwise no route could combine `drop` with an exemption, because every exemption expires. While no entry of a binding remains, `drop` has its normal effect: the instance has only the route's own entries, and without any the route has no such instance. From the first expiry instant on that brings an entry of a binding back, `drop` has no effect for this id, and the instance is built from the entries of bindings that no active exemption covers, those of the API and those of the route. A route that sets a higher limit than its API then gets `RESOLVE_LOOSENED` with the suffix `from <date>` (decided, Andreas, 2026-12-26).
-- **Unknown ids.** An id for which the route chain has neither an entry of the API nor one of a binding is `RESOLVE_DROP_UNKNOWN`. This is judged per environment, on the entries without any exemption: an id that only a binding contributes and that an active exemption removes is no finding. `drop: [gwr-client-contract]`, where only a binding for `prod` requires the policy, is `RESOLVE_DROP_REQUIRED` in `prod` and `RESOLVE_DROP_UNKNOWN` in `test` (decided, Andreas, 2026-12-26).
+- **Unknown ids.** An id for which the route chain has neither an entry of the API nor one of a binding is `RESOLVE_DROP_UNKNOWN`. This is judged per environment, on the entries without any exemption: an id that only a binding contributes and that an active exemption removes is no finding. `drop: [spg-client-contract]`, where only a binding for `prod` requires the policy, is `RESOLVE_DROP_REQUIRED` in `prod` and `RESOLVE_DROP_UNKNOWN` in `test` (decided, Andreas, 2026-12-26).
 - `drop` never leaves out a replacement, and an exemption with `replace` inserts its replacement also on a route that drops the replaced policy. An id that only a replacement has is `RESOLVE_DROP_UNKNOWN` (decided, Andreas, 2026-12-26).
 - An id listed twice counts once; if it is at fault, each item is a finding.
 - All checks still run on the route chain. A platform requirement such as `{ category: authentication, oneOf: [...] }` for external APIs fails with `RESOLVE_REQUIREMENT_UNMET` if the route drops its only authentication.
@@ -448,7 +448,7 @@ The definition's `configSchema` states per property how values of different leve
 - **Objects.** Two maps are merged property by property, whatever the `type` in the schema says, also a map with free keys: a lower level can add a key that no higher level set, and change one only as the `x-merge` found for it allows. Entries of one level are combined in the same way. In this merge, a map without properties changes nothing in an inherited map, but it sets the map itself if no higher level has it: with `report: {}` the merged configuration holds `report`, so a `default` of `report` does not apply, and the defaults inside `report` are filled in. A map and a value of another kind are different values. On an object, only `x-merge: override` is allowed; the whole object is then one value, also if it has no properties, and is replaced: `{}` at a lower level replaces the inherited map, and on the same level it conflicts with a map that has properties (decided, Andreas, 2026-12-26).
 - **Credentials.** `{ credential: <path> }` is one value and is compared as a whole. Findings name the property, never the path or anything below it (decided, Andreas, 2026-12-26).
 - **Unset values.** A property no higher level set may be set by the first level that sets it; levels below follow the rules above. `null` is a value and does not unset a property, so no level can remove a value that a higher level set. A default of the schema is not an inherited value, because defaults are filled in after merging: if no higher level sets the property, a lower level may set any value the schema allows, also one beyond the default. A platform binding that relies on a value must set it, e.g. `mode: reject`, even if it is the default (decided, Andreas, 2026-12-26).
-- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `gwr-oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset. The field is read from the API after merging `group.<env>.yaml`, and its path is relative to the file that sets it. A field whose file has a finding, e.g. `POLICY_FILE_NOT_FOUND`, still counts as set. The value belongs to no level and adds no source (decided, Andreas, 2026-12-26).
+- **Values from the API:** a property with `x-from: api.openapi` or `x-from: api.wsdl` that no level sets takes the value of this API field (spec 008). A platform binding can thus require `spg-oas-validation` for many APIs, and each one uses its own document. An API without the field leaves the property unset. The field is read from the API after merging `group.<env>.yaml`, and its path is relative to the file that sets it. A field whose file has a finding, e.g. `POLICY_FILE_NOT_FOUND`, still counts as set. The value belongs to no level and adds no source (decided, Andreas, 2026-12-26).
 - **Filling in.** After merging, the configuration is filled in once, from the root inwards. In every map it contains, also in a map inside a list and in one that a default brought in, a property that is missing takes the value of its API field or else its `default`; an `x-from` has an effect only where every key on the way is named (see Where the keywords are found). Inside a value that a `default` brought in, at any depth, the same `default` is not filled in again, so that a schema that refers to itself does not fill in without end. The configuration itself always exists, `{}` if no entry has a `config`. A map that is missing is not created for the defaults inside it; a definition that wants this gives the map the default `{}`. Only a `default` of a named property counts that is found as described in Where the keywords are found, for maps in a list through `items`; any other, e.g. below `then`, at the root or at `additionalProperties`, has no effect and is no finding, so a `required` property whose only `default` stands below `then` is missing if no level sets it. A path that a `default` holds under `x-type: file` is relative to the file of the definition (spec 001, Files) (decided, Andreas, 2026-12-26).
 - **Completeness:** spec 001 checks each entry's `config` against `configSchema` without `required`, so a lower level can name only the property it tightens. After merging and filling in, the instance's configuration must satisfy the full schema, including `required` (`RESOLVE_CONFIG`). Violations are counted like those of `PLAN_RATE_LIMIT` (spec 001, Plans and contracts): one finding per innermost error, per missing and per unknown property, and one for a failed `anyOf`, `oneOf` or `contains`. Errors at or below a credential are dropped as in `POLICY_CONFIG`; a credential that is missing is reported (decided, Andreas, 2026-12-26).
 - **No options.** `configSchema: false` means that a policy takes no options: an instance for which no entry has a `config` is complete, and spec 001 reports every `config`. With `configSchema: true`, and below a boolean schema, merging finds no keyword, so every property is locked (decided, Andreas, 2026-12-26).
@@ -459,7 +459,7 @@ The definition's `configSchema` states per property how values of different leve
 Spec 001 accepts `x-type: duration` and `x-type: cidr` without checking a value against them. With this spec they restrict a value like `pattern` does. Like `pattern` they apply only to strings, so a definition puts `type: string` next to them (decided, Andreas, 2026-12-26).
 
 - **`duration`:** `<integer>(ms|s|m|h)`, digits only, e.g. `5s`, and not longer than Go's `time.Duration` can hold; the longest one in hours is `2562047h`. `0s` and leading zeros are allowed, as in `implementation.timeout`.
-- **`cidr`:** `<address>/<length>` with an IPv4 or IPv6 address without a zone, whose bits behind the length are all zero: `10.0.0.0/8`, but neither `10.1.2.3/8` nor `10.1.2.3`. A single address is `10.1.2.3/32`. Envoy sets the bits behind the length to zero without a message (documented in the source, `cidr_range.cc` in v1.40.2), so a wrong length would otherwise allow a larger network than the address suggests. The length and the parts of an IPv4 address have no leading zeros; an IPv6 address may be written in upper case and without `::`. An IPv4-mapped IPv6 address such as `::ffff:10.0.0.0/104` is not allowed: `gwr` would compare it as an IPv6 network, so it would lie outside `10.0.0.0/8`; write the IPv4 network.
+- **`cidr`:** `<address>/<length>` with an IPv4 or IPv6 address without a zone, whose bits behind the length are all zero: `10.0.0.0/8`, but neither `10.1.2.3/8` nor `10.1.2.3`. A single address is `10.1.2.3/32`. Envoy sets the bits behind the length to zero without a message (documented in the source, `cidr_range.cc` in v1.40.2), so a wrong length would otherwise allow a larger network than the address suggests. The length and the parts of an IPv4 address have no leading zeros; an IPv6 address may be written in upper case and without `::`. An IPv4-mapped IPv6 address such as `::ffff:10.0.0.0/104` is not allowed: `spg` would compare it as an IPv6 network, so it would lie outside `10.0.0.0/8`; write the IPv4 network.
 
 A value of another form violates the `configSchema`. It is one finding at the value, with the code of its place: `POLICY_CONFIG` in a policy entry, `PLAN_RATE_LIMIT` in a plan, `CONTRACT_OVERRIDE` in a contract, and `DEF_SCHEMA_INVALID` for a `default`, `const` or item of `enum` or `examples` in the definition itself.
 
@@ -490,13 +490,13 @@ A `configSchema` may use references and combinations such as `allOf` (spec 001).
 
 ```yaml
 # platform/policy-bindings/internal-networks.yaml, level platform
-- ref: gwr-ip-allow-list@1
+- ref: spg-ip-allow-list@1
   config: { allow: [10.0.0.0/8] }           # allow: x-merge intersect, items x-type cidr
 # groups/sales/group.yaml, binding sales-networks, level group sales
-- ref: gwr-ip-allow-list@1
+- ref: spg-ip-allow-list@1
   config: { allow: [10.20.0.0/16] }         # narrows: allowed
 # groups/sales/orders/group.yaml, api orders, route POST /orders, level route
-- ref: gwr-ip-allow-list@1
+- ref: spg-ip-allow-list@1
   config: { allow: [192.168.0.0/16] }       # RESOLVE_LOOSENED
 ```
 
@@ -523,14 +523,14 @@ Each instance is placed in the request chain, the response chain or both, accord
 - Each item of `forbid` of each binding that forbids an instance is a finding of its own, so an entry with two forbidden capabilities gets two.
 - Lower levels cannot lift a prohibition. Only an exemption with `mode: allow` from the level that issued it can, for a limited time; see Exemptions.
 
-Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `gwr-message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
+Example: the binding `prod-baseline` forbids `logs-body` in `prod`. An API using `spg-message-logging@1` with `includeBody: true` gets `RESOLVE_FORBIDDEN` for `prod` only; in `test` it is allowed. With `includeBody: false` it is allowed in both.
 
 ## Requirements by category
 
-A `require` entry `{ category, oneOf }` inserts nothing. It asserts that every route chain of every API the binding matches contains an instance whose definition is listed in `oneOf`. The items are patterns (see References as patterns), so an instance of any version 1.x whose definition has the category meets `gwr-jwt@1` (decided, Andreas, 2026-12-26). With the category `authentication` or `authorization`, only an instance that runs in the request direction counts, because on the response alone it keeps no request out; with every other category, either direction counts. Otherwise the finding is `RESOLVE_REQUIREMENT_UNMET`. Every definition in `oneOf` must have the given category (`BINDING_ONEOF_CATEGORY`).
+A `require` entry `{ category, oneOf }` inserts nothing. It asserts that every route chain of every API the binding matches contains an instance whose definition is listed in `oneOf`. The items are patterns (see References as patterns), so an instance of any version 1.x whose definition has the category meets `spg-jwt@1` (decided, Andreas, 2026-12-26). With the category `authentication` or `authorization`, only an instance that runs in the request direction counts, because on the response alone it keeps no request out; with every other category, either direction counts. Otherwise the finding is `RESOLVE_REQUIREMENT_UNMET`. Every definition in `oneOf` must have the given category (`BINDING_ONEOF_CATEGORY`).
 
 - `RESOLVE_REQUIREMENT_UNMET` points to what lacks the policy. If the default route is affected, it is one finding at the key of the API, with the number of affected route chains; otherwise it is one finding per affected route, at the start of the route. Each requirement that is not met gives findings of its own (decided, Andreas, 2026-12-26).
-- `BINDING_ONEOF_CATEGORY` is one finding per item, for the definition the item resolves to. It is checked once, on every binding, whether or not it matches an API. A requirement with an item that has this or an error of spec 001, such as `REF_NOT_FOUND`, is left out as a whole and not checked; so is one with an item that resolves to a definition that the load stage leaves out or whose `interface.category` is not known, because it is open whether the item has the category. No chain becomes incomplete because of it, since it inserts nothing, but it can stop `gwr render` (spec 003, Command, Checks) (decided, Andreas, 2026-12-26).
+- `BINDING_ONEOF_CATEGORY` is one finding per item, for the definition the item resolves to. It is checked once, on every binding, whether or not it matches an API. A requirement with an item that has this or an error of spec 001, such as `REF_NOT_FOUND`, is left out as a whole and not checked; so is one with an item that resolves to a definition that the load stage leaves out or whose `interface.category` is not known, because it is open whether the item has the category. No chain becomes incomplete because of it, since it inserts nothing, but it can stop `spg render` (spec 003, Command, Checks) (decided, Andreas, 2026-12-26).
 - An exemption does not lift such a requirement, because the requirement inserts no instance that `skip` or `replace` could match. After a `skip`, another instance has to satisfy it; a replacement takes over what the removed instance satisfied (see Exemptions). An API to which the requirement should not apply is taken out with the selector of the binding (decided, Andreas, 2026-12-26).
 
 ## Dependencies between policies
@@ -539,7 +539,7 @@ Decided. A definition can declare facts it provides to later policies and facts 
 
 ```yaml
 kind: PolicyDefinition
-metadata: { name: gwr-contract-rate-limit, version: 1.0.0 }
+metadata: { name: spg-contract-rate-limit, version: 1.0.0 }
 spec:
   interface:
     category: traffic
@@ -552,18 +552,18 @@ Facts of the standard policies:
 
 | Fact | Meaning | Typically provided by |
 | --- | --- | --- |
-| `client-identity` | `client_id` and plan of the calling client as filter state (concept, "Custom Policy Contract"; spec 003) | `gwr-client-contract` |
-| `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `gwr-jwt` |
-| `plan-limits` | the limit of the client's plan is applied | a custom policy that does so; `gwr-contract-rate-limit` does not provide it, because `gwr` knows its filter |
+| `client-identity` | `client_id` and plan of the calling client as filter state (concept, "Custom Policy Contract"; spec 003) | `spg-client-contract` |
+| `jwt-claims` | validated claims of the token; V1, together with A-06 (access by scopes, roles and claims) | `spg-jwt` |
+| `plan-limits` | the limit of the client's plan is applied | a custom policy that does so; `spg-contract-rate-limit` does not provide it, because `spg` knows its filter |
 
-- **Facts are free names** with the name pattern, like labels (decided). `gwr` checks only the order and needs no knowledge of what a fact means, except that the two warnings about plans below look for `client-identity` and `plan-limits`. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
+- **Facts are free names** with the name pattern, like labels (decided). `spg` checks only the order and needs no knowledge of what a fact means, except that the two warnings about plans below look for `client-identity` and `plan-limits`. A typo does not pass unnoticed: a `requires` that no earlier instance satisfies is `RESOLVE_DEPENDENCY`, and a fact that no definition provides is `DEF_FACT_UNPROVIDED`.
 - Only the platform team defines facts, because a `PolicyDefinition` is accepted only from a platform input (spec 001). Example: a custom Wasm policy `geo-lookup` with `provides: [geo-country]` and a policy `geo-block` with `requires: [geo-country]` that reads its result.
 - The standard policies document their facts in the table above: `client-identity` in the MVP, `jwt-claims` in V1 with A-06, so that a check of scopes or claims cannot run before the token is validated (decided).
 - **`RESOLVE_DEPENDENCY`.** An instance that requires a fact needs an instance that provides it at an earlier position of the request chain. An instance that runs only in the response direction may rely on any instance of the request chain. Only an instance that runs in the request direction provides facts, also for the response, and none provides a fact to itself. An instance with both directions is checked at its position in the request chain. Otherwise the finding is `RESOLVE_DEPENDENCY`, one per instance and missing fact, at the `ref` or `policy` of the first entry of the instance that requires the fact. The message says whether no instance provides the fact or only a later one (decided, Andreas, 2026-12-26).
 - **`DEF_FACT_UNPROVIDED`** is one warning per item of `requires`, at the item, in every version of a definition, also for a fact listed twice. A fact counts as provided if any version of any definition lists it under `provides`, also the definition itself, whatever its directions and whether or not an API uses it. It does not replace `RESOLVE_DEPENDENCY`. It is not checked while the facts of a definition cannot be known: one that the load stage leaves out though its identity can be read, or one whose `interface`, `provides` or an item of it a `SCHEMA` finding leaves out. An item of `requires` with a `SCHEMA` finding is not checked either (decided, Andreas, 2026-12-26).
-- This enforces the rule from the concept that the plan-based rate limit runs after `gwr-client-contract`, so nobody can use up another client's quota.
+- This enforces the rule from the concept that the plan-based rate limit runs after `spg-client-contract`, so nobody can use up another client's quota.
 - **`RESOLVE_CONTRACTS_UNENFORCED`.** An API with plans, where a route chain has no instance that provides `client-identity` in the request direction, gets this warning at the key `plans`: its contracts would grant nothing and its plans would limit nothing. It is one finding per API, with the number of route chains and the first one. Contracts are not looked at, because a contract names a plan of its API (`CONTRACT_PLAN`, spec 001); `plans: {}` counts as no plans. A route is not reported if it would have such an instance without the active `skip` and `replace` exemptions, also if its `drop` names it, because the exemption documents the reason. Any other route that drops the instance is reported (decided, Andreas, 2026-12-26).
-- **`RESOLVE_PLANS_UNENFORCED`.** An API with plans, where a route chain has an instance that provides `client-identity` in the request direction but none that applies the limits of the plans, gets this warning at the key `plans`: its contracts count, but its plans limit nothing. An instance applies the limits if it runs in the request direction and its definition has the filter `gwr.contract_rate_limit` (spec 003) or provides the fact `plan-limits`. One whose definition does not say how it runs, because of an error, counts as applying them. A chain without `client-identity` does not get the warning, because `RESOLVE_CONTRACTS_UNENFORCED` or an exemption already says that the plans have no effect there. It is one finding per API, with the number of route chains and the first one; `plans: {}` counts as no plans. Exemptions count as for `RESOLVE_CONTRACTS_UNENFORCED`. A route whose `drop` names such an instance is not reported, because the team that sets the limits states there that they do not apply. The message names `gwr-contract-rate-limit`, so that a team knows what to add (decided, Andreas, 2026-12-31, instead of the decision of 2026-12-27 to report nothing; the fact `plan-limits`, recognising `gwr-contract-rate-limit` by its filter instead of a fact in its definition, and the rule for `drop` are proposals).
+- **`RESOLVE_PLANS_UNENFORCED`.** An API with plans, where a route chain has an instance that provides `client-identity` in the request direction but none that applies the limits of the plans, gets this warning at the key `plans`: its contracts count, but its plans limit nothing. An instance applies the limits if it runs in the request direction and its definition has the filter `spg.contract_rate_limit` (spec 003) or provides the fact `plan-limits`. One whose definition does not say how it runs, because of an error, counts as applying them. A chain without `client-identity` does not get the warning, because `RESOLVE_CONTRACTS_UNENFORCED` or an exemption already says that the plans have no effect there. It is one finding per API, with the number of route chains and the first one; `plans: {}` counts as no plans. Exemptions count as for `RESOLVE_CONTRACTS_UNENFORCED`. A route whose `drop` names such an instance is not reported, because the team that sets the limits states there that they do not apply. The message names `spg-contract-rate-limit`, so that a team knows what to add (decided, Andreas, 2026-12-31, instead of the decision of 2026-12-27 to report nothing; the fact `plan-limits`, recognising `spg-contract-rate-limit` by its filter instead of a fact in its definition, and the rule for `drop` are proposals).
 
 ## Exemptions
 
@@ -583,7 +583,7 @@ Effect:
 - **`skip`** removes the entries of the covered bindings. Entries of other levels for the same definition remain and form the instance as if the binding did not require it; an exemption removes a rule, not the owning team's own choice. Without remaining entries, there is no instance. Version, configuration, directions, phases, position and sources of what remains come from the remaining entries only, and so do the findings about them.
 - **`replace`** does the same and inserts the replacement as a new instance at the position of the removed one (see Phases and order). The directions of the replacement, its own `directions` or else those of its named policy or definition, must include every direction of the entries that the exemption removes; directions that an API or a route adds do not count. Otherwise it is `EXEMPTION_DIRECTION`, and the exemption has no effect in this environment (decided, Andreas, 2026-12-26).
 - **The replacement** is an instance of its own: no entry of an API, a route or a binding merges with it. It is checked like every instance: prohibitions, dependencies and configuration apply, and findings about it point into the `replacement` of the exemption. It satisfies every `oneOf` requirement that the removed instance satisfied, as long as the requirement comes from the exemption's level or a lower one and its binding does not have `exemptible: false`. If the exemption has `binding`, a requirement of its own level counts only if it is in this binding. A group exemption thus never satisfies a requirement of the platform or of a group above it. For any other requirement the replacement counts like every instance, by its own definition (decided, Andreas, 2026-12-26).
-- **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope, every item of `forbid`, by name and by capability. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `gwr-message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
+- **`allow`** lifts the prohibitions of the covered bindings for the instance in the scope, every item of `forbid`, by name and by capability. Prohibitions of other bindings still apply. Example: during an incident, `invoices-incident-logging` allows `spg-message-logging` with `includeBody: true` for `billing:invoices` in `prod` for one month, although `prod-baseline` forbids `logs-body`.
 - **After an `allow` expires,** the entries of the API and its routes are left out of the instance it allowed, in every slice from the expiry instant on in which a prohibition that it lifted is not covered by another active `allow`; without remaining entries the instance is left out. An entry of a binding and a replacement are never left out, because a required policy must not vanish: if what remains is still forbidden, the prohibition is reported as without the exemption, in `validate` already today with the suffix "from <date>". An `allow` can therefore not settle a conflict between two bindings (decided, Andreas, 2026-12-26).
 - **`RESOLVE_ALLOW_EXPIRED`.** If an `allow` has expired before the validation date, `validate` reports this warning instead of `RESOLVE_FORBIDDEN` at an entry of an API or a route. The prohibition thus applies again without a pull request failing; the team then removes the entry. An expired `allow` is matched like an active one, except for its date. Each prohibition is looked at on its own, before anything is left out: one that an active `allow` covers is lifted; one that only an expired `allow` covers and whose entry (see Prohibitions) is in an API or a route is `RESOLVE_ALLOW_EXPIRED` at this entry; any other is reported as without the exemption, as `RESOLVE_FORBIDDEN` or `RESOLVE_REQUIRE_FORBID_CONFLICT`, also next to the warning and on routes outside `scope.routes`, and so is one that still holds after the entries are left out. The message names the binding, the exemption and its date; of several expired ones, the last to expire. All other checks run on the chain without the entries left out, so a requirement or a fact that they fulfilled counts as missing (decided, Andreas, 2026-12-26).
 - **Several exemptions** do not act on each other. `skip` and `replace` are matched against the entries of the route chain as they are without any exemption, and `allow` against the instances that result. An entry is removed once, however many exemptions cover it, and every `replace` that removes an entry of an instance inserts its replacement, one per instance. With a `skip` and a `replace` for the same policy the replacement therefore runs, and with two `replace` both replacements run. A replacement has no entry from a binding, so no `skip` or `replace` matches it (decided, Andreas, 2026-12-26).
@@ -602,7 +602,7 @@ Findings:
 
 ## Route selection
 
-`gwr explain` selects the route chain for a method and a path the same way the renderer routes requests (spec 003):
+`spg explain` selects the route chain for a method and a path the same way the renderer routes requests (spec 003):
 
 - A declared route matches if the path equals its `path` or starts with its `path` followed by `/`, ignoring the query string, and, if it has `methods`, the method is listed. The path `/` matches every path. This is the behavior of Envoy's `path_separated_prefix` (documented, [route_components.proto](https://github.com/envoyproxy/envoy/blob/v1.36.2/api/envoy/config/route/v3/route_components.proto)), so `/api/dev` does not match `/api/developer`.
 - Of several matching routes, the one with the longest path wins; for equal paths, a route with `methods` wins over one without. If two routes still match equally, which is `API_ROUTE_DUPLICATE` (spec 001), the first in the order of routes (see Resolved model) is used.
@@ -619,9 +619,9 @@ For each API and environment, the resolved model lists the contracts of the owni
 
 Expired contracts and contracts for other environments are left out.
 
-**Effective rate limit.** It is computed in this order: the plan's `rateLimit` after merging `group.<env>.yaml`; then each key of the contract's `overrides`, which replaces the plan's value of this key as a whole or is added if the plan does not set it, whatever its `x-merge`; then the defaults of the `configSchema`, as for a merged configuration (see Merging configuration). The `configSchema` is that of the `gwr-rate-limit` definition with the highest version (spec 001); if it cannot be used, or has a `DEF_MERGE`, no defaults are applied and the result is not checked; with a `DEF_MERGE`, the credentials and the paths of files in the limits are found all the same. The result is checked against the full `configSchema` once per environment that the `environments` of the contract include, or of all without a list, and in which its API exists. This covers every contract that is not left out because of a finding (see Contracts with findings), also a suspended one and one that has expired (spec 001, Expiry and validation date). What neither the plan nor a key shows on its own, such as `overrides: { per: 1h }` where the schema requires `burst` for hours, is `CONTRACT_OVERRIDE` at the key `overrides` of the contract, or at the value of its `plan` without `overrides`, counted like `PLAN_RATE_LIMIT`; the check is skipped if the plan has a `PLAN_RATE_LIMIT` or the contract another `CONTRACT_OVERRIDE`, or if the `GroupOverride` of the API's group is left out (spec 001, Effective rate limit) (decided, Andreas, 2026-12-26).
+**Effective rate limit.** It is computed in this order: the plan's `rateLimit` after merging `group.<env>.yaml`; then each key of the contract's `overrides`, which replaces the plan's value of this key as a whole or is added if the plan does not set it, whatever its `x-merge`; then the defaults of the `configSchema`, as for a merged configuration (see Merging configuration). The `configSchema` is that of the `spg-rate-limit` definition with the highest version (spec 001); if it cannot be used, or has a `DEF_MERGE`, no defaults are applied and the result is not checked; with a `DEF_MERGE`, the credentials and the paths of files in the limits are found all the same. The result is checked against the full `configSchema` once per environment that the `environments` of the contract include, or of all without a list, and in which its API exists. This covers every contract that is not left out because of a finding (see Contracts with findings), also a suspended one and one that has expired (spec 001, Expiry and validation date). What neither the plan nor a key shows on its own, such as `overrides: { per: 1h }` where the schema requires `burst` for hours, is `CONTRACT_OVERRIDE` at the key `overrides` of the contract, or at the value of its `plan` without `overrides`, counted like `PLAN_RATE_LIMIT`; the check is skipped if the plan has a `PLAN_RATE_LIMIT` or the contract another `CONTRACT_OVERRIDE`, or if the `GroupOverride` of the API's group is left out (spec 001, Effective rate limit) (decided, Andreas, 2026-12-26).
 
-**Contracts with findings.** A contract is left out, and forms no boundary, if the load stage leaves its document out or its identity cannot be read (spec 001). The same holds if a `SCHEMA` finding reports its `environments`, `expires` or `suspended`, because `gwr` then cannot tell whether it grants access. Every other contract is listed, also with another finding of spec 001, and what `gwr` does not know is missing from it: `clientId` and `credential`, if the client does not exist, is left out by a `SCHEMA` finding, or belongs to a group that is not loaded (`SCOPE_UNCHECKED`, spec 001), or if the load stage leaves out the `Group` of the client or its `GroupOverride` for the environment; `rateLimit`, if the plan does not exist in the API or is left out by a `SCHEMA` finding; and `plan` itself only if it is not a string. Other values are listed as written, for example an `overrides` value with `CONTRACT_OVERRIDE`. A key of `overrides` that a `SCHEMA` finding reports is ignored. In a preview with `--context platform`, `gwr render` leaves out a contract whose client is not loaded (`SCOPE_UNCHECKED`). Every other unknown value comes from an error, which stops `gwr render` (see Rendering) (decided, Andreas, 2026-12-26).
+**Contracts with findings.** A contract is left out, and forms no boundary, if the load stage leaves its document out or its identity cannot be read (spec 001). The same holds if a `SCHEMA` finding reports its `environments`, `expires` or `suspended`, because `spg` then cannot tell whether it grants access. Every other contract is listed, also with another finding of spec 001, and what `spg` does not know is missing from it: `clientId` and `credential`, if the client does not exist, is left out by a `SCHEMA` finding, or belongs to a group that is not loaded (`SCOPE_UNCHECKED`, spec 001), or if the load stage leaves out the `Group` of the client or its `GroupOverride` for the environment; `rateLimit`, if the plan does not exist in the API or is left out by a `SCHEMA` finding; and `plan` itself only if it is not a string. Other values are listed as written, for example an `overrides` value with `CONTRACT_OVERRIDE`. A key of `overrides` that a `SCHEMA` finding reports is ignored. In a preview with `--context platform`, `spg render` leaves out a contract whose client is not loaded (`SCOPE_UNCHECKED`). Every other unknown value comes from an error, which stops `spg render` (see Rendering) (decided, Andreas, 2026-12-26).
 
 ## Time slices
 
@@ -644,31 +644,31 @@ Example: with the reference date 2027-01-15, the contract `sales/orders:orders-a
 | --- | --- | --- |
 | 0 | `2027-01-15T00:00:00Z` | |
 | 1 | `2027-04-01T00:00:00Z` | `billing:invoices` no longer lists the contract of `orders-app` |
-| 2 | `2027-07-01T00:00:00Z` | `POST /webhooks/payment` of `sales/orders:orders` has `gwr-client-contract` again instead of `gwr-hmac-signature` |
+| 2 | `2027-07-01T00:00:00Z` | `POST /webhooks/payment` of `sales/orders:orders` has `spg-client-contract` again instead of `spg-hmac-signature` |
 
 How the slices reach the gateway (decided; details in the specs named):
 
 - The renderer renders every slice (spec 003). The bundle holds slice 0 as its configuration and, for every boundary, only the files that differ from the previous slice, with the boundary instant (spec 005).
 - The agent applies the latest slice whose instant has passed: when it loads a bundle, after a restart and at every boundary (spec 004). It knows nothing about contracts or policies; it replaces files at a given instant. Slices whose instant has already passed when the bundle is loaded are applied at once.
 - A new bundle replaces the previous one together with its boundaries. Changing an expiry date therefore takes effect with the next push, like any other change.
-- **Same revision, same bundle:** the pipeline templates (G-11) pass the commit date of the revision as `--now` to `gwr render`. One release of `gwr` then always renders the same bundle for the same revision. Another release can give another one, which its immutable tag refuses (spec 005, Tags, `PUSH_TAG_CONFLICT`) (decided, Andreas, 2026-12-27).
+- **Same revision, same bundle:** the pipeline templates (G-11) pass the commit date of the revision as `--now` to `spg render`. One release of `spg` then always renders the same bundle for the same revision. Another release can give another one, which its immutable tag refuses (spec 005, Tags, `PUSH_TAG_CONFLICT`) (decided, Andreas, 2026-12-27).
 - No daily pipeline run is needed. A failed pipeline delays changes, never an expiry. The agent depends on the node's clock; Kubernetes nodes are normally synchronized via NTP (assessed).
 
 ### Validation of all slices
 
-`gwr validate` resolves every slice from the validation date on, so every future state is checked today. A finding that occurs only in a later slice is reported with the suffix "from <date>", the first day of the earliest slice in which it occurs, e.g. `RESOLVE_CONFIG ... from 2027-07-01`. Every exemption has an expiry date (spec 001), so the last slice is the state without exemptions. This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one: a state that would fail later already fails when it is written.
+`spg validate` resolves every slice from the validation date on, so every future state is checked today. A finding that occurs only in a later slice is reported with the suffix "from <date>", the first day of the earliest slice in which it occurs, e.g. `RESOLVE_CONFIG ... from 2027-07-01`. Every exemption has an expiry date (spec 001), so the last slice is the state without exemptions. This keeps the rule from spec 001 that time passing never turns a passing repository into a failing one: a state that would fail later already fails when it is written.
 
-- **Codes per slice.** Only the codes `RESOLVE_*`, except `RESOLVE_ALLOW_EXPIRED`, and the findings `RENDER_*` that `gwr validate` reports, except `RENDER_ENVOY_VERSION` and `RENDER_CREDENTIAL_TARGET` (see Integration with validate and render) are evaluated in every slice, of the codes `GATEWAY_*` only `GATEWAY_SERVICE_MISSING` and `GATEWAY_SOURCE` (spec 011). Like these two, `RENDER_CONFIG_SIZE` and `RENDER_SERVICE_BUDGET` run per gateway and bundle (spec 003). The rules on labels, selectors, bindings and definitions do not depend on a date, run without slices and also apply to an API after its sunset. `RESOLVE_ALLOW_EXPIRED` and the rules on exemptions run once, at the validation date, so their messages never carry a date; for an `allow` they also look at the chains of the later slices (see Exemptions) (decided, Andreas, 2026-12-26).
+- **Codes per slice.** Only the codes `RESOLVE_*`, except `RESOLVE_ALLOW_EXPIRED`, and the findings `RENDER_*` that `spg validate` reports, except `RENDER_ENVOY_VERSION` and `RENDER_CREDENTIAL_TARGET` (see Integration with validate and render) are evaluated in every slice, of the codes `GATEWAY_*` only `GATEWAY_SERVICE_MISSING` and `GATEWAY_SOURCE` (spec 011). Like these two, `RENDER_CONFIG_SIZE` and `RENDER_SERVICE_BUDGET` run per gateway and bundle (spec 003). The rules on labels, selectors, bindings and definitions do not depend on a date, run without slices and also apply to an API after its sunset. `RESOLVE_ALLOW_EXPIRED` and the rules on exemptions run once, at the validation date, so their messages never carry a date; for an `allow` they also look at the chains of the later slices (see Exemptions) (decided, Andreas, 2026-12-26).
 - Findings about an expiry itself are not reported for later slices: there an expired contract is simply missing and the entries that an expired `allow` permitted are simply left out.
-- No code `RESOLVE_*` depends on a contract, so `gwr validate` need not resolve a slice for a date on which only contracts expire.
+- No code `RESOLVE_*` depends on a contract, so `spg validate` need not resolve a slice for a date on which only contracts expire.
 
 ## Resolved model
 
-The resolved model is the output of resolution and the main input of the renderer. `gwr explain --format json` prints it for the selected API.
+The resolved model is the output of resolution and the main input of the renderer. `spg explain --format json` prints it for the selected API.
 
 It holds what resolution computes and does not repeat what already stands in a resource. The renderer (spec 003) therefore also reads the merged API entry, e.g. `host`, `upstream` and `lifecycle`, and the `implementation` of each instance's `PolicyDefinition`.
 
-There is one model per environment and slice. The example shows `billing:invoices` in the repository of acceptance criterion 1 with the reference date 2027-01-15. Of the instances only `gwr-client-contract` is printed here; `audit-log` stands before it, because `instances` is sorted by id.
+There is one model per environment and slice. The example shows `billing:invoices` in the repository of acceptance criterion 1 with the reference date 2027-01-15. Of the instances only `spg-client-contract` is printed here; `audit-log` stands before it, because `instances` is sorted by id.
 
 ```json
 {
@@ -678,8 +678,8 @@ There is one model per environment and slice. The example shows `billing:invoice
   "apis": [
     {
       "api": "billing:invoices",
-      "labels": { "exposure": "partner", "gatewright.org/api": "invoices", "gatewright.org/group": "billing",
-                  "gatewright.org/version": "v1" },
+      "labels": { "exposure": "partner", "symplegate.org/api": "invoices", "symplegate.org/group": "billing",
+                  "symplegate.org/version": "v1" },
       "bindings": ["prod-baseline"],
       "routes": [
         {
@@ -687,8 +687,8 @@ There is one model per environment and slice. The example shows `billing:invoice
           "instances": [
             ...,
             {
-              "id": "gwr-client-contract",
-              "definition": "gwr-client-contract@1.3.0",
+              "id": "spg-client-contract",
+              "definition": "spg-client-contract@1.3.0",
               "directions": ["request"],
               "phase": { "request": "auth" },
               "config": { "idHeader": "x-client-id" },
@@ -702,13 +702,13 @@ There is one model per environment and slice. The example shows `billing:invoice
             },
             ...
           ],
-          "request": ["gwr-client-contract", "gwr-jwt", "gwr-contract-rate-limit", "gwr-oas-validation", "gwr-rate-limit"],
+          "request": ["spg-client-contract", "spg-jwt", "spg-contract-rate-limit", "spg-oas-validation", "spg-rate-limit"],
           "response": ["audit-log"]
         },
         {
           "route": { "default": true },
           "instances": [ ... ],
-          "request": ["gwr-client-contract", "gwr-jwt", "gwr-contract-rate-limit", "gwr-oas-validation"],
+          "request": ["spg-client-contract", "spg-jwt", "spg-contract-rate-limit", "spg-oas-validation"],
           "response": ["audit-log"]
         }
       ],
@@ -722,13 +722,13 @@ There is one model per environment and slice. The example shows `billing:invoice
 }
 ```
 
-With spec 009, `labels` also holds `gatewright.org/stage`. The path in the comment above an example resource is not part of its file, so the entry of `gwr-client-contract` is on line 10.
+With spec 009, `labels` also holds `symplegate.org/stage`. The path in the comment above an example resource is not part of its file, so the entry of `spg-client-contract` is on line 10.
 
 **Fields** (decided, Andreas, 2026-12-26):
 
 - `from` is the start of the slice, `until` the next boundary; the last slice has no `until`.
 - An API whose `environments` do not include the environment is missing (spec 009).
-- An API after its sunset with `afterSunset: gone` has `gone: true`, empty `contracts` and in `routes` only the default route. The renderer answers all its requests with `410` and runs no policy; it reads the chain only to see whether `gwr-soap-fault` applies, so that the `410` has the right format (spec 003). For such an API no finding is reported that needs a route chain: no `RESOLVE_*`, also not at a binding, and none of `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_DIRECTION` and `EXEMPTION_UNUSED` for its exemptions. Its route chains are not counted in messages. The other rules still apply, and a binding that selects the API still matches it (`BINDING_NO_MATCH`).
+- An API after its sunset with `afterSunset: gone` has `gone: true`, empty `contracts` and in `routes` only the default route. The renderer answers all its requests with `410` and runs no policy; it reads the chain only to see whether `spg-soap-fault` applies, so that the `410` has the right format (spec 003). For such an API no finding is reported that needs a route chain: no `RESOLVE_*`, also not at a binding, and none of `EXEMPTION_NOT_EXEMPTIBLE`, `EXEMPTION_LEVEL`, `EXEMPTION_DIRECTION` and `EXEMPTION_UNUSED` for its exemptions. Its route chains are not counted in messages. The other rules still apply, and a binding that selects the API still matches it (`BINDING_NO_MATCH`).
 - `id` is the id of the instance, see Ids.
 - `capabilities` holds the effective capabilities of the instance (see Prohibitions); one that cannot be checked, because the configuration is unknown or its `when` has `DEF_WHEN`, is not listed. `provides` holds the facts that the instance provides: those of its definition if it runs in the request direction, otherwise none.
 - Platform resources are named by their name, group resources as `<group-path>:<name>`, e.g. a group binding `sales:sales-networks`.
@@ -736,10 +736,10 @@ With spec 009, `labels` also holds `gatewright.org/stage`. The path in the comme
 - `configSources` has the shape of `config`. For a map that is merged property by property it holds a map with the same keys; for every other value, and for an empty map, it holds the index in `sources` of the entry that set the final value, the API field, e.g. `"api.openapi"`, or `"default"` for a default of the `configSchema`. The configuration itself always counts as a map that is merged property by property: if it has no property, `configSources` is `{}`, also if an entry has `config: {}`. A list, a map with `x-merge: override` and a credential count as one value. In a `policy` instance, every value set by the named policy has index 0, the first entry.
 - `apiFields` is added to an instance with a value from `x-from`: the field with the file and line of its value after merging, e.g. `{ "api.openapi": { "file": "groups/billing/group.yaml", "line": 17 } }` (spec 009).
 - `placedBy` is added behind `phase` if a `place` set the phase of a direction in which the instance runs: the names of all bindings with a matching `place` that states the phase used, also if a `require` entry states the same. A replacement has it only for a direction in which a `place` counts for it (see Phases and order).
-- `exemption` is added to an instance that replaced another one: `{ "name": "orders-webhook", "mode": "replace", "replaces": "gwr-client-contract", "expires": "2027-06-30" }`. `replaces` is the id of the replaced instance.
+- `exemption` is added to an instance that replaced another one: `{ "name": "orders-webhook", "mode": "replace", "replaces": "spg-client-contract", "expires": "2027-06-30" }`. `replaces` is the id of the replaced instance.
 - `allowed` is added to an instance that a binding forbids and an exemption with `mode: allow` keeps, with one item per active exemption: `[{ "exemption": "invoices-incident-logging", "expires": "2027-01-22" }]`. It names every active exemption that lifts at least one prohibition of the instance, also if another binding still forbids it, and so does `; allowed by exemption <name>` in the text.
 - `dropped` holds, for a route, the ids of the instances that are missing from the chain because its `drop` left out entries of the API, also if an exemption removed the entries of bindings for them. An id for which the API has no entry is not in it, and neither is one with `RESOLVE_DROP_REQUIRED`, because nothing was left out.
-- `skipped` holds, for a route, the instances that exemptions with `mode: skip` removed, with one item per active exemption: `[{ "id": "gwr-client-contract", "exemption": "orders-legacy", "expires": "2027-03-31" }]`. An instance that entries of other levels keep in the chain is not listed, also if they have its id only because the entries of the binding are gone, and neither is one for which a `replace` inserted a replacement. An instance that is missing because an exemption removed the entries of bindings and the route's `drop` those of the API is in both `skipped` and `dropped`.
+- `skipped` holds, for a route, the instances that exemptions with `mode: skip` removed, with one item per active exemption: `[{ "id": "spg-client-contract", "exemption": "orders-legacy", "expires": "2027-03-31" }]`. An instance that entries of other levels keep in the chain is not listed, also if they have its id only because the entries of the binding are gone, and neither is one for which a `replace` inserted a replacement. An instance that is missing because an exemption removed the entries of bindings and the route's `drop` those of the API is in both `skipped` and `dropped`.
 
 **Order** (decided, Andreas, 2026-12-26). Strings are compared byte by byte.
 
@@ -756,15 +756,15 @@ With spec 009, `labels` also holds `gatewright.org/stage`. The path in the comme
 
 **Credentials.** Values of properties marked `x-type: credential` appear only as their reference `{ "credential": "<path>" }` (S-06). Which properties count is decided as for messages (spec 001, Messages and secrets), so also those that only another version of the definition marks, and those in `rateLimit`. A value there that is not such a reference is printed as `"<credential>"`, in text and in JSON. Such a place has exactly one value in the output, also in `configSources`, where it is the index of the entry that last changed anything at or below it, so no key below it appears. If no entry changed anything there, but the value or one below it comes from a field of the API, this is shown at the place itself as for any other value, in `configSources`, in `apiFields` and in the text. If a version marks the whole configuration, `config` and `configSources` hold one value each, and the text names the property `config`; `config: {}` changes nothing there, and a configuration without any property is `{}` in both. This concerns the output only; the renderer reads the model unmasked (decided, Andreas, 2026-12-26).
 
-**After an error.** All checks run on every route chain. An instance with an error stays in the chain with what the higher level has set, so that one mistake gives one finding; Merging configuration, Building instances and Prohibitions state what holds after each code. `gwr explain` prints this state together with the findings. `gwr render` never uses it, except to see whether an API that is `gone` has `gwr-soap-fault` (see Fields) (decided, Andreas, 2026-12-26).
+**After an error.** All checks run on every route chain. An instance with an error stays in the chain with what the higher level has set, so that one mistake gives one finding; Merging configuration, Building instances and Prohibitions state what holds after each code. `spg explain` prints this state together with the findings. `spg render` never uses it, except to see whether an API that is `gone` has `spg-soap-fault` (see Fields) (decided, Andreas, 2026-12-26).
 
 ## Command
 
 ```text
-gwr explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]...
+spg explain <group-path>:<api> [<method> <path>] --env <env>[,<env>]...
             --platform <path>... [--source [<group-path>=]<path>]... [--context repository|platform] [-f <file> | -f -]...
             [--format text|json] [--now YYYY-MM-DD] [--slices]
-gwr explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...]
+spg explain --binding <name> | --binding <group-path>:<name> [--env <env>[,<env>]...]
             --platform <path>... [--source [<group-path>=]<path>]... [--context repository|platform] [-f <file> | -f -]...
             [--format text|json]
 ```
@@ -790,14 +790,14 @@ The rules of this section are decided (Andreas, 2026-12-26) unless marked otherw
 
 ### Findings in explain
 
-`explain` runs the checks of `gwr validate` for the chosen environments and has no finding codes of its own. Code, position and message are those of `gwr validate` with the same `--env`; the number of affected routes in a message counts all routes, not only the shown ones. It lists:
+`explain` runs the checks of `spg validate` for the chosen environments and has no finding codes of its own. Code, position and message are those of `spg validate` with the same `--env`; the number of affected routes in a message counts all routes, not only the shown ones. It lists:
 
 - every finding of the table Resolution that occurs in a shown route chain, also if it points into an exemption, and every finding of the table Exemptions about an exemption for the shown API, whatever routes the exemption names, errors and warnings, also those of later slices with the suffix `from <date>`, with and without `--slices`;
 - every error, but no warning, of spec 001 and of the rules for labels, selectors, bindings and definitions in anything that the result is resolved from, also if it leaves the resource out:
   - the `Group` of every group on the API's group path, its overrides for the environments shown and those for an environment that does not exist (`OVERRIDE_ENVIRONMENT`), because the misspelt name can mean a shown one. Its clients, its other APIs and the routes that are not shown do not count. An entry of its `policies`, `policyBindings` or `exemptions` counts only if one of the following points names it, for an entry of `policies` in `group.<env>.yaml` in a chain of this environment, and an entry of its `rulesets` never; a finding that leaves out one of these fields as a whole counts. A route of the API that a `SCHEMA` finding leaves out counts as shown, because the request might use it. Which routes are shown is decided for each list of routes on its own, because `group.<env>.yaml` can hold them in another order; if several of the environments shown use a list, a route that is shown in one of them counts; of a list that is not used, in an override that is not merged or in a `Group` that the load stage leaves out, every route counts as shown;
   - the contracts of the API and the clients they name, also an error that leaves out such a client together with more, i.e. its `Group`, the `spec` or `clients` that hold it, or the same in its override for an environment shown, and an `OVERRIDE_ENVIRONMENT` of this group;
   - the shown environments, the label definitions, the bindings whose selector matches the API and those that are left out as a whole and thus make a shown chain incomplete (see Incomplete chains), and the exemptions for the API;
-  - the definitions and named policies that an entry of a shown chain names and, if the API has plans, the `gwr-rate-limit` definition with the highest version, because the rate limits of the contracts are computed with it (see Contracts per API). The entries of a chain are here all that apply to its route before exemptions and `drop` leave any out, and the replacements of the exemptions that cover the route, also of expired ones, so the list is the same for every slice and with and without `--slices`;
+  - the definitions and named policies that an entry of a shown chain names and, if the API has plans, the `spg-rate-limit` definition with the highest version, because the rate limits of the contracts are computed with it (see Contracts per API). The entries of a chain are here all that apply to its route before exemptions and `drop` leave any out, and the replacements of the exemptions that cover the route, also of expired ones, so the list is the same for every slice and with and without `--slices`;
   - the definitions that an item of `oneOf`, `forbid.definitions` or `place` of a binding that matches the API names, in the version to which the reference resolves or, for a reference without a version, in every one, also if the load stage leaves it out, because an error there can take the requirement or the item out of the binding (see Rendering);
   - a file left out by `LOAD_YAML`, or a document whose `kind` or identity cannot be read, that could hold one of these.
 
@@ -809,7 +809,7 @@ Three rules hold for all these points:
 - **Exemptions.** An exemption counts only if it has no `rule`, belongs to the platform or to a group on the API's group path, and its `scope.api` is the API or, because of `SCHEMA`, `REF_FORM` or `EXEMPTION_WILDCARD`, names none.
 - **Without chains.** In an environment in which the API is not resolved or does not exist, it has no route chain, so no binding, definition or named policy counts there; the other points apply as usual.
 
-An error in another API, in a route that is not shown or in another group is not listed and does not change the exit code. A finding that involves two resources (spec 001, Findings that involve two resources), and `API_ROUTE_DUPLICATE` with the route it points to and the one it names, is listed if one of the two counts, with the position and message of `gwr validate`, also if it points to the other one. The findings of specs 003, 008 and 011 are left to `gwr validate`, except `API_ROUTE_PATH`, `RENDER_CREDENTIAL_TARGET` and the codes `DEF_*`, which are listed like the rules of spec 001 at the same place (decided, Andreas, 2026-12-27).
+An error in another API, in a route that is not shown or in another group is not listed and does not change the exit code. A finding that involves two resources (spec 001, Findings that involve two resources), and `API_ROUTE_DUPLICATE` with the route it points to and the one it names, is listed if one of the two counts, with the position and message of `spg validate`, also if it points to the other one. The findings of specs 003, 008 and 011 are left to `spg validate`, except `API_ROUTE_PATH`, `RENDER_CREDENTIAL_TARGET` and the codes `DEF_*`, which are listed like the rules of spec 001 at the same place (decided, Andreas, 2026-12-27).
 
 With `--binding`, `explain` lists the errors that can change which APIs match: `REF_NOT_FOUND` for a name in the `environments` of the binding, and `LOAD_*`, `SOURCE_*`, `SCHEMA`, `OVERRIDE_*`, `GROUP_MISSING`, `API_ENVIRONMENT`, `LABEL_*` and `SELECTOR_*` in the binding, in the label definitions, in the groups in the binding's reach, and in a file left out by `LOAD_YAML` or a document whose `kind` or identity cannot be read that could hold one of them, which follows from its input as for an API. An error that leaves out a chosen environment is listed as well. In a group and its overrides, a finding in a client, a plan, a route, a policy entry or an entry of `policies`, `policyBindings`, `exemptions` or `rulesets` does not count, because the APIs keep their labels and environments; in the binding itself every finding with one of these codes counts. For a group binding, an error in a group above its group, or in the override of such a group for a shown environment, counts only if it leaves the group of the binding unresolved. A binding that matches no API is no error.
 
@@ -825,42 +825,42 @@ One section per environment and, with `--slices`, per slice in ascending order, 
 The examples leave out the options that name the inputs.
 
 ```text
-$ gwr explain sales/orders:orders POST /webhooks/payment --env prod --now 2027-01-15
+$ spg explain sales/orders:orders POST /webhooks/payment --env prod --now 2027-01-15
 sales/orders:orders in prod from 2027-01-15
 route POST /webhooks/payment
 request
-  auth        gwr-hmac-signature@1.0.0       ← exemption orders-webhook, replaces gwr-client-contract (until 2027-06-30)
-  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
-  custom      gwr-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
+  auth        spg-hmac-signature@1.0.0       ← exemption orders-webhook, replaces spg-client-contract (until 2027-06-30)
+  post-auth   spg-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      spg-ip-allow-list@1.2.0        ← group binding sales:sales-networks; allow narrowed from platform binding internal-networks
 response
-  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+  pre-client  audit-log                      ← platform binding prod-baseline (spg-message-logging@1.1.0)
 changes
-  2027-07-01  auth  gwr-client-contract@1.3.0 replaces gwr-hmac-signature@1.0.0  ← exemption orders-webhook expires
+  2027-07-01  auth  spg-client-contract@1.3.0 replaces spg-hmac-signature@1.0.0  ← exemption orders-webhook expires
 ```
 
-In this example `gwr-hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `gwr-contract-rate-limit` keeps working on the webhook route.
+In this example `spg-hmac-signature` identifies the payment provider as a registered client and declares `provides: [client-identity]`, so `spg-contract-rate-limit` keeps working on the webhook route.
 
 ```text
-$ gwr explain billing:invoices --env prod --now 2027-01-15
+$ spg explain billing:invoices --env prod --now 2027-01-15
 billing:invoices in prod from 2027-01-15
 labels
   exposure                partner   Who can reach the API
-  gatewright.org/api      invoices
-  gatewright.org/group    billing
-  gatewright.org/version  v1
+  symplegate.org/api      invoices
+  symplegate.org/group    billing
+  symplegate.org/version  v1
 bindings
   platform binding prod-baseline  Baseline for APIs reachable from outside
 exemptions
   none
 route POST /invoices
 request
-  auth        gwr-client-contract@1.3.0      ← platform binding prod-baseline
-  auth        gwr-jwt@1.0.0                  ← api
-  post-auth   gwr-contract-rate-limit@1.0.0  ← platform binding prod-baseline
-  custom      gwr-oas-validation@1.1.0       ← api; spec from api.openapi (groups/billing/group.yaml:17)
-  custom      gwr-rate-limit@1.0.0           ← route
+  auth        spg-client-contract@1.3.0      ← platform binding prod-baseline
+  auth        spg-jwt@1.0.0                  ← api
+  post-auth   spg-contract-rate-limit@1.0.0  ← platform binding prod-baseline
+  custom      spg-oas-validation@1.1.0       ← api; spec from api.openapi (groups/billing/group.yaml:17)
+  custom      spg-rate-limit@1.0.0           ← route
 response
-  pre-client  audit-log                      ← platform binding prod-baseline (gwr-message-logging@1.1.0)
+  pre-client  audit-log                      ← platform binding prod-baseline (spg-message-logging@1.1.0)
 route default
 ...
 contracts
@@ -880,7 +880,7 @@ changes
 - **Labels, bindings, exemptions.** `labels` has one line per effective label: key, value and the `description` of its `LabelDefinition`, if there is one. `bindings` has one line per matching binding, with its `reason`; this includes bindings that only forbid or move policies. `exemptions` has one line per exemption that is active and applies to a shown chain: its name, `until <date>` and its `reason`, sorted by the level of the exemption, the platform first and then the groups from the root down, and then by name. An exemption applies to a chain in this sense if it covers an entry of a binding that is removed there, also if another exemption covers the same entry or the entry is left out because of an error, as long as the name of its definition can be read from its `ref` or from that of its named policy, or if it lifts a prohibition of one of the instances in the chain; one without effect there, e.g. because of `EXEMPTION_DIRECTION` or `exemptible: false`, is not listed. A description or reason is printed on one line: every run of white space becomes one space, and any other control character U+FFFD. White space is every character with the Unicode property White_Space; at the start and at the end of the text it is dropped. In every other value of the text output, such as a plan, a path, a name or a property, a control character or a line separator is written as an escape such as `\n`, as in the text of findings (spec 001, Output), and the width of a column counts the escape. The JSON output does not contain them, because they stand in the resources.
 - **`contracts`** has one line per contract: client, plan, status and, if it has `expires`, `until <date>`.
 - **`changes`** ends every section, except with `--slices`. It compares each later slice with the one before it and has one line per instance or contract of the section that changes, and one for the sunset, sorted by date, then by route as in the section, then by direction and phase, within a phase the `removed` lines first and otherwise in execution order; within a date, contracts come last, in the order of the resolved model. A boundary that changes only the part `exemptions`, a `skipped` line or an `allowed by` gives no line. The lines about instances share their columns. A line about a contract or the sunset takes no part in them; its values are separated by two spaces.
-  - An instance: the date, `route <route>` if the section shows more than one chain, the phase, the change and the cause. Instances are compared by id. An id that is in both slices is `<instance> changed` if it has other sources, another version, configuration, phase or direction. A new id is `<instance> replaces <instance>` if a replacement that stood for it is gone, naming the first one in execution order if there are several, and otherwise `<instance> added`. An id that is gone and not named behind `replaces` is `<instance> removed`, with the phase it had. An instance has one line, with its phase in the request direction, or in the response direction if it runs only there. It is written `<id>@<version>` or, if its id is not the name of its definition, `<id> (<definition>@<version>)`, e.g. `audit-log (gwr-message-logging@1.1.0) added`. Except for `removed`, the phase and the direction of the line and the version of its first instance are those after the change, and the line is sorted by them. The cause is `← exemption <name> expires`, or `← exemptions <name>, <name> expire` in the order of the cascade if several exemptions that end at this boundary applied to an instance of the line. For this, an exemption with `replace` also applied to the replacement that it inserted, but not to that of another exemption. If none of them applied to an instance of the line, which happens only after `RESOLVE_AMBIGUOUS`, the cause names those that end at this boundary and applied to its route chain.
+  - An instance: the date, `route <route>` if the section shows more than one chain, the phase, the change and the cause. Instances are compared by id. An id that is in both slices is `<instance> changed` if it has other sources, another version, configuration, phase or direction. A new id is `<instance> replaces <instance>` if a replacement that stood for it is gone, naming the first one in execution order if there are several, and otherwise `<instance> added`. An id that is gone and not named behind `replaces` is `<instance> removed`, with the phase it had. An instance has one line, with its phase in the request direction, or in the response direction if it runs only there. It is written `<id>@<version>` or, if its id is not the name of its definition, `<id> (<definition>@<version>)`, e.g. `audit-log (spg-message-logging@1.1.0) added`. Except for `removed`, the phase and the direction of the line and the version of its first instance are those after the change, and the line is sorted by them. The cause is `← exemption <name> expires`, or `← exemptions <name>, <name> expire` in the order of the cascade if several exemptions that end at this boundary applied to an instance of the line. For this, an exemption with `replace` also applied to the replacement that it inserted, but not to that of another exemption. If none of them applied to an instance of the line, which happens only after `RESOLVE_AMBIGUOUS`, the cause names those that end at this boundary and applied to its route chain.
   - A contract, if contracts are shown: `<date>  contract <client> removed  ← contract expires`.
   - The sunset of an API with `afterSunset: gone`: only the line `<date>  every request gets 410  ← sunset`. It stands in place of every other line of this date, also of a contract or an exemption that expires on the same day, and no later boundary gives a line, because no policy runs any more.
 - **With `--slices`,** a section whose lines, except the first, are those of the slice before it holds only the line `unchanged` behind its first line, not indented.
@@ -889,7 +889,7 @@ changes
 `--binding` prints a line that names the binding with its reason, then per environment the number of APIs and the APIs. Every chosen environment has its lines, with `0 APIs` where the binding does not apply or matches nothing; for one API the noun is in the singular, `prod: 1 API`. An API that does not exist or is not resolved in an environment (see APIs that are not resolved) is neither counted nor listed there. The first line ends behind the name, without the colon, if the reason holds nothing but white space or the binding is left out as a whole (see What is left out). For a binding that is left out, the line of every chosen environment is `<env>: not resolved, see findings` instead; in the JSON, it has `apis: []` and no `count`. The same holds for a chosen environment that the load stage leaves out, and in an environment in which the group of a group binding is not resolved because of an error in it or in a group above it:
 
 ```text
-$ gwr explain --binding prod-baseline
+$ spg explain --binding prod-baseline
 platform binding prod-baseline: Baseline for APIs reachable from outside
 prod: 2 APIs
   billing:invoices
@@ -899,7 +899,7 @@ test: 0 APIs
 
 ### JSON output
 
-`gwr explain --format json` prints one object with two members, whatever the number of environments and slices:
+`spg explain --format json` prints one object with two members, whatever the number of environments and slices:
 
 ```json
 {
@@ -927,9 +927,9 @@ With `--binding`:
 
 ## Integration with validate and render
 
-`gwr validate` resolves every API in the context for every environment in `--env` (default: all) and reports the findings of this spec together with those of spec 001. Without an `Environment` that can be checked there is nothing to resolve: only the rules that run once or on `group.yaml` report findings.
+`spg validate` resolves every API in the context for every environment in `--env` (default: all) and reports the findings of this spec together with those of spec 001. Without an `Environment` that can be checked there is nothing to resolve: only the rules that run once or on `group.yaml` report findings.
 
-With specs 003 and 011, `gwr validate` also reports findings of the renderer that need no rendered files, e.g. `RENDER_ORDER` and `GATEWAY_GROUP_NOT_LISTED`, and those about the gateways. The tables of findings in both specs name the commands; they are not part of this spec.
+With specs 003 and 011, `spg validate` also reports findings of the renderer that need no rendered files, e.g. `RENDER_ORDER` and `GATEWAY_GROUP_NOT_LISTED`, and those about the gateways. The tables of findings in both specs name the commands; they are not part of this spec.
 
 ### When a rule runs
 
@@ -944,7 +944,7 @@ With specs 003 and 011, `gwr validate` also reports findings of the renderer tha
 
 - An override can change the value of a label but neither add nor remove one, so `LABEL_MISSING` always occurs on `group.yaml` and has no suffix, while a value that `group.<env>.yaml` sets gives `LABEL_VALUE` there, with the environments.
 - `BINDING_NO_MATCH`, `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` are judged over all environments that the resource applies to: those that its `environments` name, or all without a list. For the slices, see Exemptions. They are not reported, except for an unknown group path (see below), if one of them does not exist or is not checked, because `--env` or the load stage leaves it out or, for a resource without a list, because the name of an `Environment` cannot be read: `orders-webhook` matches nothing in `test`, but is used in `prod`. `EXEMPTION_LEVEL` and `EXEMPTION_UNUSED` are not reported either if there is no `Environment` among the inputs or if the API of the exemption is not resolved in one of these environments. For an `allow` they are also not reported if a prohibition of an instance of its `ref` in its scope cannot be checked there, because the configuration of the instance is unknown, the capability has `DEF_WHEN` or the item of `forbid` is left out (see What is left out). A route that a `SCHEMA` finding leaves out hides them as well if the exemption could cover it: for an item of `scope.routes` that equals no other route of the API, and for an `allow` without `scope.routes` (decided, Andreas, 2026-12-26).
-- **`BINDING_NO_MATCH`** is one finding per binding, at the key `selector`. An API counts if it exists in one of the binding's environments and the selector matches its labels there; exemptions, `afterSunset: gone` and the question whether the binding changes a chain play no part. For a group binding only the APIs of the group's subtree count. The warning is not reported for a binding whose selector has a finding, if there is no `Environment` among the inputs, or if a group or an API in its reach cannot be resolved because of an error, because the binding might match there. With `environments: []` it matches nothing. A group path in the short form, `In` or `Under` that no loaded `Group` has is this warning as well, then at the expression, also if the other values match: `gatewright.org/group: Under [sales, biling]` would otherwise leave the APIs of `billing` unprotected without a finding. Whether a group exists depends on no environment, so this finding is reported also if one of the binding's environments does not exist or is not checked; the other conditions of this paragraph apply to it as well. A binding with this finding gets none at the key `selector`. For a `Ruleset`, spec 008 defines the warning.
+- **`BINDING_NO_MATCH`** is one finding per binding, at the key `selector`. An API counts if it exists in one of the binding's environments and the selector matches its labels there; exemptions, `afterSunset: gone` and the question whether the binding changes a chain play no part. For a group binding only the APIs of the group's subtree count. The warning is not reported for a binding whose selector has a finding, if there is no `Environment` among the inputs, or if a group or an API in its reach cannot be resolved because of an error, because the binding might match there. With `environments: []` it matches nothing. A group path in the short form, `In` or `Under` that no loaded `Group` has is this warning as well, then at the expression, also if the other values match: `symplegate.org/group: Under [sales, biling]` would otherwise leave the APIs of `billing` unprotected without a finding. Whether a group exists depends on no environment, so this finding is reported also if one of the binding's environments does not exist or is not checked; the other conditions of this paragraph apply to it as well. A binding with this finding gets none at the key `selector`. For a `Ruleset`, spec 008 defines the warning.
 - **An error in the binding's reach.** A group or an API cannot be resolved for the reasons that APIs that are not resolved lists, in an environment of the binding that is checked or on `group.yaml`. The group of a `GroupOverride` that has no `Group` counts as well, and so does a file left out by `LOAD_YAML`, or a document whose `kind` or identity cannot be read, that could hold a `Group` or a `GroupOverride` for a group in the reach or above it; what it could hold follows from its input (see Findings in explain). A `GroupOverride` whose group cannot be read, but whose environment can, counts only if the binding applies in this environment and it is checked; a group without a `Group` counts in every environment, because its `group.yaml` could hold APIs for all of them (decided, Andreas, 2026-12-26).
 
 ### What is left out
@@ -975,7 +975,7 @@ What is in an incomplete chain is checked as usual. Findings that say that somet
 
 - An API is not resolved in an environment if a group on its group path has no `Group` among the inputs (`GROUP_MISSING`), or one that the load stage leaves out, that states no identity or whose `spec` or `apis` a `SCHEMA` finding leaves out, or if a `SCHEMA` finding leaves out the API itself: the bindings and named policies above it are then not known. A route that a `SCHEMA` finding leaves out has no route chain; the others are resolved.
 - **Overrides with errors.** A part of `group.<env>.yaml` that a `SCHEMA` finding leaves out counts as left out in this environment (spec 001, Follow-up findings): an API whose part is not merged is not resolved there, and a route or policy entry in a list of the override is left out like one in `group.yaml`. If the load stage leaves out an override whose group and environment can be read, or a `SCHEMA` finding leaves out its `spec`, no API of this group or of a group below it is resolved in this environment, because the groups below use its named policies as well. A value that `OVERRIDE_STRUCTURE` leaves out changes nothing else: the API is resolved with the rest of the override.
-- There is no finding of its own for this. `gwr explain` for such an API prints the findings that cause it and ends with exit code 1.
+- There is no finding of its own for this. `spg explain` for such an API prints the findings that cause it and ends with exit code 1.
 
 ### Reporting
 
@@ -984,10 +984,10 @@ What is in an incomplete chain is checked as usual. Findings that say that somet
 - **One finding per cause.** A finding is reported once per code, place and cause, in however many route chains, slices and environments it occurs. The cause is what the message names besides the route: the binding with the item of `forbid`, the requirement, the missing fact, the property, the exemption or another entry. An entry that two bindings forbid thus gets two findings.
 - **Suffixes.** Up to three suffixes follow the message, before its reasons, in this order: the route chains, ` from <date>`, and the environments, e.g. ` on 12 routes (first: billing:invoices POST /invoices) from 2027-07-01 (in prod)`. The suffix for the route chains reads ` on <api> <route>` for one route chain and ` on <n> routes (first: <api> <route>)` for several; the default route counts as a route. All `RESOLVE_*` findings have it. `<date>` has the form `YYYY-MM-DD` and is the first day of the earliest slice with the finding, per environment.
 - **Equal findings.** Two findings are the same if code, file, line, column and message are equal without the suffixes for the route chains and the environments; the date counts. A finding that occurs in `test` today and in `prod` only from a later date is therefore two findings. For each environment only the earliest slice with the finding counts, also if other route chains have it in a later one. The first suffix counts every route chain once that has the finding in one of the environments the last suffix names, and names the first one in the order of the resolved model.
-- **Places of a finding.** A finding of resolution has an ordered list of places: the entry or value at fault; the other entry, binding or exemption that the message names; and the key of the API in whose route chain it occurs. It belongs to the resources of all these places and is one finding: it points to the first place whose resource is in scope, whatever the order of the files, and is not reported if none is. If `--changed-files` selects units for different environments (spec 001, Environments per unit), a place counts as in scope only if its resource is selected for one of the environments in which the finding occurs, and the last suffix names only the environments for which one of its places is selected. Environments that have the finding first at different dates have two findings (see Equal findings), so the place is chosen for each of them on its own (decided, Andreas, 2026-12-26). At the key of the API it is one finding per API. At a place in a binding, the message names an affected API only in the suffix for the route chains, so the findings of several APIs with the same cause are one there. `EXEMPTION_ROUTE_NOT_FOUND` names the route of the item at both places, so it is one finding per item at the key of the API as well. A team that changes a label of its API thus sees a conflict between two platform bindings with `--group`, at its own API, and `gwr validate --group billing` does not pass while a `RESOLVE_*` error occurs in a chain of `billing`. An error of another rule that keeps these chains from being rendered, such as `SELECTOR_SYNTAX` in a platform binding or `REF_NOT_FOUND` in a group above, is reported only if its own resource is in scope (spec 001); a run without scope options reports it.
-- **Expiring exemptions.** A finding with `from <date>` also belongs to every exemption that expires at the start of this slice and applied to the route chain before, in the same sense as in the part `exemptions` of `gwr explain`. If no other place is in scope, it points to the value of `expires` of the exemption, the first one in the order of the cascade if there are several. There, only the route chains to which the exemption applied count, each from the first slice in which this route chain has the finding, also if another route chain of the environment has it earlier; a route chain that has the finding in an earlier slice as well does not count. The same holds at the key of the API, while at a place in a binding, an exemption or an entry two findings with different messages are both reported. It is the same finding if it is about the same policy at the same first place, even if it names another further place there; `RESOLVE_REQUIREMENT_UNMET` is the same for one requirement and `RESOLVE_DEPENDENCY` for one policy and missing fact, wherever they point. A route chain that lacks a requirement in an earlier slice gets no second `RESOLVE_REQUIREMENT_UNMET` for it either, if only the place moves between the API and the route, also if the API is in `group.yaml` and the route in `group.<env>.yaml` (decided, Andreas, 2026-12-26). An exemption checked on its own with `-f` thus shows what fails after it expires.
+- **Places of a finding.** A finding of resolution has an ordered list of places: the entry or value at fault; the other entry, binding or exemption that the message names; and the key of the API in whose route chain it occurs. It belongs to the resources of all these places and is one finding: it points to the first place whose resource is in scope, whatever the order of the files, and is not reported if none is. If `--changed-files` selects units for different environments (spec 001, Environments per unit), a place counts as in scope only if its resource is selected for one of the environments in which the finding occurs, and the last suffix names only the environments for which one of its places is selected. Environments that have the finding first at different dates have two findings (see Equal findings), so the place is chosen for each of them on its own (decided, Andreas, 2026-12-26). At the key of the API it is one finding per API. At a place in a binding, the message names an affected API only in the suffix for the route chains, so the findings of several APIs with the same cause are one there. `EXEMPTION_ROUTE_NOT_FOUND` names the route of the item at both places, so it is one finding per item at the key of the API as well. A team that changes a label of its API thus sees a conflict between two platform bindings with `--group`, at its own API, and `spg validate --group billing` does not pass while a `RESOLVE_*` error occurs in a chain of `billing`. An error of another rule that keeps these chains from being rendered, such as `SELECTOR_SYNTAX` in a platform binding or `REF_NOT_FOUND` in a group above, is reported only if its own resource is in scope (spec 001); a run without scope options reports it.
+- **Expiring exemptions.** A finding with `from <date>` also belongs to every exemption that expires at the start of this slice and applied to the route chain before, in the same sense as in the part `exemptions` of `spg explain`. If no other place is in scope, it points to the value of `expires` of the exemption, the first one in the order of the cascade if there are several. There, only the route chains to which the exemption applied count, each from the first slice in which this route chain has the finding, also if another route chain of the environment has it earlier; a route chain that has the finding in an earlier slice as well does not count. The same holds at the key of the API, while at a place in a binding, an exemption or an entry two findings with different messages are both reported. It is the same finding if it is about the same policy at the same first place, even if it names another further place there; `RESOLVE_REQUIREMENT_UNMET` is the same for one requirement and `RESOLVE_DEPENDENCY` for one policy and missing fact, wherever they point. A route chain that lacks a requirement in an earlier slice gets no second `RESOLVE_REQUIREMENT_UNMET` for it either, if only the place moves between the API and the route, also if the API is in `group.yaml` and the route in `group.<env>.yaml` (decided, Andreas, 2026-12-26). An exemption checked on its own with `-f` thus shows what fails after it expires.
 - **Names in messages.** A message names paths only within the resource it points to and names every other resource by its name, e.g. `binding prod-baseline` or `sales:sales-networks`, never by a path in it, so that the masking of spec 001 (Messages and secrets) covers every path a message names. It names no value of a configuration. Path and methods of a route count as names.
-- **Reasons.** A finding of this spec whose message names a binding or an exemption by its name ends with its `reason`, after the suffixes: `: <reason>`, e.g. `binding prod-baseline forbids the capability logs-headers on billing:invoices default (in prod): Baseline for APIs reachable from outside`. A message that names several ends with their reasons in the order of the names, separated by `; `. A reason equal to an earlier one appears once. Spaces, tabs and line breaks in a reason become single spaces, as in `gwr explain`. A binding or an exemption that the message names only by a path in it, at its own place, adds no reason, and neither does one without `reason`. The reasons are not part of the cause and do not decide whether two findings are equal, because a name has one reason. A team that a finding stops thus reads why the platform set the rule, without opening the binding (decided, Andreas, 2026-12-29).
+- **Reasons.** A finding of this spec whose message names a binding or an exemption by its name ends with its `reason`, after the suffixes: `: <reason>`, e.g. `binding prod-baseline forbids the capability logs-headers on billing:invoices default (in prod): Baseline for APIs reachable from outside`. A message that names several ends with their reasons in the order of the names, separated by `; `. A reason equal to an earlier one appears once. Spaces, tabs and line breaks in a reason become single spaces, as in `spg explain`. A binding or an exemption that the message names only by a path in it, at its own place, adds no reason, and neither does one without `reason`. The reasons are not part of the cause and do not decide whether two findings are equal, because a name has one reason. A team that a finding stops thus reads why the platform set the rule, without opening the binding (decided, Andreas, 2026-12-29).
 - **Overrides.** Whether a finding of resolution occurs only after merging is decided as in spec 001 (Overrides): it does if resolving the same environment with every `group.yaml` as it is, without the overrides, does not give the same finding. If such a finding points to `group.yaml` and one of the values that take part comes from `group.<env>.yaml` of the same group, it points to that value, to the first one in sort order if there are several. The values that take part are the entry it points to with everything below it; the named policy that a `policy` entry uses; for `RESOLVE_LOCKED` and `RESOLVE_LOOSENED` the inherited value; the `policies` of the API and of the route for `RESOLVE_REQUIREMENT_UNMET`, `RESOLVE_DEPENDENCY`, `RESOLVE_CONTRACTS_UNENFORCED`, `RESOLVE_PLANS_UNENFORCED` and `RESOLVE_DROP_UNKNOWN`; the `routes` of the API for `EXEMPTION_ROUTE_NOT_FOUND`; and a label that the selector of a binding reads, if its expression would not match the value of `group.yaml`, for every binding that the finding names, for `RESOLVE_CONFIG` for every one that contributes an entry to the instance, and for a `RESOLVE_CONFLICT` between `intersect` values for every one whose list is combined. A place that a finding has for several APIs moves once: to the first value in sort order that takes part for one of them. A value in another group or on the platform never moves a finding. This applies to every place of a finding, before the first place in scope is chosen, and a moved place belongs to the `GroupOverride`. An override piped alone with `-f` thus shows the findings in which one of its values takes part, but not one that occurs because a label of it keeps a binding from matching (decided, Andreas, 2026-12-26).
 
 ### Scope and context
@@ -1001,7 +1001,7 @@ What is in an incomplete chain is checked as usual. Findings that say that somet
 
 ### Rendering
 
-`gwr render` resolves every slice of one environment from the reference date (`--now`) and refuses to render if any slice has errors (exit code 1). An error of resolution counts if it occurs in a route chain of an API that this run renders, in any slice, wherever the finding points and whatever the scope. An error that occurs only in chains of other APIs, for example in a group outside the bundle (spec 011), does not stop it, also if it points to a platform binding. Every other error that `gwr explain` lists for an API that this run renders, in this environment, counts in the same way (see Findings in explain), because the API would otherwise be rendered from incomplete or wrong input: for example one that makes a chain incomplete, leaves the API unresolved, takes a requirement by category or an item of `forbid` out of a binding that matches the API, or lies in the `config` of an entry, in an exemption or in an override of a group above the API. `gwr render` then writes nothing, ends with exit code 1 and reports the finding that causes this, also if that finding is out of scope. It never leaves out a single API because of an error. What else counts is defined in spec 003, Command (decided, Andreas, 2026-12-26).
+`spg render` resolves every slice of one environment from the reference date (`--now`) and refuses to render if any slice has errors (exit code 1). An error of resolution counts if it occurs in a route chain of an API that this run renders, in any slice, wherever the finding points and whatever the scope. An error that occurs only in chains of other APIs, for example in a group outside the bundle (spec 011), does not stop it, also if it points to a platform binding. Every other error that `spg explain` lists for an API that this run renders, in this environment, counts in the same way (see Findings in explain), because the API would otherwise be rendered from incomplete or wrong input: for example one that makes a chain incomplete, leaves the API unresolved, takes a requirement by category or an item of `forbid` out of a binding that matches the API, or lies in the `config` of an entry, in an exemption or in an override of a group above the API. `spg render` then writes nothing, ends with exit code 1 and reports the finding that causes this, also if that finding is out of scope. It never leaves out a single API because of an error. What else counts is defined in spec 003, Command (decided, Andreas, 2026-12-26).
 
 ## Validation rules
 
@@ -1012,9 +1012,9 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | Code | Severity | Rule | Points to |
 | --- | --- | --- | --- |
 | `LABEL_VALUE` | error | an API label value not listed in `values` of the label's `LabelDefinition` | the value of the label |
-| `LABEL_RESERVED` | error | a key with the prefix `gatewright.org/` in the `labels` of an API, or in a selector a key with the prefix that is no built-in label | the key |
+| `LABEL_RESERVED` | error | a key with the prefix `symplegate.org/` in the `labels` of an API, or in a selector a key with the prefix that is no built-in label | the key |
 | `LABEL_MISSING` | error | an API without a label marked `required`; one finding per missing label | the key `labels`, or the key of the API without one |
-| `SELECTOR_SYNTAX` | error | an expression that is not a value, `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or `Under` on another key than `gatewright.org/group` | the expression |
+| `SELECTOR_SYNTAX` | error | an expression that is not a value, `In [...]`, `NotIn [...]`, `Exists`, `DoesNotExist` or `Under [...]`, or `Under` on another key than `symplegate.org/group` | the expression |
 | `SELECTOR_VALUE` | error | a selector value not listed in `values` of the label's `LabelDefinition` | the expression |
 
 - `SELECTOR_SYNTAX` and `SELECTOR_VALUE` are one finding per expression, whatever the number of its faults. `SELECTOR_VALUE` checks the values of the short form, of `In` and of `NotIn`, and not an expression with `SELECTOR_SYNTAX`. Messages name the field and the values that the `LabelDefinition` allows, never the value found (decided, Andreas, 2026-12-26).
@@ -1030,7 +1030,7 @@ All rules follow spec 001: stable code, severity, file, line, column and message
 | `BINDING_NO_MATCH` | warning | the binding matches no API in any of its environments, or its selector names a group that does not exist; only with `--context repository` | the key `selector`, or the expression |
 | `DEF_FACT_UNPROVIDED` | warning | a definition requires a fact that no definition in the platform provides | the item of `requires` |
 | `DEF_MERGE` | error | `x-merge` on a type that does not support it, e.g. `min` on a string without `enum` or `x-type: duration`, `intersect` on a scalar; `x-merge` or `x-from` reached in a way that merging does not follow; subschemas that contradict each other for one property (see Where the keywords are found) | the value of the keyword |
-| `POLICY_NAME_RESERVED` | error | the prefix `gwr-` in the name of a `PolicyDefinition` that is no standard policy, in the name of a `Policy` or in the `id` of an entry (see Reserved names) | the name, the key in `policies`, or the `id` |
+| `POLICY_NAME_RESERVED` | error | the prefix `spg-` in the name of a `PolicyDefinition` that is no standard policy, in the name of a `Policy` or in the `id` of an entry (see Reserved names) | the name, the key in `policies`, or the `id` |
 
 ### Resolution
 
@@ -1069,69 +1069,69 @@ The places are those of Reporting, in their order; the key of the API is the las
 
 ## Acceptance criteria
 
-1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the group binding `sales-networks` in `sales`, the label `exposure` and the exemption `orders-webhook` from this spec, and with the contract of `orders-app` expiring on 2027-03-31, validates with `--now 2027-01-15` with exit code 0 and no findings. `internal-networks` selects `gatewright.org/group: Under [sales]` and `sales-networks` selects `{}`; the binding `client-contract`, which covers every environment in spec 001, has `environments: [test]` here, because `prod-baseline` requires `gwr-client-contract@1` in `prod` and `orders-webhook` exempts only from `prod-baseline`; `sales/orders:orders` has the label `exposure: partner` and the route `POST /webhooks/payment`; every definition and the named policy `audit-log` that these resources name are added in the versions that the examples show, also `debug-echo`, which only `forbid` names; `gwr-oas-validation` has the interface of spec 010, which runs only on the request. `gwr explain` with the same `--now` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
-2. Every rule in this spec has at least one test repository that triggers exactly that finding, stored as a golden JSON file next to those of spec 001. `RESOLVE_ALLOW_EXPIRED` always comes with `EXEMPTION_EXPIRED` (spec 001); it has a case with both findings and one with `--group`, in which the exemption, a platform resource, is out of scope. The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are together exactly the codes that `gwr` defines, and each code stands in one table only. Codes of a spec that is only partly implemented are listed by name in the test until the milestone that adds them (decided, Andreas, 2026-12-26).
-3. A platform binding requires `gwr-ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); a binding in `sales` sets `[10.20.0.0/16]`. For an API in `sales/orders`, the result is one instance with `[10.20.0.0/16]` whose `allow` comes from the `sales` binding. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line, at the element.
-4. `gwr-rate-limit` with `requests` (`x-merge: min`): platform 1000, binding in `sales` 500, binding in `sales/orders` 200, API 100, route 5 gives 5 on the route and 100 on the default route. A binding in `sales/orders` with 800 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
-5. Two platform bindings without `environments` require `gwr-rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: one `RESOLVE_CONFLICT` at `per` of the binding that comes later by name, naming the other one.
-6. The `prod` binding forbids `logs-body`. An API using `gwr-message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
-7. A platform binding requires `gwr-message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: one `RESOLVE_REQUIRE_FORBID_CONFLICT` naming the other binding, exit code 1. The same holds for a binding in `sales` that forbids a capability of a policy a platform binding requires. If the binding requires the policy without `includeBody` and an API sets it, the finding is `RESOLVE_FORBIDDEN` at the API's entry.
-8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label. `team: payments` matches exactly like `team: In [payments]`. `gatewright.org/group: Under [sales]` matches APIs in `sales` and `sales/orders`, not in `salesforce`.
+1. The example repository of spec 001, extended with the bindings `prod-baseline` and `internal-networks`, the group binding `sales-networks` in `sales`, the label `exposure` and the exemption `orders-webhook` from this spec, and with the contract of `orders-app` expiring on 2027-03-31, validates with `--now 2027-01-15` with exit code 0 and no findings. `internal-networks` selects `symplegate.org/group: Under [sales]` and `sales-networks` selects `{}`; the binding `client-contract`, which covers every environment in spec 001, has `environments: [test]` here, because `prod-baseline` requires `spg-client-contract@1` in `prod` and `orders-webhook` exempts only from `prod-baseline`; `sales/orders:orders` has the label `exposure: partner` and the route `POST /webhooks/payment`; every definition and the named policy `audit-log` that these resources name are added in the versions that the examples show, also `debug-echo`, which only `forbid` names; `spg-oas-validation` has the interface of spec 010, which runs only on the request. `spg explain` with the same `--now` for every route of every API in `test` and `prod` matches stored golden files in text and JSON.
+2. Every rule in this spec has at least one test repository that triggers exactly that finding, stored as a golden JSON file next to those of spec 001. `RESOLVE_ALLOW_EXPIRED` always comes with `EXEMPTION_EXPIRED` (spec 001); it has a case with both findings and one with `--group`, in which the exemption, a platform resource, is out of scope. The codes in the tables of specs 001, 002, 003, 005, 008 and 011 are together exactly the codes that `spg` defines, and each code stands in one table only. Codes of a spec that is only partly implemented are listed by name in the test until the milestone that adds them (decided, Andreas, 2026-12-26).
+3. A platform binding requires `spg-ip-allow-list@1` with `allow: [10.0.0.0/8]` (`x-merge: intersect`, items `x-type: cidr`); a binding in `sales` sets `[10.20.0.0/16]`. For an API in `sales/orders`, the result is one instance with `[10.20.0.0/16]` whose `allow` comes from the `sales` binding. A route setting `[192.168.0.0/16]` produces `RESOLVE_LOOSENED` at the route's line, at the element.
+4. `spg-rate-limit` with `requests` (`x-merge: min`): platform 1000, binding in `sales` 500, binding in `sales/orders` 200, API 100, route 5 gives 5 on the route and 100 on the default route. A binding in `sales/orders` with 800 produces `RESOLVE_LOOSENED`. Changing the locked `per` produces `RESOLVE_LOCKED`.
+5. Two platform bindings without `environments` require `spg-rate-limit@1` with `requests` 100 and 50 and the same `per`: one instance with 50, no finding. With `per` 1s and 1m: one `RESOLVE_CONFLICT` at `per` of the binding that comes later by name, naming the other one.
+6. The `prod` binding forbids `logs-body`. An API using `spg-message-logging@1` with `includeBody: true` produces `RESOLVE_FORBIDDEN` for `prod` and no finding for `test`; with `includeBody: false`, no finding.
+7. A platform binding requires `spg-message-logging@1` with `includeBody: true`, and `prod-baseline` forbids `logs-body`: one `RESOLVE_REQUIRE_FORBID_CONFLICT` naming the other binding, exit code 1. The same holds for a binding in `sales` that forbids a capability of a policy a platform binding requires. If the binding requires the policy without `includeBody` and an API sets it, the finding is `RESOLVE_FORBIDDEN` at the API's entry.
+8. `exposure: NotIn [internal]` matches an API without the label and an API with `partner`, but not one with `internal`. `exposure: In [external]` does not match an API without the label. `team: payments` matches exactly like `team: In [payments]`. `symplegate.org/group: Under [sales]` matches APIs in `sales` and `sales/orders`, not in `salesforce`.
 9. An API label `cost-center: c42` without a `LabelDefinition` produces no finding and can be selected. With a `LabelDefinition` for `data-class` listing `confidential`, an API label `data-class: confidental` produces `LABEL_VALUE`, and a binding selector `data-class: confidental` produces `SELECTOR_VALUE`.
 10. A binding in `sales` with `selector: {}` applies to the APIs of `sales` and `sales/orders`, not to those of `billing`.
 11. An API in `sales/orders` with `policy: audit-log` uses the named policy of `sales/orders` if it exists, otherwise that of `sales`, otherwise that of the platform.
-12. A team adds `gwr-jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+12. A team adds `spg-jwt@1` with `defaultPhase: { request: auth }`: the instance is in phase `auth`, after the `auth` instances of platform bindings. A `phase` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
 13. Two instances in phase `custom` with both directions, one from a platform binding and one from the API, run platform first on the request and API first on the response.
-14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `gwr-hmac-signature` at the position of `gwr-client-contract`; the default route still has `gwr-client-contract`. With `--now 2027-07-01`, the route has `gwr-client-contract` again, `validate` reports only the warnings `EXEMPTION_EXPIRED` and, for the contract that expired on 2027-03-31, `CONTRACT_EXPIRED` (spec 001) and exits with code 0.
+14. With the exemption `orders-webhook`, the route chain of `POST /webhooks/payment` in `prod` has `spg-hmac-signature` at the position of `spg-client-contract`; the default route still has `spg-client-contract`. With `--now 2027-07-01`, the route has `spg-client-contract` again, `validate` reports only the warnings `EXEMPTION_EXPIRED` and, for the contract that expired on 2027-03-31, `CONTRACT_EXPIRED` (spec 001) and exits with code 0.
 15. An exemption from a binding with `exemptible: false` produces `EXEMPTION_NOT_EXEMPTIBLE`. An exemption in `sales/orders` from a policy that only a binding in `sales` requires produces `EXEMPTION_LEVEL`. An exemption in `sales` for `billing:invoices` produces `EXEMPTION_SCOPE`.
-16. A platform binding requires `gwr-header-mutation@1` that removes `x-internal`. An API entry `gwr-header-mutation@1` with `id: add-team-headers` gives two instances in the request phase `pre-upstream`, the platform's first. The same entry without `id` and with a different value for a locked property produces `RESOLVE_LOCKED`.
-17. With the binding `sales-jwt-late`, `gwr-jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `gwr-jwt` get none. A second platform binding that places `gwr-jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
-18. In a test repository of its own, with the exemption `invoices-incident-logging`, `gwr-message-logging` with `includeBody: true` on `billing:invoices` produces no `RESOLVE_*` finding in `prod`; within 30 days of its expiry the exemption itself gives `EXEMPTION_EXPIRING` (spec 001). With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE` and the entry `RESOLVE_FORBIDDEN`.
-19. `gwr-contract-rate-limit` requires `client-identity`; replacing `gwr-client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
+16. A platform binding requires `spg-header-mutation@1` that removes `x-internal`. An API entry `spg-header-mutation@1` with `id: add-team-headers` gives two instances in the request phase `pre-upstream`, the platform's first. The same entry without `id` and with a different value for a locked property produces `RESOLVE_LOCKED`.
+17. With the binding `sales-jwt-late`, `spg-jwt` of an API in `sales/orders` is in phase `post-auth`, of an API in `billing` in `auth`, and APIs under `sales` without `spg-jwt` get none. A second platform binding that places `spg-jwt` in `pre-auth` for the same API produces `RESOLVE_CONFLICT`; `place` in a group binding produces `POLICY_PHASE_OUTSIDE_BINDING` (spec 001).
+18. In a test repository of its own, with the exemption `invoices-incident-logging`, `spg-message-logging` with `includeBody: true` on `billing:invoices` produces no `RESOLVE_*` finding in `prod`; within 30 days of its expiry the exemption itself gives `EXEMPTION_EXPIRING` (spec 001). With `--now 2027-01-23`, the instance is missing from the chain, `validate` reports `RESOLVE_ALLOW_EXPIRED` and `EXEMPTION_EXPIRED` as warnings and exits with code 0. Against a binding with `exemptible: false`, the exemption produces `EXEMPTION_NOT_EXEMPTIBLE` and the entry `RESOLVE_FORBIDDEN`.
+19. `spg-contract-rate-limit` requires `client-identity`; replacing `spg-client-contract` with a replacement that does not provide it produces `RESOLVE_DEPENDENCY` on that route.
 20. A binding in `sales` forbids a capability of a policy that a platform binding requires, and a platform exemption skips that policy for the API: `validate` reports `RESOLVE_REQUIRE_FORBID_CONFLICT` with the suffix "from" and the day after the exemption's `expires`. Piping only the exemption with `-f` reports it at `expires` of the exemption.
 21. A contract with plan `gold` (`requests: 100`, `200` in `group.prod.yaml`) and `overrides: { requests: 250 }` resolves to 250 in `prod`; with `suspended: true` its status is `suspended`; after `expires` and in an environment it does not list, it is absent.
-22. `gwr explain --binding prod-baseline --env prod` lists every matching API and their number.
-23. Resolving the same input with the same `--now` twice gives byte-identical `gwr explain --format json --slices` output.
+22. `spg explain --binding prod-baseline --env prod` lists every matching API and their number.
+23. Resolving the same input with the same `--now` twice gives byte-identical `spg explain --format json --slices` output.
 24. Resolution performs no network access and works without Git, as in spec 001.
-25. `gwr validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
+25. `spg validate` on the benchmark repository of spec 001, extended with 3 environments, groups three levels deep, 10 platform bindings, 20 group bindings, 5 exemptions and 50 contracts with different expiry dates, still completes in under 2 seconds.
 26. With the repository of criterion 1 and `--now 2027-01-15`, `prod` has the three slices of the example in "Time slices", with boundaries `2027-04-01T00:00:00Z` and `2027-07-01T00:00:00Z`. With `--now 2027-04-01`, there are two slices and the contract of `orders-app` is in neither. A second contract expiring on 2027-03-31 adds no boundary. An API with `sunset: 2027-05-31` and `afterSunset: gone` adds the boundary `2027-06-01T00:00:00Z`; from there on it has `gone: true` and no contracts.
 27. An exemption expiring on 2027-06-30 skips a required policy whose configuration the API does not complete: with `--now 2027-01-15`, `validate` reports `RESOLVE_CONFIG` with the suffix "from 2027-07-01" and exits with code 1.
-28. An API in `sales/orders` with `gwr-jwt@1` and a route `GET /health` with `drop: [gwr-jwt]`: that route has no `gwr-jwt`; every other route and the default route keep it. `drop: [gwr-client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod` and `RESOLVE_DROP_UNKNOWN` for an environment in which no binding requires it; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [gwr-jwt@1] }`, `drop: [gwr-jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route. With an exemption that skips `gwr-client-contract` on this route in `prod`, `drop: [gwr-client-contract]` produces neither `RESOLVE_DROP_REQUIRED` nor `RESOLVE_DROP_UNKNOWN` for `prod`, in any slice.
+28. An API in `sales/orders` with `spg-jwt@1` and a route `GET /health` with `drop: [spg-jwt]`: that route has no `spg-jwt`; every other route and the default route keep it. `drop: [spg-client-contract]` where `prod-baseline` requires it produces `RESOLVE_DROP_REQUIRED` for `prod` and `RESOLVE_DROP_UNKNOWN` for an environment in which no binding requires it; `drop: [waf]` without such an API entry produces `RESOLVE_DROP_UNKNOWN`. With a platform requirement `{ category: authentication, oneOf: [spg-jwt@1] }`, `drop: [spg-jwt]` produces `RESOLVE_REQUIREMENT_UNMET` on that route. With an exemption that skips `spg-client-contract` on this route in `prod`, `drop: [spg-client-contract]` produces neither `RESOLVE_DROP_REQUIRED` nor `RESOLVE_DROP_UNKNOWN` for `prod`, in any slice.
 29. A definition `geo-block` with `requires: [geo-country]` runs before `geo-lookup` with `provides: [geo-country]` in a route chain: `RESOLVE_DEPENDENCY`; after it, no finding. A definition with `requires: [geo-countyr]` produces `DEF_FACT_UNPROVIDED`.
-30. A definition `gwr-geo-block`, a platform `Policy` named `gwr-audit`, one with this key in `group.yaml` and an entry with `id: gwr-headers` each produce `POLICY_NAME_RESERVED` at the name. The definitions `gwr-jwt` and `geo-block` produce no finding, and neither does a definition `strict-oas-validation` with the service of `gwr-oas-validation`.
-31. For `gwr-ip-allow-list@1`, the values `10.0.0.0/99`, `foo`, `10.1.2.3/8` and `10.1.2.3` in `allow` produce one `POLICY_CONFIG` each, at the value, and `2001:db8::/32` produces none. With `per` marked `x-type: duration`, `per: five minutes` produces `POLICY_CONFIG` in an entry and `PLAN_RATE_LIMIT` in a plan; as the `default` of the definition it produces `DEF_SCHEMA_INVALID`.
+30. A definition `spg-geo-block`, a platform `Policy` named `spg-audit`, one with this key in `group.yaml` and an entry with `id: spg-headers` each produce `POLICY_NAME_RESERVED` at the name. The definitions `spg-jwt` and `geo-block` produce no finding, and neither does a definition `strict-oas-validation` with the service of `spg-oas-validation`.
+31. For `spg-ip-allow-list@1`, the values `10.0.0.0/99`, `foo`, `10.1.2.3/8` and `10.1.2.3` in `allow` produce one `POLICY_CONFIG` each, at the value, and `2001:db8::/32` produces none. With `per` marked `x-type: duration`, `per: five minutes` produces `POLICY_CONFIG` in an entry and `PLAN_RATE_LIMIT` in a plan; as the `default` of the definition it produces `DEF_SCHEMA_INVALID`.
 32. An `x-merge: min` that a property gets through `$ref` or `allOf` works like one written at the property. Below `anyOf` it produces `DEF_MERGE`, and so do `x-merge: min` and `x-merge: max` for the same property in two branches of `allOf`.
-33. Two platform bindings that conflict only for an API of `billing` because of its label: `gwr validate --group billing` reports one `RESOLVE_CONFLICT` at the key of the API, naming both bindings, and exits with code 1; without a scope option it points to the later binding (decided, Andreas, 2026-12-26).
-34. A platform binding with `exposure: NotIn [internal` produces `SELECTOR_SYNTAX`. An API in its reach that loosens a value of another binding still gets `RESOLVE_LOOSENED`, but no `RESOLVE_REQUIREMENT_UNMET`, and `gwr explain` for it lists the `SELECTOR_SYNTAX` and exits with code 1 (decided, Andreas, 2026-12-26).
+33. Two platform bindings that conflict only for an API of `billing` because of its label: `spg validate --group billing` reports one `RESOLVE_CONFLICT` at the key of the API, naming both bindings, and exits with code 1; without a scope option it points to the later binding (decided, Andreas, 2026-12-26).
+34. A platform binding with `exposure: NotIn [internal` produces `SELECTOR_SYNTAX`. An API in its reach that loosens a value of another binding still gets `RESOLVE_LOOSENED`, but no `RESOLVE_REQUIREMENT_UNMET`, and `spg explain` for it lists the `SELECTOR_SYNTAX` and exits with code 1 (decided, Andreas, 2026-12-26).
 35. Three platform bindings forbid the same entry of `billing:invoices`. One has a `reason` that spans lines and has tabs, and one a reason of only spaces. Each `RESOLVE_FORBIDDEN` ends with the reason of its own binding, with single spaces; that of the binding with only spaces ends without one. A `RESOLVE_REQUIRE_FORBID_CONFLICT` at the item of `forbid` ends with the reason of the binding that requires the policy (decided, Andreas, 2026-12-29).
-36. An API with plans and `gwr-client-contract`, but without `gwr-contract-rate-limit`, produces one `RESOLVE_PLANS_UNENFORCED` at its `plans`. A copy of `gwr-contract-rate-limit` under another name produces none, and neither does a custom policy with `provides: [plan-limits]` or a route with `drop: [gwr-contract-rate-limit]`. Without `gwr-client-contract` as well, the API gets only `RESOLVE_CONTRACTS_UNENFORCED`.
-37. A group binding requires `gwr-cors@1` with `allowCredentials: false`. An API that adds `gwr-cors@1` with an `id` and `allowCredentials: true` gets `RENDER_CONFLICT` (spec 003) from `gwr validate`, and `gwr render` writes nothing. The same holds if the API uses a named policy with this definition instead, and for an API outside the binding whose list names `gwr-cors@1` twice. The same entry without `id` produces `RESOLVE_LOOSENED` (proposal).
+36. An API with plans and `spg-client-contract`, but without `spg-contract-rate-limit`, produces one `RESOLVE_PLANS_UNENFORCED` at its `plans`. A copy of `spg-contract-rate-limit` under another name produces none, and neither does a custom policy with `provides: [plan-limits]` or a route with `drop: [spg-contract-rate-limit]`. Without `spg-client-contract` as well, the API gets only `RESOLVE_CONTRACTS_UNENFORCED`.
+37. A group binding requires `spg-cors@1` with `allowCredentials: false`. An API that adds `spg-cors@1` with an `id` and `allowCredentials: true` gets `RENDER_CONFLICT` (spec 003) from `spg validate`, and `spg render` writes nothing. The same holds if the API uses a named policy with this definition instead, and for an API outside the binding whose list names `spg-cors@1` twice. The same entry without `id` produces `RESOLVE_LOOSENED` (proposal).
 
 ## Changes needed in other specs
 
 | Spec | Change | State |
 | --- | --- | --- |
-| 001 | the standard policies in the examples get the prefix `gwr-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `gwr-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | adopted |
+| 001 | the standard policies in the examples get the prefix `spg-`; `PLAN_RATE_LIMIT`, `PLAN_NO_DEFINITION` and `CONTRACT_OVERRIDE` look for the definition `spg-rate-limit` instead of `rate-limit`, and so do the descriptions in `group.json` and `contract.json` | adopted |
 | 001 | the `id` of a policy entry has the name pattern; another value is `SCHEMA` | adopted |
 | 001 | `CONTRACT_OVERRIDE` also checks the effective rate limit of a contract, also of an expired one, against the full `configSchema`, once per environment in which the contract applies, at the key `overrides` | adopted |
 | 001 | `environments: []` in a contract, a binding and an exemption is none | adopted |
 | 001 | Overrides: the suffix for the route chains comes before `from <date>`, and neither it nor the environments count when two findings are compared | adopted |
 | 001 | `--changed-files`: the row for a `PolicyDefinition` also selects a platform `Policy` that references the name and a platform `PolicyBinding` or `Exemption` that references it, itself or through a platform `Policy`, as if they were listed, and a group that references it in one of its `policyBindings` with its subgroups, because their APIs inherit the binding | adopted |
 | 001 | Output: a `PolicyBinding` and an `Exemption` with `ref` are checked for each merged environment that their `environments` name, or for every merged one without a list, and a platform `Policy` and a `PolicyDefinition` for every merged one, instead of for no environment, because findings of resolution can point to them | adopted |
-| 001 | the example repository and the test repositories whose APIs have plans or contracts get the definition `gwr-client-contract` with `provides: [client-identity]` and the platform binding `client-contract` with `selector: {}` and without `environments` that requires it, because `RESOLVE_CONTRACTS_UNENFORCED` would otherwise be reported there; acceptance criterion 1 names both | adopted |
-| 001 | the example repository also gets the definition `gwr-contract-rate-limit`, which its binding `client-contract` requires, because `RESOLVE_PLANS_UNENFORCED` would otherwise be reported there; acceptance criterion 1 names it. In the other test repositories whose expected output would change, the policy that provides `client-identity` provides `plan-limits` too | adopted |
-| 003 | Contracts: `gwr validate` reports a route whose plans no policy applies, instead of nothing | adopted |
+| 001 | the example repository and the test repositories whose APIs have plans or contracts get the definition `spg-client-contract` with `provides: [client-identity]` and the platform binding `client-contract` with `selector: {}` and without `environments` that requires it, because `RESOLVE_CONTRACTS_UNENFORCED` would otherwise be reported there; acceptance criterion 1 names both | adopted |
+| 001 | the example repository also gets the definition `spg-contract-rate-limit`, which its binding `client-contract` requires, because `RESOLVE_PLANS_UNENFORCED` would otherwise be reported there; acceptance criterion 1 names it. In the other test repositories whose expected output would change, the policy that provides `client-identity` provides `plan-limits` too | adopted |
+| 003 | Contracts: `spg validate` reports a route whose plans no policy applies, instead of nothing | adopted |
 | 001 | Expiry and validation date: an expired contract is left out of resolution and rendering; an expired exemption exempts nothing, but resolution still reads it for the entries that an expired `allow` permitted, for `drop` and for the ids of replacements | adopted |
 | 001 | Policy entries, Directions: an empty `directions` of a named policy counts as not set, so the target of a `policy` entry that uses it is the directions of the definition | adopted |
-| 001 | Messages and secrets: a value below a property marked `x-type: credential` never appears in a finding or another message; the resolved model that `gwr explain` prints shows a reference `{ credential: <path> }` as it is and any other value there as `<credential>` | adopted |
+| 001 | Messages and secrets: a value below a property marked `x-type: credential` never appears in a finding or another message; the resolved model that `spg explain` prints shows a reference `{ credential: <path> }` as it is and any other value there as `<credential>` | adopted |
 | 003 | Command: an error of resolution stops `render` only if it occurs in a route chain of an API that this run renders (see Rendering), also without `--bundle`; so far every error of this spec stops it | adopted, with a wider rule |
 | 003 | the bucket of a plan uses the plan's `rateLimit` with the same defaults as the contracts in the resolved model; the order of routes is that of the resolved model | adopted in spec 003 |
 | 003 | a route chain holds at most one instance with the filter `cors`; a second one is `RENDER_CONFLICT`, and `RENDER_ORDER` reports only a filter that runs in one direction | adopted in spec 003 |
 | 005 | `BUNDLE_SCHEDULE` no longer rejects an entry with neither `files` nor `remove`, because a boundary of the environment may change nothing on one gateway | adopted |
-| 008 | the tasks for `gatewright.org/version` and for the sunset as a boundary with `gone` are done with this spec | adopted |
+| 008 | the tasks for `symplegate.org/version` and for the sunset as a boundary with `gone` are done with this spec | adopted |
 | 008 | a `Ruleset` whose selector names a group that does not exist gets the same warning as a binding (`RULESET_NO_MATCH`) | adopted in spec 008 |
-| 009 | `gatewright.org/stage` becomes a built-in label that selectors may use; the golden files of `gwr explain` get it | adopted in spec 009 |
-| 011 | `--bundle`: errors of resolution, and every other error that `gwr explain` lists for an API in the bundle, stop the run also if the finding points to a resource or a file outside the bundle, e.g. to a group above the API, to the client of a contract or to a file that `LOAD_YAML` leaves out; only other errors of a group outside the bundle do not stop it | adopted, see spec 003, Command |
+| 009 | `symplegate.org/stage` becomes a built-in label that selectors may use; the golden files of `spg explain` get it | adopted in spec 009 |
+| 011 | `--bundle`: errors of resolution, and every other error that `spg explain` lists for an API in the bundle, stop the run also if the finding points to a resource or a file outside the bundle, e.g. to a group above the API, to the client of a contract or to a file that `LOAD_YAML` leaves out; only other errors of a group outside the bundle do not stop it | adopted, see spec 003, Command |
 
 ## Open questions
 

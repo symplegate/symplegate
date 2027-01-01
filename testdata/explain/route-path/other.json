@@ -7,9 +7,9 @@
         {
           "api": "billing:payments",
           "labels": {
-            "gatewright.org/api": "payments",
-            "gatewright.org/group": "billing",
-            "gatewright.org/version": "v1"
+            "symplegate.org/api": "payments",
+            "symplegate.org/group": "billing",
+            "symplegate.org/version": "v1"
           },
           "bindings": [],
           "routes": [

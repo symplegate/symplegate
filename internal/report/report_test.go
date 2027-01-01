@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/finding"
+	"github.com/symplegate/symplegate/internal/finding"
 )
 
 var example = []finding.Finding{{
@@ -145,7 +145,7 @@ func TestScopeInTheSummary(t *testing.T) {
 	}
 }
 
-// gwr workload render names the overrides that it merged, in their order,
+// spg workload render names the overrides that it merged, in their order,
 // in the text and in JSON (spec 011, Overview).
 func TestOverridesInTheSummary(t *testing.T) {
 	s := NewSummary(nil, files5, nil)
@@ -194,33 +194,33 @@ func TestWriteJUnit(t *testing.T) {
 	}
 	files := []string{"<stdin>", "groups/billing/contracts/x.yaml", "groups/billing/group.yaml"}
 	var b bytes.Buffer
-	if err := WriteJUnit(&b, "gwr validate", finding.Sort(fs), NewSummary(fs, files, nil)); err != nil {
+	if err := WriteJUnit(&b, "spg validate", finding.Sort(fs), NewSummary(fs, files, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := `<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr validate" tests="4" failures="2">
-  <testcase name="&lt;stdin&gt;" classname="gwr validate">
+<testsuite name="spg validate" tests="4" failures="2">
+  <testcase name="&lt;stdin&gt;" classname="spg validate">
     <failure type="LOAD_YAML" message="1:14: did not find expected node content"/>
   </testcase>
-  <testcase name="groups/billing/contracts/x.yaml" classname="gwr validate">
+  <testcase name="groups/billing/contracts/x.yaml" classname="spg validate">
     <failure type="CONTRACT_PLAN" message="6:9: plan &#34;platinum&#34; &amp; &lt;more&gt;"/>
     <system-out>7:3: warning CONTRACT_EXPIRED expired&#x9;tab
 8:1: info SCOPE_UNCHECKED line&#xA;feed ` + "\uFFFD" + `</system-out>
   </testcase>
-  <testcase name="groups/billing/files/x.yaml" classname="gwr validate">
+  <testcase name="groups/billing/files/x.yaml" classname="spg validate">
     <system-out>1:1: warning FILE_UNUSED no resource names this file</system-out>
   </testcase>
-  <testcase name="groups/billing/group.yaml" classname="gwr validate"/>
+  <testcase name="groups/billing/group.yaml" classname="spg validate"/>
 </testsuite>
 `
 	if b.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
 	b.Reset()
-	if err := WriteJUnit(&b, "gwr render", nil, Summary{}); err != nil {
+	if err := WriteJUnit(&b, "spg render", nil, Summary{}); err != nil {
 		t.Fatal(err)
 	}
-	if want := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"gwr render\" tests=\"0\" failures=\"0\"/>\n"; b.String() != want {
+	if want := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"spg render\" tests=\"0\" failures=\"0\"/>\n"; b.String() != want {
 		t.Errorf("no files: got %q, want %q", b.String(), want)
 	}
 }
@@ -236,13 +236,13 @@ func TestWriteJUnitEscapesEveryValue(t *testing.T) {
 		{Code: "FILE_UNUSED", Severity: finding.Warning, Position: finding.Position{File: file, Line: 2, Column: 1}, Message: "nul\x00 fffe\uFFFE ffff\uFFFF cr\r"},
 	}
 	var b bytes.Buffer
-	if err := WriteJUnit(&b, "gwr render", finding.Sort(fs), NewSummary(fs, nil, nil)); err != nil {
+	if err := WriteJUnit(&b, "spg render", finding.Sort(fs), NewSummary(fs, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	r := "\uFFFD"
 	want := `<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="gwr render" tests="1" failures="1">
-  <testcase name="a` + r + `b` + r + r + r + `.yaml" classname="gwr render">
+<testsuite name="spg render" tests="1" failures="1">
+  <testcase name="a` + r + `b` + r + r + r + `.yaml" classname="spg render">
     <failure type="LOAD_YAML" message="1:1: carriage&#xD;return"/>
     <system-out>2:1: warning FILE_UNUSED nul` + r + ` fffe` + r + ` ffff` + r + ` cr&#xD;</system-out>
   </testcase>

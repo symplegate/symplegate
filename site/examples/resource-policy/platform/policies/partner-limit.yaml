@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Policy
 metadata:
   name: partner-limit
 spec:
-  ref: gwr-rate-limit@1
+  ref: spg-rate-limit@1
   config:
     requests: 1000
     per: 1s

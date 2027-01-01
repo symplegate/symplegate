@@ -6,7 +6,7 @@
       "file": "groups/sales/group.yaml",
       "line": 7,
       "column": 5,
-      "message": "clients: key \"${gwr:credential:x}\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
+      "message": "clients: key \"${spg:credential:x}\" is not a valid name (lower-case letters, digits and \"-\", at most 63 characters)"
     }
   ],
   "summary": {

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	agentstatus "github.com/andreaseri/gatewright/internal/agent/status"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	agentstatus "github.com/symplegate/symplegate/internal/agent/status"
 )
 
 // stop is an agent that ends after some writes: a context that is over then.
@@ -155,7 +155,7 @@ func TestRefused(t *testing.T) {
 		{"envoy/cds.yaml", `"connect_timeout": "5s"`, `"connect_timeout": "-5s"`},
 		{"envoy/rds/billing.yaml", `"cluster": "upstream---billing---returns"`, `"cluster": ""`},
 		{"envoy/lds.yaml", `"max_concurrent_streams": 100`, `"max_concurrent_streams": 0`},
-		{"envoy/rds/gwr---ingress.yaml", `"cluster": "hcm---sales"`, `"cluster": ""`},
+		{"envoy/rds/spg---ingress.yaml", `"cluster": "hcm---sales"`, `"cluster": ""`},
 	} {
 		g.tamper = func(path string, data []byte) []byte {
 			if path != c.file {
@@ -332,7 +332,7 @@ func TestEnvoyEnds(t *testing.T) {
 	old, versions := g.agent.applied, g.running()
 	g.repo.group("sales", "  apis:\n    orders: { host: orders.example.com, upstream: http://invoices.internal }\n")
 	g.render()
-	for _, last := range []string{"envoy/cds.yaml", "envoy/rds/sales.yaml", "envoy/lds.yaml", "envoy/rds/gwr---ingress.yaml"} {
+	for _, last := range []string{"envoy/cds.yaml", "envoy/rds/sales.yaml", "envoy/lds.yaml", "envoy/rds/spg---ingress.yaml"} {
 		g.agent.engine.After = func(path string) {
 			if path == last {
 				g.agent.engine.After = func(string) {}
@@ -362,7 +362,7 @@ func TestStartRefused(t *testing.T) {
 		repo: platform(t).group("billing", "  apis:\n    invoices: { host: invoices.example.com, upstream: http://invoices.internal }\n")})
 	for _, c := range []struct{ file, old, new string }{
 		{"envoy/lds.yaml", `"max_concurrent_streams": 100`, `"max_concurrent_streams": 0`},
-		{"envoy/rds/gwr---ingress.yaml", `"cluster": "hcm---billing"`, `"cluster": ""`},
+		{"envoy/rds/spg---ingress.yaml", `"cluster": "hcm---billing"`, `"cluster": ""`},
 	} {
 		g.kill()
 		g.restart()
@@ -424,7 +424,7 @@ func TestNewReleases(t *testing.T) {
 	}
 	var policies strings.Builder
 	for i := range 33 {
-		fmt.Fprintf(&policies, "        - { ref: gwr-header-mutation@1, id: h%d, config: { request: { set: { x-h%d: \"1\" } } } }\n", i, i)
+		fmt.Fprintf(&policies, "        - { ref: spg-header-mutation@1, id: h%d, config: { request: { set: { x-h%d: \"1\" } } } }\n", i, i)
 	}
 	g.repo.edit(t, "groups/billing/group.yaml", "policies: [ { ref: acme-probe@1 }, { ref: acme-check@1 } ]\n",
 		"policies:\n        - { ref: acme-probe@1 }\n        - { ref: acme-check@1 }\n"+policies.String())
@@ -433,7 +433,7 @@ func TestNewReleases(t *testing.T) {
 	defer func() { modules["acme-probe"] = module }()
 
 	g.tamper = func(path string, data []byte) []byte {
-		if path != "envoy/rds/gwr---ingress.yaml" {
+		if path != "envoy/rds/spg---ingress.yaml" {
 			return data
 		}
 		return bytes.Replace(data, []byte(`"cluster": "hcm---billing"`), []byte(`"cluster": ""`), 1)
@@ -444,7 +444,7 @@ func TestNewReleases(t *testing.T) {
 	answers := g.during(request{}, func() {
 		payments = g.during(request{host: "payments.example.com"}, func() {
 			settled, err := g.agent.engine.Apply(t.Context(), bad, g.agent.applied)
-			if refusal := (*source.Refusal)(nil); !errors.As(err, &refusal) || refusal.File != "envoy/rds/gwr---ingress.yaml" || !settled {
+			if refusal := (*source.Refusal)(nil); !errors.As(err, &refusal) || refusal.File != "envoy/rds/spg---ingress.yaml" || !settled {
 				t.Errorf("settled %v, %v", settled, err)
 			}
 			time.Sleep((drain + 1) * time.Second)

@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/config"
-	"github.com/andreaseri/gatewright/internal/gateway"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/agent/config"
+	"github.com/symplegate/symplegate/internal/gateway"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/source"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -66,7 +66,7 @@ type Workload struct {
 	Replicas *int64
 
 	// Name is that of the Kubernetes resources, Instance the same without
-	// gatewright- (spec 011, Output formats).
+	// symplegate- (spec 011, Output formats).
 	Name     string
 	Instance string
 	// Port is the port of the listener, Metrics those of the agent and the
@@ -74,8 +74,8 @@ type Workload struct {
 	Port                 int
 	Metrics              []int
 	MonitoringNamespaces []string
-	// Bootstrap and AgentConfig are the values of GWR_ENVOY_BOOTSTRAP and
-	// GWR_AGENT_CONFIG before every $ is doubled.
+	// Bootstrap and AgentConfig are the values of SPG_ENVOY_BOOTSTRAP and
+	// SPG_AGENT_CONFIG before every $ is doubled.
 	Bootstrap   string
 	AgentConfig string
 	// parts are the values whose text or file goes into AgentConfig.
@@ -86,7 +86,7 @@ type Workload struct {
 	envFile    string
 }
 
-// Largest returns the value that adds the most bytes to GWR_AGENT_CONFIG,
+// Largest returns the value that adds the most bytes to SPG_AGENT_CONFIG,
 // with its path: agent.ca, a public key or a trusted root, the first of
 // them if several add as many; nil if there is none.
 func (w *Workload) Largest() (*source.Node, string) {
@@ -326,27 +326,27 @@ const (
 
 // The volumes, in the order of spec 011, Volumes.
 const (
-	generatedVolume   = "gwr-generated"
-	adminVolume       = "gwr-admin"
-	procVolume        = "gwr-proc"
-	filesVolume       = "gwr-files"
-	stateVolume       = "gwr-state"
-	tokenVolume       = "gwr-vault-token"
-	registryVolume    = "gwr-registry"
-	credentialsVolume = "gwr-credentials"
-	bundleVolume      = "gwr-bundle"
+	generatedVolume   = "spg-generated"
+	adminVolume       = "spg-admin"
+	procVolume        = "spg-proc"
+	filesVolume       = "spg-files"
+	stateVolume       = "spg-state"
+	tokenVolume       = "spg-vault-token"
+	registryVolume    = "spg-registry"
+	credentialsVolume = "spg-credentials"
+	bundleVolume      = "spg-bundle"
 )
 
 // The paths of the volumes.
 const (
 	generatedPath = "/etc/envoy/generated"
 	adminPath     = "/var/run/envoy"
-	procPath      = "/var/run/gwr/proc"
-	filesPath     = "/etc/gwr/files"
-	statePath     = "/var/lib/gwr"
-	tokenPath     = "/var/run/secrets/gwr/vault"
-	registryPath  = "/var/run/secrets/gwr/registry"
-	bundlePath    = "/etc/gwr/bundle"
+	procPath      = "/var/run/spg/proc"
+	filesPath     = "/etc/spg/files"
+	statePath     = "/var/lib/spg"
+	tokenPath     = "/var/run/secrets/spg/vault"
+	registryPath  = "/var/run/secrets/spg/registry"
+	bundlePath    = "/etc/spg/bundle"
 	bootstrapFile = generatedPath + "/bootstrap.yaml"
 )
 
@@ -381,7 +381,7 @@ func Build(in Input) (*Workload, error) {
 	}
 	name := resourceName(g)
 	w := &Workload{
-		Name: name, Instance: strings.TrimPrefix(name, "gatewright-"),
+		Name: name, Instance: strings.TrimPrefix(name, "symplegate-"),
 		Port: int(gateway.Port(g.Gateway)), Metrics: []int{agentPort},
 		forCompose: in.Compose,
 	}
@@ -434,9 +434,9 @@ func drainSeconds(g *model.Gateway) (int64, error) {
 }
 
 // resourceName returns the name of the Kubernetes resources of a gateway:
-// gatewright-<gateway>, or gatewright-<gateway>--<bundle> with bundles.
+// symplegate-<gateway>, or symplegate-<gateway>--<bundle> with bundles.
 func resourceName(g *index.GatewayVariant) string {
-	full := "gatewright-" + g.ID.Name
+	full := "symplegate-" + g.ID.Name
 	if g.HasBundle {
 		full += "--" + g.BundleName
 	}
@@ -486,9 +486,9 @@ func (s service) container() Container {
 		Image:         s.Image,
 		RestartPolicy: sidecar,
 		Env: []EnvVar{
-			{"GWR_PROC_SERVICE", escape(s.Name)},
-			{"GWR_PROC_MEMORY_LIMIT", strconv.FormatInt(memory, 10)},
-			{"GWR_PROC_LISTEN", ":" + strconv.Itoa(s.Port)},
+			{"SPG_PROC_SERVICE", escape(s.Name)},
+			{"SPG_PROC_MEMORY_LIMIT", strconv.FormatInt(memory, 10)},
+			{"SPG_PROC_LISTEN", ":" + strconv.Itoa(s.Port)},
 		},
 		Ports:     []Port{{s.Port}},
 		Resources: resources(s.Resources),
@@ -520,8 +520,8 @@ func agent(in Input, w *Workload, own []agentVolume) Container {
 		Image:         pinned(a.Image.V, a.Digest.V),
 		RestartPolicy: sidecar,
 		Env: []EnvVar{
-			{"GWR_ENVOY_BOOTSTRAP", escape(w.Bootstrap)},
-			{"GWR_AGENT_CONFIG", escape(w.AgentConfig)},
+			{"SPG_ENVOY_BOOTSTRAP", escape(w.Bootstrap)},
+			{"SPG_AGENT_CONFIG", escape(w.AgentConfig)},
 		},
 		Ports:           []Port{{agentPort}, {drainPort}},
 		Resources:       resources(gateway.AgentResources(g.Gateway)),

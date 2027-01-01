@@ -1,32 +1,32 @@
 # 004 Plan
 
-How `gwr-agent` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
+How `spg-agent` is built. The spec in [spec.md](spec.md) is authoritative; this plan may change without changing the spec.
 
 ## Packages
 
 Follows the repository layout in [docs/concept.md](../../docs/concept.md), section "Components and Repository Structure".
 
 ```text
-cmd/gwr-agent/              # main: configuration, signals, HTTP server, wiring
+cmd/spg-agent/              # main: configuration, signals, HTTP server, wiring
 internal/agent/             # sync loop, endpoints, drift check
 internal/agent/apply        # stages, confirmation, rollback, removals
-internal/agent/config       # GWR_AGENT_CONFIG and GWR_ENVOY_BOOTSTRAP, defaults, checks
+internal/agent/config       # SPG_AGENT_CONFIG and SPG_ENVOY_BOOTSTRAP, defaults, checks
 internal/agent/credentials  # what stands in the place of the placeholders of a bundle
 internal/agent/envoy        # admin socket client: /ready, /stats, /stats/prometheus, /server_info, /drain_listeners
 internal/agent/files        # atomic writer, final content, version_info
 internal/agent/source       # bundles: tag, signature, checks, modules, from a registry or a layout
-internal/agent/state        # /var/lib/gwr: the parts of the bundles by digest, state.json
+internal/agent/state        # /var/lib/spg: the parts of the bundles by digest, state.json
 internal/agent/status       # status codes, log, /status, metrics, status records (V1)
-internal/bundle/            # manifest, path rules, digests (spec 005, shared with gwr)
-internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with gwr)
-internal/bundle/sign        # signature verification (spec 005, shared with gwr)
-internal/canonical/         # canonical YAML (spec 005, shared with gwr)
-internal/imageref/          # names of images, and which allowedSources cover them (spec 011, shared with gwr)
+internal/bundle/            # manifest, path rules, digests (spec 005, shared with spg)
+internal/bundle/ocilayout   # read OCI image layouts (spec 005, shared with spg)
+internal/bundle/sign        # signature verification (spec 005, shared with spg)
+internal/canonical/         # canonical YAML (spec 005, shared with spg)
+internal/imageref/          # names of images, and which allowedSources cover them (spec 011, shared with spg)
 internal/probe/             # the request of --probe (spec 016); the SDK holds a copy for the local services (spec 019)
-internal/registry/          # registry client (spec 005, shared with gwr)
+internal/registry/          # registry client (spec 005, shared with spg)
 internal/secrets/           # store interface; file, env, vault
-internal/trust/             # certificates, keys and signers (shared with gwr)
-internal/version/           # the release that the build got (shared with gwr)
+internal/trust/             # certificates, keys and signers (shared with spg)
+internal/version/           # the release that the build got (shared with spg)
 ```
 
 `make guard-imports` holds the agent to this list: of this repository it may import only its own packages and the shared ones above, starts no program, and holds no code of `go-control-plane` or gRPC.
@@ -59,7 +59,7 @@ func (l *Loader) Load(ctx context.Context, digest string, applied []string) (*Bu
 
 - **One way for both sources.** A registry and a layout give the same four things: the digest of a tag, a manifest, the stream of a blob and the signatures. `internal/registry` and `internal/bundle/ocilayout` each have them, so the checks do not know where a bundle comes from. After a restart the state is a third such source, and the agent checks it with the same code.
 - **`Refusal`** holds the status code and the text, whether another try can help (spec, When a refused bundle is tried again), and until when a host asked the agent to wait.
-- **`internal/registry`** gets options that `gwr` does not use: more CA certificates, only the right to pull, no repeats. `Resolve` and `Download` are new. `Download` never repeats, because it cannot take back what it has written. An answer that asks to wait is a `BusyError`.
+- **`internal/registry`** gets options that `spg` does not use: more CA certificates, only the right to pull, no repeats. `Resolve` and `Download` are new. `Download` never repeats, because it cannot take back what it has written. An answer that asks to wait is a `BusyError`.
 - **One `Repository` per repository** lives until `registry.authFile` changes, so a poll normally costs one HEAD.
 - **The signature to keep** is the last manifest and blob that `sign.Class.Check` read: it stops at the first valid one. A `sign.Source` around the real one takes them down.
 - **`Unpack`** reads the layer from the disk. The contents are in memory only during the checks: at most `limits.bundleBytes`.
@@ -160,7 +160,7 @@ func (r *Reader) Read(ctx context.Context, credentials []bundle.Credential, old,
 ## State
 
 ```text
-/var/lib/gwr/
+/var/lib/spg/
 ├── state.json                  # applied digest and slice, file versions and hashes, what Envoy refused
 ├── next.json                   # the state that holds after the change that runs
 ├── .tmp                        # the state that is just being written
@@ -181,7 +181,7 @@ How the newest agent keeps applying every older bundle with the same result (spe
 - **One internal model.** `internal/bundle` has one decoder per `formatVersion`, each converting into a single internal model; all agent logic works on that model only. A new format adds a decoder and keeps the old ones. This is the pattern of Kubernetes' internal API version, to which every served version converts (assessed).
 - **Absent means old behavior.** Within a format, a new feature is a new optional field or a new enum value, e.g. `pem-certificate` in `credentials[].format`. A bundle without it behaves exactly as before. If the form of a feature changes, the agent reads the old and the new field into the same model.
 - **Branch on fields, never on versions.** The agent never decides by `generator.version` or by its own version how to apply a bundle; only the fields present decide. `agent.minVersion` is compared only to accept or refuse.
-- **One table of features.** A table in `internal/bundle` lists every manifest feature with the release that introduced it. `gwr` computes `agent.minVersion` from it, and the agent's decoders are tested against it, so both sides use the same source.
+- **One table of features.** A table in `internal/bundle` lists every manifest feature with the release that introduced it. `spg` computes `agent.minVersion` from it, and the agent's decoders are tested against it, so both sides use the same source.
 - **Golden bundles.** `testdata/bundles/<release>/` keeps the acceptance-test bundles of every release with the files the agent wrote for them. Every build applies all of them and compares byte by byte (acceptance criterion 25). A difference fails the build, also for a bundle from the first release. `scripts/golden-bundle.sh <release>` writes such a directory from `testdata/bundles/source/`. It is run once for a release and never again for the same one.
 
 ## Testing
@@ -196,12 +196,12 @@ How the newest agent keeps applying every older bundle with the same result (spe
   - a rejected first LDS file leaves Envoy LIVE without listeners;
   - a changed route file with other policies applies to new streams without dropping existing connections (E-08);
   - an Envoy restart reads the files and reports the same versions;
-  - one bundle that changes the slot count of a group and the release of a service it uses, with requests all the time on open connections, once with `onFailure: deny` and once with `allow`: only `200` and no line `policy_failed`, also when `rds/gwr---ingress.yaml` is rejected and the agent rolls back;
+  - one bundle that changes the slot count of a group and the release of a service it uses, with requests all the time on open connections, once with `onFailure: deny` and once with `allow`: only `200` and no line `policy_failed`, also when `rds/spg---ingress.yaml` is rejected and the agent rolls back;
   - a changed `upstream`: the new backend sees the old path and `Host` only until the route file is confirmed;
-  - Envoy ends after each file of a change, or refuses `lds.yaml` or `rds/gwr---ingress.yaml` when it starts;
+  - Envoy ends after each file of a change, or refuses `lds.yaml` or `rds/spg---ingress.yaml` when it starts;
   - a stop of the agent after every single write of an apply, and then the way back or on, with requests all the time;
   - a readiness probe of the Envoy container on the agent's port.
-- **Not on macOS:** an end-to-end test in which Envoy is busy for more than 5 seconds, for example with several new Wasm modules, would have to run on Linux only. There is none yet: the tests of the loop have an Envoy that is busy for minutes. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `gwr run` (C-05) has to avoid that as well.
-- **The whole program** runs in `test/e2e/pod/`, called by `scripts/pod.sh` (`make pod`, needs Docker): `gwr render` and `gwr push`, a registry, a Vault dev server, `gwr-agent` and Envoy in one container of the Envoy image.
+- **Not on macOS:** an end-to-end test in which Envoy is busy for more than 5 seconds, for example with several new Wasm modules, would have to run on Linux only. There is none yet: the tests of the loop have an Envoy that is busy for minutes. Envoy for macOS ends if a client gives up a request before Envoy has accepted it (tested), and `spg run` (C-05) has to avoid that as well.
+- **The whole program** runs in `test/e2e/pod/`, called by `scripts/pod.sh` (`make pod`, needs Docker): `spg render` and `spg push`, a registry, a Vault dev server, `spg-agent` and Envoy in one container of the Envoy image.
 - **No Kubernetes API:** that container has no network at all (acceptance criterion 15). The variables of the Kubernetes API name a port on which the test waits, and a connection to it fails the test. Vault checks the token of the agent with the key of the cluster.
 - **Memory:** the same script runs the agent alone in a container with 320 MiB and gives it two bundles as large as its limits allow (spec, Memory). It prints how much of its memory the kernel could not take back, and how much waited for the disk. It fails above 288 MiB for the one and above 16 MiB for the other (decided, Andreas, 2026-12-28).

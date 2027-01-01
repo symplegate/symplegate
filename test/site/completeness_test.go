@@ -12,7 +12,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/andreaseri/gatewright/internal/schema"
+	"github.com/symplegate/symplegate/internal/schema"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -163,16 +163,16 @@ func tableCall(name, arg string) string {
 // shortcode, also one that writes its argument without quotes.
 func TestTableShortcode(t *testing.T) {
 	for call, want := range map[string]string{
-		`{{% settings "gwr-cors" %}}`:    "% settings gwr-cors",
-		`{{< versions "gwr-jwt" >}}`:     "< versions gwr-jwt",
+		`{{% settings "spg-cors" %}}`:    "% settings spg-cors",
+		`{{< versions "spg-jwt" >}}`:     "< versions spg-jwt",
 		`{{< findings >}}`:               "< findings ",
 		`{{<findings>}}`:                 "< findings ",
-		`{{% settings gwr-jwt %}}`:       "% settings ",
-		"{{< versions `gwr-jwt` >}}":     "< versions ",
+		`{{% settings spg-jwt %}}`:       "% settings ",
+		"{{< versions `spg-jwt` >}}":     "< versions ",
 		`{{% fields groupoverride %}}`:   "% fields ",
 		`{{% settings "a" "b" %}}`:       "% settings ",
 		`{{< settings-other "a" >}}`:     "",
-		`{{< policy-summary "gwr-x" >}}`: "< policy-summary gwr-x",
+		`{{< policy-summary "spg-x" >}}`: "< policy-summary spg-x",
 	} {
 		got := ""
 		if m := tableShortcode.FindStringSubmatch(call); m != nil {

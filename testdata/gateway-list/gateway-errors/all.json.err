@@ -1,5 +1,5 @@
 platform/gateways/main.yaml:5:33: error SELECTOR_SYNTAX apis.selector.exposure: must be a value, In [<value>, ...], NotIn [<value>, ...], Exists or DoesNotExist
-platform/gateways/main.yaml:5:41: error LABEL_RESERVED apis.selector: key "gatewright.org/owner" has the prefix gatewright.org/, and no built-in label has this name
+platform/gateways/main.yaml:5:41: error LABEL_RESERVED apis.selector: key "symplegate.org/owner" has the prefix symplegate.org/, and no built-in label has this name
 platform/gateways/main.yaml:5:86: error REF_NOT_FOUND apis.groups[1]: group "biling" does not exist
 platform/gateways/main.yaml:11:5: error LOAD_NAME bundles: key "Sales" is not a valid name (lower-case letters, digits and "-", at most 63 characters)
 platform/gateways/main.yaml:11:23: error REF_NOT_FOUND bundles.Sales.groups[0]: group "sales" does not exist

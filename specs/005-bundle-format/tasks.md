@@ -2,7 +2,7 @@
 
 Work through in order. Tick off each task when its tests pass.
 
-The group Manifest and directory is built with `gwr render` (spec 003), including the effective state at an instant, because the test of the slices needs it. The rules for paths, names, the schedule and placeholders are functions of `internal/bundle`; in `render` a violation is an internal error, and the codes `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE` and `BUNDLE_FORMAT` come with `gwr bundle`. The groups Bundle and Push follow as their own milestone, directly after it. They read a rendered directory and change nothing in it but `revision`. The agent takes `Decode`, `Check`, `Effective`, the table of features and the reader of a layout from the same package (decided, Andreas, 2026-12-27).
+The group Manifest and directory is built with `spg render` (spec 003), including the effective state at an instant, because the test of the slices needs it. The rules for paths, names, the schedule and placeholders are functions of `internal/bundle`; in `render` a violation is an internal error, and the codes `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE` and `BUNDLE_FORMAT` come with `spg bundle`. The groups Bundle and Push follow as their own milestone, directly after it. They read a rendered directory and change nothing in it but `revision`. The agent takes `Decode`, `Check`, `Effective`, the table of features and the reader of a layout from the same package (decided, Andreas, 2026-12-27).
 
 ## Manifest and directory
 
@@ -19,7 +19,7 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Bundle
 
-- [x] `gwr bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
+- [x] `spg bundle <dir> --revision <rev> -o <dir>`: verify directory, set revision, write OCI image layout
 - [x] Deterministic tar+gzip, no timestamps
 - [x] Findings `BUNDLE_PATH`, `BUNDLE_NAME`, `BUNDLE_UNLISTED_FILE`, `BUNDLE_DIGEST`, `BUNDLE_SCHEDULE`, `BUNDLE_FORMAT`
 
@@ -48,4 +48,4 @@ The group Manifest and directory is built with `gwr render` (spec 003), includin
 
 ## Documentation
 
-- [x] Its pages on the documentation site (spec 012): Bundle format, `gwr bundle`, `gwr push`, From Git to the gateway, Roll back a change
+- [x] Its pages on the documentation site (spec 012): Bundle format, `spg bundle`, `spg push`, From Git to the gateway, Roll back a change

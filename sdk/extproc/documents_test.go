@@ -21,7 +21,7 @@ import (
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 // The document of the tests, as a configuration names it.
@@ -219,7 +219,7 @@ func (ts *tested) request(t *testing.T, doc string) []*procv3.ProcessingResponse
 func metric(t *testing.T, ts *tested, name string, labels map[string]string) float64 {
 	t.Helper()
 	r := prometheus.NewRegistry()
-	ts.register(r, Options{Service: "gwr-test-1-0-0"})
+	ts.register(r, Options{Service: "spg-test-1-0-0"})
 	families, err := r.Gather()
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func TestSplitPath(t *testing.T) {
 	for _, p := range []string{
 		"",
 		"billing/@0123456789ab/openapi.yaml",
-		"/etc/gwr/other/billing/@0123456789ab/openapi.yaml",
+		"/etc/spg/other/billing/@0123456789ab/openapi.yaml",
 		FilesDir + "@0123456789ab/openapi.yaml",
 		FilesDir + "billing/@0123456789AB/openapi.yaml",
 		FilesDir + "billing/@0123456789a/openapi.yaml",
@@ -375,11 +375,11 @@ func TestOneLoad(t *testing.T) {
 	if waited != 5 {
 		t.Errorf("%d steps for the wait at debug, want 5", waited)
 	}
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); n != 1 {
-		t.Errorf("gwr_proc_documents{state=loaded} is %v", n)
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); n != 1 {
+		t.Errorf("spg_proc_documents{state=loaded} is %v", n)
 	}
-	if n := metric(t, ts, "gwr_proc_document_load_seconds", nil); n != 1 {
-		t.Errorf("gwr_proc_document_load_seconds counted %v", n)
+	if n := metric(t, ts, "spg_proc_document_load_seconds", nil); n != 1 {
+		t.Errorf("spg_proc_document_load_seconds counted %v", n)
 	}
 	ts.documents.poll()
 	if n := l.count("openapi.yaml"); n != 1 {
@@ -396,10 +396,10 @@ func TestDocumentFailure(t *testing.T) {
 	files, clock := documented(t, ts, l, limit)
 	writeFile(t, files, docDir+"/openapi.yaml", "bad")
 	doc := configFor(docPath, nil)
-	failed := func() float64 { return metric(t, ts, "gwr_proc_documents", map[string]string{"state": "failed"}) }
+	failed := func() float64 { return metric(t, ts, "spg_proc_documents", map[string]string{"state": "failed"}) }
 	rejected(t, ts.request(t, doc), 503, "policy_unavailable", "")
-	if n := metric(t, ts, "gwr_proc_document_load_seconds", nil); n != 1 {
-		t.Errorf("gwr_proc_document_load_seconds counted %v for a failed load", n)
+	if n := metric(t, ts, "spg_proc_document_load_seconds", nil); n != 1 {
+		t.Errorf("spg_proc_document_load_seconds counted %v for a failed load", n)
 	}
 
 	call := ts.open(t, doc)
@@ -411,7 +411,7 @@ func TestDocumentFailure(t *testing.T) {
 		t.Errorf("%d loads within the pause", n)
 	}
 	if n := failed(); n != 1 {
-		t.Errorf("gwr_proc_documents{state=failed} is %v", n)
+		t.Errorf("spg_proc_documents{state=failed} is %v", n)
 	}
 
 	clock.add(time.Second)
@@ -420,7 +420,7 @@ func TestDocumentFailure(t *testing.T) {
 		t.Errorf("%d loads after the pause", n)
 	}
 	if n := failed(); n != 1 {
-		t.Errorf("gwr_proc_documents{state=failed} is %v after a second failure", n)
+		t.Errorf("spg_proc_documents{state=failed} is %v after a second failure", n)
 	}
 
 	writeFile(t, files, docDir+"/openapi.yaml", "doc 2.0.0")
@@ -429,7 +429,7 @@ func TestDocumentFailure(t *testing.T) {
 	if n := l.count("openapi.yaml"); n != 3 {
 		t.Errorf("%d loads after the second pause", n)
 	}
-	if f, ok := failed(), metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); f != 0 || ok != 1 {
+	if f, ok := failed(), metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); f != 0 || ok != 1 {
 		t.Errorf("failed %v, loaded %v", f, ok)
 	}
 
@@ -461,8 +461,8 @@ func TestFailedRemoval(t *testing.T) {
 	}
 	clock.add(removalGrace)
 	ts.documents.poll()
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "failed"}); n != 0 {
-		t.Errorf("gwr_proc_documents{state=failed} is %v", n)
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "failed"}); n != 0 {
+		t.Errorf("spg_proc_documents{state=failed} is %v", n)
 	}
 }
 
@@ -639,12 +639,12 @@ func TestPreload(t *testing.T) {
 	writeFile(t, files, "billing/@cccccccccccc/a.yaml", "is-panic")
 	ts.documents.poll()
 	ts.documents.poll()
-	if n, m, k := l.count("openapi.yaml"), l.count("common.yaml"), metric(t, ts, "gwr_proc_documents", map[string]string{"state": "failed"}); n != 2 || m != 0 || k != 0 {
+	if n, m, k := l.count("openapi.yaml"), l.count("common.yaml"), metric(t, ts, "spg_proc_documents", map[string]string{"state": "failed"}); n != 2 || m != 0 || k != 0 {
 		t.Errorf("%d loads of openapi.yaml, %d of common.yaml, %v failed", n, m, k)
 	}
 	writeFile(t, files, "sales/orders/@aaaaaaaaaaaa/openapi.yaml", "doc 2.0.0")
 	ts.documents.poll()
-	if n, m := l.count("openapi.yaml"), metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); n != 3 || m != 2 {
+	if n, m := l.count("openapi.yaml"), metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); n != 3 || m != 2 {
 		t.Errorf("after the poll %d loads, %v loaded", n, m)
 	}
 	passed(t, ts.request(t, configFor(docPath, nil)), []byte("{}"), true, false)
@@ -656,11 +656,11 @@ func TestPreload(t *testing.T) {
 	if n, m := len(eventsOf(got, "document_loaded")), len(eventsOf(got, "document_failed")); n != 2 || m != 0 {
 		t.Errorf("%d lines document_loaded, %d document_failed", n, m)
 	}
-	if n := metric(t, ts, "gwr_proc_document_load_seconds", nil); n != 2 {
-		t.Errorf("gwr_proc_document_load_seconds counted %v", n)
+	if n := metric(t, ts, "spg_proc_document_load_seconds", nil); n != 2 {
+		t.Errorf("spg_proc_document_load_seconds counted %v", n)
 	}
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "failed"}); n != 0 {
-		t.Errorf("gwr_proc_documents{state=failed} is %v", n)
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "failed"}); n != 0 {
+		t.Errorf("spg_proc_documents{state=failed} is %v", n)
 	}
 }
 
@@ -717,7 +717,7 @@ func TestRemoval(t *testing.T) {
 	}
 	clock.add(time.Hour)
 	ts.documents.poll()
-	if metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}) != 1 {
+	if metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}) != 1 {
 		t.Fatal("a document in use was dropped")
 	}
 	close(release)
@@ -732,12 +732,12 @@ func TestRemoval(t *testing.T) {
 	passed(t, ts.request(t, configFor(docPath, nil)), []byte("{}"), true, false) // a request on the old route
 	clock.add(removalGrace - time.Second)
 	ts.documents.poll()
-	if metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}) != 1 {
+	if metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}) != 1 {
 		t.Fatal("the document was dropped within the grace time")
 	}
 	clock.add(time.Second)
 	ts.documents.poll()
-	if metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}) != 0 {
+	if metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}) != 0 {
 		t.Error("the document was not dropped")
 	}
 	if n := l.count("openapi.yaml"); n != 1 {
@@ -764,7 +764,7 @@ func TestRemovalAfterSlowPreload(t *testing.T) {
 	clock.add(removalGrace + time.Second)
 	close(slow)
 	within(t, "the poll", polled)
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); n != 2 {
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); n != 2 {
 		t.Errorf("%v loaded after the slow preload", n)
 	}
 	ts.documents.poll()
@@ -790,7 +790,7 @@ func TestUnreadableFiles(t *testing.T) {
 	}
 	clock.add(time.Hour)
 	ts.documents.poll()
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "loaded"}); n != 1 {
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "loaded"}); n != 1 {
 		t.Errorf("%v loaded after a poll that could not read the files", n)
 	}
 	if err := os.Remove(files); err != nil {
@@ -819,8 +819,8 @@ func TestMissingFile(t *testing.T) {
 	loads := l.count("openapi.yaml")
 	clock.add(removalGrace)
 	ts.documents.poll()
-	if n := metric(t, ts, "gwr_proc_documents", map[string]string{"state": "failed"}); n != 1 {
-		t.Errorf("gwr_proc_documents{state=failed} is %v after a poll", n)
+	if n := metric(t, ts, "spg_proc_documents", map[string]string{"state": "failed"}); n != 1 {
+		t.Errorf("spg_proc_documents{state=failed} is %v after a poll", n)
 	}
 	clock.add(time.Second)
 	rejected(t, ts.request(t, doc), 503, "policy_unavailable", "")
@@ -1147,7 +1147,7 @@ func TestPollLoop(t *testing.T) {
 	t.Cleanup(func() { pollEvery = old })
 	files := t.TempDir()
 	out := &output{}
-	s, err := NewService(Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Log: out, Loader: &loader{}, Files: files}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
+	s, err := NewService(Options{Service: "spg-test-1-0-0", MemoryLimit: limit, Log: out, Loader: &loader{}, Files: files}, func(*policylog.Document) (Instance, error) { return &policy{}, nil })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,16 +4,16 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/andreaseri/gatewright/internal/catalog"
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
-	"github.com/andreaseri/gatewright/internal/model"
-	"github.com/andreaseri/gatewright/internal/version"
+	"github.com/symplegate/symplegate/internal/catalog"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
+	"github.com/symplegate/symplegate/internal/model"
+	"github.com/symplegate/symplegate/internal/version"
 )
 
-// The prefix gwr- belongs to the policies that Gatewright ships (spec 002,
+// The prefix spg- belongs to the policies that Symplegate ships (spec 002,
 // Reserved names). A finding leaves the resource or entry in.
-var codePolicyNameReserved = finding.Define("POLICY_NAME_RESERVED", finding.Error, "The name of a policy definition or a named policy, or the `id` of a policy entry, starts with `gwr-`, which only standard policies may use.")
+var codePolicyNameReserved = finding.Define("POLICY_NAME_RESERVED", finding.Error, "The name of a policy definition or a named policy, or the `id` of a policy entry, starts with `spg-`, which only standard policies may use.")
 
 const reservedPrefix = "has the prefix " + catalog.Prefix + ", which is reserved for standard policies"
 

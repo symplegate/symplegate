@@ -1,1 +1,1 @@
-gwr: cannot use --to policy-definitions: it lies in no directory that --platform names
+spg: cannot use --to policy-definitions: it lies in no directory that --platform names

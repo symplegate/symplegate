@@ -6,7 +6,7 @@
       "file": "platform/gateways/edge.yaml",
       "line": 9,
       "column": 39,
-      "message": "resources.services.gwr-oas-1: must be a map"
+      "message": "resources.services.spg-oas-1: must be a map"
     },
     {
       "code": "GATEWAY_SERVICE_UNKNOWN",
@@ -14,7 +14,7 @@
       "file": "platform/gateways/edge.yaml",
       "line": 9,
       "column": 42,
-      "message": "resources.services: \"gwr-oas-2\" is the service of no definition with a local block"
+      "message": "resources.services: \"spg-oas-2\" is the service of no definition with a local block"
     },
     {
       "code": "SCHEMA",
@@ -22,7 +22,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 4,
       "column": 45,
-      "message": "resources.services.gwr-oas-1: must be a map"
+      "message": "resources.services.spg-oas-1: must be a map"
     },
     {
       "code": "GATEWAY_SERVICE_UNKNOWN",
@@ -30,7 +30,7 @@
       "file": "platform/gateways/main.prod.yaml",
       "line": 4,
       "column": 48,
-      "message": "resources.services: \"gwr-oas-2\" is the service of no definition with a local block (in prod)"
+      "message": "resources.services: \"spg-oas-2\" is the service of no definition with a local block (in prod)"
     },
     {
       "code": "SCHEMA",
@@ -38,7 +38,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 9,
       "column": 36,
-      "message": "logging.policies.gwr-jwtt: must be one of error, warning, info, debug"
+      "message": "logging.policies.spg-jwtt: must be one of error, warning, info, debug"
     },
     {
       "code": "SCHEMA",
@@ -46,7 +46,7 @@
       "file": "platform/gateways/main.yaml",
       "line": 9,
       "column": 42,
-      "message": "logging.policies: key \"Gwr\" must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros"
+      "message": "logging.policies: key \"Spg\" must be a definition reference name, name@MAJOR or name@MAJOR.MINOR.PATCH: a name of lower-case letters, digits and hyphens, at most 63 characters, and a version without leading zeros"
     }
   ],
   "summary": {

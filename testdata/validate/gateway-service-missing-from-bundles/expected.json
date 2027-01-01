@@ -14,7 +14,7 @@
       "file": "platform/policy-bindings/validate.yaml",
       "line": 4,
       "column": 40,
-      "message": "require[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default from 2027-07-01 (in prod/finance, test/finance)"
+      "message": "require[0].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on billing:invoices default from 2027-07-01 (in prod/finance, test/finance)"
     },
     {
       "code": "GATEWAY_SERVICE_MISSING",
@@ -22,7 +22,7 @@
       "file": "platform/policy-bindings/validate.yaml",
       "line": 4,
       "column": 40,
-      "message": "require[0].ref: needs the service \"gwr-wsdl-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
+      "message": "require[0].ref: needs the service \"spg-wsdl-validation-1-0-0\", which gateway main does not run on sales:offers default (in prod/sales, test/sales)"
     }
   ],
   "summary": {

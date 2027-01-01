@@ -9,8 +9,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/andreaseri/gatewright/sdk/extproc"
-	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/symplegate/symplegate/sdk/extproc"
+	"github.com/symplegate/symplegate/sdk/policylog"
 )
 
 func main() { os.Exit(extproc.Main("1.0.0", configure, nil)) }

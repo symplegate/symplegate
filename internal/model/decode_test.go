@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/source"
+	"github.com/symplegate/symplegate/internal/source"
 )
 
 func TestLeftOut(t *testing.T) {
@@ -66,7 +66,7 @@ func TestLeftOut(t *testing.T) {
 
 func decode(t *testing.T, kind Kind, text string, leftOut ...string) any {
 	t.Helper()
-	docs, problems := source.Parse("r.yaml", []byte("apiVersion: gatewright.org/v1alpha1\nkind: "+string(kind)+"\n"+text))
+	docs, problems := source.Parse("r.yaml", []byte("apiVersion: symplegate.org/v1alpha1\nkind: "+string(kind)+"\n"+text))
 	if len(problems) > 0 || len(docs) != 1 {
 		t.Fatalf("%v", problems)
 	}

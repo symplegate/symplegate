@@ -11,7 +11,7 @@ import (
 
 // command is the data of a command page, written to site/data/cli.
 type command struct {
-	// Command is the path of the command, such as gwr gateway list.
+	// Command is the path of the command, such as spg gateway list.
 	Command string `yaml:"command"`
 	// Use holds the use lines as the usage of the command prints them.
 	Use     []string `yaml:"use"`
@@ -20,9 +20,9 @@ type command struct {
 }
 
 // OnceAnnotation marks a flag of a list type that may be given only once,
-// such as --changed-files of gwr validate: gwr takes a list only to refuse a
-// second value. gwr does not link this package and repeats the name.
-const OnceAnnotation = "gatewright.org/once"
+// such as --changed-files of spg validate: spg takes a list only to refuse a
+// second value. spg does not link this package and repeats the name.
+const OnceAnnotation = "symplegate.org/once"
 
 // option is a flag of a command. Type is the type of one value; Repeatable
 // says that the flag can be given more than once. Default is empty for the
@@ -38,9 +38,9 @@ type option struct {
 
 // Commands returns the data files of the commands below root that run, by
 // file name: the path of the command with hyphens, such as
-// gwr-gateway-list.yaml. help and the commands that only hold subcommands
+// spg-gateway-list.yaml. help and the commands that only hold subcommands
 // get none. It adds the help flag to every command, as cobra does before it
-// runs one, so that the use lines end as gwr prints them.
+// runs one, so that the use lines end as spg prints them.
 func Commands(root *cobra.Command) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	var walk func(c *cobra.Command) error

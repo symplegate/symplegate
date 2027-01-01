@@ -10,16 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/andreaseri/gatewright/internal/agent/apply"
-	"github.com/andreaseri/gatewright/internal/agent/source"
-	"github.com/andreaseri/gatewright/internal/bundle"
-	"github.com/andreaseri/gatewright/internal/bundle/ocilayout"
+	"github.com/symplegate/symplegate/internal/agent/apply"
+	"github.com/symplegate/symplegate/internal/agent/source"
+	"github.com/symplegate/symplegate/internal/bundle"
+	"github.com/symplegate/symplegate/internal/bundle/ocilayout"
 )
 
 // TestGoldenBundles applies the bundle of every release in every time slice, and
 // compares each file with what the agent of that release wrote (spec 004,
 // acceptance criterion 25). scripts/golden-bundle.sh makes the files of a new
-// release, whose name is then in GWR_NEW_GOLDEN.
+// release, whose name is then in SPG_NEW_GOLDEN.
 func TestGoldenBundles(t *testing.T) {
 	releases, err := filepath.Glob("../../testdata/bundles/*")
 	if err != nil || len(releases) < 2 {
@@ -33,7 +33,7 @@ func TestGoldenBundles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		isNew := filepath.Base(dir) == os.Getenv("GWR_NEW_GOLDEN")
+		isNew := filepath.Base(dir) == os.Getenv("SPG_NEW_GOLDEN")
 		l, err := ocilayout.Open(filepath.Join(dir, "layout"))
 		if err != nil {
 			t.Fatal(err)

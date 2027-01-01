@@ -1,8 +1,8 @@
 package validate
 
 import (
-	"github.com/andreaseri/gatewright/internal/finding"
-	"github.com/andreaseri/gatewright/internal/index"
+	"github.com/symplegate/symplegate/internal/finding"
+	"github.com/symplegate/symplegate/internal/index"
 )
 
 // The codes of the lifecycle of an API (spec 008).

@@ -1,8 +1,8 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: PolicyBinding
 metadata:
   name: version
 spec:
-  selector: { gatewright.org/version: v2 }
+  selector: { symplegate.org/version: v2 }
   forbid: { capabilities: [logs-body] }
   reason: An example

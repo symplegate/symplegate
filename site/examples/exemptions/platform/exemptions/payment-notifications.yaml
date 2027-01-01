@@ -1,9 +1,9 @@
-apiVersion: gatewright.org/v1alpha1
+apiVersion: symplegate.org/v1alpha1
 kind: Exemption
 metadata:
   name: payment-notifications
 spec:
-  ref: gwr-client-contract
+  ref: spg-client-contract
   binding: client-contract
   scope:
     api: billing:invoices

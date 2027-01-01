@@ -41,13 +41,13 @@ validators/*/v*)
 	sh scripts/release-image.sh "./cmd/$name" "$version" "$dir/layout"
 	;;
 chart/v*)
-	image=$prefix/charts/gatewright:$version
+	image=$prefix/charts/symplegate:$version
 	sh scripts/release-chart.sh "$version" "$dir/layout"
 	;;
 v[0-9]*)
 	version=${tag#v}
-	image=$prefix/gwr-agent:$version
-	sh scripts/release-image.sh ./cmd/gwr-agent "$version" "$dir/layout"
+	image=$prefix/spg-agent:$version
+	sh scripts/release-image.sh ./cmd/spg-agent "$version" "$dir/layout"
 	;;
 *)
 	echo "the tag $tag names no artifact" >&2
