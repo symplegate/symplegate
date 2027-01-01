@@ -37,7 +37,7 @@ type agent struct {
 // newAgent stands for a start of the agent: it forgets everything.
 func (g *gateway) newAgent() {
 	g.agent = &agent{blobs: state.NewBlobs(g.dir + state.Dir)}
-	g.agent.engine = apply.New(g.dir, admin.New(g.sockets+"/admin.sock"), g.agent.blobs, g.reporter(), 20*time.Second)
+	g.agent.engine = apply.New(g.root, admin.New(g.sockets+"/admin.sock"), g.agent.blobs, g.reporter(), 20*time.Second)
 }
 
 func (g *gateway) reporter() *status.Reporter {

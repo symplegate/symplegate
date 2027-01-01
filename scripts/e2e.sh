@@ -18,5 +18,8 @@ case $ENVOY in
 */*) ENVOY=$PWD/$ENVOY ;; # go test runs the tests in their own directory
 esac
 export ENVOY
+# Without cgo, as make e2e-validators builds, so that both share what Go has
+# compiled.
+export CGO_ENABLED=0
 "$ENVOY" --version
 go test -count=1 -timeout 10m "$@" ./test/e2e/...
