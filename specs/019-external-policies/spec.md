@@ -1,6 +1,6 @@
 # 019 External Policies
 
-Status: draft
+Status: implemented
 
 Anyone can build a policy in a repository of their own, and a platform team can run it: as a Wasm module, as an `ext_proc` service in the pod of the gateway, or as an `ext_proc` service of its own. This spec says what such a policy consists of, what each way of running it needs, which helpers Symplegate offers its author, how examples prove every way, and how the documentation tests itself against them.
 

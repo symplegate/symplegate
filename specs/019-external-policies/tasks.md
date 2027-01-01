@@ -68,6 +68,6 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
 - [x] For authors: Choose how to build a policy, Build a Wasm policy, Publish a Wasm module, Build a policy as a service, Publish a service image, Build a policy without the SDK, Log from a policy. Build a Wasm policy and Log from a policy start from the drafts of the documentation session (`feature/wasm-guides-draft`)
 - [x] For platform teams: Adopt a policy from another repository, Run Wasm policies, Add a service to the pod of the gateway, Run a policy service of its own (criterion 18)
-- [ ] Reference: Custom policy contract, published, whose typed document gives way to the recorded documents of the examples; SDK; Environment
+- [x] Reference: Custom policy contract, published, whose typed document gives way to the recorded documents of the examples; SDK; Environment
 - [x] Deploy to Kubernetes names definitions in `policyContainers`; it and Import and adapt the policy catalog link the new pages
-- [ ] Publish the pages; the spec gets the status implemented
+- [x] Publish the pages; the spec gets the status implemented

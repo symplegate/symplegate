@@ -4,36 +4,49 @@ description: "What every Wasm module and service receives and returns."
 weight: 6
 ---
 
-Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds alike for a Wasm module, a [local service](/docs/overview/terms/#local-service) and a [service outside the pods](/docs/overview/terms/#service-outside-the-pods). This page lists the fields of the document, the answers that the gateway accepts, and the limits. The SDK of Symplegate, a Go module in the directory `sdk` of its repository, implements the side of the policy for all three. Its package `wasmpolicy` serves a Wasm module, and its package `extproc` a local service or a service outside the pods.
+Every [custom policy](/docs/overview/terms/#custom-policy) receives one JSON document from the gateway and answers each message with a result. This holds for a Wasm module, a [local service](/docs/overview/terms/#local-service) and a [service outside the pods](/docs/overview/terms/#service-outside-the-pods), whoever built it. This page lists what each way of running a policy needs and gets, the fields of the document, the answers that the gateway accepts, and the limits.
+
+The contract is the only requirement. A policy can keep it in any language and by any means. The [SDK](/reference/sdk/) of Symplegate keeps much of it for a policy in Go, but it is optional: nothing in the gateway knows it. [Build a policy without the SDK](/docs/guides/custom-policies/without-sdk/) shows two policies that keep the contract by their own code.
+
+## Three ways to run a policy
+
+The author of a policy chooses between a module and a service. The platform team chooses where a service runs: it keeps the block `local` of the definition, or it removes the block and names an address in each environment. [Choose how to build a policy](/docs/guides/custom-policies/choose/) compares the ways.
+
+| | Wasm module | Local service | Service outside the pods |
+| --- | --- | --- | --- |
+| Definition | `type: wasm` | `type: extProc` with `local` | `type: extProc` without `local` |
+| Artifact | an OCI artifact with one layer of the type `application/wasm` | a container image | whatever the platform team deploys |
+| Pinned by | `implementation.digest`, the digest of the OCI manifest | `local.digest` | the deployment of the platform team |
+| In the bundle | image and digest, in the [manifest](/reference/bundle/#manifest) | image and digest, in the manifest; the agent checks only that its socket exists | its address |
+| Fetched by | the agent, when it loads a bundle | the cluster, when the pod starts | the platform team |
+| Allowed by | its repository in `bundle.allowedSources` of the [gateway](/reference/resources/gateway/) | the definition in `policyContainers` of the gateway, if the gateway lists them | its address in `services` of the [environment](/reference/resources/environment/) |
+| Registry login | `kubernetes.registrySecret` of the gateway, which the agent reads; with Docker Compose `compose.registryAuthFile` | the same Secret, for the image; with Docker Compose the login of Docker on the machine | that of the platform team |
+| Signature checked by | the platform team, by hand; the agent checks none | the platform team, by hand, and an admission controller of the cluster, if it has one | the platform team |
+| Reached over | – | the Unix socket `/var/run/spg/proc/<service>.sock` | HTTP/2 at its address, with or without TLS |
+| Gets its settings | in the document, as the configuration of the plugin | in the document, in the gRPC metadata `x-spg-config` of every call | the same |
+| Gets from the pod | nothing | the [variables, volumes and endpoints](#the-pod) below | nothing |
+| Data files | no | yes | no |
+| Credentials | settings with `x-type: credential`, and the hashes of client secrets | none | none |
+| A new version needs | a bundle | new pods, then a bundle | a deployment of the service; with a new `service`, also its address in each environment, then a bundle |
+| If it fails | `503`, or a cut-off response once the response has begun; no `onFailure` | `onFailure` decides | `onFailure` decides |
+| Health | – | the pod asks `/ready` and `/healthz` | the probes of the platform team |
+| Its log lines go to | the log of Envoy | standard output of its container | the log of the service |
+
+The form of the document, the names of the capabilities and the form of the log lines are the same for all three. A service also gets its time limit, `onFailure` and its body limits in the document. Only a module can get hashes. The gateway holds only a service to its [capabilities](#capabilities).
 
 ## The document
 
-The gateway gives each [instance](/docs/overview/terms/#instance) of a custom policy its own document. A standard policy built as a Wasm module gets the same. This is the document of [`spg-client-contract`](/policies/spg-client-contract/) on the API `invoices` in `prod`, shown indented. The policy gets it on one line, in the [form](#form) below:
+The gateway gives each [instance](/docs/overview/terms/#instance) of a custom policy its own document. A standard policy built as a Wasm module gets the same. These are the documents of the five example policies of Symplegate on the API `invoices` in `test`, shown indented. `country-allow-list` and `response-stamp` are Wasm modules, `json-depth-limit` and `request-tag` local services, and `word-filter` is a service outside the pods. A policy gets its document on one line, in the [form](#form) below:
 
-```json
-{
-  "config": { "idHeader": "x-client-id" },
-  "context": {
-    "api": "billing:invoices",
-    "definition": "spg-client-contract@1.0.0",
-    "directions": ["request"],
-    "environment": "prod",
-    "gateway": "main",
-    "group": "billing",
-    "id": "spg-client-contract",
-    "logLevel": "info"
-  },
-  "contracts": [
-    {
-      "client": "sales/orders:orders-app",
-      "clientId": "orders-app",
-      "plan": "gold",
-      "secretHashes": ["<64 characters>"],
-      "status": "active"
-    }
-  ]
-}
-```
+{{< tabs >}}
+{{< tab name="country-allow-list" >}}{{< example "external-policies/documents/country-allow-list.json" >}}{{< /tab >}}
+{{< tab name="response-stamp" >}}{{< example "external-policies/documents/response-stamp.json" >}}{{< /tab >}}
+{{< tab name="json-depth-limit" >}}{{< example "external-policies/documents/json-depth-limit.json" >}}{{< /tab >}}
+{{< tab name="request-tag" >}}{{< example "external-policies/documents/request-tag.json" >}}{{< /tab >}}
+{{< tab name="word-filter" >}}{{< example "external-policies/documents/word-filter.json" >}}{{< /tab >}}
+{{< /tabs >}}
+
+The services get `timeoutMs` and `onFailure`. `json-depth-limit` and `word-filter` read the body of the request, so they also get `maxRequestBytes`. No example needs contracts, so no document has `contracts`. [Contracts](#contracts) lists their fields.
 
 | Field | Present | Meaning |
 | --- | --- | --- |
@@ -85,7 +98,7 @@ In the bundle, `secretHashes` holds a [placeholder](/reference/bundle/#placehold
 | `x-type` of a setting | In `config` |
 | --- | --- |
 | `credential` | Wasm: the value from the secret store, as a string. A service gets no credentials: spg reports [`RENDER_CREDENTIAL_TARGET`](/reference/findings/#RENDER_CREDENTIAL_TARGET). |
-| `file` | Service: the absolute path of the file on the gateway, `/etc/spg/files/<group-path>/@<digest>/<path>`. See [Rendered directory](/reference/bundle/#rendered-directory). A module reads no files, and neither does a service without `local`: spg reports [`DEF_ADAPTER_SCHEMA`](/reference/findings/#DEF_ADAPTER_SCHEMA). |
+| `file` | Local service: the absolute path of the file on the gateway, `/etc/spg/files/<group-path>/@<digest>/<path>`. See [Rendered directory](/reference/bundle/#rendered-directory). A module reads no files, and neither does a service outside the pods: spg reports [`DEF_ADAPTER_SCHEMA`](/reference/findings/#DEF_ADAPTER_SCHEMA). |
 | `duration`, `cidr` | The value as a string, such as `5s` or `10.0.0.0/8`. |
 
 ### Form
@@ -117,7 +130,7 @@ spg reports any other value as [`DEF_NEEDS`](/reference/findings/#DEF_NEEDS). So
 | Correlation and trace | the request headers `x-correlation-id` and `traceparent` | the attributes `request.headers['x-correlation-id']` and `request.headers['traceparent']` |
 | The client | the properties `client_id` and `plan` | the attributes `filter_state['wasm.client_id']` and `filter_state['wasm.plan']` |
 
-A module can read the request ID and the request headers only while the headers of the request pass, and again at the end of the request. The package `wasmpolicy` keeps the IDs for the response. A service gets the attributes with each direction in which it acts.
+A module can read the request ID and the request headers only while the headers of the request pass, and again at the end of the request. Keep the IDs for the lines of the response. The package `wasmpolicy` does so. A service gets the attributes with each direction in which it acts.
 
 ### Identify the client
 
@@ -127,6 +140,34 @@ A policy that provides the [fact](/docs/overview/terms/#fact) `client-identity` 
 - The module declares both properties read-only when it starts, so that the first value stays.
 - If one of them already has a value or cannot be set, the policy answers `503 policy_unavailable`. So no policy in front of it can choose the client.
 - With the package `wasmpolicy`, set `Identifies: true` and call `Message.Identify` with the client ID and the plan.
+
+## The pod
+
+A local service runs in a container of the pod of the gateway. The pod runs it with what this table lists, and nothing else: no token, no secret and no other file.
+
+| What | Value |
+| --- | --- |
+| `SPG_PROC_SERVICE` | The `service` of the definition, such as `json-depth-limit-1-0-0`. The socket is `/var/run/spg/proc/<service>.sock`. |
+| `SPG_PROC_MEMORY_LIMIT` | The memory limit of the container, in bytes. |
+| `SPG_PROC_LISTEN` | The address of the endpoints, such as `:8091`. |
+| `/var/run/spg/proc/` | A writable directory, for the socket. |
+| `/etc/spg/files/` | A read-only directory with the [data files](/docs/overview/terms/#data-file) of the bundle. |
+| User | A user of its own, in the group of Envoy. |
+| File system | Read-only, with no directory for temporary files. Keep working data in memory. |
+
+The service answers on `SPG_PROC_LISTEN`:
+
+| Endpoint | Answer |
+| --- | --- |
+| `/ready` | `200` once the socket is open. The pod asks every 2 seconds until the service has started. |
+| `/healthz` | `200` while the service works. The pod restarts a service that does not answer. |
+| `/metrics` | The metrics of the service, in the format of Prometheus. |
+
+- **Start.** Remove a socket file that an earlier container left, open the socket and give it the mode 0660, so that Envoy can connect. Only then answer `/ready` with `200`. The services start before the agent, which checks each socket before it applies a bundle. So the first start has no data files yet.
+- **Stop.** On `SIGTERM`, take no new stream, finish the running checks and stop within 10 seconds. The pod stops Envoy first.
+- **Docker Compose.** The image needs a health check. The agent starts only once the check passes, and without a check the start fails. A service on the package `extproc` has the argument `--probe` for it.
+
+A service outside the pods gets none of this. Its deployment gives it what it needs, and spg writes no workload for it. The gateway calls it at the `url` of its entry in [`services`](/reference/resources/environment/#fields) of the environment. A service on the package `extproc` reads its address and certificates from variables, which [SDK](/reference/sdk/#extproc) lists.
 
 ## Answers
 
@@ -155,17 +196,24 @@ When a policy rejects a request, the Wasm policies behind it in the chain see ne
 | Reject | a local reply with the status, and the code as its body | `ImmediateResponse` with the status, the code as its body, and `details` set to `spg.<code>` |
 | Detail | – | the dynamic metadata `detail` in the namespace `symplegate` |
 
+The module `country-allow-list` and the service `json-depth-limit` rejected these requests through a gateway:
+
+{{< tabs >}}
+{{< tab name="country-allow-list" >}}{{< example "external-policies/trial/answers/another-country.http" >}}{{< /tab >}}
+{{< tab name="json-depth-limit" >}}{{< example "external-policies/trial/answers/deep-body.http" >}}{{< /tab >}}
+{{< /tabs >}}
+
 ### Failures
 
 | | Wasm module | Service |
 | --- | --- | --- |
-| The policy fails | The client gets `503 policy_unavailable`, or `503 policy_overloaded` if the failure has this code. A Wasm policy has no `onFailure`. | With `onFailure: deny`, the client gets `503 policy_unavailable`. With `allow`, the message goes on unchecked, unless part of a body has already reached the service. |
+| The policy fails | The client gets `503 policy_unavailable`, or `503 policy_overloaded` if the failure has this code. A Wasm policy has no `onFailure`. | With `onFailure: deny`, the client gets `503 policy_unavailable`. With `allow`, the message goes on unchecked. |
 | A panic | The package `wasmpolicy` catches it in `configure` and in a handler, and logs only the type of the error. | The package `extproc` catches it. |
-| A crash that nothing catches | Every request that the module handles at that moment ends, also those of other APIs: with `503`, or cut off if the response has begun. A later request starts the module again, but not before 0.1 seconds since its last start. Until then, every API that uses the module gets `503`. | The service gives no answer, and `onFailure` decides. |
+| A crash that nothing catches | Every request that the module handles at that moment ends, also those of other APIs: with `503`, or cut off if the response has begun. A later request starts the module again, but not before 0.1 seconds since its last start. Until then, every API that uses the module gets `503`. | The service gives no answer. With `onFailure: allow`, the message goes on unchecked, as long as no part of a body that the policy reads has arrived at the gateway. After that, the client gets `503 policy_unavailable`. |
 
 A module that refuses its document does not start. Envoy then refuses the new routes of the group and keeps the previous ones. The agent reports [`AGENT_ENVOY_REJECTED`](/reference/agent/#envoy).
 
-A module starts no goroutine, because the package cannot catch a panic in another one. It never calls `os.Exit` or `log.Fatal`: the gateway ignores the call, and the request goes on unchecked.
+A module starts no goroutine, because the package `wasmpolicy` cannot catch a panic in another one. It never calls `os.Exit` or `log.Fatal`: the gateway ignores the call, and the request goes on unchecked.
 
 ## Capabilities
 
@@ -184,9 +232,16 @@ It holds a service to its capabilities as far as it can:
 The package `extproc` follows these rules. A service without it has to follow them too, and its review checks them.
 
 - For a service that reads no bodies, the gateway waits at most `timeout` for each answer. A service that reads bodies enforces `context.timeoutMs` itself, also for a message without a body.
+- A service that reads the body of a request holds its answer to the headers until it has decided. Otherwise the backend gets the headers of a request that the service then rejects.
+- Bound the memory for the bodies that the service holds at the same time. The package `extproc` holds at most a quarter of `SPG_PROC_MEMORY_LIMIT`. For a local service, spg reports a route whose body limit is larger as [`RENDER_SERVICE_BUDGET`](/reference/findings/#RENDER_SERVICE_BUDGET).
 - End a stream before the last answer only with an error status. Otherwise keep it open until the gateway closes it. Never answer the trailers before the headers and the body. Otherwise a message passes unchecked or hangs.
 - Never answer with `StreamedImmediateResponse`. The client gets such an answer as it is, without the form of the gateway's errors, also without `can-reject`.
 - Never put a value of the request into the text of a gRPC status.
+
+A service outside the pods has two more rules:
+
+- Accept a question whether the connection lives, an HTTP/2 ping, every 5 seconds, also while no call is open. The gateway asks before a call that follows 10 seconds of silence. A gRPC server in Go with its default settings allows one ping in 5 minutes. It closes the connection at the third ping that comes too early, with every call on it.
+- After a few minutes, tell the gateway to open a new connection, and close the old one once its calls have ended. A Kubernetes Service picks a pod for each connection, so new replicas would otherwise get no calls from a gateway that is connected. The package `extproc` does so after about 5 minutes.
 
 ## Limits
 
@@ -201,13 +256,13 @@ The package `extproc` follows these rules. A service without it has to follow th
 
 ## Logs
 
-Every custom policy writes one line for each message that it handles, with its result and the reason. The packages `wasmpolicy` and `extproc` write these lines, so a policy cannot leave out a field. [Lines of policies](/reference/log-formats/#lines-of-policies) lists the fields.
+Every custom policy writes one line for each message that it handles, with its result and the reason. [Lines of policies](/reference/log-formats/#lines-of-policies) lists the fields. On the SDK, the packages `wasmpolicy` and `extproc` write these lines, so a policy cannot leave out a field. A policy without them writes the lines itself, with the same fields.
 
 | | Wasm module | Service |
 | --- | --- | --- |
-| Where the lines go | the log of Envoy, on standard error of the container `envoy` | standard output of the service's container |
+| Where the lines go | the log of Envoy, on standard error of the container `envoy` | standard output of the service |
 | If the policy cannot write | Envoy writes [`policy_failed`](/reference/log-formats/#when-a-policy-cannot-run). | the same |
 
 ## Related pages
 
-{{< next-steps "docs/guides/custom-policies/choose" "reference/resources/policy-definition" "reference/error-responses" "reference/log-formats" >}}
+{{< next-steps "reference/sdk" "docs/guides/custom-policies/without-sdk" "docs/guides/custom-policies/choose" "reference/resources/policy-definition" "reference/log-formats" "reference/error-responses" >}}

@@ -80,7 +80,7 @@ A secret, such as the secret of a client or a key that a policy needs. No file h
 
 ## Custom policy
 
-A policy that your organization builds itself, as a Wasm module or a service, and describes in a policy definition of its own. Its name must not start with `spg-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/) and [Custom policy contract](/reference/custom-policy-contract/).
+A policy that is no standard policy: one that your organization builds, or one from another repository that your platform team adopts. It runs as a Wasm module or a service, and a policy definition on your platform describes it. Its name must not start with `spg-`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/), [Adopt a policy from another repository](/docs/guides/platform/adopt-a-policy/) and [Custom policy contract](/reference/custom-policy-contract/).
 
 ## Data file
 
@@ -168,7 +168,7 @@ A resource of the kind `LabelDefinition` that lists the allowed values of a labe
 
 ## Local service
 
-A service that runs the code of a policy in a container of its own, in the pod of a gateway, such as a check of request bodies. Its definition has a `local` block with image and digest. See [Gateways and workloads](/docs/concepts/gateways/#what-runs-in-the-pod).
+A service that runs the code of a policy in a container of its own, in the pod of a gateway, such as a check of request bodies. Its definition has a `local` block with image and digest. See [Gateways and workloads](/docs/concepts/gateways/#what-runs-in-the-pod) and [Add a service to the pod of the gateway](/docs/guides/platform/services-in-the-pod/).
 
 ## Level
 
@@ -274,6 +274,10 @@ A part of an API: the requests to a path such as `/invoices` and below it, optio
 
 The resources whose findings spg validate reports: everything it reads, or what `--group`, `--changed-files` and `-f` select. The field `scope` of an exemption is something else: the API and the routes that the exemption covers. See [spg validate](/reference/cli/spg-validate/).
 
+## SDK
+
+The Go module `github.com/symplegate/symplegate/sdk`, whose packages help a custom policy in Go keep the contract: the frame of a Wasm module, the library of a service and the log test. A policy need not use it. The proxy-wasm SDK, on which its Wasm packages build, is another module. See [SDK](/reference/sdk/) and [Build a policy without the SDK](/docs/guides/custom-policies/without-sdk/).
+
 ## Secret store
 
 Where the secrets of an environment lie, such as a Vault. The field `secretStore` of the environment names it. spg never connects to it. Files hold only paths in it. The [agent](#agent) reads the values. See [Secrets and credentials](/docs/concepts/credentials/) and [Define environments and the secret store](/docs/guides/platform/environments-and-secrets/).
@@ -284,7 +288,7 @@ The labels that an API must have for a binding to apply to it, such as `exposure
 
 ## Service outside the pods
 
-A service that runs the code of a policy outside the pods of the gateways, wherever the platform team deploys it. Its definition has no `local` block. Every environment that uses it names its address under `services`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/#service) and [Environment](/reference/resources/environment/#fields).
+A service that runs the code of a policy outside the pods of the gateways, wherever the platform team deploys it. Its definition has no `local` block. Every environment that uses it names its address under `services`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/#service), [Run a policy service of its own](/docs/guides/platform/services-of-their-own/) and [Environment](/reference/resources/environment/#fields).
 
 ## Settings
 
