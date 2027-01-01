@@ -159,7 +159,7 @@ Pinned by tests in `internal/source` and `internal/schema`, except the facts und
 - **Exit code 2:** a table test, one row per case, asserting empty standard output and one line `gwr: …` on standard error.
 - **Leak test:** a marker value under a credential property and through every schema error kind is absent from text, JSON and JUnit.
 - **Schema export:** a test exports the schemas to a temporary directory, compiles them from disk with the same library and checks that they accept every resource without a `SCHEMA` finding and reject every resource with one, except those for an unknown or missing `kind` and for a value that cannot be represented in JSON (criterion 11).
-- **Performance:** a plain test generates 50 groups in up to three levels, 200 clients, 100 APIs and 500 contracts and fails above 2 seconds; it is skipped with `-short` and under the race detector.
+- **Performance:** a plain test generates 50 groups in up to three levels, 200 clients, 100 APIs and 500 contracts and fails above 2 seconds; it is skipped with `-short` and under the race detector. It judges the fastest of at most three runs, because the other packages of `go test ./...` share the machine, and one slow run can measure their load.
 
 ## CI
 
