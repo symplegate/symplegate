@@ -47,13 +47,13 @@ var fileSystems = []struct {
 }
 
 // TestLocationsOutOfTheDirectory checks every way out of the directory of
-// the document (acceptance criterion 23, WSDL part; design 3.4 and U5).
+// the loader (acceptance criterion 23, WSDL part; design 3.4 and U5).
 // Nothing outside it is read: the files a location could reach exist next
 // to it.
 func TestLocationsOutOfTheDirectory(t *testing.T) {
 	tests := []struct{ location, refusal string }{
-		{"../outside.xsd", "leaves the directory of the document"},
-		{"sub/../../outside.xsd", "leaves the directory of the document"},
+		{"../outside.xsd", refusalAbove},
+		{"sub/../../outside.xsd", refusalAbove},
 		{"/outside.xsd", "is an absolute path"},
 		{"///outside.xsd", "is an absolute path"},
 		{`\outside.xsd`, "holds a backslash"},
@@ -71,7 +71,7 @@ func TestLocationsOutOfTheDirectory(t *testing.T) {
 		{"a.xsd?", "has a query"},
 		{"a.xsd#part", "has a fragment"},
 		{"a.xsd#", "has a fragment"},
-		{"%2e%2e/outside.xsd", "leaves the directory of the document"},
+		{"%2e%2e/outside.xsd", refusalAbove},
 		{"a%00.xsd", "is no valid URI reference"},
 		{"a%zz.xsd", "is no valid URI reference"},
 		{"a%23b.xsd", refusalReserved},

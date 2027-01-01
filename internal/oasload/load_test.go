@@ -380,7 +380,7 @@ paths:
 				want = "sub/out.yaml"
 			}
 			if len(findings) != 1 || f.Code != CodeDocumentInvalid || f.File != want || f.Line == 0 ||
-				!strings.Contains(f.Message, "leaves the directory") {
+				!strings.Contains(f.Message, "a file that the bundle does not carry") {
 				t.Errorf("findings = %+v, want one at the line of the reference in %s", findings, want)
 			}
 		})
