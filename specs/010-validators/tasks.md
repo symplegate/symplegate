@@ -101,7 +101,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [ ] Fuzz tests in CI with a short run per pull request
 - [ ] The statements marked as tested: repeated end to end, or named as an exception at the head of `spec.md`
 - [x] The messages of both loaders name what a reference above the files of the bundle can mean, not the directory of the document
-- [ ] Both validators read `Content-Encoding` as a list, on one line or on several
+- [x] Both validators read `Content-Encoding` as a list, on one line or on several
 - [ ] Set status in `spec.md` to "implemented"
 
 ## Documentation

@@ -286,7 +286,9 @@ func TestAsciiEqualFold(t *testing.T) {
 	if !asciiEqualFold("Content-Type", "content-type") || asciiEqualFold("ſoapaction", "soapaction") || asciiEqualFold("\u212a", "k") || asciiEqualFold("a", "ab") {
 		t.Error("asciiEqualFold")
 	}
-	if !identityEncoding(" Identity\t") || identityEncoding("identity, identity") || identityEncoding("") {
+	// The header is a list: each coding counts, and an empty one names none.
+	if !identityEncoding(" Identity\t") || !identityEncoding("identity, IDENTITY") || !identityEncoding("identity,,") || !identityEncoding("") ||
+		identityEncoding("identity, gzip") || identityEncoding("gzip,identity") || identityEncoding("ıdentity") {
 		t.Error("identityEncoding")
 	}
 }
