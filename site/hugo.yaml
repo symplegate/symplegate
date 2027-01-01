@@ -33,6 +33,9 @@ module:
     - { source: layouts, target: layouts }
     - { source: assets, target: assets }
     - { source: examples, target: assets/examples }
+    # The example policies of spec 019 lie in the root; a page shows them
+    # with the prefix policies/, and the site keeps no copy.
+    - { source: ../examples/policies, target: assets/examples/policies }
     - { source: static, target: static }
     - { source: ../schemas/v1alpha1, target: static/schemas/v1alpha1 }
     - { source: ../schemas/adapters, target: static/schemas/v1alpha1/adapters }

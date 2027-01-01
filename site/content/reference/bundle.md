@@ -39,7 +39,7 @@ out/
 | Path | Type | Holds |
 | --- | --- | --- |
 | `envoy/lds.yaml` | `lds` | the listeners of Envoy |
-| `envoy/cds.yaml` | `cds` | the clusters, through which Envoy reaches the backends |
+| `envoy/cds.yaml` | `cds` | the clusters, through which Envoy reaches the backends and the services of the policies |
 | `envoy/rds/<name>.yaml` | `rds` | the routes of one group, or in `spg---ingress.yaml` those of the public listener |
 | `envoy/sds/<name>.yaml` | `sds` | the client certificate for one backend or for one service outside the pods, as [placeholders](#placeholders) |
 | `files/<group-path>/@<digest>/<path>` | `data` | a document that a policy reads, such as an OpenAPI document, with the files that it refers to |
@@ -72,7 +72,7 @@ out/
 | `referenceTime` | Midnight UTC of the reference date. Time slice 0 holds from then on. Information only. |
 | `files` | Every file below `envoy/` and `files/`, sorted by `path`, with its `type` and the SHA-256 of its content. |
 | `artifacts` | The Wasm modules that a policy uses in any time slice, sorted by `path`. Each has the type `wasm`, the `name` of its policy definition, `image` and `digest` from it, and the `path` where the agent puts it. The path holds the digest, so a new module never replaces one that Envoy still uses. |
-| `services` | The services in the pod that a policy uses in any time slice, sorted by `name`, with `image` and `digest`. The agent applies the bundle only if the socket of each one exists. |
+| `services` | The services in the pod that a policy uses in any time slice, sorted by `name`, with `image` and `digest`. The agent applies the bundle only if the socket of each one exists. A service outside the pods is not listed, and the agent does not check it. |
 | `credentials` | One entry for each placeholder, see [Placeholders](#placeholders). |
 | `schedule` | The later time slices, see [Time slices](#time-slices). |
 

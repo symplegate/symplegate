@@ -74,7 +74,7 @@ The text in braces has no limit and can hold values of the request.
 
 ## Lines of policies
 
-A policy built as a Wasm module or a [service](/docs/guides/custom-policies/choose/#service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the package `wasmpolicy` or `extproc` of the [SDK](/reference/custom-policy-contract/). The package adds the other fields, so the lines of all these policies have the same fields.
+A policy built as a Wasm module or a [service](/docs/guides/custom-policies/choose/#service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. A policy on the [SDK](/reference/sdk/) hands its result and its reason to the package `wasmpolicy` or `extproc`, which adds the other fields. A policy without the SDK writes the whole line itself. The lines of all these policies have the same fields.
 
 `spg-client-contract` let this request pass. The request carried `x-correlation-id: order-4711` and a header `traceparent`. The line is shown as Envoy wrote it, with the digests shortened:
 
@@ -145,11 +145,11 @@ Envoy writes the line of a Wasm module behind its own prefix, which ends in `was
 
 The prefix shows the level of Envoy, which is `info` also for a line at `debug`. The field `level` counts.
 
-If a policy crashes, the package `wasmpolicy` catches the crash. It writes a line `failed` that names the type of the error, such as `internal error: runtime.boundsError`, never its text. A crash that it cannot catch, such as a lack of memory, gives lines that are no JSON, from the runtime of Go. They can hold values of the request, so keep them away from general access. Envoy then writes [`policy_failed`](#when-a-policy-cannot-run).
+If a policy on the SDK crashes, the package `wasmpolicy` catches the crash. It writes a line `failed` that names the type of the error, such as `internal error: runtime.boundsError`, never its text. A crash that it cannot catch, such as a lack of memory, gives lines that are no JSON, from the runtime of Go. They can hold values of the request, so keep them away from general access. Envoy then writes [`policy_failed`](#when-a-policy-cannot-run).
 
 ### Lines of a service
 
-The package `extproc` writes the lines of a service through a buffer of 1 MiB, so that a slow log never holds a request. If the buffer is full, it drops the line and counts it in the metric `spg_proc_log_dropped_total`. An error before the start, such as a missing variable or a certificate that the service cannot use, is plain text on standard error.
+A service writes its lines through a buffer, so that a slow log never holds a request. If the buffer is full, the service drops the line and counts it. The package `extproc` takes 1 MiB and counts in the metric `spg_proc_log_dropped_total`. An error before the start, such as a missing variable or a certificate that the service cannot use, is plain text on standard error.
 
 ### Log level
 
@@ -167,7 +167,7 @@ A new level needs no new pod. Envoy loads the policies of the group's routes aga
 
 ## When a policy cannot run
 
-A Wasm module that crashed or a service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `spg-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection and a crash that the package `wasmpolicy` or `extproc` caught give no such line, because the policy writes its own.
+A Wasm module that crashed or a service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `spg-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection, and a crash that the policy caught, give no such line, because the policy writes its own.
 
 | Field | Type | Meaning |
 | --- | --- | --- |

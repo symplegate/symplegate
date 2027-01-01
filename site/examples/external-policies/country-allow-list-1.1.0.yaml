@@ -2,7 +2,7 @@ apiVersion: symplegate.org/v1alpha1
 kind: PolicyDefinition
 metadata:
   name: country-allow-list
-  version: 1.0.0
+  version: 1.1.0
 spec:
   interface:
     category: authorization
@@ -32,5 +32,5 @@ spec:
           x-merge: max
   implementation:
     type: wasm
-    image: registry.example.com/gateway/policies/country-allow-list:1.0.0
-    digest: sha256:5e8d000000000000000000000000000000000000000000000000000000000001
+    image: registry.example.com/gateway/policies/country-allow-list:1.1.0
+    digest: sha256:2c6e0b1d9f4a7e3c8b5d2f1a0e9c7b6a5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a

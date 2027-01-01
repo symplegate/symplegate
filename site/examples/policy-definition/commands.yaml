@@ -1,5 +1,8 @@
+# The definition of country-allow-list is that of the example policy of spec 019.
+# The test copies its directory into each fresh copy of this example.
+source: examples/policies/country-allow-list/definition
 commands:
   - name: validate
-    args: ["validate", "--platform", "platform/", "--source", "groups/"]
+    args: ["validate", "--platform", "platform/", "--platform", "country-allow-list/", "--source", "groups/"]
   - name: explain
-    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--source", "groups/", "--now", "2027-01-01"]
+    args: ["explain", "billing:invoices", "--env", "prod", "--platform", "platform/", "--platform", "country-allow-list/", "--source", "groups/", "--now", "2027-01-01"]

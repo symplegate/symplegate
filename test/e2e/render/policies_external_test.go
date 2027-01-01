@@ -1,6 +1,7 @@
 package render_test
 
 import (
+	"encoding/json"
 	"io/fs"
 	"maps"
 	"net"
@@ -54,6 +55,9 @@ func TestExternalPolicies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The recorded lines name the digests of the definitions in the repository, which
+	// scripts/e2e-validators.sh puts below examples/committed.
+	digests := map[string]string{}
 	for name, wasm := range examples {
 		repo.add(t, filepath.Join(dir, name, "definition"), name+"/definition")
 		if !wasm {
@@ -66,6 +70,15 @@ func TestExternalPolicies(t *testing.T) {
 		module, err := layout.Module(digest[1])
 		if err != nil {
 			t.Fatal(err)
+		}
+		committed, err := os.ReadFile(filepath.Join(root, "examples/committed", name, "definition", name, "1.0.0.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := imageDigest.FindSubmatch(committed); c != nil {
+			digests[digest[1]] = string(c[1])
+		} else {
+			t.Fatalf("the definition of %s in the repository has no digest", name)
 		}
 		if modules[name], err = os.ReadFile(module); err != nil {
 			t.Fatal(err)
@@ -98,8 +111,11 @@ func TestExternalPolicies(t *testing.T) {
 	from := func(country, body string) request {
 		return request{method: "POST", path: "/v1/invoices", headers: [][2]string{{"content-type", "application/json"}, {"x-country", country}}, body: []byte(body)}
 	}
+	rec := newRecorder(t, filepath.Join(root, "site/examples/external-policies/trial"), digests)
+	defer rec.done()
 	flat := from("DE", `{"customer":"ACME","lines":[1,2]}`)
 	first := g.send(flat)
+	rec.answer("passes", flat, first)
 	invoices.reached(t, "the first request", flat, first)
 	if calls := invoices.got(first.id); len(calls) == 1 && calls[0].header.Get("x-demo-tag") != "trial" {
 		t.Errorf("the backend has received x-demo-tag %q", calls[0].header.Get("x-demo-tag"))
@@ -126,29 +142,53 @@ func TestExternalPolicies(t *testing.T) {
 	if !slices.Equal(written, want) || len(ids) != 1 || ids[""] {
 		t.Errorf("the lines are %q with the request IDs %v, want %q with one", written, slices.Collect(maps.Keys(ids)), want)
 	}
+	logs := []string{filepath.Join(g.dir, "envoy.log")}
+	for _, v := range []*validator{g.validator("json-depth-limit"), g.validator("request-tag"), words} {
+		logs = append(logs, v.log)
+	}
+	recorded := map[string]string{}
+	for _, file := range logs {
+		for _, text := range rawLines(file, "correlationId", first.id) {
+			var l map[string]any
+			if err := json.Unmarshal([]byte(text), &l); err == nil && l["event"] == "policy" {
+				recorded[field(l, "policy")] = text
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(examples)) {
+		if recorded[name] == "" {
+			t.Errorf("no line of %s to record", name)
+			continue
+		}
+		rec.line(name, recorded[name])
+	}
 
 	for _, c := range []struct {
+		name   string // of the recorded file
 		what   string
 		send   request
 		status int
 		code   string
 		detail string // the library names the rule
 	}{
-		{"another country", from("FR", `{}`), 403, "country_not_allowed", ""},
-		{"a deep body", from("DE", strings.Repeat("[", 6)+strings.Repeat("]", 6)), 400, "json_too_deep", "body: maxDepth"},
-		{"a word of the list", from("DE", `{"customer":"forbidden"}`), 400, "word_not_allowed", "body: words"},
+		{"another-country", "another country", from("FR", `{}`), 403, "country_not_allowed", ""},
+		{"deep-body", "a deep body", from("DE", strings.Repeat("[", 6)+strings.Repeat("]", 6)), 400, "json_too_deep", "body: maxDepth"},
+		{"word-of-the-list", "a word of the list", from("DE", `{"customer":"forbidden"}`), 400, "word_not_allowed", "body: words"},
 	} {
 		got := g.send(c.send)
 		got.refused(t, c.what, c.status, c.code, c.detail)
+		rec.answer(c.name, c.send, got)
 		invoices.untouched(t, got.id)
 	}
 
 	// Without a service, no request passes. Once it is back, all do, without a new
 	// configuration.
 	for _, v := range []*validator{g.validator("json-depth-limit"), words} {
+		name := strings.TrimSuffix(v.service, "-1-0-0")
 		v.stop()
 		got := g.send(flat)
 		got.refused(t, "without "+v.service, 503, "policy_unavailable", "")
+		rec.answer("without-"+name, flat, got)
 		invoices.untouched(t, got.id)
 		v.start()
 		v.ready()

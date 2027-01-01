@@ -1,6 +1,6 @@
 # 019 External Policies
 
-Status: draft
+Status: implemented
 
 Anyone can build a policy in a repository of their own, and a platform team can run it: as a Wasm module, as an `ext_proc` service in the pod of the gateway, or as an `ext_proc` service of its own. This spec says what such a policy consists of, what each way of running it needs, which helpers Symplegate offers its author, how examples prove every way, and how the documentation tests itself against them.
 
@@ -92,20 +92,20 @@ The author chooses between a module and a service. The platform team chooses whe
 | Pinned by | `implementation.digest`, the digest of the manifest | `local.digest` | the platform's own deployment |
 | In the signed bundle | image and digest, in the manifest | image and digest, in the manifest; the workload starts `image@digest`, and the agent checks only that the socket exists | the address in `cds.yaml`, the `authority` made of it in the route files |
 | Fetched by | the agent, when it loads a bundle | the cluster, when the pod starts | the platform |
-| Platform allows | the repository in `bundle.allowedSources` | the service in `policyContainers`, if the gateway lists them | the address in `Environment.spec.services` |
-| Registry credentials | `kubernetes.registrySecret`, read by the agent | the same Secret, as `imagePullSecrets` | the platform's |
+| Platform allows | the repository in `bundle.allowedSources` | the definition in `policyContainers`, if the gateway lists them | the address in `Environment.spec.services` |
+| Registry credentials | `kubernetes.registrySecret`, read by the agent; under Docker Compose `compose.registryAuthFile` | the same Secret, as `imagePullSecrets`; under Docker Compose the login of Docker | the platform's |
 | Signature verified by | the agent, class `wasm`, from V1 on | the admission controller of the cluster (I-08) | the platform |
 | Reached over | – | the Unix socket `/var/run/spg/proc/<service>.sock` | HTTP/2 to the address, with or without TLS |
 | Gets its settings | the JSON document, as the configuration of the plugin | the JSON document, in `x-spg-config` of every call | the same |
 | Gets from the pod | nothing | `SPG_PROC_SERVICE`, `SPG_PROC_MEMORY_LIMIT`, `SPG_PROC_LISTEN`; `/var/run/spg/proc/` and `/etc/spg/files/` | nothing |
 | Data files (`x-type: file`) | no | yes | no |
 | Credentials | settings marked `x-type: credential`, and the hashes of client secrets | none | none |
-| A new version needs | a bundle | new pods, then a bundle | a deployment of the service |
-| If it fails | `503`, always | `onFailure` | `onFailure` |
+| A new version needs | a bundle | new pods, then a bundle | a deployment of the service; with a new `service`, also its address in each `Environment`, then a bundle |
+| If it fails | `503`, or a cut-off response once it has begun; no `onFailure` | `onFailure` | `onFailure` |
 | Health | – | the pod asks `/ready` and `/healthz` | the platform's probes |
 | Its log lines go to | the log of Envoy | the container of the service | the service's own pod |
 
-The JSON document, the capabilities and the log lines are the same for all three (spec 003).
+The form of the JSON document, the names of the capabilities and the form of the log lines are the same for all three. A service also gets its time limit, `onFailure` and body limits in the document. Only a module can get hashes. The gateway enforces capabilities only for a service (spec 003).
 
 ## What an external policy consists of
 
@@ -119,7 +119,8 @@ An author publishes three things.
 
 - **The registry delivers the artifact, a file delivers the definition.** The author keeps the definition next to the code, as `<name>/<version>.yaml`, the form of the catalog (spec 014). A released version never changes.
 - **The definition of a service has `local`.** A platform that runs the service on its own removes the block.
-- **An image runs under the rules of the pod** (spec 011): a user and a group that the pod sets, a read-only file system, no token and no secret. It needs a health check for Docker Compose, which starts no container without one (tested, spec 016).
+- **`service` carries the version of the image,** such as `json-depth-limit-1-0-0`. A new image gets a new name, so that old and new run side by side. A new version of the definition with the same image keeps it (spec 010, Releases), unless some environments run it in the pod and others on its own (A service of its own).
+- **An image runs under the rules of the pod** (spec 011): a user and a group that the pod sets, a read-only file system, no token and no secret. It needs a health check for Docker Compose: the agent waits for it, and without one `up` fails (tested, spec 016).
 
 ### Packing a module
 
@@ -132,11 +133,11 @@ oras push <registry>/<repository>:<version> \
   policy.wasm:application/wasm
 ```
 
-- **Tested:** a module built outside the repository and pushed this way into an OCI image layout was accepted by `spg render --wasm-dir`, and Envoy ran it. `config.json` held `{}`.
+- **Tested:** a module built outside the repository and pushed this way into an OCI image layout was accepted by `spg render` with `--validation-dir` and `--wasm-dir`, and Envoy ran it. `config.json` held `{}`.
 - **The digest of the definition is that of the manifest,** which `oras push` prints and `oras resolve` returns. It is not the checksum of the file. The agent pulls `image@digest`, so the tag does not count (spec 004).
 - **A fixed date gives a fixed digest.** Without the annotation, two pushes of one file gave two digests (tested, spec 015). Any tool that writes this form will do.
 - **Limits.** One layer, at most 32 MiB by the agent's default (`limits.wasmBytes`, spec 004).
-- **A copy keeps the digest.** `oras cp` moves the artifact into another registry, and the definition needs only another `image` (tested, spec 015).
+- **A copy keeps the digest.** `oras cp` moves the artifact into another registry, and the definition needs only another `image` (tested, spec 015). With `--include-referrers` the signature moves along.
 - **Signing.** `cosign sign <image>@<digest>` attaches the author's signature. The agent verifies it from V1 on (spec 007). Until then a platform checks it by hand, in the review.
 
 ### The contract is the only requirement
@@ -156,7 +157,7 @@ What an author without the helpers builds alone:
 | Service | reads the document from `x-spg-config`; holds its answer to the headers until the verdict; enforces `context.timeoutMs` and its memory budget; never ends a stream with OK before its last answer; writes the log lines to standard output |
 | Service in the pod, in addition | opens `/var/run/spg/proc/<service>.sock` with mode 0660 and removes an old one first; answers `/ready`, `/healthz` and `/metrics` on `SPG_PROC_LISTEN`; stops on `SIGTERM` within 10 seconds |
 
-These lists are the contract of specs 003 and 010, not new rules. A mistake in the second lets requests pass unchecked or hang (tested, spec 003).
+These lists are an extract, not new rules. The whole contract stands in specs 003 and 010, in A service of its own, and on the page Custom policy contract. A mistake in the list for a service lets requests pass unchecked or hang (tested, spec 003).
 
 ## A service of its own
 
@@ -238,9 +239,9 @@ The platform team takes these steps. None needs a release of `spg`.
 
 1. **Review.** See below.
 2. **Copy the definition** into the platform inputs and commit it. The name may change, as long as it has no `spg-`: the name of a definition belongs to the platform.
-3. **Mirror, if wanted.** `oras cp` copies a module into the platform's registry and keeps its digest (tested, spec 015); for an image this is assessed. The definition then needs only another `image`. A mirror also keeps the gateway independent of the author's registry, and lets the platform sign with its own key.
-4. **Give access.** A module: its repository in `Gateway.spec.bundle.allowedSources` (spec 011). A private registry: one entry per host in the Secret of `kubernetes.registrySecret`, which serves the agent and the image pulls (specs 004 and 011).
-5. **Place a service.** In the pod: keep `local`, name the service in `policyContainers` if the gateway lists them, and roll out the pods before the bundle (spec 011). On its own: remove `local` from every version with that `service`, deploy the service, and name its address in each `Environment`. If it ran in the pod before, take it out of `policyContainers` and `resources.services` as well.
+3. **Mirror, if wanted.** `oras cp` copies a module or an image into the platform's registry and keeps its digest (tested, spec 015; for an image tested with oras 1.5.0). The definition then needs only another `image`. With `--include-referrers` the author's signature comes along, and `cosign verify` accepts the copy (tested with cosign 3.1.7, for a module and an image). Without it the platform signs the copy with its own key (spec 007). A mirror also keeps the gateway independent of the author's registry.
+4. **Give access.** A module: its repository in `Gateway.spec.bundle.allowedSources` (spec 011). A private registry: one entry per host in the Secret of `kubernetes.registrySecret`, which serves the agent and the image pulls (specs 004 and 011). Under Docker Compose the agent reads `compose.registryAuthFile`, and the images need the login of Docker on the machine (spec 016).
+5. **Place a service.** In the pod: keep `local`, name the definition in `policyContainers` if the gateway lists them, and roll out the pods before the bundle (spec 011). On its own: remove `local` from every version with that `service`, deploy the service, and name its address in each `Environment`. If it ran in the pod before, take the service out of `resources.services`, and the definition out of `policyContainers` once no version of it keeps `local`. The bundle then goes first, and the pods without the container follow (spec 011).
 6. **Check.** `spg validate`, and `spg render --validation-dir --wasm-dir` with the real module (spec 003).
 
 What the review asks, because nothing else does:
@@ -266,10 +267,10 @@ The SDK is a Go module of its own in the tool repository. It holds the helpers t
 
 - **Why a module of its own.** Go lets only code below the repository's path import a package below `internal/` (documented, [internal directories](https://pkg.go.dev/cmd/go#hdr-Internal_Directories)). An author could import `wasm/policy`, but its `Configure` and `Handler` named types of `internal/policylog`, whose import Go refuses. The library `internal/extproc` could not be imported at all (both tested). A `replace` counts only in the main module (documented, [go.mod reference](https://go.dev/ref/mod#go-mod-file-replace)), so the one in `wasm/go.mod` did not reach an author, and `go` then failed on the root module's version `v0.0.0` (tested).
 - **Tested in a copy of the repository:** with the six packages moved into `sdk/`, the SDK passes its tests, the root module builds, and `spg-client-contract` builds and passes its tests. A Wasm policy and a service, each in a module `example.com/acme/…` outside the copy and without a `replace`, build against the version `v0.1.0-rc.1` and pass the log test with `go test`. The service answers `--probe`.
-- **The author requires one module.** `go mod tidy` adds the libraries of that way as indirect lines, 2 for a Wasm policy and 17 for a service (tested). Go loads only the modules a build needs (documented, [graph pruning](https://go.dev/ref/mod#graph-pruning)). The Wasm policy's `go.sum` named no gRPC module, and the service's named no proxy-wasm module (tested). The libraries of the other way still stand in the author's module graph and set the lowest version the author may choose of each (tested by the documentation session). That is accepted: nothing of them is downloaded or linked.
+- **The author requires one module.** `go mod tidy` adds the libraries of that way as indirect lines, 3 for a Wasm policy (the proxy-wasm SDK, and wazero with `golang.org/x/sys` for `CheckWasm`) and 17 for a service (the go.mod files of the examples). Go loads only the modules a build needs (documented, [graph pruning](https://go.dev/ref/mod#graph-pruning)). The Wasm policy's `go.sum` named no gRPC module, and the service's named no proxy-wasm module (tested). The libraries of the other way still stand in the author's module graph and set the lowest version the author may choose of each (tested by the documentation session). That is accepted: nothing of them is downloaded or linked.
 - **The SDK depends on nothing else of Symplegate.** Its `go.mod` has no `replace` and does not require the root module. No exported name of the SDK has a type from a package below `internal/`.
 - **The root module requires the SDK** with a `replace` to `./sdk`, as it already replaces two libraries with their copies in `third_party/`. Its `go.mod` and `go.sum` then name no proxy-wasm module (tested), and the binary of `spg` links none. `go mod graph` does list the proxy-wasm SDK, because it prints every requirement of every module (both tested by the documentation session). The rule of the concept, that `spg` must not depend on the proxy-wasm SDK, therefore reads: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module.
-- **The module in `wasm/` requires only the SDK** and the two libraries that come with it as indirect lines, with a `replace` to `../sdk`. It no longer needs the root module (tested). The decision of 2026-12-27 that `internal/` serves both modules ends with this.
+- **The module in `wasm/` requires only the SDK** and the three libraries that come with it as indirect lines, with a `replace` to `../sdk`. It no longer needs the root module (tested). The decision of 2026-12-27 that `internal/` serves both modules ends with this.
 - **The own policies use the SDK** like any author: `spg-client-contract`, the probe module and both validators import the packages above and nothing in their place. So every release of Symplegate tests the SDK.
 - **`--probe` of the agent stays** in `internal/probe`. The SDK holds its own copy of these 45 lines below `sdk/internal/`. A test runs both copies and compares their exit codes.
 - **The bytes change.** A package path is part of a binary. The module of `spg-client-contract` built from the copy differed from the one built from `main` (tested). Each module and validator therefore gets a new candidate, with a new digest in the catalog (spec 015).
@@ -451,20 +452,20 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 | Publish a Wasm module | `docs/guides/custom-policies/publish-wasm` | new | Packing a module: the push, the digest, the fixed date, the limits, the signature, the definition file | `country-allow-list` |
 | Build a policy as a service | `docs/guides/custom-policies/local-service` | outline today | a service with `sdk/extproc`, and what its image must keep to | `json-depth-limit` |
 | Publish a service image | `docs/guides/custom-policies/publish-service` | new | the image, its digest, the health check, the signature, the definition with `local`, the variables for a service of its own, and how often it must accept a question of Envoy | `json-depth-limit`, `word-filter` |
-| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | new | the two lists of The contract is the only requirement, step by step; for a service of its own, how often it must accept a question of Envoy, and that it must end its connections from time to time | `response-stamp`, `request-tag` |
+| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | new | the rows of The contract is the only requirement, step by step, and that the whole contract stands on Custom policy contract; for a service of its own, how often it must accept a question of Envoy, and that it must end its connections from time to time | `response-stamp`, `request-tag` |
 | Log from a policy | `docs/guides/custom-policies/logging` | outline today | the lines, the log test, and how a policy without the SDK shows them | `country-allow-list`, `request-tag` |
 | Adopt a policy from another repository | `docs/guides/platform/adopt-a-policy` | new | the steps and the review of Adopting a policy | `country-allow-list` |
 | Run Wasm policies | `docs/guides/platform/run-wasm-policies` | new | sources and credentials, what the agent pulls and checks, a mirror, a new version, the limits, what a failure does, where the lines are | `country-allow-list` from the author's registry; from a mirror; a new version; `response-stamp` |
 | Add a service to the pod of the gateway | `docs/guides/platform/services-in-the-pod` | new | `local`, `policyContainers`, resources, user and volumes, the variables, the probes, the order of a rollout, a new version, Kubernetes and Compose | `json-depth-limit` on Kubernetes; on Compose; `request-tag` next to it |
-| Run a policy service of its own | `docs/guides/platform/services-of-their-own` | new | the deployment with its `preStop`, who may call the service, `Environment.spec.services`, TLS, the client certificate and their renewal, the line `handshake_failed`, time limit and `onFailure`, what such a service does not get, a change without a rollout | `word-filter` with TLS on Kubernetes; plain on Compose; `json-depth-limit` moved out of the pod |
-| Custom policy contract | `reference/custom-policy-contract` | published, changed | the table of Three ways to run a policy; variables, volumes, endpoints; the packages of the SDK in place of `policy`; that the helpers are optional | the document of each example |
+| Run a policy service of its own | `docs/guides/platform/services-of-their-own` | new | the deployment with its `preStop`, who may call the service, `Environment.spec.services`, TLS, the client certificate and their renewal, the line `handshake_failed`, time limit and `onFailure`, what such a service does not get, a change without a rollout | `word-filter` with TLS on Kubernetes and on Compose; `json-depth-limit` moved out of the pod |
+| Custom policy contract | `reference/custom-policy-contract` | published, changed | the table of Three ways to run a policy; variables, volumes, endpoints; the recorded documents in place of the typed one; that the helpers are optional | the document of each example |
 | SDK | `reference/sdk` | new | the packages, what each covers and does not, the versions | – |
-| Environment | `reference/resources/environment` | changed | `services` | `word-filter` |
+| Environment | `reference/resources/environment` | changed | `services` | the entry of `word-filter` in `configuration` |
 
 - **Each page for platform teams answers the same five questions** (decided, in substance): what pins the artifact, who verifies its signature and when, what the definition must hold, what the platform sets, and what the policy is handed. The table of Three ways to run a policy is the source.
-- **Custom policy contract is published first.** The documentation session publishes the page with the pages of the renderer: the document field by field, the answers, the limits and the log lines. It names the package `policy` in several places. This spec therefore changes a published page (reported by that session, 2026-12-31).
-- **Two guides exist as drafts** in the documentation session: Build a Wasm policy and Log from a policy. They build the module in a clone, below `wasm/policies/`. The build of this spec rewrites them for a repository of one's own and keeps what holds: the push with oras, the fixed date, the output of the log test.
-- **The pages that exist** stay true: Deploy to Kubernetes and Import and adapt the policy catalog already say how a new service reaches a pod. They link the new page.
+- **Custom policy contract is published.** It names the packages of the SDK already. Its typed document of `spg-client-contract` breaks rule 1 and gives way to the recorded documents of the examples. The fields of `contracts` then stand in its table only, because no example needs them.
+- **Two guides exist as drafts** in the documentation session: Build a Wasm policy and Log from a policy. They build the module in a clone, below `wasm/policies/`. The build of this spec rewrites them for a repository of one's own and keeps what holds: the push with oras and the fixed date. The output of the log test gives way to what the test checks, because no test records it and rule 1 forbids typing it.
+- **Pages that exist follow.** Deploy to Kubernetes names definitions in `policyContainers`, and it and Import and adapt the policy catalog link the new pages. The other published pages that change stand in the tasks of spec 012.
 - **Published with the feature** (spec 012, D-04). Until then a page is an outline.
 
 ## The documentation tests itself
@@ -473,8 +474,8 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 
 1. **A page types nothing.** Every command, file and output on the pages of this spec comes from a file, through the shortcodes `example`, `output` and `written`. A test of the site fails for a fenced block on these pages that is no diagram.
 2. **Commands are scripts.** What a reader types stands in a script of the examples, and the page shows the script (decided, Andreas, 2027-01-01, also for cosign, `oras cp`, `kubectl apply` and `docker compose up`). The checks run these files as they are: the consumer check `build.sh` and `test.sh`, the trial `build.sh` and `pack.sh` of the modules, the cluster tests `apply.sh` as a server-side dry run, and the demo `build.sh`, `pack.sh`, `sign.sh`, `verify.sh`, `mirror.sh` and `up.sh`. A flag that only a check needs is an argument of the check.
-3. **Answers are recorded.** The trial writes each answer of its table, and the line of each policy for the first request, into files below `site/examples/external-policies/`, with times and IDs replaced by fixed values. It fails if a file differs from the committed one. `make golden-update` rewrites them.
-4. **`spg` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `spg` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request.
+3. **Answers are recorded.** The trial writes each answer of its table, and the line of each policy for the first request, into files below `site/examples/external-policies/trial/`, with times and IDs replaced by fixed values. It fails if a file differs from the committed one. `SPG_UPDATE_GOLDEN=1 make e2e-validators` rewrites them, and the message of the failure names that command. The document that each policy gets needs no Envoy: a test of `spg` writes it, formatted, below `site/examples/external-policies/documents/`, and `make golden-update` rewrites it.
+4. **`spg` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `spg` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request. The test copies `examples/policies/` into each fresh copy of the example, so a command reads the configuration and the five definitions where the trial reads them: `--platform configuration/platform --source configuration/groups --platform country-allow-list/definition` and so on.
 5. **Nothing is left over.** Every example is shown by a published page, and every page of the table above that names an example shows a file of it. A test of the site checks both.
 6. **A change to an example counts as code.** `examples/` and `site/examples/external-policies/` start the trial in CI, also in a pull request that otherwise changes only documents.
 
@@ -496,7 +497,7 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 14. The definitions of the examples pass `spg validate`. Without the entry in `bundle.allowedSources`, each Wasm policy gives one `GATEWAY_SOURCE`.
 15. `response-stamp` and `request-tag` import no package of Symplegate.
 16. After the move, every test of the tool repository passes, and each module and validator has a new candidate whose digest stands in the catalog.
-17. The pages of Documentation are published. None holds a typed command, file or output. A changed script, answer or log line of an example fails a test until the page's file follows.
+17. The pages of Documentation are published. None holds a typed command, file or output. A changed script, answer, log line or document of an example fails a test until the page's file follows.
 18. Each page for platform teams states the digest, the signature, the definition, the settings of the platform and what the policy is handed, for its way of running a policy.
 19. `policytest.CheckWasm` passes for the built file of `country-allow-list`. It fails for the file of another policy, and for a file built without `-buildmode=c-shared` it names the build flags.
 20. `sdk/NOTICE` equals the `NOTICE` in the root, and `make licenses` fails when it differs.
@@ -529,7 +530,7 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | 001 | `Environment.spec.services` in the schema and the text; `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED` in the findings; the lists of named files, named entries, rules that run once and what `--changed-files` selects | with the implementation: a test counts the codes of its table |
 | 003 | Logging of custom policies names the lines of the certificates; External services gets the address, the cluster, `authority` and the rule for files, also where `DEF_ADAPTER_SCHEMA`, the cluster limits, the placeholders and the file subscriptions are described; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one | with the implementation |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
-| 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/`; Out of scope names the SDK; 107 pages | done before the build |
+| 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/`; Out of scope names the SDK; 107 pages; the keys `source` and `recorded` of `commands.yaml`, in the spec and its plan | done before the build |
 | 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `spg`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation |
 | 013 | Dependabot reads `/sdk`; `sdk/NOTICE` and its check in `make licenses` | with the implementation |
 | 004, 005 | a client certificate can belong to a service of its own; a new address makes a new cluster; `spg push` leaves out `ENV_SERVICE_UNUSED` | with the implementation |

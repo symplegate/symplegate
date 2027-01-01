@@ -4,7 +4,7 @@ description: "Bring the policies of a release into your repository."
 weight: 4
 ---
 
-Copy the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your repository, so that APIs and bindings can use them. spg carries these definitions but reads only those in your repository. A new version of spg therefore changes no policy until you import its definitions and merge them.
+Copy the definitions of the [standard policies](/docs/overview/terms/#standard-policy) into your repository, so that APIs and bindings can use them. spg carries these definitions but reads only those in your repository. A new version of spg therefore changes no policy until you import its definitions and merge them. For a policy that someone else publishes, see [Adopt a policy from another repository](/docs/guides/platform/adopt-a-policy/).
 
 Here the API `invoices` uses [`spg-jwt`](/policies/spg-jwt/) and [`spg-size-limit`](/policies/spg-size-limit/):
 
@@ -31,11 +31,11 @@ Name the policies that you want with `--policy`, and the directory for them with
 
 Without `--policy`, spg imports every policy of the catalog. Two of them run as [local services](/docs/overview/terms/#local-service): [`spg-oas-validation`](/policies/spg-oas-validation/) and [`spg-wsdl-validation`](/policies/spg-wsdl-validation/). With their definitions on the platform, every pod of every gateway runs both, whether an API uses them or not. In each pod, `spg-oas-validation` takes 1 CPU and 512 MiB of memory, and `spg-wsdl-validation` 1 CPU and 1 GiB. Envoy needs a quarter of their memory on top. See [Memory and CPU](/docs/guides/platform/deploy-kubernetes/#memory-and-cpu).
 
-If you have no SOAP API, leave out `spg-wsdl-validation`: name the policies that you want with `--policy`, in every run. Or list in [`policyContainers`](/reference/resources/gateway/#spec) of each gateway the other policies that run as a local service, such as `spg-oas-validation`. The pods then run only their services.
+If you have no SOAP API, leave out `spg-wsdl-validation`: name the policies that you want with `--policy`, in every run. Or list in [`policyContainers`](/reference/resources/gateway/#spec) of each gateway the other policies that run as a local service, such as `spg-oas-validation`. The pods then run only their services. See [Add a service to the pod of the gateway](/docs/guides/platform/services-in-the-pod/).
 
 [`spg-contract-rate-limit`](/policies/spg-contract-rate-limit/) needs the client that [`spg-client-contract`](/policies/spg-client-contract/) identifies, so import both. Otherwise spg validate warns with [`DEF_FACT_UNPROVIDED`](/reference/findings/#DEF_FACT_UNPROVIDED).
 
-`spg-client-contract` runs as a Wasm module, which the agent loads from the repository that the definition names. Add `ghcr.io/symplegate/policies` to `bundle.allowedSources` of each [gateway](/reference/resources/gateway/) that uses the policy. Otherwise spg validate reports [`GATEWAY_SOURCE`](/reference/findings/#GATEWAY_SOURCE).
+`spg-client-contract` runs as a Wasm module, which the agent loads from the repository that the definition names. Add `ghcr.io/symplegate/policies` to `bundle.allowedSources` of each [gateway](/reference/resources/gateway/) that uses the policy. Otherwise spg validate reports [`GATEWAY_SOURCE`](/reference/findings/#GATEWAY_SOURCE). See [Run Wasm policies](/docs/guides/platform/run-wasm-policies/).
 
 If your gateways pull images only from your own registry, add `--mirror` with its name. spg then writes your registry into each definition that names an image, and `bundle.allowedSources` needs that name too. A policy that uses a built-in filter names none. See [spg catalog import](/reference/cli/spg-catalog-import/#options).
 

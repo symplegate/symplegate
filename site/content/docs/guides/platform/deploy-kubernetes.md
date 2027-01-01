@@ -31,7 +31,7 @@ The agent reads the secrets from the store of the environment. With a Vault, it 
 
 An `env` store is for runs on your machine with [Docker Compose](/reference/cli/spg-workload-render/#docker-compose). The formats for Kubernetes refuse it.
 
-If the images or the bundles need a login, create a Secret of type `kubernetes.io/dockerconfigjson` and name it in `kubernetes.registrySecret`. The agent uses it for the registry, and Kubernetes for the images.
+If the images or the bundles need a login, create a Secret of type `kubernetes.io/dockerconfigjson` and name it in `kubernetes.registrySecret`. The agent uses it for the registry, and Kubernetes for the images. [Run Wasm policies](/docs/guides/platform/run-wasm-policies/) shows what the agent loads with it.
 
 ### Render the workload of each bundle
 
@@ -168,10 +168,10 @@ The NetworkPolicy opens the ports this way. The output has no scrape settings, s
 These are the defaults. `resources` in the gateway changes them, and for a service also `local.resources` of its definition. Memory is request and limit, so a pod never gets less than it was planned with. CPU is a request only, so Envoy is not slowed down during short peaks.
 
 - **A service holds bodies** up to a quarter of its memory at the same time. Envoy may hold the same bytes again on the way back, so its memory includes these quarters. Below 256 MiB plus the quarters, spg reports `GATEWAY_ENVOY_MEMORY`.
-- **A service outside the pods** does not count here, because spg does not know its memory. If it reads bodies, add what it holds at the same time to `resources.envoy.memory`.
+- **A service outside the pods** does not count here, because spg does not know its memory. If it reads bodies, add what it holds at the same time to `resources.envoy.memory`. See [Run a policy service of its own](/docs/guides/platform/services-of-their-own/).
 - **An upload on a route with a size limit** can occupy that size in Envoy until it is complete. As a rule: 512 MiB, plus the quarters of the services, plus the parallel uploads times their size limit.
 - **When memory runs short,** Envoy answers new requests with `503` and the code `gateway_overloaded`. It starts with a few at 63 % of the limit and answers every new request this way at 81 %. The pod stays ready and serves what it can. This protects against requests that wait for a slow backend, not against uploads that grow, so the sizing above stays necessary.
-- **Without `policyContainers`,** every pod runs every local service. With many bundles this adds up. List the services that a bundle needs.
+- **Without `policyContainers`,** every pod runs every local service. With many bundles this adds up. List in `policyContainers` the policy definitions whose services a bundle needs. See [Add a service to the pod of the gateway](/docs/guides/platform/services-in-the-pod/#choose-the-pods-that-run-them).
 
 ## Many gateway pods on one node
 
@@ -185,6 +185,7 @@ A changed workload replaces the pods. A changed bundle does not. Some changes ne
 
 | Change | First | If the other comes first |
 | --- | --- | --- |
+| A new entry in `bundle.allowedSources` | workload | the agents refuse the bundle with `AGENT_SOURCE` and keep the old configuration |
 | A new local service, or a new entry in `policyContainers` | workload | the agents refuse the bundle and keep the old configuration until the new pods run |
 | A local service removed | bundle | the new pods do not become ready until the new bundle is there; the old pods keep serving |
 | A newer Envoy | workload | the agents refuse the bundle |

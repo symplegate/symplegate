@@ -1,0 +1,40 @@
+# The commands of spg against the example policies of spec 019. The test copies
+# examples/policies/ into each fresh copy of this example, so the paths are those
+# of that directory. trial/ holds what the trial records, documents/ the document
+# of each policy (spec 019, The documentation tests itself).
+source: examples/policies
+recorded: [trial/, documents/]
+commands:
+  - name: validate
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+  - name: validate-without-source
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+    exit: 1
+    change:
+      configuration/platform/gateways/main.yaml: gateway-without-source.yaml
+  - name: compose
+    args: [workload, render, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/, --env, test, --format, compose, -o, gateway.yaml]
+    files: [gateway.yaml]
+  - name: validate-prod
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+    change:
+      configuration/platform/environments/prod.yaml: environment-prod.yaml
+  - name: containers
+    args: [workload, render, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/, --env, prod, --format, containers]
+    change:
+      configuration/platform/environments/prod.yaml: environment-prod.yaml
+  - name: validate-mirror
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+    change:
+      configuration/platform/gateways/main.yaml: gateway-mirror.yaml
+      country-allow-list/definition/country-allow-list/1.0.0.yaml: country-allow-list-mirror.yaml
+  - name: validate-new-version
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+    change:
+      country-allow-list/definition/country-allow-list/1.1.0.yaml: country-allow-list-1.1.0.yaml
+  - name: validate-outside
+    args: [validate, --platform, configuration/platform/, --source, configuration/groups/, --platform, country-allow-list/definition/, --platform, json-depth-limit/definition/, --platform, request-tag/definition/, --platform, response-stamp/definition/, --platform, word-filter/definition/]
+    change:
+      configuration/platform/environments/test.yaml: environment-outside.yaml
+      configuration/platform/gateways/main.yaml: gateway-outside.yaml
+      json-depth-limit/definition/json-depth-limit/1.0.0.yaml: json-depth-limit-outside.yaml

@@ -1,0 +1,17 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.example.com:8200
+    auth:
+      method: kubernetes
+      role: gateway-agent
+    pathPrefix: kv/gateway
+  services:
+    word-filter-1-0-0:
+      url: https://word-filter.policies.svc.cluster.local:8443
+      tls:
+        ca: ../certificates/policies-ca.pem

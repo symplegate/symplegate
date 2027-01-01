@@ -24,11 +24,13 @@ internal/render/clusters.go      # TLS and the client certificate, for backends 
 internal/render/extproc.go       # service---<name>---<hash> from an address; authority in the filter
 scripts/author.sh                # the workplace of an author outside the clone: copies, module proxy, settings of go
 scripts/consumer.sh              # the consumer check: build, test, compare
-scripts/e2e-validators.sh        # builds and packs the examples for the trial as well
+scripts/e2e-validators.sh        # builds and packs the examples for the trial as well; copies trial/ in, and out with SPG_UPDATE_GOLDEN
 scripts/demo.sh                  # the demo with Docker Compose and a registry
 test/e2e/render/policies_external_test.go   # the trial; make e2e-validators runs it
 test/site/                       # no typed block, nothing left over
-site/examples/external-policies/ # commands.yaml and the recorded answers
+site/examples/external-policies/ # commands.yaml; trial/ holds the recorded answers and lines, documents/ the documents
+site/examples/policy-model/      # the example of the page Policies, formerly site/examples/policies/
+cmd/spg/examples_test.go         # the keys source and recorded of commands.yaml
 site/layouts/_shortcodes/example.html   # reads examples/policies/ as well
 site/content/                    # the pages of the spec
 scripts/guard-imports.sh         # the root module names no proxy-wasm module; the SDK nothing of Symplegate
@@ -95,9 +97,11 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 ## The pages and their checks
 
-- **The shortcode `example`** resolves a path that starts with `policies/` below `examples/policies/`. Hugo mounts that directory; no file is copied.
+- **The shortcode `example`** resolves a path that starts with `policies/` below `examples/policies/`. Hugo mounts that directory; no file is copied. The example of the page Policies held the prefix, so it moves from `site/examples/policies/` to `site/examples/policy-model/`.
 - **No typed block.** `test/site` reads the Markdown of the pages named in the spec and fails for a fenced block whose language is not `mermaid`.
-- **Recorded answers.** The trial writes one file per row of its table and one per policy for the lines. It replaces the time, the request ID and the trace ID by fixed values, as the examples of `spg push` replace the time of a run (spec 012).
+- **Recorded answers.** The trial writes one file per row of its table and one per policy for the lines. It replaces the time, the request ID and the trace ID by fixed values, as the examples of `spg push` replace the time of a run (spec 012). With `SPG_UPDATE_GOLDEN` set, it writes in place of comparing. `scripts/e2e-validators.sh` copies `site/examples/external-policies/trial/` into the container, passes `SPG_UPDATE_GOLDEN` on, and with it set copies `trial/` back into the clone before it removes the container.
+- **Recorded documents.** `TestExamplePolicies` in `cmd/spg` renders `configuration/` and writes the document of each policy, formatted, from the route file into `documents/<policy>.json`. `make golden-update` runs it with `SPG_UPDATE_GOLDEN=1`.
+- **`commands.yaml` of the pages.** `TestSiteExamples` learns two keys at its top. `source: examples/policies` copies that directory of the repository into each fresh copy of the example. `recorded: [trial/, documents/]` names directories whose files another test writes: this test neither refuses nor deletes them, and they count as read.
 - **Nothing left over.** `test/site` lists the directories of `examples/policies/` and the shortcodes of the published pages, and compares.
 - **Outlines first.** The new pages are added as outlines with the part that makes them true, and published in part D.
 
@@ -138,7 +142,7 @@ One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets
 | 14 | `cmd/spg`, `TestExamplePolicies`; with part D also `site/examples/external-policies/commands.yaml` |
 | 15 | `scripts/consumer.sh`: no module of Symplegate in the graph of the two, so they can import none |
 | 16 | `make check`, `scripts/catalog-digests.sh` |
-| 17, 18 | `test/site` |
+| 17, 18 | `test/site`; `TestExternalPolicies` against `site/examples/external-policies/trial/`; `TestExamplePolicies` against `documents/`; `TestSiteExamples` for `commands.yaml` |
 | 19 | a test of `sdk/wasmpolicy/policytest` with three built files, and `scripts/consumer.sh` |
 | 20 | `make licenses` |
 

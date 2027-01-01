@@ -4,7 +4,7 @@ description: "One version of a policy: what it offers to teams and how the gatew
 weight: 5
 ---
 
-A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as [`spg-client-contract@1`](/policies/spg-client-contract/). [Policies](/docs/concepts/policies/) explains how APIs use policies. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own. [Custom policy contract](/reference/custom-policy-contract/) says what a Wasm module or a service receives.
+A `PolicyDefinition` describes one version of a policy. Its `interface` tells teams what the policy does and which settings it takes. Its `implementation` tells the gateway how to carry it out. A policy entry names a definition with `ref`, such as [`spg-client-contract@1`](/policies/spg-client-contract/). [Policies](/docs/concepts/policies/) explains how APIs use policies. [Write a policy definition](/docs/guides/custom-policies/policy-definition/) shows how to describe your own. A policy from another repository comes with its definition. [Adopt a policy from another repository](/docs/guides/platform/adopt-a-policy/) shows how to copy it into your platform inputs. [Custom policy contract](/reference/custom-policy-contract/) says what a Wasm module or a service receives.
 
 | Property | Value |
 | --- | --- |

@@ -1564,9 +1564,9 @@ The OpenAPI validator finds the operation with a router of its own instead of `g
 | Standard policy catalog | YAML, Markdown | `PolicyDefinition` files, carried by `spg` for `spg catalog import`, and one page per policy | E-03, C-17, chapter 4 | [014](../specs/014-catalog-import/spec.md) for the directory and the import; the content per policy |
 | Standard rulesets | YAML, Markdown | `Ruleset` and Spectral files in the catalog | P-10 | 008 |
 | Wasm policy modules, e.g. `spg-client-contract`, `spg-message-logging` | Go first, Rust if needed (open decision 9) | OCI artifacts, pinned by digest | E-01, A-03, A-11 | per module |
-| Wasm SDK helpers and test harness | same as the modules | library in the SDK, test tool with fuzzing | E-10, E-14, E-16 | [019](../specs/019-external-policies/spec.md), draft, for the helpers; the harness is open |
-| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14, E-16 | [010](../specs/010-validators/spec.md), draft; public and with a TCP listener in [019](../specs/019-external-policies/spec.md), draft |
-| Example policies | Go | five small policies in `examples/policies/`, which the pages show and the tests run | E-15 | [019](../specs/019-external-policies/spec.md), draft |
+| Wasm SDK helpers and test harness | same as the modules | library in the SDK, test tool with fuzzing | E-10, E-14, E-16 | [019](../specs/019-external-policies/spec.md), implemented, for the helpers; the harness is open |
+| ext_proc library | Go | package: gRPC over Unix socket, data reload, memory budgets, logs, startup probe | E-11, E-12, E-14, E-16 | [010](../specs/010-validators/spec.md), draft; public and with a TCP listener in [019](../specs/019-external-policies/spec.md), implemented |
+| Example policies | Go | five small policies in `examples/policies/`, which the pages show and the tests run | E-15 | [019](../specs/019-external-policies/spec.md), implemented |
 | Local validators `spg-oas-validation` and `spg-wsdl-validation` | Go (open decision 10) | container images | V-01, V-02; V-04 later | [010](../specs/010-validators/spec.md), draft |
 | Generic ext_proc host | Go | container image | E-13 | later |
 | Workload rendering incl. Envoy bootstrap | Go | part of `spg` | C-09, C-10, R-09, R-10, R-14 | [011](../specs/011-workload/spec.md), draft |

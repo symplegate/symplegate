@@ -1,10 +1,10 @@
 ---
 title: "Environment"
-description: "A stage such as test or prod, with its secret store."
+description: "A stage such as test or prod, with its secret store, its trust and the addresses of policy services."
 weight: 4
 ---
 
-An `Environment` describes a stage in which your APIs run, such as `test` or `prod`. spg checks every group once per environment, with the overrides for it. The environment names its secret store, where the secrets of its clients and policies lie. [Environments and overrides](/docs/concepts/environments/) explains how one configuration serves several environments.
+An `Environment` describes a stage in which your APIs run, such as `test` or `prod`. spg checks every group once per environment, with the overrides for it. The environment names its secret store, where the secrets of its clients and policies lie. It also gives the address of each policy service that runs outside the pods. [Environments and overrides](/docs/concepts/environments/) explains how one configuration serves several environments.
 
 | Property | Value |
 | --- | --- |
@@ -36,9 +36,15 @@ Every credential path in groups, policies and `services` is relative to `pathPre
 
 The agent does not read this resource. spg workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change to them needs new pods. Without `trust` the agent checks no signature.
 
-`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. Envoy calls the service at that address. An environment without the entry cannot use the policy: spg reports [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
+`services` is optional. It gives an address to each [service outside the pods](/docs/overview/terms/#service-outside-the-pods), whose definition has no `local`. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. Envoy calls the service at that address over HTTP/2. An environment without the entry cannot use the policy: spg reports [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
 
-A change to `services` needs a new bundle, but no new pods. A new address, other certificates in `ca`, or a client certificate that is added or removed changes the routes of each group that uses the service. The rate limit counters of these groups start again, and their Wasm modules load again. A call to the service that began before such a change and is still open after [`drainTime`](/reference/agent/#settings) breaks off, as if the service had failed. `onFailure` then decides. Once part of a body has reached the service, the client gets `503` either way.
+The environment `test` of the example policies gives the address of `word-filter`. The gateway checks the certificate of the service against the CA in `ca`, whose path is relative to the file of the environment:
+
+{{< example "policies/configuration/platform/environments/test.yaml" >}}
+
+With `https`, the gateway also checks the certificate against the host of the URL. Without `ca`, it trusts the CAs of the Envoy image. An `http` URL is allowed, but the bodies of requests then cross the network unencrypted. [Run a policy service of its own](/docs/guides/platform/services-of-their-own/) deploys such a service.
+
+A change to `services` needs a new bundle, but no new pods. A new address, other certificates in `ca`, or a client certificate that is added or removed changes the routes of each group that uses the service. The rate limit counters of these groups start again, and their Wasm modules load again. A call to the service that began before such a change and is still open after [`drainTime`](/reference/agent/#settings) breaks off, as if the service had failed. `onFailure` then decides. Once part of a body that the service reads has arrived at the gateway, the client gets `503` either way.
 
 {{% fields "environment" %}}
 

@@ -1,0 +1,20 @@
+{
+  "config": {
+    "maxDepth": 5
+  },
+  "context": {
+    "api": "billing:invoices",
+    "definition": "json-depth-limit@1.0.0",
+    "directions": [
+      "request"
+    ],
+    "environment": "test",
+    "gateway": "main",
+    "group": "billing",
+    "id": "json-depth-limit",
+    "logLevel": "info",
+    "maxRequestBytes": 1048576,
+    "onFailure": "deny",
+    "timeoutMs": 1000
+  }
+}

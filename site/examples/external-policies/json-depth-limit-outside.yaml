@@ -1,0 +1,29 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: json-depth-limit
+  version: 1.0.0
+spec:
+  interface:
+    category: validation
+    directions: [request]
+    defaultPhase:
+      request: custom
+    capabilities: [reads-body, can-reject]
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [maxDepth]
+      properties:
+        maxDepth:
+          description: How deep the arrays and objects of a request body may be nested. The policy takes every body for JSON.
+          type: integer
+          minimum: 1
+          maximum: 1000
+          x-merge: min
+  implementation:
+    type: extProc
+    service: json-depth-limit-1-0-0
+    needs: [requestHeaders, requestBody]
+    timeout: 1s
+    onFailure: deny

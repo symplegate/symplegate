@@ -1,0 +1,17 @@
+{
+  "config": {
+    "value": "trial"
+  },
+  "context": {
+    "api": "billing:invoices",
+    "definition": "response-stamp@1.0.0",
+    "directions": [
+      "response"
+    ],
+    "environment": "test",
+    "gateway": "main",
+    "group": "billing",
+    "id": "response-stamp",
+    "logLevel": "info"
+  }
+}
