@@ -115,7 +115,7 @@ spec:
 | `bundle.allowedSources` | no | `[]` | further repositories, each with everything below it, needed for Wasm modules (see Agent configuration, Sources) |
 | `envoy.image`, `envoy.digest` | yes | – | official image; its tag is the version (`v1.40.2`) |
 | `envoy.maxSubscriptions` | no | 60 | see File subscriptions |
-| `envoy.raw` | no | – | settings of Envoy in its own field names, for what has no field here; not accepted before V1 ([spec 020](../020-envoy-settings/spec.md), proposal) |
+| `envoy.raw` | no | – | settings of Envoy in its own field names, for what has no field here; not accepted before V1 ([spec 020](../020-envoy-settings/spec.md)) |
 | `agent.image`, `agent.digest` | yes | – | its tag is the version of the agent, `0.4.0` or for a candidate `0.4.0-rc.1` (spec 004) |
 | `agent.pollInterval`, `agent.credentialRefreshInterval` | no | `30s`, `15m` | at least `5s` and `1m`; decided, spec 004 |
 | `agent.ca` | no | – | PEM file with CA certificates of the registry and the secret store, in addition to the public ones |
@@ -142,7 +142,7 @@ spec:
 - `kubernetes.credentialsVolume` is a map with exactly one key, a volume kind that the Pod Security Standard `restricted` allows: `configMap`, `csi`, `downwardAPI`, `emptyDir`, `ephemeral`, `persistentVolumeClaim`, `projected` or `secret` (documented, [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/)). Any other key, such as `hostPath`, is `SCHEMA` at the key; a map without a key or with several of these kinds is one `SCHEMA` at the value. A key that is no such kind, for example the `name` of an entry copied from a pod, does not count as one of several, so it is one finding. What stands below the key is a map that is passed on and not checked, except that `null` is `SCHEMA` in an override also there, as in a `config` (spec 001) (decided, Andreas, 2026-12-26).
 - The four fields of `compose` are strings of 1 to 1024 characters without control characters. `compose.layout` holds no backslash either, and its last segment is a name, not empty, `.` or `..` (spec 016).
 - `agent.status` is an unknown field until the status records of spec 004 are implemented (V1), so that nobody relies on a field without effect.
-- `envoy.raw` is an unknown field until spec 020 is implemented (V1, proposal), for the same reason.
+- `envoy.raw` is an unknown field until spec 020 is implemented (V1), for the same reason.
 
 **Lists.** `[]` is none and a value listed twice counts once, as for `environments` in spec 001. `policyContainers: []` thus runs no local service, `apis.groups: []` lists no group, and a bundle with `groups: []` contains no API. `bundles: {}` is `SCHEMA`, because it could mean one bundle for everything or none (decided, Andreas, 2026-12-26).
 
