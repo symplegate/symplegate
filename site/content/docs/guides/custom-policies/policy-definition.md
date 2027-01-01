@@ -53,7 +53,7 @@ Settings can come from several levels, such as a binding and an API. `x-merge` s
 | `duration` | a time such as `500ms`, `5s` or `1m` |
 | `cidr` | a network such as `10.0.0.0/8` |
 
-A Wasm module reads no files. gwr reports `x-type: file` in a `wasm` definition as `DEF_ADAPTER_SCHEMA`. A service gets no credentials. gwr reports `x-type: credential` in an `extProc` definition as `RENDER_CREDENTIAL_TARGET`.
+A Wasm module reads no files, and neither does a service without `local`. gwr reports `x-type: file` in their definitions as `DEF_ADAPTER_SCHEMA`. A service gets no credentials. gwr reports `x-type: credential` in an `extProc` definition as `RENDER_CREDENTIAL_TARGET`.
 
 ### Name the facts
 
