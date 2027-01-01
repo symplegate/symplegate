@@ -99,8 +99,8 @@ pod: go-version
 	@sh scripts/pod.sh
 
 # Checks the reference chart and runs what spg workload render writes in a kind
-# cluster, with the agent, a registry, Vault and stand-ins for the local
-# services (specs 011 and 016). It needs Docker.
+# cluster, with the agent, a registry, Vault, the OpenAPI validator and stand-ins
+# for the other local services (specs 011 and 016). It needs Docker.
 cluster: go-version
 	@sh scripts/cluster.sh
 

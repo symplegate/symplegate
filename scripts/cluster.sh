@@ -1,13 +1,13 @@
 #!/bin/sh
 # Checks the reference Helm chart (spec 016) and runs what spg workload render
-# writes in a kind cluster, installed with the chart (spec 011, Cluster
-# tests), with the image of the agent as a release builds it (spec 015). It
-# needs Docker, and oras, Helm 3 and Helm 4 from $ORAS, $HELM3 and $HELM4 or from
-# their pinned releases. kind and kubectl come from $KIND and $KUBECTL, or
-# without them as the releases pinned in scripts/cluster-tools.txt, which it
-# downloads for Linux on amd64. The cluster has a kubeconfig of its own, so the current
-# context of kubectl stays as it is. With SPG_KEEP=1 the cluster stays after
-# the run.
+# writes in a kind cluster, installed with the chart (spec 011, Cluster tests),
+# with the images of the agent and of the OpenAPI validator as a release builds
+# them (spec 015). It needs Docker, and oras, Helm 3 and Helm 4 from $ORAS, $HELM3
+# and $HELM4 or from their pinned releases. kind and kubectl come from $KIND and
+# $KUBECTL, or without them as the releases pinned in scripts/cluster-tools.txt,
+# which it downloads for Linux on amd64. The cluster has a kubeconfig of its own,
+# so the current context of kubectl stays as it is. With SPG_KEEP=1 the cluster
+# stays after the run.
 set -eu
 
 name=spg-workload
@@ -106,7 +106,8 @@ ORAS=$(sh scripts/oras.sh "$dir")
 export ORAS
 SPG_CLUSTER_AGENT=$(image ./cmd/spg-agent 0.1.0)
 SPG_CLUSTER_HELPER=$(image ./test/e2e/workload/helper test)
+SPG_CLUSTER_VALIDATOR=$(image ./cmd/spg-oas-validation 1.0.0)
 go build -o "$dir/spg" ./cmd/spg
 SPG_CLUSTER_SPG=$dir/spg SPG_CLUSTER_KUBECONFIG=$dir/kubeconfig SPG_CLUSTER_SA_KEY=$dir/sa.pub
-export SPG_CLUSTER_AGENT SPG_CLUSTER_HELPER SPG_CLUSTER_SPG SPG_CLUSTER_KUBECONFIG SPG_CLUSTER_SA_KEY
+export SPG_CLUSTER_AGENT SPG_CLUSTER_HELPER SPG_CLUSTER_VALIDATOR SPG_CLUSTER_SPG SPG_CLUSTER_KUBECONFIG SPG_CLUSTER_SA_KEY
 go test -count=1 -v -timeout 40m -run '^TestCluster$' ./test/e2e/workload
