@@ -1,6 +1,6 @@
 ---
 title: "Impressum"
-description: "Who provides this website. German law requires this page."
+description: "Who provides this website. Legal notice required by German law."
 noindex: true
 excludeSearch: true
 llms: false
@@ -8,7 +8,7 @@ sitemap:
   disable: true
 ---
 
-German law requires this page.
+Legal notice required by German law.
 
 ## Angaben gemäß § 5 DDG
 
