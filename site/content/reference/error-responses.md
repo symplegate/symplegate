@@ -28,7 +28,7 @@ date: Tue, 29 Dec 2026 12:36:24 GMT
 | `status` | The status of the answer, as a number. |
 | `code` | The cause, one of the [codes](#codes). |
 | `requestId` | The ID of the request. The log lines of the request carry it too. See [Request ID](#request-id). |
-| `detail` | One line in which a policy that runs as a local service says what is wrong with the request. |
+| `detail` | One line in which a policy that runs as a service says what is wrong with the request. |
 
 A field without a value is missing. Apart from `detail`, the reason behind a code stands in the logs, not in the answer. [Read the logs](/docs/guides/operations/logs/) shows how to find it by the request ID.
 
@@ -44,7 +44,7 @@ A field without a value is missing. Apart from `detail`, the reason behind a cod
 | `idle_timeout` | 504 or 408 | No byte moved in either direction for 5 minutes, unless a policy sets another time. `504` if the client had sent the whole request, `408` otherwise. |
 | `invalid_client` | 401 | `gwr-client-contract`: the client ID or the secret is missing, empty or sent more than once, or the secret is wrong. The policy reads both from the headers `x-client-id` and `x-client-secret`, or else from HTTP Basic. If the secret store has no hash for the client, every secret is wrong. A new secret can get this code until every pod has read its hash. See [Rotate a client secret](/docs/guides/consumers/rotate-credentials/). |
 | `no_contract` | 403 | `gwr-client-contract`: no contract gives this client ID access to the API. The client has none, its contract has expired or applies only in other environments, or no client has this ID. |
-| `policy_overloaded` | 503 | A policy that runs as a [local service](/docs/overview/terms/#local-service) holds as many bodies as its memory allows, and no room became free in time. |
+| `policy_overloaded` | 503 | A policy that runs as a [service](/docs/guides/custom-policies/choose/#service) holds as many bodies as its memory allows, and no room became free in time. |
 | `policy_unavailable` | 503 | A policy could not run, or answered in a form that the gateway does not accept. [`gwr-jwt`](/policies/gwr-jwt/) answers it while it has no keys of the issuer and cannot fetch them within 5 seconds. |
 | `rate_limited` | 429 | [`gwr-rate-limit`](/policies/gwr-rate-limit/) or [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) let no more requests through. See [Retry-After](#retry-after) and [Offer plans and limit traffic](/docs/guides/api-teams/plans-and-rate-limits/). |
 | `request_too_large` | 413 | The body is larger than `maxRequestBytes` of [`gwr-size-limit`](/policies/gwr-size-limit/). A policy that reads bodies takes the same size, or 1 MiB on a route without `gwr-size-limit`. |
@@ -216,7 +216,7 @@ date: Tue, 29 Dec 2026 12:37:21 GMT
   | 500 and above | `Server`, status 500 | `Receiver`, status 500 |
 
   So a `401` or a `429` reaches a SOAP 1.1 client as `500`. Headers such as `retry-after` stay.
-- **Content.** `faultstring`, in SOAP 1.2 `Reason`, holds the code. `detail`, in SOAP 1.2 `Detail`, holds the element `e:error` in the namespace `https://gatewright.org/error`, with `e:code`, `e:requestId` and `e:detail`. `e:detail` is always there, also empty. A code or a detail that a Wasm module or a local service sends stands in a CDATA section. The fault is one line without an XML declaration.
+- **Content.** `faultstring`, in SOAP 1.2 `Reason`, holds the code. `detail`, in SOAP 1.2 `Detail`, holds the element `e:error` in the namespace `https://gatewright.org/error`, with `e:code`, `e:requestId` and `e:detail`. `e:detail` is always there, also empty. A code or a detail that a Wasm module or a service sends stands in a CDATA section. The fault is one line without an XML declaration.
 - **`api_sunset` and `unknown_host`.** `410 api_sunset` becomes a fault only if `gwr-soap-fault` applies to the whole API, through `policies` of the API or through a binding. A route's own policy does not count there. An error before the gateway knows the API, such as `unknown_host`, is always JSON.
 
 ### Errors of the backend
@@ -243,7 +243,7 @@ date: Tue, 29 Dec 2026 12:37:23 GMT
 
 - `e:detail` names the status of the backend. The body and the headers of its answer are dropped.
 - An answer with the content type `text/xml`, `application/soap+xml` or `multipart/related`, in any letter case, passes unchanged, so the faults of a SOAP backend keep their content.
-- The fault does not pass the other policies of the response again: [`gwr-header-mutation`](/policies/gwr-header-mutation/), `gwr-cors` and policies that run as a local service do not change it. The lifecycle headers are added.
+- The fault does not pass the other policies of the response again: [`gwr-header-mutation`](/policies/gwr-header-mutation/), `gwr-cors` and policies that run as a service do not change it. The lifecycle headers are added.
 
 ## Related pages
 

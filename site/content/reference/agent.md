@@ -112,7 +112,7 @@ On `drainListen`:
 | `envoy.version` | The version that Envoy names. |
 | `credentials.total` | The number of secrets that the running bundle needs. |
 | `credentials.missing` | Those that the store does not have or has in the wrong form, and those whose new value Envoy has refused. |
-| `certificates` | For each certificate for a backend, when it expires. |
+| `certificates` | For each certificate for a backend or for a service outside the pods, when it expires. |
 | `lastError` | The last code that the agent reported, and when. |
 
 A field without a value is absent.
@@ -133,7 +133,7 @@ No answer holds a secret. No endpoint asks for a login, so let a network policy 
 | `gwr_agent_slice_from_timestamp_seconds` | gauge | | When this time slice began. Absent in slice 0. |
 | `gwr_agent_next_slice_timestamp_seconds` | gauge | | When the next time slice begins. Absent if there is none. |
 | `gwr_agent_credentials_missing` | gauge | | The number of secrets in `credentials.missing` of `/status`. |
-| `gwr_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | When a certificate for a backend expires. |
+| `gwr_agent_certificate_expiry_timestamp_seconds` | gauge | `credential` | When a certificate for a backend or for a service outside the pods expires. |
 | `gwr_agent_signature_checks_total` | counter | `class`, `result` | [Checks of signatures](/docs/concepts/signing/#when-the-agent-refuses-a-bundle), by `class`: `bundle` for one from the registry, `state` for the stored one after a restart. The result is `valid`, `invalid` or `missing`. |
 | `gwr_agent_registry_throttled_total` | counter | | Answers with `429` from a registry. |
 | `gwr_agent_errors_total` | counter | `code` | Status codes with the level warning or error. |
@@ -168,7 +168,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_CONTENT` | error | A file does not match its digest, has a path that is not allowed, or breaks a limit. | It refuses the bundle. If a part of it arrived damaged, it tries again. |
 | `AGENT_SOURCE` | error | The bundle or a Wasm module lies outside `registry.allowedSources`. | It refuses the bundle. |
 | `AGENT_ARTIFACT` | error | A Wasm module does not exist, has another digest, or is no Wasm module. | It refuses the bundle. If the module is missing or arrived damaged, it tries again. |
-| `AGENT_SERVICE_MISSING` | error | A service that the bundle needs does not run in the pod. | It refuses the bundle and looks again every 5 seconds. |
+| `AGENT_SERVICE_MISSING` | error | A [local service](/docs/overview/terms/#local-service) that the bundle needs does not run in the pod. | It refuses the bundle and looks again every 5 seconds. |
 | `AGENT_STORAGE` | error | A volume takes no more files, or does not give one back. The message names it. | It refuses the bundle and tries again. If `/etc/envoy/generated` is full, it does not try again: deliver a smaller bundle, or give the pod a larger volume. |
 
 ### Secrets
@@ -178,7 +178,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_SECRET_STORE` | warning | The store does not answer, refuses the login, or knows none of several paths. | It changes nothing and tries again. |
 | `AGENT_CREDENTIAL_MISSING` | warning, error | The store has no value at the path. | For the hash of a client: the client is denied. For any other secret: it refuses the bundle and tries again, or keeps the old value. |
 | `AGENT_CREDENTIAL_MALFORMED` | warning, error | The value has the wrong form, or a key does not match its certificate. | As above. |
-| `AGENT_CERTIFICATE_EXPIRED` | warning | A certificate for a backend has expired. | It still uses the certificate. The backend decides. |
+| `AGENT_CERTIFICATE_EXPIRED` | warning | A certificate for a backend or for a service outside the pods has expired. | It still uses the certificate. The backend or the service decides. |
 
 ### Envoy
 
@@ -188,7 +188,7 @@ The agent does not try a refused bundle again until the tag names another one, u
 | `AGENT_ENVOY_TIMEOUT` | error | Envoy did not confirm a file within `confirmTimeout`. | It goes back and tries again later. |
 | `AGENT_SLICE_REJECTED` | error | Envoy refused the files of a time slice. | It keeps the previous time slice, so a contract that has expired still counts. It tries again only with a new bundle or a changed secret. |
 | `AGENT_ENVOY_UNAVAILABLE` | warning | Envoy does not run, is not ready, or does not answer. | It writes the files, and Envoy reads them when it starts. If Envoy only does not answer, the agent waits. |
-| `AGENT_ENVOY_WARMING` | warning | DNS does not answer for a backend. The message names it. | It goes on. Requests to this backend can get `503`. |
+| `AGENT_ENVOY_WARMING` | warning | DNS does not answer for a backend or for a service outside the pods. The message names it. | It goes on. Requests that need it can get `503`. |
 | `AGENT_ENVOY_MISMATCH` | warning | Envoy has another minor version than `envoy.version`. | It only reports it. |
 | `AGENT_DRIFT` | warning | A file on the disk or in Envoy differs from what the agent wrote. | It writes the file again. A changed `bootstrap.yaml` counts too. |
 

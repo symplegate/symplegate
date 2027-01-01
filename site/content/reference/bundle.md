@@ -41,7 +41,7 @@ out/
 | `envoy/lds.yaml` | `lds` | the listeners of Envoy |
 | `envoy/cds.yaml` | `cds` | the clusters, through which Envoy reaches the backends |
 | `envoy/rds/<name>.yaml` | `rds` | the routes of one group, or in `gwr---ingress.yaml` those of the public listener |
-| `envoy/sds/<name>.yaml` | `sds` | the client certificate for one backend, as [placeholders](#placeholders) |
+| `envoy/sds/<name>.yaml` | `sds` | the client certificate for one backend or for one service outside the pods, as [placeholders](#placeholders) |
 | `files/<group-path>/@<digest>/<path>` | `data` | a document that a policy reads, such as an OpenAPI document, with the files that it refers to |
 | `schedule/<n>/envoy/...` | as below `envoy/` | the files that change when time slice n begins, see [Time slices](#time-slices) |
 
@@ -117,7 +117,7 @@ A placeholder is a whole value: a whole string in YAML, or a whole string in the
 | --- | --- |
 | `id` | The id in the placeholder. |
 | `path` | The path in the secret store, below its `pathPrefix`. For a client it is `<group-path>/<client>`, unless the client sets `credential.path`. |
-| `version` | The version of the value in Vault, if the client sets `credential.version`, or the API `upstreamTls.clientCertificate.version`. |
+| `version` | The version of the value in Vault, if one is set: `credential.version` of the client, `upstreamTls.clientCertificate.version` of the API, or `services.<name>.tls.clientCertificate.version` of the environment. |
 | `format` | How the agent writes the value, see below. |
 | `files` | Every file that holds the placeholder, sorted, also below `schedule/`. |
 

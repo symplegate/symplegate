@@ -59,7 +59,7 @@ gwr render renders these standard policies:
 
 gwr carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definitions of `gwr-client-contract`, `gwr-oas-validation` and `gwr-wsdl-validation` name candidates of their Wasm module or image, `1.0.0-rc.1`. None is public yet, so a gateway needs a login for their registry. The first release changes these definitions under the same version. Delete your copies then and import again.
 
-gwr render also renders custom policies, built as a Wasm module or as a service next to Envoy (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
+gwr render also renders custom policies, built as a Wasm module, as a [local service](/docs/overview/terms/#local-service) or as a [service outside the pods](/docs/overview/terms/#service-outside-the-pods) (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
 ## Candidates
 

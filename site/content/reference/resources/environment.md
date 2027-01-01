@@ -36,7 +36,9 @@ Every credential path in groups, policies and `services` is relative to `pathPre
 
 The agent does not read this resource. gwr workload render copies `secretStore` and `trust` into its [settings](/reference/agent/#settings), so a change to them needs new pods. Without `trust` the agent checks no signature.
 
-`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. gwr checks the entries, but this version cannot render such a service. It reports each use as [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
+`services` is optional. It gives an address to each service without `local`, which runs outside the pods of the gateways. The key is the `service` of its [policy definition](/reference/resources/policy-definition/), of type `extProc`. `tls` is allowed only with an `https` URL. It takes `ca` and `clientCertificate`, as `upstreamTls` of an [API](/reference/resources/group/) does. Envoy calls the service at that address. An environment without the entry cannot use the policy: gwr reports [`RENDER_SERVICE_ADDRESS`](/reference/findings/#RENDER_SERVICE_ADDRESS).
+
+A change to `services` needs a new bundle, but no new pods. A new address, other certificates in `ca`, or a client certificate that is added or removed changes the routes of each group that uses the service. The rate limit counters of these groups start again, and their Wasm modules load again. A call to the service that began before such a change and is still open after [`drainTime`](/reference/agent/#settings) breaks off, as if the service had failed. `onFailure` then decides. Once part of a body has reached the service, the client gets `503` either way.
 
 {{% fields "environment" %}}
 

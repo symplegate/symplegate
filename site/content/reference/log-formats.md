@@ -13,6 +13,7 @@ The access line, `policy_failed` and the lines of the policies and of the agent 
 | [Access line](#access-line) | `access` | Envoy, for the policy [`gwr-access-log`](/policies/gwr-access-log/) | standard output of the container `envoy` |
 | [Line of a policy](#lines-of-policies) | `policy`, `policy_step` and the [events](#events) of the life cycle | a Wasm module | standard error of `envoy`, behind a [prefix](#lines-of-a-wasm-module) |
 | | | a local service | standard output of its container `service-<service>` |
+| | | a service outside the pods | the log of that service |
 | [`policy_failed`](#when-a-policy-cannot-run) | `policy_failed` | Envoy | standard output of `envoy` |
 | [Line of the agent](#lines-of-the-agent) | none | the agent | standard output of `gateway-agent` |
 
@@ -59,7 +60,7 @@ A value in `headers` is the one at the end of the request, after other policies 
 | --- | --- |
 | `via_upstream` | The backend answered. |
 | empty | A Wasm policy answered, such as `gwr-client-contract` with `401`. |
-| `gwr.<code>` | A local service answered with this code. |
+| `gwr.<code>` | A service answered with this code. |
 | `jwt_authn_access_denied{<reason>}` | [`gwr-jwt`](/policies/gwr-jwt/) rejected the request, for example with the reason `Jwt_is_missing`. |
 | `rbac_access_denied_matched_policy…` | [`gwr-ip-allow-list`](/policies/gwr-ip-allow-list/) rejected the request. |
 | `local_rate_limited` | [`gwr-rate-limit`](/policies/gwr-rate-limit/) or [`gwr-contract-rate-limit`](/policies/gwr-contract-rate-limit/) rejected the request. |
@@ -67,13 +68,13 @@ A value in `headers` is the one at the end of the request, after other policies 
 | `upstream_reset_before_response_started{<reason>}` | The gateway could not reach the backend. |
 | `response_timeout` | The backend did not answer within the timeout of the route. |
 | `upstream_error_4xx`, `upstream_error_5xx` | [`gwr-soap-fault`](/policies/gwr-soap-fault/) replaced an error of the backend by a fault. |
-| `wasm_fail_stream`, `ext_proc_error…` | A policy built as a Wasm module or a local service could not run. Envoy also writes [`policy_failed`](#when-a-policy-cannot-run). |
+| `wasm_fail_stream`, `ext_proc_error…` | A policy built as a Wasm module or a service could not run. Envoy also writes [`policy_failed`](#when-a-policy-cannot-run). |
 
 The text in braces has no limit and can hold values of the request.
 
 ## Lines of policies
 
-A policy built as a Wasm module or a [local service](/docs/overview/terms/#local-service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the helper code of Gatewright. The helper adds the other fields, so the lines of all these policies have the same fields.
+A policy built as a Wasm module or a [local service](/docs/overview/terms/#local-service) writes one line for each request, instance and direction when it is done. Its [log level](#log-level) decides which of these lines it writes. The policy hands its result and its reason to the package `wasmpolicy` or `extproc` of the [SDK](/reference/custom-policy-contract/). The package adds the other fields, so the lines of all these policies have the same fields.
 
 `gwr-client-contract` let this request pass. The request carried `x-correlation-id: order-4711` and a header `traceparent`. The line is shown as Envoy wrote it, with the digests shortened:
 
@@ -99,7 +100,7 @@ A rejection of a wrong secret, without Envoy's prefix:
 | `direction` | string | `request` or `response`. |
 | `policy`, `version` | string | The name and the version of the policy definition. |
 | `id` | string | The id of the [instance](/docs/overview/terms/#instance). |
-| `type` | string | `wasm` for a Wasm module, `extProc` for a local service. |
+| `type` | string | `wasm` for a Wasm module, `extProc` for a service. |
 | `runtime` | string | The digest of the module, or the name of the service. |
 | `clientId`, `plan` | string | The client ID and the plan, once a policy has identified the client. |
 | `correlationId` | string | The header `x-correlation-id` of the client, if it has at most 128 characters from `A-Z a-z 0-9 . _ : -`. Otherwise the request ID. |
@@ -141,7 +142,7 @@ Envoy writes the line of a Wasm module behind its own prefix, which ends in `was
 
 The prefix shows the level of Envoy, which is `info` also for a line at `debug`. The field `level` counts.
 
-If a policy crashes, the helper catches the crash. It writes a line `failed` that names the type of the error, such as `internal error: runtime.boundsError`, never its text. A crash that it cannot catch, such as a lack of memory, gives lines that are no JSON, from the runtime of Go. They can hold values of the request, so keep them away from general access. Envoy then writes [`policy_failed`](#when-a-policy-cannot-run).
+If a policy crashes, the package `wasmpolicy` catches the crash. It writes a line `failed` that names the type of the error, such as `internal error: runtime.boundsError`, never its text. A crash that it cannot catch, such as a lack of memory, gives lines that are no JSON, from the runtime of Go. They can hold values of the request, so keep them away from general access. Envoy then writes [`policy_failed`](#when-a-policy-cannot-run).
 
 ### Lines of a local service
 
@@ -149,7 +150,7 @@ A local service writes its lines through a buffer of 1 MiB, so that a slow log n
 
 ### Log level
 
-The gateway sets the log level of the policies built as a Wasm module or a local service:
+The gateway sets the log level of the policies built as a Wasm module or a service:
 
 {{< example "log-formats/platform/gateways/main.yaml" >}}
 
@@ -163,7 +164,7 @@ A new level needs no new pod. Envoy loads the policies of the group's routes aga
 
 ## When a policy cannot run
 
-A Wasm module that crashed or a local service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `gwr-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection and a crash that the helper caught give no such line, because the policy writes its own.
+A Wasm module that crashed or a service that does not answer writes no line. Envoy writes the line `policy_failed` for it, with or without `gwr-access-log` and at every level. In a few cases Envoy writes none, for example if a later policy replaces the `503` on the way back, or if the client leaves while that policy holds it. A rejection and a crash that the package `wasmpolicy` or `extproc` caught give no such line, because the policy writes its own.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -172,10 +173,10 @@ A Wasm module that crashed or a local service that does not answer writes no lin
 | `event` | string | Always `policy_failed`. |
 | `status` | number | The status of the answer, such as `503`. |
 | `traceId` | string | The 32 hexadecimal digits behind the version in the header `traceparent`. This line can have one where the lines of the policies have none. |
-| `policies` | object | The policies of the route's chain that run as a Wasm module or a local service, each as `<definition>@<version>` under the name of its [slot](/docs/concepts/request-flow/#slots), such as `"slot-01": "gwr-client-contract@1.3.0"`. |
+| `policies` | object | The policies of the route's chain that run as a Wasm module or a service, each as `<definition>@<version>` under the name of its [slot](/docs/concepts/request-flow/#slots), such as `"slot-01": "gwr-client-contract@1.3.0"`. |
 | `details` | string | Envoy's reason up to the first `{`, such as `wasm_fail_stream`. |
-| `failedOpen` | object | For each slot with a local service: `"1"` if the service failed and let the request pass, otherwise `"0"`. |
-| `calls` | object | For each slot with a local service, what Envoy knows about its calls, as a list separated by commas. |
+| `failedOpen` | object | For each slot with a service: `"1"` if the service failed and let the request pass, otherwise `"0"`. |
+| `calls` | object | For each slot with a service, what Envoy knows about its calls, as a list separated by commas. |
 
 An entry of `calls` holds these parts:
 

@@ -87,7 +87,7 @@ A new bundle takes a moment. The agent looks at the registry every 30 seconds, u
 
 A secret that stops a new bundle is not on this list. The log of the agent names it.
 
-`certificates` says until when each certificate for a backend is valid.
+`certificates` says until when each certificate for a backend or for a service outside the pods is valid.
 
 ### Apply a change at once
 

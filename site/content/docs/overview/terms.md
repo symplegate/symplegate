@@ -282,6 +282,10 @@ Where the secrets of an environment lie, such as a Vault. The field `secretStore
 
 The labels that an API must have for a binding to apply to it, such as `exposure: NotIn [internal]`. All keys must match. The selector `{}` matches every API in reach of the binding. See [How policies are enforced](/docs/concepts/policy-enforcement/).
 
+## Service outside the pods
+
+A service that runs the code of a policy outside the pods of the gateways, wherever the platform team deploys it. Its definition has no `local` block. Every environment that uses it names its address under `services`. See [Choose how to build a policy](/docs/guides/custom-policies/choose/#service) and [Environment](/reference/resources/environment/#fields).
+
 ## Settings
 
 The values that adjust a policy, such as `requests: 100`, in the field `config` of a policy entry. The `configSchema` of its definition says which settings exist and how levels merge them. See [Policies](/docs/concepts/policies/).

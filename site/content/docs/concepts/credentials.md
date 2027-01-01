@@ -26,6 +26,7 @@ Every value is a JSON object at a path below the `pathPrefix` of the store. Your
 | a client | `<group-path>/<client>`, unless the client sets `credential.path` | `sha256`, and `sha256Previous` while the secret changes |
 | a setting of a policy | the path in `{ credential: <path> }` | `value` |
 | a certificate for a backend | the path in `upstreamTls.clientCertificate` | `certificate` and `privateKey`, both in PEM |
+| a certificate for a service outside the pods | the path in `services.<name>.tls.clientCertificate` of the environment | `certificate` and `privateKey`, both in PEM |
 
 The store does not hold a client's secret, only its SHA-256 hash: `sha256`, 64 lower-case hexadecimal characters. For `orders-app` of the group `sales/orders` this is the value at `sales/orders/orders-app`:
 
@@ -53,7 +54,7 @@ The agent reads all values again every 15 minutes, unless its settings name anot
 
 A client changes its secret without an outage, because the store can hold two hashes, `sha256` for the new secret and `sha256Previous` for the old one, and the gateway accepts both. Until the agent of a pod has read the new value, that pod can still refuse the new secret.
 
-**Pinned versions.** A client or a certificate for a backend can name one version of its value in Vault, with the field `version`. The gateway then uses exactly that version. Every new secret takes a commit, so Git shows each change.
+**Pinned versions.** A client or a certificate can name one version of its value in Vault, with the field `version`. The gateway then uses exactly that version. Every new secret takes a commit, so Git shows each change.
 
 [Rotate a client secret](/docs/guides/consumers/rotate-credentials/) shows both ways.
 

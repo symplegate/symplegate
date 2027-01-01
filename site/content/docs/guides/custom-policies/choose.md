@@ -4,7 +4,7 @@ description: "Built-in filter, Wasm module or service: what each way can do, wha
 weight: 1
 ---
 
-A policy runs in one of three ways: as a built-in filter of the gateway, as a Wasm module inside the gateway, or as a service next to it.
+A policy runs in one of three ways: as a built-in filter of the gateway, as a Wasm module inside the gateway, or as a service that the gateway calls.
 
 ## The implementation
 
@@ -15,9 +15,11 @@ flowchart LR
   client([Client]) --> gateway
   subgraph pod[Pod of the gateway]
     gateway["Gateway (Envoy)<br/>built-in filters: envoy<br/>Wasm modules: wasm"]
-    service["Service: extProc"]
+    service["Local service: extProc"]
     gateway <--> service
   end
+  outside["Service outside the pods: extProc"]
+  gateway <--> outside
   gateway --> backend([Backend])
 ```
 
@@ -25,7 +27,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `type` | `envoy` | `wasm` | `extProc` |
 | Fits | what a filter of the gateway already does | small, fast logic on headers | bodies, large libraries |
-| Runs | inside the gateway | inside the gateway | in its own container, in the pod of the gateway |
+| Runs | inside the gateway | inside the gateway | in its own container, in the pod of the gateway or outside it |
 | Reads bodies | depends on the filter | no | yes |
 | Gets credentials | no | yes | no |
 | You build | nothing | a module | a container image |
@@ -47,14 +49,14 @@ The definition names the module by its image in an OCI registry, with `image` an
 
 ## Service
 
-A service runs in its own container, next to the gateway. The gateway calls it for each message. It suits checks and changes of bodies, such as checking a request against its OpenAPI document, and logic that needs large libraries. [`gwr-oas-validation`](/policies/gwr-oas-validation/) runs this way.
+A service runs in its own container, in the pod of the gateway or outside it. The gateway calls it for each message. It suits checks and changes of bodies, such as checking a request against its OpenAPI document, and logic that needs large libraries. [`gwr-oas-validation`](/policies/gwr-oas-validation/) runs this way.
 
 - **It gets** its settings and what `needs` lists: `requestHeaders`, `requestBody`, `responseHeaders`, `responseBody`, `contracts`. It gets no credentials. gwr reports a setting with `x-type: credential` as `RENDER_CREDENTIAL_TARGET`.
 - **A flaw stays in the service.** A parser that fails on a malformed body cannot harm the gateway or other APIs. Bodies from clients therefore go to a service, not to a module.
 - **It costs** one more call per message and a container to build and run.
 - **It has a time limit.** `timeout` bounds its answer. `onFailure` decides what happens when it fails or exceeds the time. `deny` answers `503`, and `allow` lets the message pass unchecked. Once part of a body has reached the service, its failure gives `503` either way.
 - **The gateway holds it to its capabilities** as far as it can. Without `can-reject`, a rejection by the service counts as its failure. Without `modifies-headers`, the gateway drops its changes to headers.
-- **It runs in the pod of the gateway,** from the image and digest under `local`. gwr reports each use of a service without `local` as `RENDER_SERVICE_ADDRESS`.
+- **`local` decides where it runs.** With `local`, the pods of the gateway run it from the image and digest named there. Without `local`, the platform team runs it where it wants. Each [environment](/reference/resources/environment/#fields) that uses it names its address under `services`. gwr reports a use in an environment without the address as `RENDER_SERVICE_ADDRESS`.
 
 A service that only decides whether a request may pass is an `extProc` with `needs: [requestHeaders]` and the capability `can-reject`.
 

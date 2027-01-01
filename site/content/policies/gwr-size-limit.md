@@ -35,8 +35,8 @@ gwr explain shows where the limit of each route comes from:
 - The gateway holds up to `maxRequestBytes` in memory for each running upload. With a policy behind the limit that reads the body, it holds about three times as much.
 - A larger body gets `413`, with `Content-Length` and with a chunked body. The backend gets nothing of it.
 - The policy gives a request with a chunked body a `Content-Length`.
-- A policy that runs as a [local service](/docs/overview/terms/#local-service) and reads the body stops at the same size. On a route without `gwr-size-limit`, it stops at 1 MiB.
-- Such a service holds bodies of up to a quarter of its memory at the same time. If the limit of a route is larger, gwr validate reports [`RENDER_SERVICE_BUDGET`](/reference/findings/#RENDER_SERVICE_BUDGET).
+- A policy that runs as a [service](/docs/guides/custom-policies/choose/#service) and reads the body stops at the same size. On a route without `gwr-size-limit`, it stops at 1 MiB.
+- A [local service](/docs/overview/terms/#local-service) holds bodies of up to a quarter of its memory at the same time. If the limit of a route is larger, gwr validate reports [`RENDER_SERVICE_BUDGET`](/reference/findings/#RENDER_SERVICE_BUDGET).
 - The line of [`gwr-access-log`](/policies/gwr-access-log/) for a rejected request has the [details](/reference/log-formats/#details) `request_payload_too_large`.
 
 ## Answers a caller can get
