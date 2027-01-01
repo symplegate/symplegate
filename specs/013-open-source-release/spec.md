@@ -179,7 +179,7 @@ Tested on 2027-01-01. Each check is a search for the exact word.
 | Where | Finding for "Symplegate" |
 | --- | --- |
 | Trade marks | TMview finds no mark whose name contains "symplegate" (2026-12-31). The [Global Brand Database](https://branddb.wipo.int/) of the WIPO has no entry of that name. |
-| GitHub | no account and no repository of that name |
+| GitHub | no account and no repository of that name at the time of the check. Andreas created the organization `symplegate` the same night (tested with the search of the API, 2027-01-01). |
 | Packages | none on npm, PyPI, crates.io, RubyGems and Hex; the Go proxy knows no module `github.com/symplegate/symplegate`, and Homebrew's core tap has no formula |
 | `symplegate.org`, `symplegate.com` | not registered at the time of the check. Andreas registered both the same night (his word, 2027-01-01). |
 | `symplegate.dev`, `.io`, `.net`, `.app` | not registered |
@@ -225,7 +225,7 @@ Rejected after the check: Gatewrit (one syllable from the old name, `.com` taken
 
 Proposal. A name that appears in what users configure must not change after the first release.
 
-- **Owner:** a GitHub organization named like the project, `symplegate`, with the repository transferred to it. A user account in the path ties the project to one person in every address below. Andreas creates the organization now, to hold the name (2027-01-01). GitHub offers that only in its web interface.
+- **Owner:** a GitHub organization named like the project, `symplegate`, with the repository transferred to it. A user account in the path ties the project to one person in every address below. Andreas created the organization on 2027-01-01, to hold the name. The repository has not moved.
 - **Go module:** `github.com/<organization>/<name>`. The path is written in `go.mod` and in every import, so it changes with the owner.
 - **Images and charts:** `ghcr.io/<organization>/...`. The definitions of the catalog name these images, and `gwr catalog import` writes them into configuration repositories ([spec 014](../014-catalog-import/spec.md)).
 - **Release identity:** the keyless identity that signs releases contains the path of the repository (spec 007, `subjectRegexp`). Platform teams copy it into `trust.signers`. A later move would break their verification.
@@ -317,7 +317,7 @@ Set by the owner; not code. Proposal:
 
 1. Decide the license (done), the sign-off (done), the name (done), the short name, the owner and whether the history stays.
 2. Confirm the rights to the code (done).
-3. Register the domain (done), create the organization, rename in one commit.
+3. Register the domain (done), create the organization (done), rename in one commit.
 4. Add `LICENSE`, `NOTICE`, the three community files and the forms; add the checks for sign-off, licenses and secrets. Done, except for what waits for the name, the owner or the public repository.
 5. Reach the first runnable version with policies (open decision 8).
 6. Transfer the repository. Set the settings. Repeat the scan for secrets.
@@ -353,6 +353,6 @@ They follow the decisions and are not part of this pull request.
 ## Open questions
 
 1. **Short name.** Do the command `gwr`, the prefix `gwr-` and the variables `GWR_*` become `sym`, `sym-` and `SYM_*`, as proposed? The name itself is decided: Symplegate (Andreas, 2027-01-01).
-2. **Owner.** An organization, as proposed, or the user account? Andreas creates the organization `symplegate` to hold the name (2027-01-01).
+2. **Owner.** An organization, as proposed, or the user account? Andreas created the organization `symplegate` to hold the name (2027-01-01).
 3. **History.** Keep it, as proposed, or start a new repository? Andreas cannot say yet (2026-12-29).
 4. **A second person.** A report that reaches only one person can wait for weeks. Who else may read reports? The question also holds for the code of conduct, where a report can be about the maintainer.

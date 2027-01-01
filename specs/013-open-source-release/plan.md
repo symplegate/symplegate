@@ -47,7 +47,7 @@ No check has a job of its own, because GitHub rounds every job up to a full minu
 
 The name becomes Symplegate (spec, Name).
 
-1. Create the organization; the domains are registered. Decide the short name.
+1. Decide the short name. The domains are registered, and the organization exists.
 2. Merge or close every open pull request.
 3. Run one script in the CLI. It replaces the API group, the error type addresses, the module path, the word in prose and the short name, in that order, and regenerates the golden files with `make golden-update`.
 4. `make check`, `make envoy-validate` and `make e2e` pass.

@@ -17,7 +17,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 ## Name
 
 - [x] (owner) Register `symplegate.org` and `symplegate.com` (2027-01-01)
-- [ ] (owner) Create the GitHub organization `symplegate`
+- [x] (owner) Create the GitHub organization `symplegate` (2027-01-01)
 - [ ] (owner) Decide whether to register `simplegate.org` and `simplegate.dev`, the spoken form, and forward them
 - [ ] (owner) Set up `conduct@` at the new domain
 - [ ] Rename in one commit: API group, error type addresses, module path, prose, the short name if it changes, golden files
