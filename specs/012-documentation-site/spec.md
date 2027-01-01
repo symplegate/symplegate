@@ -417,7 +417,7 @@ What the preview showed:
 ## Publishing
 
 - **A workflow deploys.** `.github/workflows/site.yml` builds the site, uploads it with `actions/upload-pages-artifact` and publishes it with `actions/deploy-pages`. The source of the Pages site is "GitHub Actions" (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)). A push to `main` deploys. A pull request only builds and checks.
-- **Address.** `https://andreaseri.github.io/gatewright/` as a project site, or a domain of its own (see Open questions). `baseURL` in `hugo.yaml` names it.
+- **Address.** Decided (Andreas, 2027-01-01): `https://symplegate.org/`, the root of the project's domain (spec 013, Home of the project). `baseURL` in `hugo.yaml` names it. Rejected: the address of a project site below `github.io`, which names the owner of the repository. The error types begin with `https://symplegate.org/error` (spec 003), so `/error/` leads to the page Error responses.
 - **State on 2026-12-27** (read through the GitHub API): the repository is private, belongs to a user account and has no Pages site.
 - **A private repository needs a paid plan.** GitHub Pages is available for public repositories with GitHub Free, and for private ones with GitHub Pro, Team or Enterprise (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)).
 - **The site is public either way.** A Pages site is reachable from the internet also if its repository is private (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)). Only an organization with GitHub Enterprise Cloud can restrict who reads a site (documented, [GitHub Docs](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)).
@@ -446,8 +446,7 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 ## Open questions
 
 1. **When to publish.** With the open-source release, as proposed, or earlier from the private repository, which needs GitHub Pro? (open decision 30)
-2. **Address.** `andreaseri.github.io/gatewright`, or a domain of its own? The addresses of the JSON Schemas depend on it and should not change later.
-3. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
-4. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
-5. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
-6. **Logo.** The preview uses a placeholder.
+2. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
+3. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
+4. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
+5. **Logo.** The preview uses a placeholder.

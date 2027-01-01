@@ -141,7 +141,7 @@ spec:
     type: extProc
     service: gwr-oas-validation-1-0-0  # see Releases
     local:
-      image: ghcr.io/<organization>/<project>/validators/gwr-oas-validation:1.0.0
+      image: ghcr.io/<organization>/validators/gwr-oas-validation:1.0.0
       digest: sha256:9c2f...
       resources: { cpu: "1", memory: 512Mi }
     needs: [requestHeaders, requestBody]
@@ -205,7 +205,7 @@ The image begins with the release prefix of the catalog, and a platform with a r
   implementation:
     service: gwr-wsdl-validation-1-0-0
     local:
-      image: ghcr.io/<organization>/<project>/validators/gwr-wsdl-validation:1.0.0
+      image: ghcr.io/<organization>/validators/gwr-wsdl-validation:1.0.0
       resources: { cpu: "1", memory: 1Gi }
 ```
 

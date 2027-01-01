@@ -320,8 +320,9 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 | --- | --- |
 | Tag | `sdk/v0.1.0`. Go finds a module in a subdirectory by a tag with the directory in front (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)) |
 | Fetch | `go get <repository>/sdk@v0.1.0`. Tested with a Git repository that held the tags `sdk/v0.1.0-rc.1` and `wasm/gwr-client-contract/v1.0.0-rc.9`: `go` listed the one version of the SDK and built against it |
+| Import path | the address of the repository at GitHub, none at a host of the project (decided, Andreas, 2027-01-01; spec 013, Home of the project) |
 | Own version | the SDK does not share the version of `gwr`, like modules, validators and the chart |
-| Candidates | until the names are final, the SDK is published only as a candidate, such as `sdk/v0.1.0-rc.1` (spec 015). The path of the module holds owner and project, so a new name changes every import |
+| Candidates | until the first release, the SDK is published only as a candidate, such as `sdk/v0.1.0-rc.1` (spec 015). The path of the module holds owner and project, so a new name changes every import |
 | Private repository | while the tool repository is private, an author needs access to it and `GOPRIVATE` (documented, [private modules](https://go.dev/ref/mod#private-modules)); tested with a local Git repository |
 | A tag never moves | once the repository is public, Go's module mirror can keep a version even after its tag is deleted (documented, [versions and tags](https://go.dev/ref/mod#vcs-version)) |
 
@@ -330,7 +331,7 @@ A policy outside these limits keeps the contract by its own code. `sdk/policylog
 - **A tag of the SDK is checked before it is pushed.** For a module of Go the tag is the release. A check that fails after the push takes nothing back, and once the repository is public the mirror can keep the version (see the table). The plan names the steps.
 - **Semantic versions.** A patch version changes no exported name. Before `v1.0.0`, a minor version may change one. The message of the tag says which (spec 015, The SDK).
 - **The contract only grows** (decided, point 11). A policy ignores fields of the document that it does not know (decided, spec 003). From `v0.1.0` of `gwr` on, a release adds to the contract and removes or renames nothing. The release notes of `gwr` name each change to the contract under a heading of its own.
-- **One version covers three APIs.** A break in `extproc` is a new minor version for the author of a Wasm policy too. The SDK stays at `v0` until the names are decided (spec 013, F-09). If it is ever split into several modules, that happens before `v1`.
+- **One version covers three APIs.** A break in `extproc` is a new minor version for the author of a Wasm policy too. The SDK stays at `v0` at least until the first release, which fixes the names (spec 015, Candidates). If it is ever split into several modules, that happens before `v1`.
 - **Types of others in the API.** `wasmpolicy` and `policytest` show types of the proxy-wasm SDK, which has no tagged version, and `extproc` shows types of go-control-plane, which are pinned to Envoy. The promise of `v0` leaves these types out. What `v1` promises about them is decided before `v1`.
 
 ## The examples
@@ -500,8 +501,7 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 
 ## Open questions
 
-Andreas answered five of the eight questions on 2026-12-31; they are points 11 to 15 at the top. He set the other three aside for later:
+Andreas answered five of the eight questions on 2026-12-31; they are points 11 to 15 at the top. On 2027-01-01 he decided the import path (Versions). He set the other two aside for later:
 
 1. **A public copy of the examples.** Once the project is public, a template repository could mirror `examples/policies/`. Proposal: later; the pages show the files either way.
 2. **Another language.** An example in Rust would prove that the contract needs no Go. Proposal: after the MVP, with the test for finished modules (E-10).
-3. **A vanity import path,** such as a host of the project in place of the host of the repository. It survives a change of the owner, not of the name. Proposal: decide it with the name (spec 013, F-09), before the first version that is no candidate.

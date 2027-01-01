@@ -87,7 +87,7 @@ func planNoDefinition(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	for _, g := range sortedGroups(ix) {
 		for _, a := range apis(ix, g) {
 			if a.Plans.Set() && len(a.Plans.V) > 0 {
-				out = append(out, at(codePlanNoDefinition, a.Plans.Key, g.Units, "%s: plans need a %s definition, and none exists", a.Plans.Path, rateLimitName))
+				out = append(out, at(codePlanNoDefinition, a.Plans.Key, g.Units, "%s: plans need a definition of %s, and none exists", a.Plans.Path, rateLimitName))
 			}
 		}
 	}
