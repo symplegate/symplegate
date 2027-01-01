@@ -1,6 +1,6 @@
 # 010 Validators
 
-Status: draft
+Status: implemented
 
 Two services check requests against the document of an API before they reach the backend: `gwr-oas-validation` against an OpenAPI document (V-01), `gwr-wsdl-validation` against a WSDL document with its XSD schemas, including messages with MTOM attachments (V-02). Both run as separate local `ext_proc` services in the gateway pod, each with its own policy, image and container (decided, Andreas, 2026-12-23). They share one library, which any other local service can use as well. This spec defines what the validators check, how they answer, how they protect themselves against hostile bodies, how they load documents at runtime, and what every local service receives from the pod.
 

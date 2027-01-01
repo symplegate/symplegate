@@ -102,7 +102,7 @@ Work through in order, after the tasks of spec 003 up to the `ext_proc` adapter.
 - [x] The statements marked as tested: repeated end to end, or named as an exception at the head of `spec.md`
 - [x] The messages of both loaders name what a reference above the files of the bundle can mean, not the directory of the document
 - [x] Both validators read `Content-Encoding` as a list, on one line or on several
-- [ ] Set status in `spec.md` to "implemented"
+- [x] Set status in `spec.md` to "implemented"
 
 ## Documentation
 
