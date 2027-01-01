@@ -1,7 +1,7 @@
 ---
 title: "Helm chart"
 description: "The options of the chart that runs a gateway in Kubernetes."
-weight: 9
+weight: 10
 ---
 
 The chart `gatewright` runs one bundle of a gateway in Kubernetes 1.29 or newer. It takes the containers from the values file of [gwr workload render](/reference/cli/gwr-workload-render/) and adds what your cluster decides. [Deploy to Kubernetes](/docs/guides/platform/deploy-kubernetes/) installs a gateway with it.

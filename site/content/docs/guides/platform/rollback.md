@@ -1,7 +1,7 @@
 ---
 title: "Roll back a change"
 description: "Return to the previous version in a minute."
-weight: 11
+weight: 15
 ---
 
 Move the [tag](/docs/overview/terms/#tag) of an environment back to the [bundle](/docs/overview/terms/#bundle) that it named before. The gateway runs the previous version within a minute, and nothing is rendered again.

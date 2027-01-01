@@ -1,7 +1,7 @@
 ---
 title: "Sign and verify bundles"
 description: "Let the gateway accept only what your pipeline signed."
-weight: 10
+weight: 14
 ---
 
 Sign every [bundle](/docs/overview/terms/#bundle) in your pipeline, and let the gateway apply only bundles with a valid signature. gwr holds no key: cosign signs, and gwr push and the [agents](/docs/overview/terms/#agent) check.

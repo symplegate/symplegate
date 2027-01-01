@@ -38,7 +38,7 @@ Out of scope:
 
 - The texts themselves. They are written with the features (see What is published).
 - A portal for the APIs behind a gateway. The site documents Gatewright, not the APIs of an organization.
-- Documentation of Go packages. There is no public Go API.
+- Documentation of each Go function. The only public Go API is the SDK of spec 019, and the page SDK lists its packages and what each covers.
 - `docs/concept.md`, `docs/runtime/` and the specs. They stay in the repository and are not part of the site.
 - A blog and translations (see Open questions).
 
@@ -134,7 +134,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 99 pages. 38 were written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 107 pages. 38 were written first, because specs 001 and 002 are implemented and `gwr gateway list` and `gwr schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -204,11 +204,15 @@ The site has 99 pages. 38 were written first, because specs 001 and 002 are impl
 | Set up the pipeline | `docs/guides/platform/pipeline` | guide | with the feature | Check every pull request and deliver after the merge. | concept: Delivery, CLI for Pipelines; G-11 |
 | Define environments and the secret store | `docs/guides/platform/environments-and-secrets` | guide | with the feature | Describe test and production and connect Vault. | spec 001: Environment; spec 004 |
 | Import and adapt the policy catalog | `docs/guides/platform/policy-catalog` | guide | with the feature | Bring the policies of a release into your repository. | concept: Names of Policies; spec 014 |
+| Adopt a policy from another repository | `docs/guides/platform/adopt-a-policy` | guide | with the feature | Review a policy that someone else publishes, and copy its definition into your platform inputs. | spec 019: Adopting a policy |
 | Require and forbid policies | `docs/guides/platform/require-and-forbid` | guide | now | Set rules for many APIs at once. | spec 002: Bindings |
 | Restrict labels | `docs/guides/platform/labels` | guide | now | Say which labels exist and which every API must set. | spec 002: LabelDefinition |
 | Grant exemptions | `docs/guides/platform/exemptions` | guide | now | Allow one API to deviate from a rule for a limited time. | spec 002: Exemptions |
 | Define gateways | `docs/guides/platform/gateways` | guide | with the feature | Decide which gateway serves which APIs. | spec 011; C-18 |
 | Deploy to Kubernetes | `docs/guides/platform/deploy-kubernetes` | guide | with the feature | Produce the workload of a gateway and install it. | specs 004, 011, 016 |
+| Run Wasm policies | `docs/guides/platform/run-wasm-policies` | guide | with the feature | Let the agent pull and check modules, from their registry or from a mirror. | spec 019; specs 004, 007 |
+| Add a service to the pod of the gateway | `docs/guides/platform/services-in-the-pod` | guide | with the feature | Run a policy service next to Envoy, on Kubernetes or with Compose. | spec 019; specs 011, 016 |
+| Run a policy service of its own | `docs/guides/platform/services-of-their-own` | guide | with the feature | Reach a policy service outside the pod, with or without TLS. | spec 019: A service of its own; spec 001: Environment |
 | Sign and verify bundles | `docs/guides/platform/sign-and-verify` | guide | with the feature | Let the gateway accept only what your pipeline signed. | spec 007 |
 | Roll back a change | `docs/guides/platform/rollback` | guide | with the feature | Return to the previous version in a minute. | concept: Delivery; spec 005 |
 | Upgrade Gatewright and Envoy | `docs/guides/platform/upgrade` | guide | with the feature | Bring a new release into operation in the right order. | concept: Versions and Releases; spec 004: Upgrades and versions |
@@ -227,11 +231,14 @@ The site has 99 pages. 38 were written first, because specs 001 and 002 are impl
 
 | Page | Path | Type | Written | Content | Sources |
 | --- | --- | --- | --- | --- | --- |
-| Choose how to build a policy | `docs/guides/custom-policies/choose` | concept | now | Built-in filter, Wasm module or service: what fits when. | concept: Choosing an Implementation Type |
+| Choose how to build a policy | `docs/guides/custom-policies/choose` | concept | now | Built-in filter, Wasm module or service, and where a service runs: what fits when, and who chooses. | concept: Choosing an Implementation Type; spec 019: Three ways to run a policy |
 | Write a policy definition | `docs/guides/custom-policies/policy-definition` | guide | now | Describe what your policy offers to teams. | spec 001: PolicyDefinition; spec 002 |
-| Build a Wasm policy | `docs/guides/custom-policies/wasm` | guide | with the feature | Small, fast logic on headers, inside Envoy. | spec 003: custom policies; concept: Custom Policy Contract |
-| Build a policy as a service | `docs/guides/custom-policies/local-service` | guide | with the feature | Read bodies or use large libraries, in a process of its own. | spec 010; spec 011; concept: Local ext_proc Services |
-| Log from a policy | `docs/guides/custom-policies/logging` | guide | with the feature | The lines every policy must write. | spec 003: Logging of custom policies |
+| Build a Wasm policy | `docs/guides/custom-policies/wasm` | guide | with the feature | Small, fast logic on headers, inside Envoy, in a repository of your own. | spec 019: The SDK; spec 003: custom policies; concept: Custom Policy Contract |
+| Publish a Wasm module | `docs/guides/custom-policies/publish-wasm` | guide | with the feature | Push the module, pin it by its digest, sign it and write its definition. | spec 019: Packing a module, What an external policy consists of |
+| Build a policy as a service | `docs/guides/custom-policies/local-service` | guide | with the feature | Read bodies or use large libraries, in a process of its own. | spec 019: The SDK; specs 010, 011; concept: Local ext_proc Services |
+| Publish a service image | `docs/guides/custom-policies/publish-service` | guide | with the feature | Publish the image with its health check and signature, and write its definition. | spec 019: What an external policy consists of, Three ways to run a policy, A service of its own on the library |
+| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | guide | with the feature | Keep the contract in any language, without the helpers. | spec 019: The contract is the only requirement |
+| Log from a policy | `docs/guides/custom-policies/logging` | guide | with the feature | The lines every policy must write, and the test that checks them. | spec 003: Logging of custom policies; spec 019 |
 
 **Policies**
 
@@ -271,7 +278,7 @@ The site has 99 pages. 38 were written first, because specs 001 and 002 are impl
 | Group | `reference/resources/group` | generated | now | Everything a group owns - its clients, its APIs with plans, policies and routes. | spec 001; schemas/v1alpha1/group.json |
 | GroupOverride | `reference/resources/group-override` | generated | now | The values of a group for one environment. | spec 001; groupoverride.json |
 | Contract | `reference/resources/contract` | generated | now | Grants a client one API with one plan. | spec 001; contract.json |
-| Environment | `reference/resources/environment` | generated | now | An environment with its secret store and its trust. | specs 001, 007; environment.json |
+| Environment | `reference/resources/environment` | generated | now | An environment with its secret store, its trust and its services. | specs 001, 007, 019; environment.json |
 | PolicyDefinition | `reference/resources/policy-definition` | generated | now | The template of a policy: interface and implementation. | specs 001, 002; policydefinition.json |
 | Policy | `reference/resources/policy` | generated | now | A configured use of a definition that several APIs share. | specs 001, 002; policy.json |
 | PolicyBinding | `reference/resources/policy-binding` | generated | now | Requires, forbids or places policies for many APIs. | spec 002; policybinding.json |
@@ -288,7 +295,8 @@ The site has 99 pages. 38 were written first, because specs 001 and 002 are impl
 | Findings | `reference/findings` | generated | with its source | Every code that gwr reports, with its severity and meaning. | specs 001, 002, 003, 011: rule tables; internal/finding |
 | Gateway error responses | `reference/error-responses` | reference | with the feature | The answers that the gateway creates itself. | spec 003: Error format |
 | Log formats | `reference/log-formats` | reference | with the feature | The fields of every log line. | spec 003: Logging of custom policies; spec 004 |
-| Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; spec 003 |
+| Custom policy contract | `reference/custom-policy-contract` | reference | with the feature | What every Wasm module and service receives and returns. | concept: Custom Policy Contract; specs 003, 019 |
+| SDK | `reference/sdk` | reference | with the feature | The packages that help a policy keep the contract, and their versions. | spec 019: The SDK |
 | Agent | `reference/agent` | reference | with the feature | Settings, endpoints and metrics of the agent. | spec 004 |
 | Bundle format | `reference/bundle` | reference | with the feature | What a bundle contains. | spec 005 |
 | Helm chart | `reference/helm-chart` | reference | with the feature | The options of the chart that runs a gateway in Kubernetes. | spec 016 |
@@ -369,6 +377,7 @@ site/
 
 - **`site/`, not `docs/`.** `docs/` holds the concept and the runtime notes for developers. In one directory they would be published too, or need exceptions.
 - **A module of its own.** `site/go.mod` holds no Go code. `go test ./...` in the root does not enter it, because a directory with its own `go.mod` is another module (documented, Go modules reference).
+- **Pages also show `examples/policies/`** in the root, the example policies of spec 019. The site keeps no copy of them.
 
 ## Generator
 
@@ -396,12 +405,12 @@ What the preview showed:
 
 ## Checks
 
-`make site` builds the site, `make site-serve` shows it locally with drafts. The Hugo version stands in `.tool-versions`. CI runs on every pull request that touches `site/`, `schemas/`, `catalog/` or `cmd/gwr/`:
+`make site` builds the site, `make site-serve` shows it locally with drafts. The Hugo version stands in `.tool-versions`. CI runs on every pull request that touches `site/`, `schemas/`, `catalog/`, `examples/` or `cmd/gwr/`:
 
 1. **Build.** Without network access and without warnings.
 2. **Links.** Every internal link of the built site leads to a file of the site. In the preview all 21,297 did (tested with a script).
 3. **Generated data.** `make site-data` changes no file.
-4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `gwr push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `gwr push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28). The two tutorials with a gateway run the released images. So a test also checks that their examples hold the definitions that `gwr catalog import` writes, and that the page copies the Wasm module that the definition names.
+4. **Examples.** The sample configurations lie as files under `site/examples/`, and pages show them with a shortcode, not as copied text. A Go test runs the commands of every tutorial and guide against them and compares the output with the files that the pages show. A page can therefore not differ from what `gwr` does. A command can run in the files that an earlier command of its example left, so that a page shows `gwr render`, `gwr bundle` and `gwr push` one after another. `gwr push` reaches a registry at `registry.example.com` in the process of the test, which each example starts empty. A command can name the files that it writes, such as the receipt of `gwr push`. The test compares them too, and a page shows them with a shortcode. In such a file, the test replaces a time of the run with a fixed one. A command can also put a file of its example into its directory before it runs, new or in place of one, so that a page shows a change without a second copy of the configuration (decided, Andreas, 2026-12-29). Before a command, the test can sign a bundle in that registry as `cosign sign` does, with a key that only the tests hold, so that a page shows `gwr push --existing` with a valid signature (decided, Andreas, 2026-12-29). What a running gateway writes, such as `/status`, log lines and metrics, comes from a run with the agent and Envoy, and no test compares it (decided, Andreas, 2026-12-28). The fourteen pages that spec 019 lists under Documentation go further (spec 019, The documentation tests itself). They type no command, file or output. A test of the site fails for a fenced block on them that is no diagram. The shortcode `example` also shows the files of `examples/policies/` in the root of the repository. So a page shows the scripts that the trial of spec 019 runs, not a copy. The trial records its answers and the lines of the policies below `site/examples/external-policies/`. It fails if one differs from the committed file. The commands of `gwr` against `examples/policies/configuration/` stand in `site/examples/external-policies/commands.yaml` and run with the others. They run in a copy of `examples/policies/configuration/`, and the files that the trial records count as read. A test of the site also fails for an example policy that no published page shows, and for one of these pages that names an example policy but shows none of its files. The two tutorials with a gateway run the released images. So a test also checks that their examples hold the definitions that `gwr catalog import` writes, and that the page copies the Wasm module that the definition names.
 5. **Completeness.** Every kind has a resource page, every command a command page, every finding code an entry, and every policy of the catalog a policy page. A published policy page shows the badges, the summary, the settings and the versions of its own policy. The outline of a policy page may come before its definition, the published page may not.
 6. **No other host.** No script, style, font or image of the built site comes from another host.
 
@@ -423,7 +432,7 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 ## Acceptance criteria
 
 1. `make site` builds the site without network access and without a warning.
-2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 99 pages.
+2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 107 pages.
 3. Every internal link of the built site leads to a file of the site.
 4. No script, style, font or image of the built site comes from another host.
 5. After `make site-data` the working tree has no changes.

@@ -1,7 +1,7 @@
 ---
 title: "Deploy to Kubernetes"
 description: "Produce the workload of a gateway and install it."
-weight: 9
+weight: 10
 ---
 
 Run gwr workload render once per bundle and install what it writes with the [Helm chart](/reference/helm-chart/). The pods then load their bundle from the registry by themselves. Here the gateway `main` runs the bundle `finance` in `prod`.

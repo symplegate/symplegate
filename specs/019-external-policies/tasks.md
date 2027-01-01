@@ -7,7 +7,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
 - [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
 - [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
-- [ ] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
+- [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
 - [ ] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
 - [ ] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
 
@@ -58,7 +58,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## D: the pages
 
-- [ ] The shortcode `example` reads `examples/policies/`
+- [ ] The shortcode `example` reads `examples/policies/`, and `site.yml` starts on `examples/**`
 - [ ] The trial records its answers and lines below `site/examples/external-policies/`; `make golden-update` rewrites them
 - [ ] `site/examples/external-policies/commands.yaml` (criterion 14)
 - [ ] `test/site`: no typed block on the pages of the spec; nothing left over (criterion 17)
