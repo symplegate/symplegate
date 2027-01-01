@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +20,9 @@ import (
 
 	procv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/andreaseri/gatewright/sdk/extproc"
@@ -89,28 +94,16 @@ func (p *tested) Check(_ context.Context, r *extproc.Request) (extproc.Outcome, 
 	return o, nil
 }
 
-// TestLibrary checks that the library writes the lines of spec 003 for every
-// result, with a value of the marker in the body that the policy reads.
-func TestLibrary(t *testing.T) {
+// results are those that the policy of the tests can give.
+var results = []policylog.Result{policylog.Passed, policylog.Rejected, policylog.Reported, policylog.Unchecked, policylog.Failed}
+
+// cases give every result without a document, with a value of the marker in
+// the body that the policy reads.
+func cases() []logtest.Case {
 	reject, report := `{"mode":"reject"}`, `{"mode":"report"}`
 	valid, bad, fails := `{"a":"`+logtest.Marker+`"}`, `{"a":"bad","b":"`+logtest.Marker+`"}`, `{"a":"fail","b":"`+logtest.Marker+`"}`
 	large := `{"a":"` + strings.Repeat(logtest.Marker, 1<<20/len(logtest.Marker)) + `"}`
-	files := t.TempDir()
-	for name, content := range map[string]string{"billing/@0123456789ab/openapi.yaml": "openapi: 3.1.0", "billing/@aaaaaaaaaaaa/openapi.yaml": "broken"} {
-		p := filepath.Join(files, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	withDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml"}`
-	brokenDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@aaaaaaaaaaaa/openapi.yaml"}`
-	Check(t, Service{Configure: configure, Loader: loader{}, Files: files}, []policylog.Result{policylog.Passed, policylog.Rejected, policylog.Reported, policylog.Unchecked, policylog.Failed}, []logtest.Case{
-		{Name: "passed against a document", Config: withDocument, Body: valid, Want: policylog.Pass("", nil)},
-		{Name: "rejected against a document", Config: withDocument, Body: bad, Want: policylog.Reject(400, "request_invalid", "", nil)},
-		{Name: "a document that cannot be loaded", Config: brokenDocument, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+	return []logtest.Case{
 		{Name: "passed", Config: reject, Body: valid, Want: policylog.Pass("", nil)},
 		{Name: "passed without a body", Config: reject, Want: policylog.Pass("", nil)},
 		{Name: "rejected", Config: reject, Body: bad, Want: policylog.Reject(400, "request_invalid", "", nil)},
@@ -121,7 +114,107 @@ func TestLibrary(t *testing.T) {
 		{Name: "failed and passed", Config: reject, Body: fails, Want: policylog.Fail(""), Effect: policylog.EffectPassed, OnFailure: "allow"},
 		{Name: "a check that panics", Config: reject, Body: `{"a":"panic","b":"` + logtest.Marker + `"}`, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
 		{Name: "refused configuration", Config: `{"mode":"other"}`, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+	}
+}
+
+// TestLibrary checks that the library writes the lines of spec 003 for every
+// result.
+func TestLibrary(t *testing.T) {
+	files := t.TempDir()
+	for name, content := range map[string]string{"billing/@0123456789ab/openapi.yaml": "openapi: 3.1.0", "billing/@aaaaaaaaaaaa/openapi.yaml": "broken"} {
+		p := filepath.Join(files, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	valid, bad := `{"a":"`+logtest.Marker+`"}`, `{"a":"bad","b":"`+logtest.Marker+`"}`
+	withDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@0123456789ab/openapi.yaml"}`
+	brokenDocument := `{"mode":"reject","document":"` + extproc.FilesDir + `billing/@aaaaaaaaaaaa/openapi.yaml"}`
+	Check(t, Service{Configure: configure, Loader: loader{}, Files: files}, results, append([]logtest.Case{
+		{Name: "passed against a document", Config: withDocument, Body: valid, Want: policylog.Pass("", nil)},
+		{Name: "rejected against a document", Config: withDocument, Body: bad, Want: policylog.Reject(400, "request_invalid", "", nil)},
+		{Name: "a document that cannot be loaded", Config: brokenDocument, Body: valid, Want: policylog.Fail(""), Effect: policylog.EffectDenied},
+	}, cases()...))
+}
+
+// TestLibraryOutside runs the log test against a service outside the pod, over
+// TCP (spec 019, criterion 11).
+func TestLibraryOutside(t *testing.T) {
+	logtest.Check(t, results, cases(), func(document []byte, c logtest.Case, r policylog.Request) ([]byte, logtest.Answer, error) {
+		answers, out, err := serveOutside(document, messages(c, r))
+		if err != nil {
+			return out, logtest.Answer{}, err
+		}
+		answer, err := judge(answers, []byte(c.Body))
+		return out, answer, err
 	})
+}
+
+// listensOn finds the address in the line started.
+var listensOn = regexp.MustCompile(`"event":"started".*"address":"([^"]+)"`)
+
+// serveOutside is serve over TCP.
+func serveOutside(document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, []byte, error) {
+	out := &lines{}
+	ctx, stop := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- extproc.Run(ctx, extproc.Options{Service: "tested-1-2-3", MemoryLimit: 512 << 20, Version: "1.2.3", Log: out, Listen: "127.0.0.1:0", Address: "127.0.0.1:0"}, configure)
+	}()
+	// The service names its address in its first line.
+	var address []byte
+	for end := time.Now().Add(10 * time.Second); address == nil && time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if m := listensOn.FindSubmatch(out.bytes()); m != nil {
+			address = m[1]
+		}
+	}
+	answers, err := callOutside(string(address), document, messages)
+	stop()
+	err = errors.Join(err, <-stopped) // the last lines come before this
+	return answers, out.bytes(), err
+}
+
+func callOutside(address string, document []byte, messages []*procv3.ProcessingRequest) ([]*procv3.ProcessingResponse, error) {
+	conn, err := grpc.NewClient("passthrough:"+address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(metadata.AppendToOutgoingContext(context.Background(), "x-gwr-config", string(document)), 10*time.Second)
+	defer cancel()
+	stream, err := procv3.NewExternalProcessorClient(conn).Process(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The service returns pieces of the body while others are on their way.
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		for _, m := range messages {
+			if stream.Send(m) != nil {
+				return // Recv says why
+			}
+		}
+	}()
+	var answers []*procv3.ProcessingResponse
+	for {
+		m, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			return answers, nil
+		} else if err != nil {
+			return nil, err
+		}
+		answers = append(answers, m)
+		// Envoy closes the stream after the last answer. After a rejection the
+		// service does.
+		if m.GetRequestBody().GetResponse().GetBodyMutation().GetStreamedResponse().GetEndOfStream() || len(messages) == 1 && m.GetImmediateResponse() == nil {
+			<-sent
+			_ = stream.CloseSend()
+		}
+	}
 }
 
 // TestServiceFiles checks that a Service with a Loader needs Files, so that

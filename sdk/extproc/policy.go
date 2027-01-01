@@ -1,6 +1,7 @@
-// Package extproc is the service side of the ext_proc filter for every local
-// service in the gateway pod (spec 010, Library for local services; spec 003,
-// Request bodies and Custom policies). A policy decides about one complete
+// Package extproc is the service side of the ext_proc filter, for a service in
+// the gateway pod or outside it (spec 010, Library for local services; spec
+// 019, A service of its own on the library; spec 003, Request bodies and
+// Custom policies). A policy decides about one complete
 // request; the library collects the body, holds the answer to the headers
 // until the verdict, returns the body unchanged, keeps the budgets and the
 // time limit, and answers for the policy.

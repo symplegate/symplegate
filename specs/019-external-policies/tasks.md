@@ -5,10 +5,10 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 ## Specs first
 
 - [x] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
-- [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02
+- [x] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02
 - [x] Spec 003: How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
 - [x] Spec 010: the library is `sdk/extproc`, also in the plan and the tasks
-- [ ] Spec 010: the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`
+- [x] Spec 010: the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`
 - [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
 - [x] Spec 013: Dependabot reads `/sdk`; `sdk/NOTICE` and its check
 - [x] Spec 015: the tag family `sdk/v…`, checked before the push; the SDK in What a release publishes, Order of a release, Candidates and The first release; the pattern `sdk/*` in the ruleset for tags of its tasks
@@ -38,7 +38,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
 - [x] `connection_keepalive` on these clusters: a question before a call after 10 s of silence
 - [x] Tests with Envoy: every row of the table, a connection that dies silently, and a new address (criterion 10)
-- [ ] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode (criterion 11); the server accepts the questions of `connection_keepalive`
+- [x] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode; half a configuration is refused, and the files are read again every minute; `handshake_failed`; the end of a connection after 5 minutes (criterion 11); the server accepts the questions of `connection_keepalive`
 - [x] Generated pages: the findings and the schema of `Environment`
 
 ## C: examples, trial, demo

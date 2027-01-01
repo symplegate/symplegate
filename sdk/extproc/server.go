@@ -24,6 +24,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/keepalive"
 
 	"github.com/andreaseri/gatewright/sdk/internal/probe"
 	"github.com/andreaseri/gatewright/sdk/policylog"
@@ -33,7 +34,8 @@ import (
 // the pod).
 const SocketDir = "/var/run/gwr/proc"
 
-// Options are what a service learns from the pod.
+// Options are what a service learns from the pod, or from the deployment of a
+// service outside it.
 type Options struct {
 	// Service is the name of the service, e.g. gwr-oas-validation-1-0-0.
 	Service string
@@ -42,8 +44,19 @@ type Options struct {
 	MemoryLimit int64
 	// Listen is the address of /ready, /healthz and /metrics, e.g. :8091.
 	Listen string
-	// Socket is the path of the gRPC socket, SocketDir/<Service>.sock.
+	// Socket is the path of the gRPC socket, SocketDir/<Service>.sock. It is
+	// not used with an Address.
 	Socket string
+	// Address is where a service outside the pod listens for the gateway,
+	// e.g. :8443. Such a service has no Loader, because the agent writes the
+	// documents into the pod.
+	Address string
+	// TLSCert and TLSKey are the files with the certificate and the key for
+	// the Address. Without them the service speaks plain HTTP/2. TLSClientCA
+	// is a file of CA certificates: with it, only a caller with a
+	// certificate of one of them gets in. The library reads the files again
+	// every minute.
+	TLSCert, TLSKey, TLSClientCA string
 	// Version is the version of the image, for gwr_proc_build_info.
 	Version string
 	// Log gets the lines, standard output if nil.
@@ -59,7 +72,9 @@ type Options struct {
 var serviceName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
 // OptionsFromEnv reads the variables GWR_PROC_SERVICE,
-// GWR_PROC_MEMORY_LIMIT and GWR_PROC_LISTEN.
+// GWR_PROC_MEMORY_LIMIT and GWR_PROC_LISTEN, and for a service outside the pod
+// GWR_PROC_ADDRESS, GWR_PROC_TLS_CERT, GWR_PROC_TLS_KEY and
+// GWR_PROC_TLS_CLIENT_CA.
 func OptionsFromEnv(version string) (Options, error) {
 	o := Options{Service: os.Getenv("GWR_PROC_SERVICE"), Listen: os.Getenv("GWR_PROC_LISTEN"), Version: version}
 	if !serviceName.MatchString(o.Service) {
@@ -74,7 +89,34 @@ func OptionsFromEnv(version string) (Options, error) {
 	}
 	o.MemoryLimit = limit
 	o.Socket = filepath.Join(SocketDir, o.Service+".sock")
+	for _, v := range []struct {
+		name string
+		to   *string
+	}{
+		{"GWR_PROC_ADDRESS", &o.Address}, {tlsVariables[0], &o.TLSCert}, {tlsVariables[1], &o.TLSKey}, {tlsVariables[2], &o.TLSClientCA},
+	} {
+		set := false
+		if *v.to, set = os.LookupEnv(v.name); set && *v.to == "" {
+			return o, errors.New(v.name + " is empty")
+		}
+	}
 	return o, nil
+}
+
+// check refuses options with which the service would start, but not as the
+// platform meant it: without TLS, or open to every caller.
+func (o Options) check() error {
+	switch {
+	case o.Address == "" && o.TLSCert+o.TLSKey+o.TLSClientCA != "":
+		return errors.New("GWR_PROC_TLS_CERT, GWR_PROC_TLS_KEY and GWR_PROC_TLS_CLIENT_CA need GWR_PROC_ADDRESS")
+	case (o.TLSCert == "") != (o.TLSKey == ""):
+		return errors.New("GWR_PROC_TLS_CERT and GWR_PROC_TLS_KEY need each other")
+	case o.TLSClientCA != "" && o.TLSCert == "":
+		return errors.New("GWR_PROC_TLS_CLIENT_CA needs GWR_PROC_TLS_CERT and GWR_PROC_TLS_KEY")
+	case o.Address != "" && o.Loader != nil:
+		return errors.New("the policy reads documents, which only the pod of a gateway has: it cannot run with GWR_PROC_ADDRESS")
+	}
+	return nil
 }
 
 // The shares of the memory limit (spec 010, Memory).
@@ -99,9 +141,29 @@ const (
 	connWindow = 16 << 20
 )
 
+// questionEvery is how often a gateway may ask whether the service is alive.
+// Envoy asks before a call that follows 10 s of silence. gRPC allows one
+// question in 5 minutes by default and closes the connection at the third that
+// comes too early, with every call on it (spec 019, A service of its own). Only
+// an answer to a call makes it forget one that came a moment too early, so its
+// limit is half of this. The tests shorten it.
+var questionEvery = 5 * time.Second
+
+// handshakeTime is how long a new connection may take to begin. A stop of gRPC
+// waits for such connections before it tells the others to end, by default for
+// up to 2 minutes, and everyone who reaches the address can open one and say
+// nothing. The tests shorten it.
+var handshakeTime = 3 * time.Second
+
+// connectionAge is how long a connection to an address takes new calls, give or
+// take a tenth. Kubernetes picks a pod for each connection, so without an end
+// new replicas get nothing from a gateway that is connected. gRPC closes the
+// connection once its calls have ended. The tests shorten it.
+var connectionAge = 5 * time.Minute
+
 // stopTime is how long running streams and checks may go on after
-// SIGTERM. Kubernetes stops Envoy before the services, so streams have
-// mostly ended by then (spec 011). The tests shorten it.
+// SIGTERM. Kubernetes stops Envoy before the services of its pod, so streams
+// have mostly ended by then (spec 011). The tests shorten it.
 var stopTime = 10 * time.Second
 
 // listenSocket opens the socket; a test looks at /ready meanwhile.
@@ -222,6 +284,24 @@ func (s *server) stop(deadline time.Time) {
 
 // run is Run with a listener for the HTTP endpoints, which the tests pass.
 func run(ctx context.Context, o Options, configure Configure, web net.Listener) error {
+	if err := o.check(); err != nil {
+		return err
+	}
+	options := []grpc.ServerOption{
+		grpc.MaxRecvMsgSize(math.MaxInt), grpc.StaticStreamWindowSize(window), grpc.StaticConnWindowSize(connWindow),
+		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: questionEvery / 2, PermitWithoutStream: true}), grpc.ConnectionTimeout(handshakeTime),
+	}
+	if o.Address != "" {
+		options = append(options, grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionAge: connectionAge}))
+	}
+	var certs *certificates
+	if o.TLSCert != "" {
+		var err error
+		if certs, err = newCertificates(o); err != nil {
+			return err
+		}
+		options = append(options, grpc.Creds(certs.credentials()))
+	}
 	v, err := NewService(o, configure)
 	if err != nil {
 		return err
@@ -249,15 +329,24 @@ func run(ctx context.Context, o Options, configure Configure, web net.Listener) 
 	go func() { _ = endpoints.Serve(web) }()
 	defer func() { _ = endpoints.Close() }()
 
-	socket, err := listenSocket(o.Socket)
+	gateway, err := o.listen()
 	if err != nil {
 		return err
 	}
-	g := grpc.NewServer(grpc.MaxRecvMsgSize(math.MaxInt), grpc.StaticStreamWindowSize(window), grpc.StaticConnWindowSize(connWindow))
+	g := grpc.NewServer(options...)
 	procv3.RegisterExternalProcessorServer(g, s)
 	served := make(chan error, 1)
-	go func() { served <- g.Serve(socket) }()
-	s.event(policylog.Info, "started", "the service started", map[string]string{"version": o.Version})
+	go func() { served <- g.Serve(gateway) }()
+	if certs != nil {
+		done := make(chan struct{})
+		defer close(done)
+		go certs.watch(done, certificatesEvery, s.event)
+	}
+	about := map[string]any{"version": o.Version}
+	if o.Address != "" { // a misspelt variable shows here
+		about["address"], about["tls"], about["clientCertificates"] = gateway.Addr().String(), o.TLSCert != "", o.TLSClientCA != ""
+	}
+	s.event(policylog.Info, "started", "the service started", about)
 	ready.Store(true)
 
 	select {
@@ -306,6 +395,18 @@ func listenWeb(address string, given net.Listener) (net.Listener, error) {
 	l, err := net.Listen("tcp", address)
 	if err != nil {
 		return nil, fmt.Errorf("the endpoints cannot listen on %s: %w", address, err)
+	}
+	return l, nil
+}
+
+// listen opens the address for the gateway, or the socket.
+func (o Options) listen() (net.Listener, error) {
+	if o.Address == "" {
+		return listenSocket(o.Socket)
+	}
+	l, err := net.Listen("tcp", o.Address)
+	if err != nil {
+		return nil, fmt.Errorf("the service cannot listen on %s: %w", o.Address, err)
 	}
 	return l, nil
 }

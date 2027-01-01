@@ -681,7 +681,7 @@ The references in the parts of a message are checked only for the messages of in
 
 ## Contract with the pod
 
-Agreed with the workload spec (011). It applies to every local service, not only to validators:
+Agreed with the workload spec (011). It applies to every local service, not only to validators. A service outside the pod has other rules, see Outside the pod:
 
 | What | Value |
 | --- | --- |
@@ -696,6 +696,22 @@ Agreed with the workload spec (011). It applies to every local service, not only
 - **Endpoints:** `/ready` for the startup probe, `/healthz` for the liveness probe, `/metrics`. There is no readiness probe, because it would take the whole pod out of service if one document cannot be loaded.
 - **Health check:** Docker Compose needs one in the image of every local service ([spec 016](../016-helm-and-compose/spec.md)). A service built with the library has the argument `--probe` for it. The program then starts no service, but asks the one in the same container for `/ready`, at the address in `GWR_PROC_LISTEN`. It ends with 0 after an answer 200, otherwise with 1. Any other argument ends it with 2. A service without the library declares a check of its own.
 - **Stop:** on `SIGTERM` the service accepts no new streams, finishes running checks and exits. It waits at most 10 seconds, because Kubernetes stops Envoy first (spec 011).
+
+### Outside the pod
+
+The platform can run a service on the library in a deployment of its own ([spec 019](../019-external-policies/spec.md), A service of its own on the library, which also says why):
+
+| Variable | Value |
+| --- | --- |
+| `GWR_PROC_ADDRESS` | the address on which the service listens for the gateway, e.g. `:8443`, in place of the socket |
+| `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY` | files with its certificate and key; without them it speaks plain HTTP/2 |
+| `GWR_PROC_TLS_CLIENT_CA` | a file of CA certificates; with it, a caller needs a certificate of one of them |
+
+- The three variables of the pod stay. The service answers `/ready` with 200 once it listens on the address.
+- It does not start with incomplete or empty variables, with files that it cannot use, or for a policy that reads documents. Both validators read documents, so they run only in the pod.
+- It reads the files again every minute.
+- After about 5 minutes it lets a connection take no new call, and closes it once its calls have ended.
+- On `SIGTERM` it waits for running calls as in the pod, at most 10 seconds. A call that is still open after 9 seconds fails, in most cases with `503` (spec 003, What `onFailure: allow` covers). Nothing stops the callers first, so the deployment needs a pause before the stop.
 
 ### Releases
 
@@ -730,7 +746,7 @@ The validators log by the ground rule for custom policies ([spec 003](../003-ren
 - `debug` adds the steps: media type, SOAP version, base path, waiting time for memory, duration of scan and check, number of values. For OpenAPI, the media type is the key of the document that the body meets, such as `application/json` or `*/*`, and the base path is the path of the server that the operation came from, `/` without one, or `basePath`. Both come from the document or the configuration, never from the request. For WSDL, the media type is `text/xml`, `application/soap+xml` or `multipart/related`, spelt so whatever the case of the request, and the number of values is the number of elements in the envelope. WSDL has no base path, since the validator ignores the addresses of the document. The steps contain no names of undeclared properties either.
 - **Document lines:** a load gives `document_loaded` at `info`, or at `warning` for the memory warning (Memory). Its `data` holds `path`, `document` (as in the line of a request), `bytes` (what the loader read) and `ms` (the time of the load). A load that fails gives `document_failed` at `error`, with the reason as `message`. Its `data` holds `path`, and `file` and `line` as far as the loader knows them. The library cuts the reason and the file to 1024 bytes of valid UTF-8, and the version to 256 bytes of valid UTF-8. The line of a request names the same cut version. A failed preload gives no line (Documents).
 - Never a value, a header, a query string or a part of the body (S-06).
-- **Lines of the service:** `started` once the socket is open, with the version of the image in `data.version`, and `stopped` when the service stops. Like the document lines, they are written whatever the level (spec 003, Logging of custom policies; decided, Andreas, 2026-12-27).
+- **Lines of the service:** `started` once the service listens, with the version of the image in `data.version`, and `stopped` when it stops. Outside the pod, `started` also has `data.address`, `data.tls` and `data.clientCertificates`. There the service writes `certificates_loaded` at `info` when it uses new certificates or the files are good again, with the end of the certificate in `data.notAfter`, and `certificates_failed` at `error`, with the reason as `message`, each time it cannot use the files. Once a minute it writes `handshake_failed` at `warning` if callers have failed in the handshake of TLS since the last look, with the reason of the last one as `message`, cut to 1024 bytes of valid UTF-8, and their number in `data.count`. Like the document lines, they are written whatever the level (spec 003, Logging of custom policies; decided, Andreas, 2026-12-27).
 - **Configuration:** each time the library reads a document of an instance, it writes `config_loaded` at `debug` or `config_failed` at `error` with the reason, if the level of the instance lets them through. A request of a refused configuration still gets its own `failed` line. For a document that it cannot use, the library writes no line; Envoy's line `policy_failed` shows it (spec 003).
 - **No line and no count** for a stream that the library ends with a gRPC error: one without a usable `x-gwr-config`, one with another body mode or a message out of order, and one after a panic of the library. Envoy's line `policy_failed` shows them. Neither for a stream that Envoy ends before the library has decided.
 - **`durationMs`** is the time from the end of the body to the line, with the wait for memory, as the time limit counts it (Memory). An answer before the body is complete counts from the arrival of the headers. `gwr_proc_check_duration_seconds` observes the same value for every request, also one whose line its level leaves out, with the default buckets of the Prometheus library, 5 ms to 10 s.
