@@ -9,7 +9,8 @@
 #
 # The release is a draft until all its files are there. A run that failed leaves the
 # draft, and the next one starts it again. A published release stays as it is: the
-# script passes if it has the same archives, and fails otherwise.
+# script passes if it has the same archives, and fails otherwise. From an immutable
+# release nobody can take a file back, so the script compares the draft as well.
 set -eu
 
 tag=$1 files=$2 image=$3 digest=$4
@@ -24,10 +25,22 @@ list() {
 	gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' \
 		--jq ".[] | select(.tag_name == \"$tag\") | \"\(.id) \(.draft)\"" >"$dir/releases"
 }
+
+# The same way for the files: GitHub names the digest and the state of each.
+for file in "$files"/*.tar.gz "$files/checksums.txt"; do
+	sum=$(sha256sum <"$file")
+	echo "sha256:${sum%% *} uploaded ${file##*/}"
+done >"$dir/built"
+sort -o "$dir/built" "$dir/built"
+holds() { # <number of a release>
+	gh api "repos/{owner}/{repo}/releases/$1" --jq '.assets[] | "\(.digest) \(.state) \(.name)"' >"$dir/stored" || exit 1
+	sort -o "$dir/stored" "$dir/stored"
+	diff "$dir/built" "$dir/stored" >&2
+}
+
 list
 if grep -q ' false$' "$dir/releases"; then
-	gh release download "$tag" --pattern checksums.txt --dir "$dir"
-	cmp "$dir/checksums.txt" "$files/checksums.txt" >&2 || { echo "the release $tag is published with other archives" >&2; exit 1; }
+	holds "$(sed -n 's/ false$//p' "$dir/releases")" || { echo "the release $tag is published with other archives" >&2; exit 1; }
 	echo "the release $tag is published already"
 	exit
 fi
@@ -44,4 +57,5 @@ gh release create "$tag" --draft --verify-tag --title "spg $tag" --notes-file "$
 list
 [ "$(wc -l <"$dir/releases")" -eq 1 ] || { echo "GitHub does not list one draft of $tag" >&2; exit 1; }
 read -r id draft <"$dir/releases"
+holds "$id" || { echo "the draft of $tag does not hold the files of this build" >&2; exit 1; }
 gh api -X PATCH "repos/{owner}/{repo}/releases/$id" -F draft=false ${latest:+-f "$latest"} --jq .html_url
