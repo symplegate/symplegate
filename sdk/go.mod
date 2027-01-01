@@ -22,7 +22,9 @@ require (
 	github.com/prometheus/client_model v0.6.3 // indirect
 	github.com/prometheus/common v0.75.0 // indirect
 	github.com/prometheus/procfs v0.22.0 // indirect
-	github.com/tetratelabs/wazero v1.7.2 // indirect
+	// Not v1.7.2, which the proxy-wasm SDK asks for: it breaks modules on some Intel
+	// processors (specs/019-external-policies/plan.md).
+	github.com/tetratelabs/wazero v1.12.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260720211330-0afa2a65878a // indirect

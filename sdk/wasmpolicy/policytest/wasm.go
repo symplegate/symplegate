@@ -44,8 +44,8 @@ func CheckWasm(t *testing.T, file string, results []policylog.Result, cases []lo
 
 // StartWasm loads an instance as Start does, from the built file of a policy. What
 // CheckWasm says about the file and the clock holds here too. Each call compiles
-// the file, which takes seconds, and ten times as long with the race detector: one
-// host can take many requests.
+// the file, which takes about a second, and more than ten with the race detector:
+// one host can take many requests.
 //
 // It returns an error if the file cannot be a policy, or if the module ends while
 // it reads its document. If the policy refuses the document, Started reports that.
@@ -87,7 +87,7 @@ type stopped struct{ reason any }
 
 func (s *stopped) Error() string { return fmt.Sprintf("the module has ended: %v", s.reason) }
 
-// open starts the VM. It takes seconds, because the runtime compiles the file.
+// open starts the VM. It takes about a second, because the runtime compiles the file.
 func (m *module) open() error {
 	if m.vm != nil {
 		return nil
