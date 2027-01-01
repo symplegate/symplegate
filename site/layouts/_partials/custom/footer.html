@@ -1,0 +1,8 @@
+{{- /* Spec 012, Layout: the foot of every page. */ -}}
+<nav class="spg-legal" aria-label="Legal">
+  {{- range slice "/impressum" "/privacy" }}
+    {{- with site.GetPage . }}
+      <a href="{{ .RelPermalink }}">{{ .Title }}</a>
+    {{- end }}
+  {{- end }}
+</nav>

@@ -79,7 +79,19 @@ jobs:
           mkdir "$RUNNER_TEMP/hugo"
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/hugo" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
-      - run: make site
+      # Spec 012, Legal pages: name and address are a secret, because a public
+      # log shows a variable. Only main gets them, so the artifact of a pull
+      # request shows a placeholder.
+      - name: make site
+        env:
+          HUGO_PARAMS_PROVIDER: ${{ github.ref == 'refs/heads/main' && secrets.SITE_PROVIDER || '' }}
+          DEPLOY: ${{ github.ref == 'refs/heads/main' && vars.PAGES_DEPLOY == 'true' }}
+        run: |
+          if [ "$DEPLOY" = true ] && [ -z "$HUGO_PARAMS_PROVIDER" ]; then
+            echo "::error::the site needs the name and the address of its provider: set the secret SITE_PROVIDER, one line each"
+            exit 1
+          fi
+          make site
       - run: make site-check
       # Every run keeps the site, so a reviewer can download what a pull
       # request builds. The deploy job publishes this artifact.
