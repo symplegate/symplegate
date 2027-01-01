@@ -786,7 +786,7 @@
                         "cluster_name": "service---spg-oas-validation-1-0-0"
                       "initial_metadata":
                         - "key": "x-spg-config"
-                          "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/spg/files/billing/@3702b2d63d92/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1000,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
+                          "value": "{\"config\":{\"mode\":\"reject\",\"spec\":\"/etc/spg/files/billing/@37d035f681b5/invoices.yaml\"},\"context\":{\"api\":\"billing:invoices\",\"definition\":\"spg-oas-validation@1.0.0\",\"directions\":[\"request\"],\"environment\":\"prod\",\"gateway\":\"main\",\"group\":\"billing\",\"id\":\"spg-oas-validation\",\"logLevel\":\"info\",\"maxRequestBytes\":1000,\"onFailure\":\"deny\",\"timeoutMs\":5000}}"
                     "message_timeout": "5s"
                     "metadata_options":
                       "receiving_namespaces":

@@ -219,14 +219,6 @@
       "message": "interface.configSchema.type: must be a type name or a list of type names"
     },
     {
-      "code": "DEF_SCHEMA_INVALID",
-      "severity": "error",
-      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
-      "line": 12,
-      "column": 13,
-      "message": "interface.configSchema.type: must be a type name or a list of type names"
-    },
-    {
       "code": "SCHEMA",
       "severity": "error",
       "file": "platform/policy-definitions/left-out/1.2.0.yaml",
@@ -294,6 +286,14 @@
       "code": "DEF_SCHEMA_INVALID",
       "severity": "error",
       "file": "platform/policy-definitions/several/2.0.0.yaml",
+      "line": 12,
+      "column": 13,
+      "message": "interface.configSchema.type: must be a type name or a list of type names"
+    },
+    {
+      "code": "DEF_SCHEMA_INVALID",
+      "severity": "error",
+      "file": "platform/policy-definitions/spg-rate-limit/1.0.0.yaml",
       "line": 12,
       "column": 13,
       "message": "interface.configSchema.type: must be a type name or a list of type names"

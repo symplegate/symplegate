@@ -13,9 +13,9 @@ import (
 
 	"github.com/symplegate/symplegate/internal/oasload"
 
-	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // The rules of a form and a multipart body that are not keywords of JSON

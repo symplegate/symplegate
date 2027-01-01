@@ -17,7 +17,7 @@ spg is one binary. It runs the same on your machine and in a pipeline.
 
 ### Download spg
 
-`v0.1.0-rc.1` is a [candidate](/docs/overview/status/#candidates) for the first release.
+`v0.1.0-rc.1` is a [candidate](/docs/overview/status/#candidates) for the first release. It still carries the old name of the project, so the commands below find no archive. Until the next candidate is out, [build spg from source](#build-spg-from-source).
 
 {{< tabs >}}
 {{< tab name="Linux" >}}

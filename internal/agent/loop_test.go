@@ -579,7 +579,7 @@ func TestNextBundle(t *testing.T) {
 		p.wait(4 * time.Second)
 		p.synced(next, 0, true)
 		p.runs(second)
-		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"bootstrap.yaml", "cds.yaml", "lds.yaml", "rds/spg---ingress.yaml", "rds/one.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
+		if got := slices.Sorted(maps.Keys(p.files())); !slices.Equal(got, []string{"bootstrap.yaml", "cds.yaml", "lds.yaml", "rds/one.yaml", "rds/spg---ingress.yaml", "rds/three.yaml", "sds/tls-1.yaml"}) {
 			t.Errorf("files %q", got)
 		}
 		if strings.Contains(p.file("cds.yaml"), "upstream---a") {

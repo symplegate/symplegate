@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"strings"
 
-	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // bodiesURL names the one resource that holds the schemas of all request

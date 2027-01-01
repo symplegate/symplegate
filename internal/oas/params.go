@@ -15,11 +15,11 @@ import (
 
 	"github.com/symplegate/symplegate/internal/oasload"
 
-	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // The rules of a parameter that are not keywords of JSON Schema.

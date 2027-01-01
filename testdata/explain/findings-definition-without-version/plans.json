@@ -47,7 +47,7 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/spg-rate-limit.yaml",
+      "file": "platform/policy-definitions/named.yaml",
       "line": 3,
       "column": 1,
       "message": "metadata: version is missing"
@@ -55,7 +55,7 @@
     {
       "code": "SCHEMA",
       "severity": "error",
-      "file": "platform/policy-definitions/named.yaml",
+      "file": "platform/policy-definitions/spg-rate-limit.yaml",
       "line": 3,
       "column": 1,
       "message": "metadata: version is missing"

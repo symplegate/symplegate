@@ -199,12 +199,6 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "spg-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
@@ -294,6 +288,12 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "headers":
                 - "name": ":method"
@@ -361,12 +361,6 @@
               "host_rewrite_literal": "orders.internal"
               "timeout": "15s"
             "typed_per_filter_config":
-              "spg-cors/cors":
-                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
-                "allow_credentials": false
-                "allow_origin_string_match":
-                  - "exact": "https://app.example.com"
-                "forward_not_matching_preflights": false
               "slot-02":
                 "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
                 "filter_chain":
@@ -456,6 +450,12 @@
                                 "filename": "/etc/envoy/generated/wasm/acme-seal-61636d652d686d616361636d652d686d616361636d652d686d616361636d652d.wasm"
                             "runtime": "envoy.wasm.runtime.v8"
                             "vm_id": "sha256:61636d652d686d616361636d652d686d616361636d652d686d616361636d652d"
+              "spg-cors/cors":
+                "@type": "type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy"
+                "allow_credentials": false
+                "allow_origin_string_match":
+                  - "exact": "https://app.example.com"
+                "forward_not_matching_preflights": false
           - "match":
               "prefix": "/"
             "metadata":

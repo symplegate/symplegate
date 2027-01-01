@@ -12,8 +12,8 @@ import (
 
 	"github.com/symplegate/symplegate/internal/oasload"
 
-	"github.com/symplegate/symplegate/internal/mimeparts"
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/symplegate/symplegate/internal/mimeparts"
 )
 
 // The rules of a part of a multipart body that are not keywords of JSON

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	counted "github.com/symplegate/symplegate/third_party/regexp"
 	"github.com/getkin/kin-openapi/openapi3"
+	counted "github.com/symplegate/symplegate/third_party/regexp"
 )
 
 // KinPattern rewrites a pattern as the library does before it compiles

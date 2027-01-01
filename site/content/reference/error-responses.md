@@ -2,6 +2,8 @@
 title: "Gateway error responses"
 description: "The answers that the gateway creates itself."
 weight: 4
+# The namespace of the SOAP faults, https://symplegate.org/error, leads here.
+aliases: [/error/]
 ---
 
 The gateway answers itself when it rejects a request or cannot get an answer from the backend. Every such answer carries a code that names the cause. The error answers of the backend keep their status and body, unless the route has [`spg-soap-fault`](#soap-faults).
