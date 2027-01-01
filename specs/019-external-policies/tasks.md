@@ -29,9 +29,6 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] `scripts/consumer.sh` with two modules under `test/consumer/`, in `make check` (criteria 1 to 3)
 - [ ] Release: `scripts/release-check.sh` knows the tag family `sdk/v…`; one script checks a tag in the clone before it is pushed; `make release-test` fetches the SDK by a tag (criterion 6)
 - [ ] `release.yml`: `sdk/**` starts it; a job for the SDK with `contents: read` and `actions: read`; the job `artifact` leaves these tags out
-- [ ] New candidates of `gwr-client-contract` and both validators, and their digests in the catalog (criterion 16)
-- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`, checked in the clone before the push
-- [ ] Owner: the tags of the new candidates, each pushed on its own
 
 ## B: a service of its own
 
@@ -46,6 +43,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## C: examples, trial, demo
 
+- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`, once parts A and B are on `main` and the name is final; checked in the clone before the push
 - [ ] `examples/policies/country-allow-list` and `response-stamp`, with tests, scripts and definitions
 - [ ] `examples/policies/json-depth-limit`, `request-tag` and `word-filter`, with tests, scripts, definitions and `deploy/`
 - [ ] `examples/policies/configuration/`: one API that uses all five
@@ -53,10 +51,12 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [ ] Test: `response-stamp` and `request-tag` import no package of Gatewright (criterion 15)
 - [ ] `test/e2e/policies`: the trial (criterion 12)
 - [ ] `scripts/code-changed.sh`: `examples/` and `site/examples/external-policies/` count as code
-- [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
+- [ ] Owner: the tags of the new candidates of `gwr-client-contract` and both validators, each pushed on its own
+- [ ] The digests of the new candidates in the catalog (criterion 16)
+- [ ] Owner: a further candidate of `gwr`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
+- [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] Write the results of the demo into the spec, marked as tested
-- [ ] Owner: a further candidate of `gwr`, `v0.1.0-rc.2` as things stand, once parts A and B and the digests of the new candidates are on `main`; `v0.1.0` follows it
 
 ## D: the pages
 

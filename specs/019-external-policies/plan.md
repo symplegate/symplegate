@@ -43,9 +43,9 @@ Four parts. The first two do not depend on each other.
 
 | Part | Holds | Needs |
 | --- | --- | --- |
-| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow, the new candidates of the module and the validators | – |
+| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow | – |
 | B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
-| C | the five examples, the trial, the demo | A and B |
+| C | the five examples, the trial, the new candidates of the module, the validators and `gwr`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
 | D | the pages and the checks that hold them to the examples | C |
 
 The consumer check starts with two modules of its own under `test/consumer/`. Part C replaces them with the examples.
@@ -62,7 +62,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 - `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module. Its two rules about raw system calls and about programs that a file starts read `sdk/` as well, or the move would take the service library out of them.
 - A test in `cmd/gwr-agent` runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes. It also compares the two files byte by byte.
 - `make sdk`, a part of `make check`, enters `sdk/` as `make wasm` enters `wasm/`: vet, staticcheck, tests. The CI job without a network runs the tests of the root module alone. Those of `sdk/` leave it, but the tests of both validators stay and call the library there.
-- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests in the same step as before.
+- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests, both after the trial (Release, The order of the candidates).
 
 ## A service of its own
 
@@ -107,13 +107,15 @@ One script runs steps 2 and 3, so that nobody forgets one.
 - The SDK gets a job of its own, with `contents: read` and `actions: read` and no right to write packages.
 - The job `artifact` leaves these tags out. It runs for every tag with a slash, and `scripts/release-artifact.sh` would stop with "names no artifact".
 
-**The order of the candidates** after the build:
+**The order of the candidates,** once parts A and B are on `main` and the name is final (spec, Versions):
 
-1. `sdk/v0.1.0-rc.1`.
-2. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
-3. A pull request with their digests in the catalog.
-4. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
-5. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
+1. `sdk/v0.1.0-rc.1`, with the variables of part B.
+2. The examples and the trial of part C. The examples name that version.
+3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
+4. A pull request with their digests in the catalog.
+5. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
+6. The demo, with that candidate, then part D.
+7. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
 
 The session that builds part A changes spec 015 and the scripts of the release with it. The release session has offered to review that pull request.
 
@@ -139,9 +141,9 @@ An estimate, measured against what the CLI sessions have built so far. Spec 016 
 
 | Part | Pull requests | Working time of a session |
 | --- | --- | --- |
-| A | 3 to 4 | a day to a day and a half; the move is mechanical, the test of the built file, the new candidates and the catalog take the time |
+| A | 3 | about a day; the move is mechanical, the test of the built file and the release take the time |
 | B | 2 to 3 | half a day to a day; the cluster and the certificate reuse the code for backends |
-| C | 2 to 3 | about a day; five small programs, one test, one script |
+| C | 3 to 4 | a day to a day and a half; five small programs, one test, one script, the new candidates and the catalog |
 | D | 2 to 3 | about a day; eleven new or rewritten pages and three checks |
 
 One session after another needs three to four working days. With A and B in two sessions at the same time it is two to three days, plus the time until each pull request is reviewed and merged. The largest risks are the new candidates, which touch the catalog of every release, and the keepalive test.
