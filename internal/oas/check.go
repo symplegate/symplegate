@@ -1,6 +1,6 @@
 // Package oas checks requests against an OpenAPI 3.0 or 3.1 document (spec
 // 010, Checking OpenAPI requests). It knows nothing about ext_proc:
-// cmd/gwr-oas-validation wires it into internal/extproc. It loads a
+// cmd/gwr-oas-validation wires it into sdk/extproc. It loads a
 // document with internal/oasload, which gwr validate links alone, and adds
 // the router of its servers.
 package oas

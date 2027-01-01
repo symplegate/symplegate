@@ -7,6 +7,7 @@ How the repository gets ready for the release. The spec in [spec.md](spec.md) is
 ```text
 LICENSE                            # Apache License 2.0, unchanged
 NOTICE                             # project name, copyright line
+sdk/NOTICE                         # a copy of it
 CONTRIBUTING.md
 SECURITY.md
 CODE_OF_CONDUCT.md                 # Contributor Covenant 3.0, with the way to report
@@ -15,13 +16,13 @@ README.md                          # status, license, trademark line, links to t
 .github/ISSUE_TEMPLATE/feature.yml
 .github/ISSUE_TEMPLATE/config.yml  # no blank issues; links to Discussions and the security policy
 .github/pull_request_template.md
-.github/dependabot.yml             # gomod in / and /wasm, github-actions
+.github/dependabot.yml             # gomod in /, /sdk and /wasm, github-actions
 .github/workflows/ci.yml           # steps for the sign-off and the secrets, in the job smoke
 .gitleaks.toml                     # allow list for the test data
 scripts/check-signoff.sh           # every commit of the pull request has Signed-off-by
 scripts/check-secrets.sh           # gitleaks on a range of commits, or on all
 scripts/gitleaks-release.txt       # its version and checksums
-scripts/check-licenses.sh          # license of every linked module is allowed; make licenses
+scripts/check-licenses.sh          # license of every linked module is allowed, sdk/NOTICE equals NOTICE; make licenses
 scripts/release/                   # its verb licenses does that for one system; notices writes the notices file of a release (spec 015)
 third_party/licenses.txt           # the hash and the license of each text that a person has read
 third_party/notices/               # licenses that a module does not hold

@@ -22,7 +22,7 @@ import (
 
 	"github.com/andreaseri/gatewright/internal/agent/apply"
 	"github.com/andreaseri/gatewright/internal/agent/files"
-	"github.com/andreaseri/gatewright/internal/extproc"
+	"github.com/andreaseri/gatewright/sdk/extproc"
 )
 
 // The validators of spec 010 behind Envoy, at the paths of a pod (plan,

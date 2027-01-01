@@ -50,7 +50,7 @@ else
 	git diff --name-only --no-renames HEAD >>"$dir/changed" || unreadable
 	git ls-files --others --exclude-standard >>"$dir/changed" || unreadable
 	# The version of Go, the modules and this script reach every target.
-	if grep -q -x -E '\.tool-versions|go\.(mod|sum)|third_party/[^/]+/go\.(mod|sum)|scripts/fuzz\.sh' "$dir/changed"; then
+	if grep -q -x -E '\.tool-versions|go\.(mod|sum)|(sdk|third_party/[^/]+)/go\.(mod|sum)|scripts/fuzz\.sh' "$dir/changed"; then
 		cp "$dir/targets" "$dir/run"
 	fi
 	cut -d ' ' -f 1 "$dir/targets" | uniq >"$dir/packages"

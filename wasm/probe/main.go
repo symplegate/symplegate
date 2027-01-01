@@ -7,32 +7,32 @@ import (
 	"os"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/wasm/policy"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
 )
 
 func main() {}
 
-func init() { policy.Register(configure) }
+func init() { wasmpolicy.Register(configure) }
 
-func configure(d *policylog.Document) (policy.Policy, error) {
+func configure(d *policylog.Document) (wasmpolicy.Policy, error) {
 	if strings.Contains(string(d.Config), "refuse") {
-		return policy.Policy{}, errors.New("refused by the test")
+		return wasmpolicy.Policy{}, errors.New("refused by the test")
 	}
 	if strings.Contains(string(d.Config), "crash") {
 		panic("a value of the configuration")
 	}
-	return policy.Policy{Request: probe, Response: probe, Identifies: true}, nil
+	return wasmpolicy.Policy{Request: probe, Response: probe, Identifies: true}, nil
 }
 
-func probe(m *policy.Message) policylog.Verdict {
+func probe(m *wasmpolicy.Message) policylog.Verdict {
 	m.Step("probe called", map[string]any{"headers": 1})
 	mode := m.Header("x-mode")
 	switch mode {
 	case "reject":
 		return policylog.Reject(403, "no_contract", "no contract of the client for this API", map[string]string{"rule": "contract"})
 	case "report":
-		return policylog.Verdict{Result: policylog.Reported, Message: "body /amount: enum"}
+		return policylog.Report("", "body /amount: enum", nil)
 	case "unchecked":
 		return policylog.Verdict{Result: policylog.Unchecked, Message: "body above the limit"}
 	case "fail":

@@ -1,6 +1,6 @@
 // Command gwr-oas-validation checks requests against an OpenAPI 3.0 or 3.1
 // document before they reach the backend (spec 010, V-01). It runs as a
-// local ext_proc service in the gateway pod: internal/extproc does the
+// local ext_proc service in the gateway pod: sdk/extproc does the
 // protocol, the budgets, the documents and the lines, internal/oas the
 // check.
 package main
@@ -17,9 +17,9 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
 	"github.com/andreaseri/gatewright/internal/oas"
-	"github.com/andreaseri/gatewright/internal/policylog"
+	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/andreaseri/gatewright/sdk/policylog"
 )
 
 // version is the version of the image, set when it is built:
@@ -42,7 +42,7 @@ func setup() {
 	}
 }
 
-// loader reads OpenAPI documents for internal/extproc.
+// loader reads OpenAPI documents for sdk/extproc.
 type loader struct{}
 
 func (loader) Is(dir fs.FS, name string) bool { return oas.Is(dir, name) }

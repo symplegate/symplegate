@@ -3,9 +3,9 @@ package main
 import (
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
-	"github.com/andreaseri/gatewright/wasm/policy/policytest"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
+	"github.com/andreaseri/gatewright/sdk/wasmpolicy/policytest"
 )
 
 func TestLog(t *testing.T) {
@@ -13,7 +13,7 @@ func TestLog(t *testing.T) {
 	var cases []logtest.Case
 	for _, direction := range []string{"request", "response"} {
 		for m, want := range map[string]policylog.Verdict{"": policylog.Pass("", nil), "reject": policylog.Reject(403, "no_contract", "", nil),
-			"report": {Result: policylog.Reported}, "unchecked": {Result: policylog.Unchecked}, "fail": policylog.Fail(""), "panic": policylog.Fail(""), "badcode": policylog.Fail(""), "index": policylog.Fail("")} {
+			"report": policylog.Report("", "", nil), "unchecked": {Result: policylog.Unchecked}, "fail": policylog.Fail(""), "panic": policylog.Fail(""), "badcode": policylog.Fail(""), "index": policylog.Fail("")} {
 			c := logtest.Case{Name: direction + " " + m, Direction: direction, Headers: mode(m), Want: want}
 			if want.Result == policylog.Failed {
 				c.Effect = "denied"

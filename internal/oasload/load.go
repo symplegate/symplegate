@@ -57,7 +57,7 @@ func (e *LoadError) Error() string {
 }
 
 // Position gives the place of the first finding, for the line of a document
-// that failed (internal/extproc).
+// that failed (sdk/extproc).
 func (e *LoadError) Position() (file string, line int) {
 	if len(e.Findings) == 0 {
 		return "", 0

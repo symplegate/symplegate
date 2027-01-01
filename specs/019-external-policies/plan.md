@@ -10,7 +10,7 @@ sdk/                             # a Go module of its own: <repository>/sdk
   policylog/, policylog/logtest/ # from internal/policylog
   wasmpolicy/, wasmpolicy/policytest/   # from wasm/policy
   extproc/, extproc/proctest/    # from internal/extproc; GWR_PROC_ADDRESS and GWR_PROC_TLS_*
-  internal/                      # the line writer; probe/, a copy of internal/probe, which the agent keeps
+  internal/                      # logline/, the line writer; answer/, the names of the 503 answer; probe/, a copy of internal/probe, which the agent keeps
   NOTICE                         # a copy of the root's
 go.mod                           # require <repository>/sdk v0.0.0, replace => ./sdk
 wasm/go.mod                      # requires only the SDK, replace => ../sdk
@@ -43,26 +43,26 @@ Four parts. The first two do not depend on each other.
 
 | Part | Holds | Needs |
 | --- | --- | --- |
-| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow, the new candidates of the module and the validators | – |
+| A | the move into `sdk/`, the consumer check with two throwaway modules, the tag family `sdk/v…` with its job in the workflow | – |
 | B | a service of its own: schema, findings, cluster, `authority`, the tests with Envoy, the library on TCP | A for the library; nothing for the rest |
-| C | the five examples, the trial, the demo | A and B |
+| C | the five examples, the trial, the new candidates of the module, the validators and `gwr`, the demo | A and B, the final name, `sdk/v0.1.0-rc.1` |
 | D | the pages and the checks that hold them to the examples | C |
 
 The consumer check starts with two modules of its own under `test/consumer/`. Part C replaces them with the examples.
 
 ## The move
 
-- `git mv`, so that the history of each file stays. The packages `policy` and `policytest` take the name of their directory, `wasmpolicy`.
-- The line writer of `policylog` (`Log`, `Line`, `Crash`, the two functions for the IDs and the names of the 503 answer) moves to a package below `sdk/internal/`. `sdk/policylog` keeps the types of the document and the verdicts, and gains `Report`.
+- `git mv`, so that the history of each file stays. The package `policy` takes the name of its new directory, `wasmpolicy`; `policytest` keeps its name.
+- The line writer of `policylog` (`Log`, `Line`, `Crash` and the two functions for the IDs) moves to `sdk/internal/logline`. The names of the 503 answer move to `sdk/internal/answer`: the verdicts and the writer both need them, and the writer imports the verdicts. `sdk/policylog` keeps the types of the document, the verdicts and the request of the log test, and gains `Report`.
 - `internal/render/document_test.go` decodes every rendered document into `sdk/policylog.Document` and refuses unknown fields. So the renderer and the SDK stay in step, and a new field of the contract changes both in one pull request.
 - `sdk/go.mod` has the line `go 1.26.0`. A test holds it.
 - `sdk/NOTICE` is a copy of the root's, and `scripts/check-licenses.sh` compares the two.
-- `sdk/go.mod` names the Envoy types, gRPC and the proxy-wasm SDK in the versions of the root module. A test compares the versions of the two files: the own builds use those of the root module, and an author gets those of `sdk/go.mod`.
+- `sdk/go.mod` names each library in the version of the root module, and the proxy-wasm SDK in that of `wasm/go.mod`. `scripts/consumer` compares the three files, indirect lines included: the own builds use the versions of the other two, and an author gets those of `sdk/go.mod`. After an update in the root module, the check names the `go get` that `sdk/` needs.
 - The root module gets the requirement with version `v0.0.0` and the `replace`. Release builds work as before: `scripts/build.sh` builds inside the repository.
-- `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module.
-- A test runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes.
-- `make wasm` and `make check` enter `sdk/` as they enter `wasm/`: vet, staticcheck, tests.
-- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests in the same step as before.
+- `scripts/guard-imports.sh` gains two rules: `go.mod`, `go.sum` and the binaries of the root module name no proxy-wasm module, and no file below `sdk/` imports a package of the root module. It reads the two files and `go version -m` of the binaries, not `go mod graph`, which lists every requirement of every module. Its two rules about raw system calls and about programs that a file starts read `sdk/` as well, or the move would take the service library out of them.
+- A test in `cmd/gwr-agent` runs `--probe` of the agent and of a service on the library against the same listeners and compares the exit codes. It also compares the two files byte by byte.
+- `make sdk`, a part of `make check`, enters `sdk/` as `make wasm` enters `wasm/`: vet, staticcheck, tests. The CI job without a network runs the tests of the root module alone. Those of `sdk/` leave it, but the tests of both validators stay and call the library there.
+- The bytes of `gwr-client-contract` and of both validators change. Each gets a new candidate (spec 015), and the catalog gets the new digests, both after the trial (Release, The order of the candidates).
 
 ## A service of its own
 
@@ -75,7 +75,7 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 ## Examples, trial and demo
 
 - Each example is a module `example.com/policies/<name>`. Its `go.mod` names the newest published version of the SDK. The consumer check does not rely on that: it builds a copy against the working tree.
-- `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). It does not call `go list -m all`, which fetches more than a build does (tested by the documentation session).
+- `scripts/consumer.sh` packs `sdk/` with `golang.org/x/mod/zip`, which the root module requires already. It gives the copy an empty module cache and names the download cache of the machine as a second proxy, so that a run needs no network (tested: an empty module cache filled itself from `file://` and the directory `cache/download` of the machine's cache, with `GOSUMDB=off` and the hashes in `go.sum`). `GOFLAGS=-mod=mod` lets `go` complete `go.mod` and `go.sum`, and the check compares the hashes with `sdk/go.sum`. It does not call `go mod tidy` or `go list -m all`, which fetch more than a build does (tested).
 - `StartWasm` and `CheckWasm` start one VM per host. The documentation session measured 1.5 s per case, because the runtime compiles the module each time; a cache of the compiled module is worth a try. The clock of that runtime is fixed, which the log test does not mind: it checks the form of a line.
 - The scripts of an example are short and take no argument but an output directory, so that a page can show them whole.
 - The images of the three services are built as an author builds them, with a Dockerfile, in the job that has Docker. The trial needs no image: it starts the binaries.
@@ -107,13 +107,15 @@ One script runs steps 2 and 3, so that nobody forgets one.
 - The SDK gets a job of its own, with `contents: read` and `actions: read` and no right to write packages.
 - The job `artifact` leaves these tags out. It runs for every tag with a slash, and `scripts/release-artifact.sh` would stop with "names no artifact".
 
-**The order of the candidates** after the build:
+**The order of the candidates,** once parts A and B are on `main` and the name is final (spec, Versions):
 
-1. `sdk/v0.1.0-rc.1`.
-2. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
-3. A pull request with their digests in the catalog.
-4. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
-5. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
+1. `sdk/v0.1.0-rc.1`, with the variables of part B.
+2. The examples and the trial of part C. The examples name that version.
+3. New candidates of `gwr-client-contract` and of both validators, which now build against the SDK.
+4. A pull request with their digests in the catalog.
+5. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
+6. The demo, with that candidate, then part D.
+7. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
 
 The session that builds part A changes spec 015 and the scripts of the release with it. The release session has offered to review that pull request.
 
@@ -139,9 +141,9 @@ An estimate, measured against what the CLI sessions have built so far. Spec 016 
 
 | Part | Pull requests | Working time of a session |
 | --- | --- | --- |
-| A | 3 to 4 | a day to a day and a half; the move is mechanical, the test of the built file, the new candidates and the catalog take the time |
+| A | 3 | about a day; the move is mechanical, the test of the built file and the release take the time |
 | B | 2 to 3 | half a day to a day; the cluster and the certificate reuse the code for backends |
-| C | 2 to 3 | about a day; five small programs, one test, one script |
+| C | 3 to 4 | a day to a day and a half; five small programs, one test, one script, the new candidates and the catalog |
 | D | 2 to 3 | about a day; eleven new or rewritten pages and three checks |
 
 One session after another needs three to four working days. With A and B in two sessions at the same time it is two to three days, plus the time until each pull request is reviewed and merged. The largest risks are the new candidates, which touch the catalog of every release, and the keepalive test.

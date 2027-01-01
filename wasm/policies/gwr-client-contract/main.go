@@ -13,23 +13,23 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/wasm/policy"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/wasmpolicy"
 )
 
 const secretHeader = "x-client-secret"
 
 func main() {}
 
-func init() { policy.Register(configure) }
+func init() { wasmpolicy.Register(configure) }
 
-func configure(d *policylog.Document) (policy.Policy, error) {
+func configure(d *policylog.Document) (wasmpolicy.Policy, error) {
 	c := checker{contracts: map[string]policylog.Contract{}}
 	config := struct {
 		IDHeader string `json:"idHeader"`
 	}{IDHeader: "x-client-id"}
 	if json.Unmarshal(d.Config, &config) != nil {
-		return policy.Policy{}, errors.New("config has a value of another type") // the error could name a value
+		return wasmpolicy.Policy{}, errors.New("config has a value of another type") // the error could name a value
 	}
 	c.idHeader = config.IDHeader
 	c.incomplete = d.Contracts == nil
@@ -37,7 +37,7 @@ func configure(d *policylog.Document) (policy.Policy, error) {
 		c.incomplete = c.incomplete || contract.SecretHashes == nil
 		c.contracts[contract.ClientID] = contract
 	}
-	return policy.Policy{Request: c.check, Identifies: true}, nil
+	return wasmpolicy.Policy{Request: c.check, Identifies: true}, nil
 }
 
 // checker is the policy with the contracts of one API.
@@ -49,7 +49,7 @@ type checker struct {
 	incomplete bool
 }
 
-func (c checker) check(m *policy.Message) policylog.Verdict {
+func (c checker) check(m *wasmpolicy.Message) policylog.Verdict {
 	if c.incomplete {
 		return policylog.Fail("the definition of the policy must need contracts and credentialHashes")
 	}
@@ -78,7 +78,7 @@ func contractOf(c policylog.Contract) any { return map[string]string{"client": c
 // credentials takes the client ID and the secret from the request, or says why
 // it has none. It removes the header that held the secret. Next to the two
 // headers, authorization stays: it may be for the backend.
-func (c checker) credentials(m *policy.Message) (id, secret, why string) {
+func (c checker) credentials(m *wasmpolicy.Message) (id, secret, why string) {
 	ids, secrets := m.Headers(c.idHeader), m.Headers(secretHeader)
 	switch {
 	case len(ids)+len(secrets) == 0:
@@ -98,7 +98,7 @@ func (c checker) credentials(m *policy.Message) (id, secret, why string) {
 
 // basic reads HTTP Basic (RFC 7617). Other schemes belong to other policies,
 // so their header stays.
-func basic(m *policy.Message) (id, secret, why string) {
+func basic(m *wasmpolicy.Message) (id, secret, why string) {
 	const header = "authorization"
 	values := m.Headers(header)
 	if len(values) > 1 {

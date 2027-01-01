@@ -11,7 +11,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: gomod
-    directories: ["/", "/wasm"]
+    directories: ["/", "/sdk", "/wasm"]
     schedule:
       interval: monthly
     groups:

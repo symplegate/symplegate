@@ -18,11 +18,11 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"github.com/andreaseri/gatewright/catalog"
-	"github.com/andreaseri/gatewright/internal/extproc"
-	"github.com/andreaseri/gatewright/internal/extproc/proctest"
 	"github.com/andreaseri/gatewright/internal/oas"
-	"github.com/andreaseri/gatewright/internal/policylog"
-	"github.com/andreaseri/gatewright/internal/policylog/logtest"
+	"github.com/andreaseri/gatewright/sdk/extproc"
+	"github.com/andreaseri/gatewright/sdk/extproc/proctest"
+	"github.com/andreaseri/gatewright/sdk/policylog"
+	"github.com/andreaseri/gatewright/sdk/policylog/logtest"
 )
 
 func TestMain(m *testing.M) {

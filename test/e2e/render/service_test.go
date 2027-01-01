@@ -21,7 +21,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	"github.com/andreaseri/gatewright/internal/policylog"
+	"github.com/andreaseri/gatewright/sdk/policylog"
 )
 
 // quiet drops what servers say about connections that the tests break.

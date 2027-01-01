@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/andreaseri/gatewright/internal/extproc"
 	"github.com/andreaseri/gatewright/internal/tabletest"
+	"github.com/andreaseri/gatewright/sdk/extproc"
 )
 
 // The tables of design 7.1: every directory below testdata/check holds a

@@ -3,11 +3,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/andreaseri/gatewright/sdk/extproc"
 )
 
 func TestRun(t *testing.T) {
@@ -69,4 +73,54 @@ func TestProbe(t *testing.T) {
 	ready.Store(true)
 	check(config, 0, "")
 	check("", 1, "gwr-agent: GWR_AGENT_CONFIG: it is missing\n")
+}
+
+// TestProbeOfServices compares the probe of the agent with that of a service on the
+// SDK, which holds a copy of internal/probe (spec 019, The SDK).
+func TestProbeOfServices(t *testing.T) {
+	ours, err := os.ReadFile("../../internal/probe/probe.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := os.ReadFile("../../sdk/internal/probe/probe.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(ours, theirs) {
+		t.Error("internal/probe/probe.go and sdk/internal/probe/probe.go differ")
+	}
+
+	answers := func(path string, code int) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) })
+		s := httptest.NewServer(mux)
+		t.Cleanup(s.Close)
+		return strings.TrimPrefix(s.URL, "http://")
+	}
+	closed := httptest.NewServer(nil)
+	closed.Close()
+	args := os.Args
+	t.Cleanup(func() { os.Args = args })
+	os.Args = []string{"service", "--probe"}
+	for name, tt := range map[string]struct {
+		listen string
+		want   int
+	}{
+		"ready":           {answers("/ready", 200), 0},
+		"not ready":       {answers("/ready", 503), 1},
+		"another success": {answers("/ready", 204), 1},
+		"another program": {answers("/other", 200), 1},
+		"nobody listens":  {strings.TrimPrefix(closed.URL, "http://"), 1},
+		"no port":         {"127.0.0.1", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := `{"gateway": "main", "environment": "prod", "envoy": {"version": "1.40.2"}, "bundle": {"layout": "/bundle"},
+				"registry": {"allowedSources": ["r.io"]}, "secretStore": {"type": "env"}, "listen": "` + tt.listen + `"}`
+			agent := run(t.Context(), []string{"--probe"}, func(string) string { return config }, io.Discard, io.Discard)
+			t.Setenv("GWR_PROC_LISTEN", tt.listen)
+			if service := extproc.Main("1.0.0", nil, nil); agent != tt.want || service != tt.want {
+				t.Errorf("the agent ends with %d and the service with %d, want %d", agent, service, tt.want)
+			}
+		})
+	}
 }
