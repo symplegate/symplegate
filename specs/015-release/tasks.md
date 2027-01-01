@@ -56,7 +56,7 @@ The rest waits until the repository and its packages are public and the rulesets
 - [ ] One pull request: the three digests in the catalog and in what the site copies from it, the new version of the SDK in the examples, and a `README.md` that no longer says the first release is not out
 - [ ] (owner) On its merge commit: `chart/v0.1.0`, then `v0.1.0`
 - [ ] Check the release: `scripts/release-verify.sh`, and the tutorial Run a gateway locally, both without a login at the registry
-- [ ] One pull request: the final versions on the pages, in the two examples with a gateway and in `scripts/demo.sh`, and the page Compatibility. The banner of the site goes (spec 012)
+- [ ] One pull request: the final versions on the pages, in the two examples with a gateway and in `scripts/demo.sh`, and the page Compatibility. The banner of the site goes, and the page Privacy no longer names it (spec 012)
 - [ ] The introduction on top of the notes of `v0.1.0`
 - [ ] Set status in `spec.md` to "implemented"
 

@@ -67,6 +67,7 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [ ] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10)
 - [ ] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg`
 - [ ] The pull request below, To change at the switch
+- [ ] (owner) The secret `SITE_PROVIDER`, and a mail to `info@symplegate.org` that arrives (spec 012, Legal pages)
 - [ ] GitHub Pages on, with the domain `symplegate.org` (spec 012); (owner) its DNS records
 - [ ] Once the site is online: its address in the settings of the repository and in `README.md`
 - [ ] (owner) First release, `v0.1.0` (spec 015)

@@ -72,9 +72,10 @@ Docs
     └── Write your own policies
 Policies                      one page per policy that Symplegate ships
 Reference                     commands, resources, findings, formats
+Impressum, Privacy            linked at the foot of every page
 ```
 
-- **Four types of pages,** after [Diátaxis](https://diataxis.fr/): a tutorial teaches by doing, a guide solves one task, a concept explains, a reference is looked up. A page has exactly one type.
+- **Four types of pages,** after [Diátaxis](https://diataxis.fr/): a tutorial teaches by doing, a guide solves one task, a concept explains, a reference is looked up. A page has exactly one type. Impressum and Privacy have none.
 - **Guides are grouped by reader.** Readers know who they are before they know the terms.
 - **Policies are an area of their own,** not a part of Reference. Teams look them up most, and the catalog grows.
 - **The sidebar has at most three levels.**
@@ -102,6 +103,7 @@ The home page claims nothing that is not released. What is still being built sta
 | Left | the sidebar of the area, with the current page marked |
 | Middle | breadcrumb, title, text, links to the previous and the next page |
 | Right | "On this page" with the headings, and "Edit this page" |
+| Foot | links to Impressum and Privacy, on the home page too |
 
 On a small screen the sidebar becomes a menu and the right column disappears. The site has a light and a dark form and follows the setting of the reader's system.
 
@@ -134,7 +136,7 @@ A guide does not explain a concept, and a concept gives no steps. Each links to 
 
 ## Pages
 
-The site has 107 pages. 38 were written first, because specs 001 and 002 are implemented and `spg gateway list` and `spg schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
+The site has 109 pages. 38 were written first, because specs 001 and 002 are implemented and `spg gateway list` and `spg schema export` exist (decided, Andreas, 2026-12-27). Findings followed once the registry held the severity and meaning of every code (spec 001, Validation rules), and the policy pages once `make site-data` wrote their tables from `catalog/`. The others wait for their feature. "Written" says when: `now`, `with its source`, or `with the feature`, and the phase if it is not the MVP. Types are those above; `generated` is a reference page built from the sources.
 
 **Documentation / Overview**
 
@@ -303,6 +305,22 @@ The site has 107 pages. 38 were written first, because specs 001 and 002 are imp
 | JSON Schemas | `reference/schemas` | reference | now | The schemas of all kinds, for editors and other tools. | spec 001: schema export; G-02 |
 | Compatibility | `reference/compatibility` | reference | with the feature | The versions that work together. | concept: Versions and Releases; specs 004, 011 |
 
+**Legal pages**
+
+Decided (Andreas, 2027-01-01): the site has both pages, with as little data about the provider as the law allows.
+
+| Page | Path | Content |
+| --- | --- | --- |
+| Impressum | `impressum` | Name, address, country and email address of the provider. |
+| Privacy | `privacy` | Who is responsible, what GitHub Pages processes, what the browser stores, what happens to an email, and the rights of a reader. |
+
+- **Impressum is partly in German.** German law requires the page, and its readers look for these words: the title, "Angaben gemäß § 5 DDG", "Kontakt" and the country. Everything else in this repository is in English.
+- **The email address is `info@symplegate.org`** (decided, Andreas, 2027-01-01).
+- **Name and address are not in this repository** (proposal). Git would keep them for good, in every clone and every fork. They are the secret `SITE_PROVIDER` of the repository, one line each, and the build reads them from the environment as `params.provider`. A secret, because the log of a job shows a variable and hides a secret. Only a build of `main` gets it. Every other build says that the published site shows them, and so does a copy on your machine.
+- **The site does not go online without them.** With `PAGES_DEPLOY` set, a build of `main` fails if the secret is missing.
+- **No search finds the two pages:** not that of the site, and not a search engine that heeds `noindex`. `llms.txt` and `sitemap.xml` leave them out. The links at the foot lead to them.
+- **Privacy claims only what was checked:** in a browser, on the built site, and in the documentation of GitHub. Who adds something that stores or sends data changes this page too.
+
 ## Writing rules
 
 Decided (Andreas, 2026-12-27): the texts follow the principles of William Zinsser's *On Writing Well*. Applied to this site:
@@ -421,7 +439,7 @@ What the preview showed:
 - **A private repository needs a paid plan.** GitHub Pages is available for public repositories with GitHub Free, and for private ones with GitHub Pro, Team or Enterprise (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)).
 - **The site is public either way.** A Pages site is reachable from the internet also if its repository is private (documented, [GitHub Docs](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site)). Only an organization with GitHub Enterprise Cloud can restrict who reads a site (documented, [GitHub Docs](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)).
 - **The site goes online when the repository becomes public,** before the first release (decided, Andreas, 2027-01-01; spec 013, Order of the steps). Until then the workflow builds and checks the site in every pull request and keeps the result as a build artifact; nothing is deployed.
-- **Until the first release, a banner says so.** On top of every page it reads "Symplegate is in development. Everything may still change." and links to Project status. It is the banner of Hextra, which a reader can close. The browser remembers that in its local storage. The pull request with the versions of the first release removes the banner.
+- **Until the first release, a banner says so.** On top of every page it reads "Symplegate is in development. Everything may still change." and links to Project status. It is the banner of Hextra, which a reader can close. The browser remembers that in its local storage. The pull request with the versions of the first release removes the banner, and the page Privacy no longer names it.
 
 ## Versions
 
@@ -432,7 +450,7 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 ## Acceptance criteria
 
 1. `make site` builds the site without network access and without a warning.
-2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 107 pages.
+2. The default build contains no page with `draft: true`; a build with `--buildDrafts` contains all 109 pages.
 3. Every internal link of the built site leads to a file of the site.
 4. No script, style, font or image of the built site comes from another host.
 5. After `make site-data` the working tree has no changes.
@@ -440,8 +458,9 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 7. Every sample configuration passes `spg validate` with exit code 0. One that shows a mistake gives exactly the findings that its page shows.
 8. A test fails if a kind, a command, a finding code or a policy of the catalog has no page.
 9. The files below `/schemas/v1alpha1/` equal the output of `spg schema export`.
-10. A pull request builds the site and deploys nothing. A push to `main` deploys, once publishing is switched on.
-11. The home page, a tutorial, a policy page and a resource page are readable in the light and the dark form and at a width of 390 px, without scrolling sideways. Checked by eye before the first publication.
+10. Every page links to Impressum and Privacy. Both show name and address on the published site only.
+11. A pull request builds the site and deploys nothing. A push to `main` deploys, once publishing is switched on.
+12. The home page, a tutorial, a policy page and a resource page are readable in the light and the dark form and at a width of 390 px, without scrolling sideways. Checked by eye before the first publication.
 
 ## Open questions
 
