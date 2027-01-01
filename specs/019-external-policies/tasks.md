@@ -56,6 +56,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] The digests of the new candidates in the catalog (criterion 16)
 - [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them
 - [ ] Owner: a further candidate of `spg`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
+- [x] `sign.sh` of each example, `verify.sh` and `mirror.sh` of the platform, `apply.sh` and `up.sh` of `word-filter`; the demo and the cluster tests run them
 - [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
 - [ ] Write the results of the demo into the spec, marked as tested
 
