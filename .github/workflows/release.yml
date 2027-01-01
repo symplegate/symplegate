@@ -5,7 +5,7 @@ name: release
 
 on:
   push:
-    tags: ["v*", "wasm/**", "validators/**", "chart/**"]
+    tags: ["v*", "wasm/**", "validators/**", "chart/**", "sdk/**"]
 
 permissions: {}
 
@@ -22,7 +22,7 @@ env:
 jobs:
   # A Wasm module, the image of a validator or the Helm chart.
   artifact:
-    if: contains(github.ref_name, '/')
+    if: contains(github.ref_name, '/') && !startsWith(github.ref_name, 'sdk/')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -54,6 +54,20 @@ jobs:
           sh scripts/release-artifact.sh "$TAG" >"$RUNNER_TEMP/artifact"
           cat "$RUNNER_TEMP/artifact"
           { echo '```yaml'; cat "$RUNNER_TEMP/artifact"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+  # The SDK. The tag of a Go module is its release, so this job publishes nothing and
+  # repeats what the maintainer has checked before the push.
+  sdk:
+    if: startsWith(github.ref_name, 'sdk/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - *checkout
+      - *go
+      - run: sh scripts/release-sdk.sh "$TAG"
 
   # gwr and the agent. The agent is pushed before the release is published, whose
   # notes name its digest.

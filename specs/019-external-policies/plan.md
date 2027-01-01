@@ -94,20 +94,16 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 ## Release
 
-A Go module needs no artifact: the tag is the release. So the checks run before the tag is pushed. A workflow that fails after the push takes nothing back, and once the repository is public Go's module mirror keeps the version (spec, Versions).
+A Go module needs no artifact: the tag is the release. So the checks run before the tag is pushed. A workflow that fails after the push takes nothing back, and once the repository is public Go's module mirror can keep the version (spec, Versions).
 
 1. A maintainer creates the tag `sdk/v…` in a clone and does not push it.
-2. `scripts/release-check.sh` runs for that tag: the commit is on `main`, and `ci` is green. The script reads the tag from the clone (its source), so it needs only to learn the form `sdk/v…`.
+2. `scripts/release-check.sh` runs for that tag: the commit is on `main`, and `ci` is green.
 3. The consumer check runs against that tag, fetched by `go` from the clone.
 4. The maintainer pushes the tag, on its own (spec 015, Order of a release).
 
-One script runs steps 2 and 3, so that nobody forgets one.
+One script, `scripts/release-sdk.sh`, runs steps 2 and 3, so that nobody forgets one.
 
-**The workflow repeats both checks and publishes nothing.** `release.yml` needs three changes for that (read from its source at `main`, a6f19af2):
-
-- `sdk/**` joins the tags that start it.
-- The SDK gets a job of its own, with `contents: read` and `actions: read` and no right to write packages.
-- The job `artifact` leaves these tags out. It runs for every tag with a slash, and `scripts/release-artifact.sh` would stop with "names no artifact".
+**The workflow repeats both checks and publishes nothing.** The SDK has a job of its own in `release.yml`, with `contents: read` and `actions: read`. The job `artifact`, which runs for every other tag with a slash, leaves these tags out.
 
 **The order of the candidates,** once parts A and B are on `main` and the name is final (spec, Versions):
 
@@ -118,9 +114,7 @@ One script runs steps 2 and 3, so that nobody forgets one.
 5. The chart, if it knows new keys of the values, as it does after the rename: `chart/v0.1.0-rc.2` comes before the `gwr` that writes them (spec 015, Order of a release).
 6. A further candidate of `gwr`, `v0.1.0-rc.2` as things stand: it carries that catalog, the schema of `Environment.spec.services` and the clusters of a service of its own. The owner approves this tag like the others.
 7. The demo, with that candidate, then part D.
-8. `v0.1.0`, which waits for this spec (decided, Andreas, 2026-12-31).
-
-The session that builds part A changes spec 015 and the scripts of the release with it. The release session has offered to review that pull request.
+8. The first release, which waits for this spec (decided, Andreas, 2026-12-31). `sdk/v0.1.0` comes first in it, and the examples then name that version.
 
 ## Testing
 

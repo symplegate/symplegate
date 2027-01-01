@@ -15,8 +15,8 @@ fail() {
 
 number='(0|[1-9][0-9]*)'
 label='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
-printf '%s\n' "$tag" | grep -q -x -E "((wasm|validators)/[a-z0-9-]+/|chart/)?v$number\.$number\.$number(-$label(\.$label)*)?" ||
-	fail "a tag has the form v1.2.3, wasm/<policy>/v1.2.3, validators/<name>/v1.2.3 or chart/v1.2.3, with -rc.1 or the like for a candidate"
+printf '%s\n' "$tag" | grep -q -x -E "((wasm|validators)/[a-z0-9-]+/|chart/|sdk/)?v$number\.$number\.$number(-$label(\.$label)*)?" ||
+	fail "a tag has the form v1.2.3, wasm/<policy>/v1.2.3, validators/<name>/v1.2.3, chart/v1.2.3 or sdk/v1.2.3, with -rc.1 or the like for a candidate"
 commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || fail "there is no such tag"
 git merge-base --is-ancestor "$commit" refs/remotes/origin/main || fail "$commit does not lie on main"
 
@@ -35,6 +35,9 @@ validators/*)
 	;;
 chart/*)
 	holds deploy/helm/gatewright || fail "there is no deploy/helm/gatewright"
+	;;
+sdk/*)
+	holds scripts/release-sdk.sh || fail "there is no scripts/release-sdk.sh, which checks a version of the SDK"
 	;;
 *)
 	case $version in

@@ -347,7 +347,7 @@ Set by the owner; not code. Proposal:
 7. Switch the repository to public. Set the ruleset.
 8. Tag the first release, `v0.1.0`. Switch GitHub Pages on.
 
-Before step 8, `gwr`, the Wasm modules, the validators and the Helm chart get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the transfer (spec 015).
+Before step 8, `gwr`, the Wasm modules, the validators, the Helm chart and the SDK get only candidates such as `v0.1.0-rc.1` ([spec 015](../015-release/spec.md)). A candidate does not fix the definitions of the catalog, so the names in them can still change with step 3. `v0.1.0` fixes them. After step 3 the definitions name images that do not exist yet, so new candidates follow the transfer (spec 015).
 
 Steps 1 to 4 can happen now. The documentation site goes online with step 8, so its address depends on step 1.
 

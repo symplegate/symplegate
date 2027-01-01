@@ -17,7 +17,7 @@ One new Go dependency: the root certificates below.
 ## Layout
 
 ```text
-.github/workflows/release.yml     # a job for modules, validators and the chart, one for gwr, one after a candidate
+.github/workflows/release.yml     # a job for modules, validators and the chart, one for the SDK, one for gwr, one after a candidate
 LICENSE, NOTICE                   # as spec 013 describes them
 scripts/build.sh                  # one binary or module, with the flags of a release
 scripts/release-source.sh         # a clone with one tag, in which a release is built
@@ -28,6 +28,7 @@ scripts/release-image.sh          # an image for two architectures, in a layout
 scripts/release-chart.sh          # the Helm chart as an OCI artifact, in a layout (spec 016)
 scripts/release/                  # the Go program: tar.gz files, notices, sections of a Wasm module, the config of a chart, notes
 third_party/notices/              # licenses that a module does not hold
+scripts/release-sdk.sh            # a tag of the SDK, checked before the push and again in the workflow
 scripts/release-gwr.sh            # archives and checksums.txt
 scripts/catalog-digests.sh        # every image of the catalog exists under its digest (spec 014)
 scripts/release-publish.sh        # the release on GitHub: a draft, published last
@@ -52,6 +53,7 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **The release before.** `scripts/catalog-unchanged.sh` compares with the newest release and takes the tag of the run as an argument, to leave it out. Otherwise the check for `v0.2.0` would compare that release with itself.
 - **A release is found by its number.** `gh release view <tag>` says "release not found" also if GitHub fails to answer one of its two requests (its source). So `release-publish.sh` reads the list of releases, deletes every draft of the tag and publishes the new one by its number.
 - **Two notes on the workflow.** The steps that the jobs share are YAML anchors (documented, [GitHub Docs](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations#yaml-anchors-and-aliases)). A second run of a tag waits for the first (`concurrency`).
+- **The SDK by its tag.** `scripts/consumer.sh` packs `sdk/` of the working tree, or takes a tag. With a tag, `go` fetches the module as from GitHub, and a setting of Git puts the clone in the place of the repository there (`url.<clone>.insteadOf`). `scripts/release-sdk.sh` runs it in the clone that `scripts/release-source.sh` makes, so the scripts and the two policies are those of the tag.
 - **The cluster test** (`scripts/cluster.sh`) builds its images with `scripts/release-image.sh`, for the architecture of the machine only.
 - **Notes of a release.** `scripts/release` writes them from the catalog that it embeds and from the table of manifest features (`internal/bundle`, spec 004). So it runs in the tree of the tag.
 
@@ -61,8 +63,9 @@ The workflow only calls scripts, so `make release-test` runs the same steps agai
 - **Against the registry for tests:** the criteria 1, 2, 5 and 8 of the spec. No test reaches `ghcr.io`.
 - **The checks** of `release-check.sh` get a table of tags and repositories made in the test: a commit beside `main`, a missing golden bundle, a wrong form. A program named `gh` answers with the runs of the table.
 - **The release on GitHub:** the same way. A stand-in for `gh` keeps the releases in a directory, and the test publishes a candidate, repeats it and verifies it.
+- **The SDK:** a clone with the tag, in which a later change breaks the working tree. The stand-in for `gh` says that `ci` has passed.
 - **After a candidate:** one job with the network, criterion 9. It is part of `release.yml`, not of `ci`.
 
 ## Minutes of GitHub Actions
 
-A release starts no job of `ci`. Assessed from the builds in a thread container with two cores: a module tag takes 2 minutes, a validator tag 3, a tag of `gwr` 5, and the job after a candidate 3.
+A release starts no job of `ci`. Assessed from the builds in a thread container with two cores: a module tag takes 2 minutes, a validator tag 3, a tag of the SDK 2, a tag of `gwr` 5, and the job after a candidate 3.
