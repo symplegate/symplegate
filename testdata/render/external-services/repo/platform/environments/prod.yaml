@@ -1,0 +1,18 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata: { name: prod }
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  services:
+    word-filter:
+      url: https://Word-Filter.policies.svc.cluster.local:443
+      tls:
+        ca: ../certificates/policies-ca.pem
+        clientCertificate: { credential: gateway/word-filter-client, version: 3 }
+    audit: { url: "https://[2001:0db8::7]" }
+    header-stamp: { url: "http://header-stamp.policies.svc.cluster.local:8080" }
+    later: { url: "http://later.policies.svc" }

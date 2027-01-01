@@ -14,7 +14,7 @@ import (
 var (
 	codeRenderOrder          = finding.Define("RENDER_ORDER", finding.Error, "A policy that must run in both directions, such as `gwr-cors`, runs in only one of them on a route.")
 	codeRenderConflict       = finding.Define("RENDER_CONFLICT", finding.Error, "Two policies of a route set the same thing for the whole route, such as its timeout or its CORS headers.")
-	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS", finding.Error, "A route uses a policy whose service has no `local` block, and gwr knows no address for that service.")
+	codeRenderServiceAddress = finding.Define("RENDER_SERVICE_ADDRESS", finding.Error, "A route uses a policy whose service has no `local` block, and the environment names no address for that service under `services`.")
 )
 
 // renderProblems returns what keeps the route chains of the APIs from being
@@ -81,22 +81,15 @@ func conflictProblem(c render.Clash) *resolve.Problem {
 // addressProblem reports a policy whose service runs outside the pods and has
 // no address in the environment. An address that a SCHEMA finding leaves out
 // is there.
-//
-// The renderer cannot build the cluster of such a service yet (spec 019, tasks,
-// B), so a service with an address is reported as well.
 func addressProblem(env *model.Environment, i *resolve.Instance) *resolve.Problem {
 	d := i.Definition.Implementation.V
 	if d.Type.V != model.TypeExtProc || !i.Definition.WithoutLocal() || !d.Service.Set() || env == nil || env.Services.Unknown {
 		return nil
 	}
-	missing := " and no address in the environment"
-	if s, ok := env.Services.V[d.Service.V]; ok {
-		if s.Unknown {
-			return nil
-		}
-		missing = ", and this version of gwr cannot render its address"
+	if _, ok := env.Services.V[d.Service.V]; ok {
+		return nil
 	}
-	text := "policy " + i.ID + " calls the service " + quote(d.Service.V) + ", which has no local block" + missing
+	text := "policy " + i.ID + " calls the service " + quote(d.Service.V) + ", which has no local block and no address in the environment"
 	return &resolve.Problem{
 		Code: codeRenderServiceAddress, Policy: i.ID, Bindings: bindingsOf(i.Entries[0]),
 		Places: []resolve.Place{i.Entries[0].ReferencePlace(text)}, About: func(*model.Group) resolve.Said { return resolve.Said{Text: text} },

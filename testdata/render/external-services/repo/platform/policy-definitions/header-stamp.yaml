@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: header-stamp, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [response]
+    capabilities: [modifies-headers]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: header-stamp
+    timeout: 500ms
+    onFailure: allow
+    needs: [responseHeaders]

@@ -1,0 +1,122 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.config.route.v3.RouteConfiguration"
+    "ignore_path_parameters_in_path_matching": true
+    "name": "sales"
+    "virtual_hosts":
+      - "domains":
+          - "orders.example.com"
+        "name": "sales---orders"
+        "routes":
+          - "direct_response":
+              "body":
+                "inline_string": "gateway_error"
+              "status": 400
+            "match":
+              "safe_regex":
+                "regex": ".*//.+|.+//"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales:orders"
+                  "policies":
+                    "slot-01": "audit@1.0.0"
+                    "slot-02": "word-filter@1.0.0"
+          - "match":
+              "prefix": "/"
+            "metadata":
+              "filter_metadata":
+                "gatewright":
+                  "api": "sales:orders"
+                  "policies":
+                    "slot-01": "audit@1.0.0"
+                    "slot-02": "word-filter@1.0.0"
+            "name": "sales:orders default"
+            "route":
+              "append_x_forwarded_host": true
+              "cluster": "upstream---sales---orders"
+              "host_rewrite_literal": "orders.internal"
+              "timeout": "15s"
+        "typed_per_filter_config":
+          "slot-01":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "slot-01"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor"
+                    "failure_mode_allow": true
+                    "grpc_service":
+                      "envoy_grpc":
+                        "authority": "audit.policies.test:8443"
+                        "cluster_name": "service---audit---5f6cf504ce3e"
+                      "initial_metadata":
+                        - "key": "x-gwr-config"
+                          "value": "{\"config\":{},\"context\":{\"api\":\"sales:orders\",\"definition\":\"audit@1.0.0\",\"directions\":[\"request\",\"response\"],\"environment\":\"test\",\"gateway\":\"main\",\"group\":\"sales\",\"id\":\"audit\",\"logLevel\":\"info\",\"onFailure\":\"allow\",\"timeoutMs\":500}}"
+                    "message_timeout": "0.500s"
+                    "metadata_options":
+                      "receiving_namespaces":
+                        "untyped":
+                          - "gatewright"
+                    "mutation_rules":
+                      "allow_expression":
+                        "regex": "retry-after"
+                      "disallow_all": true
+                    "processing_mode":
+                      "request_header_mode": "SEND"
+                      "response_header_mode": "SEND"
+                    "request_attributes":
+                      - "xds.route_name"
+                      - "request.id"
+                      - "request.headers['x-correlation-id']"
+                      - "request.headers['traceparent']"
+                      - "filter_state['wasm.client_id']"
+                      - "filter_state['wasm.plan']"
+                    "response_attributes":
+                      - "xds.route_name"
+                      - "request.id"
+                      - "request.headers['x-correlation-id']"
+                      - "request.headers['traceparent']"
+                      - "filter_state['wasm.client_id']"
+                      - "filter_state['wasm.plan']"
+                    "route_cache_action": "RETAIN"
+                    "status_on_error":
+                      "code": "ServiceUnavailable"
+          "slot-02":
+            "@type": "type.googleapis.com/envoy.extensions.filters.http.filter_chain.v3.FilterChainConfigPerRoute"
+            "filter_chain":
+              "filters":
+                - "name": "slot-02"
+                  "typed_config":
+                    "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor"
+                    "allow_content_length_header": true
+                    "grpc_service":
+                      "envoy_grpc":
+                        "authority": "10.0.0.7:50051"
+                        "cluster_name": "service---word-filter---eb14e359250c"
+                      "initial_metadata":
+                        - "key": "x-gwr-config"
+                          "value": "{\"config\":{},\"context\":{\"api\":\"sales:orders\",\"definition\":\"word-filter@1.0.0\",\"directions\":[\"request\"],\"environment\":\"test\",\"gateway\":\"main\",\"group\":\"sales\",\"id\":\"word-filter\",\"logLevel\":\"info\",\"maxRequestBytes\":1048576,\"onFailure\":\"deny\",\"timeoutMs\":500}}"
+                    "message_timeout": "0.500s"
+                    "metadata_options":
+                      "receiving_namespaces":
+                        "untyped":
+                          - "gatewright"
+                    "mutation_rules":
+                      "allow_expression":
+                        "regex": "retry-after"
+                      "disallow_all": true
+                    "processing_mode":
+                      "request_body_mode": "FULL_DUPLEX_STREAMED"
+                      "request_header_mode": "SEND"
+                      "request_trailer_mode": "SEND"
+                      "response_header_mode": "SKIP"
+                    "request_attributes":
+                      - "xds.route_name"
+                      - "request.id"
+                      - "request.headers['x-correlation-id']"
+                      - "request.headers['traceparent']"
+                      - "filter_state['wasm.client_id']"
+                      - "filter_state['wasm.plan']"
+                    "route_cache_action": "RETAIN"
+                    "status_on_error":
+                      "code": "ServiceUnavailable"

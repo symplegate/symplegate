@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/andreaseri/gatewright/internal/bundle"
+	"github.com/andreaseri/gatewright/internal/model"
 	"github.com/andreaseri/gatewright/internal/resolve"
 )
 
@@ -45,38 +46,44 @@ func (b *builder) groupCluster(path string) *cluster.Cluster {
 // upstreamCluster returns the cluster of the backend of an API.
 func (b *builder) upstreamCluster(a *resolve.API) *cluster.Cluster {
 	name, u := upstreamName(a), parseUpstream(a.API.Upstream.V)
-	context := u.tlsContext()
-	if t := a.API.UpstreamTLS.V; t != nil {
-		if t.CA.Set() {
-			certificates := b.ca(a.API)
-			if certificates == "" {
-				b.fail(clustersFile, name, "has no certificates for upstreamTls.ca")
-			}
-			context.CommonTlsContext.GetValidationContext().TrustedCa = inline(certificates)
-		}
-		if t.ClientCertificate.Set() {
-			context.CommonTlsContext.TlsCertificateSdsSecretConfigs = []*tls.SdsSecretConfig{{Name: name, SdsConfig: fileSource(secretsFile(name))}}
-		}
-	}
-	return b.hostCluster(name, u, context)
+	return b.hostCluster(name, u, b.tlsContext(name, u, a.API.UpstreamTLS.V))
 }
 
-// clientCertificate returns the secret with the certificate that Envoy
-// presents to the backend of an API, nil without one. It has the name of the
-// cluster, and the agent fills it in.
-func (b *builder) clientCertificate(a *resolve.API) *tls.Secret {
-	t := a.API.UpstreamTLS.V
+// tlsContext returns how Envoy connects to the host of a cluster, with what t,
+// which may be nil, changes: the CAs it trusts and the certificate it presents.
+func (b *builder) tlsContext(cluster string, u upstream, t *model.UpstreamTLS) *tls.UpstreamTlsContext {
+	context := u.tlsContext()
+	if t == nil {
+		return context
+	}
+	if t.CA.Set() {
+		certificates := b.ca(t.CA)
+		if certificates == "" {
+			b.fail(clustersFile, cluster, "has no certificates for the file in ca")
+		}
+		context.CommonTlsContext.GetValidationContext().TrustedCa = inline(certificates)
+	}
+	if t.ClientCertificate.Set() {
+		context.CommonTlsContext.TlsCertificateSdsSecretConfigs = []*tls.SdsSecretConfig{{Name: cluster, SdsConfig: fileSource(secretsFile(cluster))}}
+	}
+	return context
+}
+
+// addClientCertificate adds the secret with the certificate that Envoy
+// presents to the host of a cluster, if t names one. It has the name of the
+// cluster, and the agent fills it in. id starts the ids of its two parts.
+func (b *builder) addClientCertificate(cluster, id string, t *model.UpstreamTLS) {
 	if t == nil || !t.ClientCertificate.Set() {
-		return nil
+		return
 	}
 	c := t.ClientCertificate.V
-	part := func(name, format string) string {
-		return b.placeholder(bundle.Credential{ID: "upstream/" + a.Group.Path + "/" + a.API.Name + "/" + name, Path: c.Credential.V, Version: versionOf(c.Version), Format: format})
+	part := func(name, format string) *core.DataSource {
+		return inline(b.placeholder(bundle.Credential{ID: id + "/" + name, Path: c.Credential.V, Version: versionOf(c.Version), Format: format}))
 	}
-	return &tls.Secret{Name: upstreamName(a), Type: &tls.Secret_TlsCertificate{TlsCertificate: &tls.TlsCertificate{
-		CertificateChain: inline(part("certificate", bundle.FormatCertificate)),
-		PrivateKey:       inline(part("private-key", bundle.FormatPrivateKey)),
-	}}}
+	b.add(secretsFile(cluster), &tls.Secret{Name: cluster, Type: &tls.Secret_TlsCertificate{TlsCertificate: &tls.TlsCertificate{
+		CertificateChain: part("certificate", bundle.FormatCertificate),
+		PrivateKey:       part("private-key", bundle.FormatPrivateKey),
+	}}})
 }
 
 // hostCluster returns the cluster of a host outside the gateway. context
@@ -96,8 +103,8 @@ func (b *builder) hostCluster(name string, u upstream, context *tls.UpstreamTlsC
 	return c
 }
 
-// tlsContext checks the certificate of the backend against the public CAs and
-// its host, which it also sends as SNI unless it is an IP address.
+// tlsContext checks the certificate of the host against the public CAs and the
+// host, which it also sends as SNI unless it is an IP address.
 func (u upstream) tlsContext() *tls.UpstreamTlsContext {
 	kind, sni := tls.SubjectAltNameMatcher_DNS, u.host
 	if u.ip {

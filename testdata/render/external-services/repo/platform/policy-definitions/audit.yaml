@@ -1,0 +1,15 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: audit, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request, response]
+    capabilities: [can-reject]
+    configSchema: { type: object }
+  implementation:
+    type: extProc
+    service: audit
+    timeout: 500ms
+    onFailure: allow
+    needs: [requestHeaders, responseHeaders]

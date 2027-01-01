@@ -1,0 +1,8 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret"
+    "name": "service---word-filter---ae14c6c7330c"
+    "tls_certificate":
+      "certificate_chain":
+        "inline_string": "${gwr:credential:service/word-filter/certificate}"
+      "private_key":
+        "inline_string": "${gwr:credential:service/word-filter/private-key}"

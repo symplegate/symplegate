@@ -1,8 +1,11 @@
 package render
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	cluster "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -40,15 +43,15 @@ var attributes = []string{
 	"filter_state['wasm." + clientProperty + "']", "filter_state['wasm." + planProperty + "']",
 }
 
-// buildExtProc calls a service in the pod (spec 003, Custom policies).
+// buildExtProc calls a service, in the pod or outside it (spec 003, Custom
+// policies).
 func buildExtProc(in input) message {
 	d := in.instance.Definition
 	i := d.Implementation.V
-	in.service(d)
 	mode := &extproc.ProcessingMode{RequestHeaderMode: extproc.ProcessingMode_SKIP, ResponseHeaderMode: extproc.ProcessingMode_SKIP}
 	out := &extproc.ExternalProcessor{
 		GrpcService: &core.GrpcService{
-			TargetSpecifier: &core.GrpcService_EnvoyGrpc_{EnvoyGrpc: &core.GrpcService_EnvoyGrpc{ClusterName: serviceName(i.Service.V)}},
+			TargetSpecifier: &core.GrpcService_EnvoyGrpc_{EnvoyGrpc: in.service(d)},
 			InitialMetadata: []*core.HeaderValue{{Key: "x-gwr-config", Value: metadata(in.document(in))}},
 		},
 		FailureModeAllow: i.OnFailure.V == "allow",
@@ -98,28 +101,71 @@ func timeoutOf(d *model.PolicyDefinition) time.Duration {
 	return out
 }
 
-func serviceName(service string) string { return resourceName("service", service) }
-
-// service adds the cluster of the service of a definition, and records it.
-func (b *builder) service(d *model.PolicyDefinition) {
+// service adds what the service of a definition needs and returns how Envoy
+// calls it.
+func (b *builder) service(d *model.PolicyDefinition) *core.GrpcService_EnvoyGrpc {
 	i := d.Implementation.V
-	s := bundle.Service{Name: i.Service.V}
-	if local := i.Local.V; local != nil {
-		s.Image, s.Digest = local.Image.V, local.Digest.V
+	service := i.Service.V
+	if !d.WithoutLocal() {
+		record(b, b.services, service, bundle.Service{Name: service, Image: i.Local.V.Image.V, Digest: i.Local.V.Digest.V}, "containers have the name")
+		c := b.localCluster(service)
+		b.add(clustersFile, c)
+		return &core.GrpcService_EnvoyGrpc{ClusterName: c.Name}
 	}
-	record(b, b.services, s.Name, s, "containers have the name")
-	b.add(clustersFile, b.serviceCluster(s.Name))
+	// Every route with the policy comes here, and a file with CAs can be long.
+	if call := b.outside[service]; call != nil {
+		return call
+	}
+	s := b.environment.Services.V[service].V
+	u := parseUpstream(s.URL.V)
+	c := b.outsideCluster(service, u, s.TLS.V)
+	b.add(clustersFile, c)
+	b.addClientCertificate(c.Name, "service/"+service, s.TLS.V)
+	// Envoy sends the name of the cluster otherwise, which a proxy in front of
+	// the service does not know.
+	call := &core.GrpcService_EnvoyGrpc{ClusterName: c.Name, Authority: u.hostHeader()}
+	b.outside[service] = call
+	return call
 }
 
-// serviceCluster returns the cluster of a service in the pod. It limits
-// nothing: the service does that itself.
-func (b *builder) serviceCluster(service string) *cluster.Cluster {
-	c := newCluster(serviceName(service), &core.Address{Address: &core.Address_Pipe{Pipe: &core.Pipe{Path: "/var/run/gwr/proc/" + service + ".sock"}}})
+// localCluster returns the cluster of a service in the pod.
+func (b *builder) localCluster(service string) *cluster.Cluster {
+	c := newCluster(resourceName("service", service), &core.Address{Address: &core.Address_Pipe{Pipe: &core.Pipe{Path: "/var/run/gwr/proc/" + service + ".sock"}}})
+	return b.callable(c, nil)
+}
+
+// outsideCluster returns the cluster of a service outside the pod.
+//
+// Its name ends with a hash of what t and the address make of it. Envoy ends
+// every call that is open on a cluster whose content changes, so a change makes
+// a new cluster, and the agent keeps the old one for the drain time.
+//
+// A connection can die without a word, and every further call would then fail
+// or wait for minutes. So after 10 s in which nothing has come, Envoy asks before the next
+// call whether the service is alive. It does not ask without a call: a gRPC
+// server with default settings ends a connection with too many questions (spec
+// 019, A service of its own).
+func (b *builder) outsideCluster(service string, u upstream, t *model.UpstreamTLS) *cluster.Cluster {
+	state := []string{u.address()}
+	if t != nil && t.CA.Set() {
+		state = append(state, "ca "+b.ca(t.CA))
+	}
+	if t != nil && t.ClientCertificate.Set() {
+		state = append(state, "client certificate")
+	}
+	sum := sha256.Sum256([]byte(strings.Join(state, "\n")))
+	name := resourceName("service", service, hex.EncodeToString(sum[:6]))
+	return b.callable(b.hostCluster(name, u, b.tlsContext(name, u, t)), &core.KeepaliveSettings{ConnectionIdleInterval: seconds(10), Timeout: seconds(5)})
+}
+
+// callable makes a cluster that of a service: HTTP/2 and no limits, which the
+// service sets itself.
+func (b *builder) callable(c *cluster.Cluster, keepalive *core.KeepaliveSettings) *cluster.Cluster {
 	c.CircuitBreakers = unlimited()
 	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
 		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": b.pack(clustersFile, c.Name, &upstreams.HttpProtocolOptions{
 			UpstreamProtocolOptions: &upstreams.HttpProtocolOptions_ExplicitHttpConfig_{ExplicitHttpConfig: &upstreams.HttpProtocolOptions_ExplicitHttpConfig{
-				ProtocolConfig: &upstreams.HttpProtocolOptions_ExplicitHttpConfig_Http2ProtocolOptions{Http2ProtocolOptions: &core.Http2ProtocolOptions{}},
+				ProtocolConfig: &upstreams.HttpProtocolOptions_ExplicitHttpConfig_Http2ProtocolOptions{Http2ProtocolOptions: &core.Http2ProtocolOptions{ConnectionKeepalive: keepalive}},
 			}},
 		}),
 	}

@@ -1,0 +1,8 @@
+"resources":
+  - "@type": "type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret"
+    "name": "service---audit---5f6cf504ce3e"
+    "tls_certificate":
+      "certificate_chain":
+        "inline_string": "${gwr:credential:service/audit/certificate}"
+      "private_key":
+        "inline_string": "${gwr:credential:service/audit/private-key}"

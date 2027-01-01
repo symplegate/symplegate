@@ -36,11 +36,11 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] `services` in `environment.json`, with examples in `testdata`
 - [x] `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; `tls.ca` as a named file (criterion 7)
 - [x] `DEF_ADAPTER_SCHEMA` for a file in a definition without `local` (criterion 9)
-- [ ] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
-- [ ] `connection_keepalive` on these clusters: a question before a call after 10 s of silence
-- [ ] Tests with Envoy: every row of the table, and a connection that dies silently (criterion 10)
+- [x] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
+- [x] `connection_keepalive` on these clusters: a question before a call after 10 s of silence
+- [x] Tests with Envoy: every row of the table, a connection that dies silently, and a new address (criterion 10)
 - [ ] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode (criterion 11); the server accepts the questions of `connection_keepalive`
-- [ ] Generated pages: the findings and the schema of `Environment`
+- [x] Generated pages: the findings and the schema of `Environment`
 
 ## C: examples, trial, demo
 
