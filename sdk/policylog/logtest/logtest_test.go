@@ -120,12 +120,10 @@ func TestProblems(t *testing.T) {
 		}
 	}
 	// A line of the service is not held to the level of the case.
-	for _, event := range []string{"started", "document_loaded", "stopped"} {
+	for _, event := range []string{"started", "document_loaded", "document_failed", "certificates_loaded", "certificates_failed", "handshake_failed", "stopped"} {
 		line := `{"level":"info","event":"` + event + `"}` + "\n"
 		for _, p := range reject.problems("error", sender(func(s string) string { return s + line }, theirs)) {
-			if strings.Contains(p, "a line of the level") {
-				t.Errorf("%s at the level error: %s", event, p)
-			}
+			t.Errorf("%s at the level error: %s", event, p)
 		}
 	}
 	// Any other value of a field that the case fixes is noticed.

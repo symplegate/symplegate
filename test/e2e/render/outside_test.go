@@ -256,8 +256,9 @@ func unknownHosts(t *testing.T) int {
 	return c.LocalAddr().(*net.UDPAddr).Port
 }
 
-// oneOutside starts a gateway with an API whose policy calls o at an address.
-func oneOutside(t *testing.T, o *outside, at *backend, timeout string) *gateway {
+// oneOutside starts a gateway with an API whose policy calls the service at an
+// address.
+func oneOutside(t *testing.T, at *backend, timeout string) *gateway {
 	t.Helper()
 	repo := platform(t).define("acme", timeout, "deny").environment("    acme: { url: \"http://acme.policies.internal:8080\" }\n")
 	return start(t, setup{backends: map[string]*backend{"invoices.internal": serve(t, nil), "acme.policies.internal:8080": at}, credentials: map[string][]string{},
@@ -268,7 +269,7 @@ func oneOutside(t *testing.T, o *outside, at *backend, timeout string) *gateway 
 func TestServiceOutsideReturns(t *testing.T) {
 	needEnvoy(t)
 	o := &outside{service: &service{}}
-	g := oneOutside(t, o, o.listen(t, 0), "2s")
+	g := oneOutside(t, o.listen(t, 0), "2s")
 	g.send(request{}).expect(t, "before", 200, "")
 	o.server.Stop()
 	g.send(request{}).expect(t, "without the service", 503, "policy_unavailable")
@@ -281,7 +282,7 @@ func TestServiceOutsideReturns(t *testing.T) {
 func TestServiceOutsideMoves(t *testing.T) {
 	needEnvoy(t)
 	before, after := &outside{service: &service{}}, &outside{service: &service{}}
-	g := oneOutside(t, before, before.listen(t, 0), "2s")
+	g := oneOutside(t, before.listen(t, 0), "2s")
 	g.backends["new.policies.internal:9090"] = after.listen(t, 0)
 	g.repo.edit(t, "platform/test.yaml", "http://acme.policies.internal:8080", "http://new.policies.internal:9090")
 	answers := g.during(request{}, func() {
@@ -318,7 +319,7 @@ func TestServiceOutsideSilent(t *testing.T) {
 	t.Parallel()
 	release := make(chan struct{})
 	o := &outside{service: &service{decide: func(message) verdict { <-release; return verdict{} }}}
-	g := oneOutside(t, o, o.listen(t, 0), "1s")
+	g := oneOutside(t, o.listen(t, 0), "1s")
 	c := g.begin(request{})
 	select {
 	case r := <-c:
@@ -368,6 +369,8 @@ func (c *connection) patient(r request) response {
 // relay passes connections on to a service, until the test lets them die
 // without a word: they stay open, but nothing goes through any more.
 type relay struct {
+	// to is the port to which new connections go.
+	to    atomic.Int64
 	mu    sync.Mutex
 	dead  []*atomic.Bool
 	total int
@@ -375,6 +378,7 @@ type relay struct {
 
 func (r *relay) start(t *testing.T, to int) *backend {
 	t.Helper()
+	r.to.Store(int64(to))
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -386,7 +390,7 @@ func (r *relay) start(t *testing.T, to int) *backend {
 			if err != nil {
 				return
 			}
-			out, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(to))
+			out, err := net.Dial("tcp", "127.0.0.1:"+strconv.FormatInt(r.to.Load(), 10))
 			if err != nil {
 				in.Close()
 				continue
@@ -446,7 +450,7 @@ func TestServiceOutsideDies(t *testing.T) {
 			t.Parallel()
 			o, r := &outside{service: &service{decide: decide}}, &relay{}
 			o.listen(t, 0)
-			test(t, oneOutside(t, o, r.start(t, o.port), "2s"), r)
+			test(t, oneOutside(t, r.start(t, o.port), "2s"), r)
 		})
 	}
 

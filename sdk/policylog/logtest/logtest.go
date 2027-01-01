@@ -54,8 +54,8 @@ var levels = map[policylog.Result]policylog.Level{"passed": "info", "rejected": 
 // are those of them that belong to the service, not to an instance; the test
 // does not compare their level. types are the kinds of custom policies.
 var (
-	lifeCycle = []string{"started", "config_loaded", "config_failed", "document_loaded", "document_failed", "stopped"}
-	service   = []string{"started", "document_loaded", "document_failed", "stopped"}
+	lifeCycle = []string{"started", "config_loaded", "config_failed", "document_loaded", "document_failed", "certificates_loaded", "certificates_failed", "handshake_failed", "stopped"}
+	service   = []string{"started", "document_loaded", "document_failed", "certificates_loaded", "certificates_failed", "handshake_failed", "stopped"}
 	types     = []string{"wasm", "extProc", "extAuthz"}
 )
 

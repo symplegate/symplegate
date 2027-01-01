@@ -42,9 +42,10 @@ func socketDir(t *testing.T) string {
 // service runs the library as the pod does, with the endpoints on a Unix
 // socket, so that a test needs no port.
 type service struct {
-	socket, web string
-	out         *output
-	stop        context.CancelFunc
+	// address is where a service outside the pod listens.
+	socket, web, address string
+	out                  *output
+	stop                 context.CancelFunc
 	// err is what run returned once done is closed.
 	done chan struct{}
 	err  error
@@ -52,14 +53,20 @@ type service struct {
 
 func startService(t *testing.T, dir string, p *policy) *service {
 	t.Helper()
-	s := &service{socket: filepath.Join(dir, "gwr-test-1-0-0.sock"), web: filepath.Join(dir, "web.sock"), out: &output{}, done: make(chan struct{})}
+	return startWith(t, dir, Options{Socket: filepath.Join(dir, "gwr-test-1-0-0.sock")}, p)
+}
+
+// startWith is startService with options that say where the service listens.
+func startWith(t *testing.T, dir string, o Options, p *policy) *service {
+	t.Helper()
+	s := &service{socket: o.Socket, web: filepath.Join(dir, "web.sock"), out: &output{}, done: make(chan struct{})}
 	web, err := net.Listen("unix", s.web)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.stop = cancel
-	o := Options{Service: "gwr-test-1-0-0", MemoryLimit: limit, Socket: s.socket, Version: "1.0.0", Log: s.out}
+	o.Service, o.MemoryLimit, o.Version, o.Log = "gwr-test-1-0-0", limit, "1.0.0", s.out
 	go func() {
 		defer close(s.done)
 		s.err = run(ctx, o, func(*policylog.Document) (Instance, error) { return p, nil }, web)
@@ -68,13 +75,30 @@ func startService(t *testing.T, dir string, p *policy) *service {
 		cancel()
 		<-s.done
 	})
-	eventually(t, "the service is ready", func() bool { code, _ := s.get(t, "/ready"); return code == 200 })
+	eventually(t, "the service is ready", func() bool {
+		code, _ := s.get(t, "/ready")
+		select {
+		case <-s.done:
+			t.Fatalf("the service ended: %v", s.err)
+		default:
+		}
+		return code == 200
+	})
+	if o.Address != "" {
+		eventually(t, "the line of the start", func() bool {
+			for _, l := range eventsOf(decoded(t, s.out), "started") {
+				s.address, _ = l["data"].(map[string]any)["address"].(string)
+			}
+			return s.address != ""
+		})
+	}
 	return s
 }
 
 func (s *service) get(t *testing.T, path string) (int, string) {
 	t.Helper()
-	c := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+	// Nobody answers if the service has ended.
+	c := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", s.web)
 	}}}
 	resp, err := c.Get("http://service" + path)
