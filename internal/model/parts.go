@@ -25,7 +25,7 @@ var groupParts = [][]string{
 var parts = map[Kind][][]string{
 	KindGroup:            groupParts,
 	KindGroupOverride:    groupParts,
-	KindEnvironment:      {{"spec", "trust", "signers", "*"}},
+	KindEnvironment:      {{"spec", "trust", "signers", "*"}, {"spec", "services", "*"}},
 	KindPolicyDefinition: {{"spec", "interface", "configSchema"}},
 	KindPolicy:           {{"spec"}},
 	KindPolicyBinding:    {{"spec"}, {"spec", "require", "*"}},

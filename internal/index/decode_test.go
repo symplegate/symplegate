@@ -95,6 +95,7 @@ type walk struct {
 var keys = map[string]string{
 	"API": "api", "APIs": "apis", "CA": "ca", "CPU": "cpu", "ClientID": "clientId", "ID": "id",
 	"OpenAPI": "openapi", "WSDL": "wsdl", "WSDLVersion": "wsdlVersion", "UpstreamTLS": "upstreamTls",
+	"URL": "url", "TLS": "tls",
 	"RoutePath": "path", "SignerName": "name", "CapabilityName": "name",
 }
 

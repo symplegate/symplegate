@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "SCHEMA",
+      "severity": "error",
+      "file": "platform/policy-definitions/acme.yaml",
+      "line": 15,
+      "column": 5,
+      "message": "implementation.service: not allowed with this type"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

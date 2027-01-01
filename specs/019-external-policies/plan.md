@@ -18,7 +18,8 @@ wasm/policies/, wasm/probe/      # import sdk/wasmpolicy and sdk/policylog
 cmd/gwr-oas-validation/, cmd/gwr-wsdl-validation/   # import sdk/extproc
 examples/policies/               # the five examples and configuration/ (spec, The examples)
 schemas/v1alpha1/environment.json    # services
-internal/validate/               # ENV_SERVICE_TLS, ENV_SERVICE_UNUSED; DEF_ADAPTER_SCHEMA for a file without local
+internal/validate/               # ENV_SERVICE_TLS, ENV_SERVICE_UNUSED
+internal/schema/, internal/index/    # DEF_ADAPTER_SCHEMA for a file without local
 internal/render/clusters.go      # service---<name> from an address; authority in the filter
 scripts/consumer.sh              # the consumer check: copy, module proxy, build, test
 scripts/demo.sh                  # the demo with Docker Compose and a registry
@@ -64,11 +65,11 @@ The consumer check starts with two modules of its own under `test/consumer/`. Pa
 
 ## A service of its own
 
-- **Schema.** `services` in `environment.json`: a map by the name pattern; `url` with the pattern of an API's `upstream`, without a path; `tls` with the two fields of `upstreamTls`.
-- **Validate.** `ENV_SERVICE_TLS` reuses the checks of `API_UPSTREAM_TLS`. `ENV_SERVICE_UNUSED` runs once per environment, over all definitions. The file `tls.ca` joins the named files of spec 001.
-- **Render.** The cluster of a service is built by the code that builds the cluster of a backend, with HTTP/2 and without the options of a route. The client certificate takes the path of `upstreamTls.clientCertificate`: a credential in the manifest, a secret in SDS. `RENDER_SERVICE_ADDRESS` stays for an environment without the entry.
-- **Keepalive.** `connection_keepalive` with an interval of 10 s and a timeout of 5 s on these clusters. The test cuts the connection with a proxy that stops forwarding, and measures when Envoy opens a new one.
-- **The library.** `Serve` chooses the listener by `GWR_PROC_ADDRESS`. The socket code, the probe and the stop stay as they are.
+- **Schema.** `services` in `environment.json`: a map with `propertyNames` for the name pattern; `url` with the pattern of an API's `upstream`, without a path; `tls` with the two fields of `upstreamTls`. Both get definitions of their own: those of an API allow a path, leave `credential` optional for an override, and describe a backend.
+- **Validate.** `ENV_SERVICE_TLS` shares the checks of `API_UPSTREAM_TLS`. It and `ENV_SERVICE_UNUSED` run once and go through all environments, like the rules on trust. A run per environment would add `(in prod)` to a message in the file of `prod` itself. The file `tls.ca` joins the named files of spec 001.
+- **Render.** The cluster of a service is built by the code that builds the cluster of a backend, with HTTP/2, without the options of a route and without a limit. The client certificate takes the path of `upstreamTls.clientCertificate`: a credential in the manifest, a secret in SDS. It is made with the cluster, once per service. The manifest records a service only if it has `local`. `RENDER_SERVICE_ADDRESS` stays for an environment without the entry.
+- **Keepalive.** `connection_keepalive` with a `connection_idle_interval` of 10 s and a `timeout` of 5 s, and without an `interval`, on these clusters only. The test cuts the connection with a proxy that stops forwarding, and measures when Envoy opens a new one. A second test holds an upload of more than 40 s against a server with the default settings of gRPC.
+- **The library.** `OptionsFromEnv` reads the four variables. `run` opens the TCP listener in place of the socket and gives the gRPC server its TLS credentials. The server accepts a question every 5 s, also without a call (`KeepaliveEnforcementPolicy`). The socket code, the probe and the stop stay as they are.
 
 ## Examples, trial and demo
 

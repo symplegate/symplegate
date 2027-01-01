@@ -28,9 +28,10 @@ import (
 // return. It walks every document of a known kind as written, also one the
 // load stage or a SCHEMA finding leaves out, and finds every value that
 // names a file: openapi, wsdl and upstreamTls.ca of an API, openapi of a
-// rule, keyless.trustedRoot of a signer, agent.ca of a gateway, and the strings that a file mark
-// of a configSchema names in any branch, in a config, a rateLimit,
-// overrides or a default. It resolves each, records the file of the
+// rule, keyless.trustedRoot of a signer, tls.ca of a service of an
+// environment, agent.ca of a gateway, and the strings that a file mark of a
+// configSchema names in any branch, in a config, a rateLimit, overrides or a
+// default. It resolves each, records the file of the
 // inventory it names as used, reads each one that lies inside the input of
 // its resource and belongs to it, and follows the references of what it
 // reads. The rules look the paths up afterwards.
@@ -272,6 +273,7 @@ func namedFields(kind model.Kind, spec *source.Node, add func(*source.Node)) {
 				value(s.Get("keyless").Get("trustedRoot"))
 			}
 		}
+		each(spec.Get("services"), func(_ string, s *source.Node) { value(s.Get("tls").Get("ca")) })
 	}
 }
 

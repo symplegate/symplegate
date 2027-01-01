@@ -1,0 +1,17 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: test
+spec:
+  secretStore:
+    type: file
+    pathPrefix: /var/run/secrets/gateway
+  services:
+    acme:
+      url: https://acme.policies.test
+      tls:
+        clientCertificate: { credential: gateway/acme-client, version: 2 }
+    word-filter:
+      url: http://word-filter.policies.test
+      tls:
+        clientCertificate: { credential: gateway/word-filter-client, version: 0 }

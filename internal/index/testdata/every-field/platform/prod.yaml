@@ -24,3 +24,9 @@ spec:
           trustedRoot: files/trusted-roots/root.json
     verify:
       bundle: { signers: [ci], mode: enforce }
+  services:
+    acme:
+      url: https://acme.policies.svc:8443
+      tls:
+        ca: files/policies-ca.pem
+        clientCertificate: { credential: gateway/acme-client, version: 3 }

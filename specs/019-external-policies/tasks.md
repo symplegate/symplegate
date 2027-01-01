@@ -4,7 +4,7 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## Specs first
 
-- [ ] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
+- [x] Spec 001: `Environment.spec.services` in the text, the table of named files and the findings `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; the test that counts the codes
 - [ ] Spec 003: External services with the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one
 - [ ] Spec 010: the library is `sdk/extproc`; the variables `GWR_PROC_ADDRESS` and `GWR_PROC_TLS_*`; plan and tasks
 - [x] Spec 012: the rows of the pages; Checks, 4; the shortcode `example`
@@ -33,13 +33,13 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## B: a service of its own
 
-- [ ] `services` in `environment.json`, with examples in `testdata`
-- [ ] `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; `tls.ca` as a named file (criterion 7)
-- [ ] `DEF_ADAPTER_SCHEMA` for a file in a definition without `local` (criterion 9)
+- [x] `services` in `environment.json`, with examples in `testdata`
+- [x] `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED`; `tls.ca` as a named file (criterion 7)
+- [x] `DEF_ADAPTER_SCHEMA` for a file in a definition without `local` (criterion 9)
 - [ ] Render: the cluster from the address, with TLS and the client certificate; `authority`; nothing in the workload and nothing under `services` of the manifest (criterion 8)
-- [ ] `connection_keepalive` on these clusters
+- [ ] `connection_keepalive` on these clusters: a question before a call after 10 s of silence
 - [ ] Tests with Envoy: every row of the table, and a connection that dies silently (criterion 10)
-- [ ] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode (criterion 11)
+- [ ] `sdk/extproc`: `GWR_PROC_ADDRESS`, `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY`, `GWR_PROC_TLS_CLIENT_CA`; no data files in this mode (criterion 11); the server accepts the questions of `connection_keepalive`
 - [ ] Generated pages: the findings and the schema of `Environment`
 
 ## C: examples, trial, demo

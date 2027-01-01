@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "DEF_ADAPTER_UNKNOWN",
+      "severity": "error",
+      "file": "platform/policy-definitions/decide.yaml",
+      "line": 12,
+      "column": 11,
+      "message": "implementation.type: gwr cannot render extAuthz yet; use extProc"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  }
+}

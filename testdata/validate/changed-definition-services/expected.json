@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_UNUSED",
+      "severity": "warning",
+      "file": "platform/environments/prod.yaml",
+      "line": 12,
+      "column": 5,
+      "message": "services: \"acme\" is the service of no definition without a local block"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 2
+  }
+}

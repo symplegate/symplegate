@@ -1,6 +1,6 @@
 kind: Environment
 apiVersion: gatewright.org/v1alpha1
-description: 'An environment, such as test or prod: where its secrets lie and which signers it trusts.'
+description: 'An environment, such as test or prod: where its secrets lie, which signers it trusts and where the policy services outside the pods run.'
 levels:
 - path: ''
   fields:
@@ -25,7 +25,7 @@ levels:
     - text: object
       level: spec
     required: true
-    description: The secret store and the trust of the environment.
+    description: The secret store, the trust and the addresses of the policy services outside the pods.
 - path: metadata
   fields:
   - name: name
@@ -52,6 +52,12 @@ levels:
       level: spec.trust
     required: false
     description: The signers whose signatures the environment accepts, and what it verifies. Without it, nothing is verified.
+  - name: services
+    type:
+    - text: map of object
+      level: spec.services.<name>
+    required: false
+    description: The policy services that run outside the pods of the gateways, each with its address. The key is the service that a policy definition names, such as word-filter-1-0-0. That definition has the type extProc and no local block.
 - path: spec.secretStore
   fields:
   - name: type
@@ -76,7 +82,7 @@ levels:
     type:
     - text: string
     required: false
-    description: 'The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups and policies is relative to it.'
+    description: 'The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups, policies and the services of the environment is relative to it.'
 - path: spec.secretStore.auth
   fields:
   - name: method
@@ -199,3 +205,41 @@ levels:
     - text: '"off"'
     required: false
     description: 'The mode for a missing or invalid signature: enforce, the default, to refuse the artifact; warn, to use it with a warning; off, to check nothing.'
+- path: spec.services.<name>
+  fields:
+  - name: url
+    type:
+    - text: string
+    required: true
+    description: 'The http or https URL of the service: a host and an optional port, 80 or 443 without one. It has no path, not even a single /.'
+  - name: tls
+    type:
+    - text: object
+      level: spec.services.<name>.tls
+    required: false
+    description: 'How the gateway connects to the service: the certificate it presents and the CA certificates it trusts. Only with an https URL.'
+- path: spec.services.<name>.tls
+  fields:
+  - name: clientCertificate
+    type:
+    - text: object
+      level: spec.services.<name>.tls.clientCertificate
+    required: false
+    description: The certificate and key that the gateway presents to the service for mutual TLS, from the environment's secret store.
+  - name: ca
+    type:
+    - text: string
+    required: false
+    description: The path of a PEM file with the CA certificates that the service's certificate must chain to, relative to this file. Only these CAs are trusted then, not the public ones.
+- path: spec.services.<name>.tls.clientCertificate
+  fields:
+  - name: credential
+    type:
+    - text: string
+    required: true
+    description: The path of the certificate and key in the secret store, relative to its pathPrefix.
+  - name: version
+    type:
+    - text: integer
+    required: false
+    description: The version of the certificate and key in a vault secret store, 1 or more, which pins them.

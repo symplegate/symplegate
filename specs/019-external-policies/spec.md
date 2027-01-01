@@ -90,7 +90,7 @@ The author chooses between a module and a service. The platform team chooses whe
 | Definition | `type: wasm` | `type: extProc` with `local` | `type: extProc` without `local` |
 | Artifact | OCI artifact with one layer `application/wasm` | container image | whatever the platform deploys |
 | Pinned by | `implementation.digest`, the digest of the manifest | `local.digest` | the platform's own deployment |
-| In the signed bundle | image and digest, in the manifest | image and digest, in the manifest; the workload starts `image@digest`, and the agent checks only that the socket exists | the address, in `cds.yaml` |
+| In the signed bundle | image and digest, in the manifest | image and digest, in the manifest; the workload starts `image@digest`, and the agent checks only that the socket exists | the address in `cds.yaml`, its `authority` also in the route files |
 | Fetched by | the agent, when it loads a bundle | the cluster, when the pod starts | the platform |
 | Platform allows | the repository in `bundle.allowedSources` | the service in `policyContainers`, if the gateway lists them | the address in `Environment.spec.services` |
 | Registry credentials | `kubernetes.registrySecret`, read by the agent | the same Secret, as `imagePullSecrets` | the platform's |
@@ -160,7 +160,7 @@ These lists are the contract of specs 003 and 010, not new rules. A mistake in t
 
 ## A service of its own
 
-An `extProc` definition without `local` names a service that the platform runs wherever it wants. Spec 003 calls it an external service and gives it no address. This spec gives it one.
+An `extProc` definition without `local` names a service that the platform runs wherever it wants. Spec 003 calls it an external service. Its address stands in the `Environment`.
 
 ```yaml
 # platform/environments/prod.yaml
@@ -176,20 +176,25 @@ spec:
 
 | Field | Rule |
 | --- | --- |
-| `services` | optional map. A key has the name pattern and is the `service` of a definition (decided, Andreas, 2026-12-23: `Environment.spec.services.<name>.url`) |
-| `url` | required. An `http` or `https` URL with a host of at most 253 characters and an optional port, 80 or 443 without one. A path, a query or a user is `SCHEMA` |
-| `tls` | only with `https`. `ca` and `clientCertificate` have the forms and rules of `upstreamTls` of an API (spec 001). `ca` is a named file like `agent.ca` of a `Gateway` |
+| `services` | optional map. A key is the `service` of a definition (decided, Andreas, 2026-12-23: `Environment.spec.services.<name>.url`). It has the name pattern; any other key is `SCHEMA` |
+| `url` | required. An `http` or `https` URL with a host of at most 253 characters and an optional port, 80 or 443 without one. A path, even a single `/`, a query or a user is `SCHEMA` |
+| `tls` | only with `https`. `ca` and `clientCertificate`, with its `credential` and `version`, have the forms and rules of `upstreamTls` of an API (spec 001). `ca` is a named file like `agent.ca` of a `Gateway` |
 
-- **The address belongs to the environment.** One definition then serves every environment, and test and production reach different services. An environment without the entry cannot use the policy: that stays `RENDER_SERVICE_ADDRESS` (spec 003).
+- **The address belongs to the environment.** One definition then serves every environment, and test and production reach different services. An environment without the entry cannot use the policy: that stays `RENDER_SERVICE_ADDRESS` (spec 003). An entry with a `SCHEMA` finding gets no other finding, and neither does a use of its policy.
 - **`ENV_SERVICE_TLS`** (error) reports `tls` with an `http` URL, and what `API_UPSTREAM_TLS` reports for a backend.
-- **`ENV_SERVICE_UNUSED`** (warning) reports an entry whose key no definition names as `service`, or only definitions with `local`. Such an entry does nothing, and a typing mistake would otherwise show only where a team uses the policy.
+- **`ENV_SERVICE_UNUSED`** (warning) reports an entry whose key no definition names as `service`, or only definitions with `local`. Such an entry does nothing, and a typing mistake would otherwise show only where a team uses the policy. The warning is left out while an error leaves open what a definition names (spec 001), and in `gwr push`, which checks only the `Environment` (spec 005).
 - **No files.** A service of its own cannot read `/etc/gwr/files/`. A mark `x-type: file` in the `configSchema` of a definition without `local` is `DEF_ADAPTER_SCHEMA`, as it is for a Wasm module (spec 003).
 - **No credentials,** as for every service (`RENDER_CREDENTIAL_TARGET`, spec 003).
-- **The cluster keeps its name,** `service---<name>`. Its address follows the rules of a backend (spec 003, Clusters): a host name gives `STRICT_DNS` with `dns_lookup_family: V4_PREFERRED`, an IP address `STATIC`; HTTP/2; a connect timeout of 5 s. With `https`, Envoy checks the certificate against `tls.ca`, or against the certificates of its image, and against the host, which it also sends as SNI. A client certificate reaches Envoy as that of a backend does.
-- **The call names the host.** Envoy sends the name of the cluster as `:authority` (tested). The renderer sets `authority` to the host of the URL, with its port if the URL has one, so that a proxy in front of the service can route the call (tested).
-- **The filter does not change.** Document, body modes, time limit and `onFailure` are those of a service in the pod.
-- **The agent checks nothing.** The manifest lists only the services of the pod under `services` (spec 005). A service of its own may be down when a bundle arrives, and `onFailure` decides.
-- **The pod does not change.** Adding, moving or removing a service of its own needs a bundle and no rollout (assessed: the address stands in `cds.yaml`). The NetworkPolicy of spec 011 limits only incoming traffic. A platform that limits outgoing traffic opens the way itself.
+- **The cluster keeps its name,** `service---<name>`. Its address follows the rules of a backend (spec 003, Clusters): a host name gives `STRICT_DNS` with `dns_lookup_family: V4_PREFERRED`, an IP address `STATIC`; HTTP/2; a connect timeout of 5 s. With `https`, Envoy checks the certificate against `tls.ca`, or against the certificates of its image, and against the host, which it also sends as SNI unless it is an IP address. Like the cluster of a service in the pod it limits nothing: with Envoy's default of 1024 calls at the same time, the next one would get `503` (spec 003).
+- **A client certificate** reaches Envoy as that of a backend does. Each service has one secret in `sds/service---<name>.yaml`, whatever number of APIs use it. Its ids are `service/<name>/certificate` and `service/<name>/private-key`.
+- **The call names the host.** Envoy sends the name of the cluster as `:authority` (tested). The renderer sets `authority` to the host of the URL, so that a proxy in front of the service can route the call (tested). It is written like the `Host` header for a backend (spec 003, Host and port): with the port only if it is not the default of the scheme.
+- **The rest of the filter does not change.** Document, body modes, time limit and `onFailure` are those of a service in the pod.
+- **The agent does not ask whether the service is there.** The manifest lists only the services of the pod under `services` (spec 005). A service of its own may be down when a bundle arrives, and `onFailure` decides. A client certificate is a credential like any other: without its value the agent refuses the bundle (spec 004, Missing values).
+- **A new address needs no rollout.** Adding or removing a service of its own, or giving it another address, needs only a bundle (assessed). The address stands in `cds.yaml`, and the `authority` made of it in the route files of the groups that use the policy. A new `authority` therefore resets the rate limit counters of these groups and loads their Wasm policies again (spec 003). For a moment calls reach the new address with the old `authority` (spec 004).
+- **Moving a service into the pod or out of it needs a rollout.** A service that leaves the pod is a removed local service of spec 011: first the bundle, then the pods. One that enters it is a new local service: first the pods. A definition holds in every environment, and `DEF_SERVICE_IMAGE_CONFLICT` refuses a `service` with and without `local`. Environments that move at different times need a second version of the definition with a `service` of its own.
+- **Envoy's memory.** Envoy may hold on the way back what a service has collected, wherever the service runs. `gwr` does not know the memory of a service of its own and does not count it (spec 011). The platform adds its budget to `resources.envoy.memory`.
+- **The network.** The NetworkPolicy of spec 011 limits only incoming traffic. A platform that limits outgoing traffic opens the way itself.
+- **Plain `http` is allowed** (decided, point 13). Bodies of clients then cross the network unencrypted. The page for platform teams says so and shows `https` first.
 
 Tested with Envoy 1.40.2, a hand-written configuration with the filter that the renderer writes, and a throwaway service on TCP:
 
@@ -206,8 +211,21 @@ Tested with Envoy 1.40.2, a hand-written configuration with the filter that the 
 | The service stopped, then started again | `503`, then `200`, without a new configuration |
 | A service that never answers | the request got no answer: not within 8 s with a `message_timeout` of 2 s, and not within 20 s with a `timeout` of 3 s on the gRPC service as well. A service enforces its own time limit (decided, spec 003) |
 
-- **Not tested:** a connection that dies without a word. Envoy can ask over an idle HTTP/2 connection whether the peer is alive (documented, [`connection_keepalive`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto)). Proposal: an interval of 10 s and a timeout of 5 s; the build tests it.
-- **Plain `http` is allowed** (decided, point 13). Bodies of clients then cross the network unencrypted. The page for platform teams says so and shows `https` first.
+**A connection that dies without a word.** Envoy then waits for an answer that never comes, and every further call joins the wait. HTTP/2 can ask whether the peer is alive ([`connection_keepalive`](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto)). The clusters of these services have `connection_idle_interval: 10s` and `timeout: 5s`: if nothing has arrived for 10 s, Envoy asks before it sends the next call, and gives the connection up if no answer comes within 5 s.
+
+Tested with Envoy 1.40.2, a service on grpc-go 1.84.0 with its default settings, and a proxy that stops forwarding:
+
+| Case | Without a question | A question every 10 s | A question before a call |
+| --- | --- | --- | --- |
+| The service is well, an upload takes 60 s | `200` | `503` after 43 s | `200` |
+| The connection dies under traffic | no answer | `503`, from 17 s on `200` | `503`, from 15 s on `200` |
+| It dies while nothing is sent | no answer | `200` | the first call `503` after 5 s, then `200` |
+| It dies with one call open, and a second one comes after 12 s | no answer | not tested | `503` for both, 5 s after the second |
+| It dies with one call open, and no other comes | no answer | `503` after 16 s | no answer |
+
+- **Why not every 10 s,** which was the first proposal: a gRPC server with default settings accepts a question every 5 minutes. It counts the ones that come too early and closes the connection at the third, with every call on it. Only an answer to a call resets the count. The service of another author has these settings.
+- **What stays open.** A single call on a dead connection waits until the next one comes, like a call to a service that never answers.
+- **The limit.** The count can also fill up with questions before calls: four calls begin more than 10 s apart, and the service answers none of them in the meantime. Of seven uploads of 60 s that began 11 s apart, five got `503` (tested, with the fixed windows of the library of spec 010). A service that accepts a question every 5 s passed all seven (tested). The library therefore accepts them, and the pages Publish a service image and Build a policy without the SDK name the setting.
 - **Later:** more than one address per service, health checks of Envoy, and limits on the calls.
 
 ## Adopting a policy
@@ -218,7 +236,7 @@ The platform team takes these steps. None needs a release of `gwr`.
 2. **Copy the definition** into the platform inputs and commit it. The name may change, as long as it has no `gwr-`: the name of a definition belongs to the platform.
 3. **Mirror, if wanted.** `oras cp` copies a module into the platform's registry and keeps its digest (tested, spec 015); for an image this is assessed. The definition then needs only another `image`. A mirror also keeps the gateway independent of the author's registry, and lets the platform sign with its own key.
 4. **Give access.** A module: its repository in `Gateway.spec.bundle.allowedSources` (spec 011). A private registry: one entry per host in the Secret of `kubernetes.registrySecret`, which serves the agent and the image pulls (specs 004 and 011).
-5. **Place a service.** In the pod: keep `local`, name the service in `policyContainers` if the gateway lists them, and roll out the pods before the bundle (spec 011). On its own: remove `local`, deploy the service, and name its address in each `Environment`.
+5. **Place a service.** In the pod: keep `local`, name the service in `policyContainers` if the gateway lists them, and roll out the pods before the bundle (spec 011). On its own: remove `local` from every version with that `service`, deploy the service, and name its address in each `Environment`. If it ran in the pod before, take it out of `policyContainers` and `resources.services` as well.
 6. **Check.** `gwr validate`, and `gwr render --validation-dir --wasm-dir` with the real module (spec 003).
 
 What the review asks, because nothing else does:
@@ -271,7 +289,7 @@ One image runs both ways. The variables decide. Their names are decided (point 1
 | `GWR_PROC_TLS_CERT`, `GWR_PROC_TLS_KEY` | files with the certificate and the key. With them the library speaks TLS, without them plain HTTP/2 |
 | `GWR_PROC_TLS_CLIENT_CA` | a file of CA certificates. With it the library accepts only callers with a certificate of one of them |
 
-`GWR_PROC_SERVICE`, `GWR_PROC_MEMORY_LIMIT` and `GWR_PROC_LISTEN` keep their meaning (spec 010); the platform's deployment sets them. The library reads the files at its start. A policy that needs data files refuses to start with `GWR_PROC_ADDRESS`.
+`GWR_PROC_SERVICE`, `GWR_PROC_MEMORY_LIMIT` and `GWR_PROC_LISTEN` keep their meaning (spec 010); the platform's deployment sets them. The library reads the files at its start. It accepts a question of Envoy every 5 s, also without an open call (see A connection that dies without a word). A policy that needs data files refuses to start with `GWR_PROC_ADDRESS`.
 
 ### What the helpers do not cover
 
@@ -378,8 +396,8 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 | Build a Wasm policy | `docs/guides/custom-policies/wasm` | outline today | a module in a repository of your own, with `sdk/wasmpolicy`: create the module, write the policy, test, build | `country-allow-list` |
 | Publish a Wasm module | `docs/guides/custom-policies/publish-wasm` | new | Packing a module: the push, the digest, the fixed date, the limits, the signature, the definition file | `country-allow-list` |
 | Build a policy as a service | `docs/guides/custom-policies/local-service` | outline today | a service with `sdk/extproc`, and what its image must keep to | `json-depth-limit` |
-| Publish a service image | `docs/guides/custom-policies/publish-service` | new | the image, its digest, the health check, the signature, the definition with `local`, and the variables for a service of its own | `json-depth-limit`, `word-filter` |
-| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | new | the two lists of The contract is the only requirement, step by step | `response-stamp`, `request-tag` |
+| Publish a service image | `docs/guides/custom-policies/publish-service` | new | the image, its digest, the health check, the signature, the definition with `local`, the variables for a service of its own, and how often it must accept a question of Envoy | `json-depth-limit`, `word-filter` |
+| Build a policy without the SDK | `docs/guides/custom-policies/without-sdk` | new | the two lists of The contract is the only requirement, step by step; for a service of its own, how often it must accept a question of Envoy | `response-stamp`, `request-tag` |
 | Log from a policy | `docs/guides/custom-policies/logging` | outline today | the lines, the log test, and how a policy without the SDK shows them | `country-allow-list`, `request-tag` |
 | Adopt a policy from another repository | `docs/guides/platform/adopt-a-policy` | new | the steps and the review of Adopting a policy | `country-allow-list` |
 | Run Wasm policies | `docs/guides/platform/run-wasm-policies` | new | sources and credentials, what the agent pulls and checks, a mirror, a new version, the limits, what a failure does, where the lines are | `country-allow-list` from the author's registry; from a mirror; a new version; `response-stamp` |
@@ -415,9 +433,9 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 5. `go.mod` and `go.sum` of the root module name no proxy-wasm module, and `gwr` and `gwr-agent` link none. The `go.sum` of `country-allow-list` names no gRPC module, and that of `json-depth-limit` no proxy-wasm module.
 6. `go get <repository>/sdk@<version>` works from a copy of the examples outside the clone, for the tag `sdk/<version>` of a commit on `main`.
 7. An `Environment` with `services` passes `gwr validate`. A path in `url`, `tls` with `http`, and an entry that no definition without `local` names each give their finding. A use of the policy in an environment without the entry is `RENDER_SERVICE_ADDRESS`.
-8. For a service of its own, `cds.yaml` holds the cluster `service---<name>` with the address, HTTP/2 and, with `https`, the checks of the table; the filter names the host as `authority`. `gwr workload render` writes no container for it, and the manifest lists it nowhere under `services`.
+8. For a service of its own, `cds.yaml` holds the cluster `service---<name>` with the address, HTTP/2 and, with `https`, the checks of the table; the filter names the host as `authority`. The manifest holds a client certificate under `credentials`. `gwr workload render` writes no container for it, and the manifest lists it nowhere under `services`.
 9. A definition without `local` whose `configSchema` marks a file is `DEF_ADAPTER_SCHEMA`.
-10. With Envoy, a service of its own gives every result of the table under A service of its own, and a connection that dies silently ends within the keepalive.
+10. With Envoy, a service of its own gives every result of the table under A service of its own, and a connection that dies silently is given up 5 s after the first call that follows 10 s of silence.
 11. A service on `sdk/extproc` with `GWR_PROC_ADDRESS` listens on TCP, with and without TLS, refuses a caller without a certificate when a client CA is set, and passes the log test.
 12. The trial gives the six results of its table, and the five policies each write a line for the first request with the same request ID.
 13. The demo gives the same results with a `gwr`, an agent and an Envoy that know nothing of the examples, and with artifacts that the agent and Compose pull from a registry.
@@ -454,13 +472,15 @@ Decided: the documentation tests itself against the examples. Spec 012 already r
 | --- | --- | --- |
 | concept | features E-02, E-10, E-15 and E-16; open decision 33; Choosing an Implementation Type names who decides and the service of its own; Repositories, Layout of the Tool Repository and Versions and Releases get the SDK and the examples | in this pull request |
 | 007 | the inventory names a third party as the producer of a module and of the image of a service | in this pull request |
-| 001 | `Environment.spec.services` in the schema and the text; `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED` in the findings | with the implementation: a test counts the codes of its table |
-| 003 | External services gets the address, the cluster, `authority` and the rule for files; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one | with the implementation |
+| 001 | `Environment.spec.services` in the schema and the text; `ENV_SERVICE_TLS` and `ENV_SERVICE_UNUSED` in the findings; the lists of named files, named entries, rules that run once and what `--changed-files` selects | with the implementation: a test counts the codes of its table |
+| 003 | External services gets the address, the cluster, `authority` and the rule for files, also where `DEF_ADAPTER_SCHEMA`, the cluster limits, the placeholders and the file subscriptions are described; the phase of E-02; How the rule is enforced names the packages of the SDK; the full rule for `detail`; "the proxy-wasm SDK" wherever it means that one | with the implementation |
 | 010 | Library for local services names `sdk/extproc` and the variables of A service of its own on the library; the plan and the tasks follow | with the implementation |
 | 012 | the rows of the pages above, with Custom policy contract as a published page; Checks, 4 names the rules of The documentation tests itself; the shortcode `example` reads `examples/policies/`; Out of scope names the SDK; 107 pages | done before the build |
 | 015 | the tag family `sdk/v…` with its checks before the push and a job of its own in the workflow (plan, Release); a row for the SDK in the table of What a release publishes; Order of a release, Candidates and The first release name the SDK, the new candidates of the module and the validators, and the further candidate of `gwr`; the ruleset for tags in its tasks gets the pattern `sdk/*` | with the implementation, by the session that builds part A, which also changes the scripts of the release |
 | 013 | Dependabot reads `/sdk`; `sdk/NOTICE` and its check in `make licenses` | with the implementation |
-| 002, 004, 005, 011, 014, 016 | none | – |
+| 004, 005 | a client certificate can belong to a service of its own; the old `authority` during a change of the address; `gwr push` leaves out `ENV_SERVICE_UNUSED` | with the implementation |
+| 011 | Envoy's memory does not count a service of its own | with the implementation |
+| 002, 014, 016 | none | – |
 
 ## Open questions
 

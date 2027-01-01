@@ -160,6 +160,7 @@ func (sel *selection) resource(r *load.Resource) {
 	case model.KindPolicyDefinition:
 		addTo(s.platform, keyOfUnit(u), allEnvs())
 		sel.gateways(nil, allEnvs())
+		sel.serviceEnvironments()
 		for g, names := range sel.definitions.groups {
 			if names[r.ID.Name] {
 				addTo(s.exact, g, allEnvs())
@@ -209,6 +210,16 @@ func (sel *selection) gateways(name *string, e envSet) {
 		}
 		if name == nil || of == *name {
 			addTo(sel.s.platform, keyOfUnit(r.Unit()), e)
+		}
+	}
+}
+
+// serviceEnvironments selects every Environment with services: the definitions
+// decide which of them is used.
+func (sel *selection) serviceEnvironments() {
+	for _, r := range sel.loaded.Resources {
+		if r.HasID && r.Kind == model.KindEnvironment && r.Doc.Root.Get("spec").Get("services") != nil {
+			addTo(sel.s.platform, keyOfUnit(r.Unit()), envsOf(r.ID.Name))
 		}
 	}
 }

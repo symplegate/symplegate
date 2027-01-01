@@ -117,19 +117,26 @@ func Filters() []string {
 // adapter does not accept, or leaves open what it needs (spec 003, What
 // DEF_ADAPTER_SCHEMA compares). It reads both schemas as merging does. A
 // custom policy defines its own schema, and only the marks of what it cannot
-// receive are reported. n is the value of the field path, whose key is key.
-func (a *Adapter) Misfits(cs *ConfigSchema, n, key *source.Node, path string, units []finding.Unit) []Violation {
+// receive are reported: outside says that its service runs outside the pods. n
+// is the value of the field path, whose key is key.
+func (a *Adapter) Misfits(cs *ConfigSchema, outside bool, n, key *source.Node, path string, units []finding.Unit) []Violation {
 	c := checker{locator: locator{root: n, start: key, base: path}, units: units, code: CodeDefAdapterSchema}
 	if a.Config == nil {
-		mark, text := "file", "the adapter wasm takes no file here"
-		if a.Name == model.TypeExtProc {
-			mark, text, c.code = "credential", "a policy of type extProc receives no credentials", CodeRenderCredentialTarget
-		}
 		walkSchema(cs.raw, []string{}, "", func(v any, loc []string, _ string) {
-			if s, _ := v.(map[string]any); s["x-type"] == mark {
-				at := child(loc, "x-type")
-				c.add(at, c.value(at), "%s: %s", c.path(at), text)
+			s, _ := v.(map[string]any)
+			text := ""
+			switch mark := s["x-type"]; {
+			case mark == "file" && a.Name == model.TypeWasm:
+				c.code, text = CodeDefAdapterSchema, "the adapter wasm takes no file here"
+			case mark == "file" && outside:
+				c.code, text = CodeDefAdapterSchema, "a service without a local block reads no files of the gateway"
+			case mark == "credential" && a.Name == model.TypeExtProc:
+				c.code, text = CodeRenderCredentialTarget, "a policy of type extProc receives no credentials"
+			default:
+				return
 			}
+			at := child(loc, "x-type")
+			c.add(at, c.value(at), "%s: %s", c.path(at), text)
 		})
 		return c.out
 	}

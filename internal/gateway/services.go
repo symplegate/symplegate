@@ -74,6 +74,29 @@ func AllServices(ix *index.Index) (map[string]bool, bool) {
 	return services, all
 }
 
+// ExternalServices returns the names of the services that run outside the pods,
+// which are those of the definitions without a local block, and whether these
+// are all: no definition is left out, and an error leaves open of none whether
+// it has such a service, or which one.
+func ExternalServices(ix *index.Index) (map[string]bool, bool) {
+	services, all := map[string]bool{}, !ix.DefinitionLeftOut()
+	for _, versions := range ix.Definitions {
+		for _, d := range versions {
+			i := d.Implementation.V
+			switch {
+			case LocalUnknown(d):
+				all = false
+			case !d.WithoutLocal():
+			case i.Service.Set():
+				services[i.Service.V] = true
+			case i.Service.Unknown || i.Type.V != model.TypeEnvoy && i.Type.V != model.TypeWasm:
+				all = false // its service is not known or missing
+			}
+		}
+	}
+	return services, all
+}
+
 // LocalUnknown reports whether a SCHEMA finding leaves open whether a
 // definition has a local block.
 func LocalUnknown(d *model.PolicyDefinition) bool {

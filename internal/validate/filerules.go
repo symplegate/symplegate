@@ -87,7 +87,8 @@ func (f *files) groupFiles(ix *index.Index, _ *index.RuleContext) []finding.Find
 // contracts once: openapi of the rules of every Ruleset, the file marks in
 // the configs of its policy entries, in the default values of every
 // definition's configSchema and in the overrides of every contract, and
-// keyless.trustedRoot of the signers of every environment.
+// keyless.trustedRoot of the signers and tls.ca of the services of every
+// environment.
 func (f *files) platformFiles(ix *index.Index, _ *index.RuleContext) []finding.Finding {
 	var out []finding.Finding
 	for _, name := range slices.Sorted(maps.Keys(ix.Rulesets)) {
@@ -99,7 +100,16 @@ func (f *files) platformFiles(ix *index.Index, _ *index.RuleContext) []finding.F
 	out = append(out, f.entryFiles(ix, ix.PlatformEntries())...)
 	out = append(out, f.defaultFiles(ix)...)
 	out = append(out, f.overrideFiles(ix)...)
-	return append(out, f.trustedRoots(ix)...)
+	out = append(out, f.trustedRoots(ix)...)
+	for _, name := range slices.Sorted(maps.Keys(ix.Environments)) {
+		env := ix.Environments[name]
+		for _, s := range knownServices(env) {
+			if s.TLS.Set() {
+				out = append(out, f.caFile(s.TLS.V.CA, env.Units, codeEnvServiceTLS)...)
+			}
+		}
+	}
+	return out
 }
 
 // ruleFiles checks openapi of the known rules of a ruleset.

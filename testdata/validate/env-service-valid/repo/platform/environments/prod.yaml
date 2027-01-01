@@ -1,0 +1,19 @@
+apiVersion: gatewright.org/v1alpha1
+kind: Environment
+metadata:
+  name: prod
+spec:
+  secretStore:
+    type: vault
+    address: https://vault.internal:8200
+    auth: { method: kubernetes, role: gateway-agent }
+    pathPrefix: kv/gateway
+  services:
+    by-name:
+      url: https://By-Name.policies.svc.cluster.local:8443
+      tls:
+        ca: ../certificates/policies-ca.pem
+        clientCertificate: { credential: gateway/by-name-client, version: 1 }
+    by-address: { url: "http://10.0.0.7:50051" }
+    by-ipv6: { url: "https://[2001:db8::7]", tls: {} }
+    later: { url: "http://later.internal" }

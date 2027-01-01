@@ -1,0 +1,16 @@
+apiVersion: gatewright.org/v1alpha1
+kind: PolicyDefinition
+metadata: { name: by-address, version: 1.0.0 }
+spec:
+  interface:
+    category: traffic
+    directions: [request]
+    capabilities: [can-reject]
+    configSchema:
+      type: object
+  implementation:
+    type: extProc
+    service: by-address
+    timeout: 200ms
+    onFailure: deny
+    needs: [requestHeaders]

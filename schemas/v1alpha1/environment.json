@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Environment",
-  "description": "An environment, such as test or prod: where its secrets lie and which signers it trusts.",
-  "$comment": "Specs 001 and 007, Environment.",
+  "description": "An environment, such as test or prod: where its secrets lie, which signers it trusts and where the policy services outside the pods run.",
+  "$comment": "Specs 001, 007 and 019, Environment.",
   "type": "object",
   "additionalProperties": false,
   "required": ["apiVersion", "kind", "metadata", "spec"],
@@ -11,13 +11,20 @@
     "kind": { "description": "The kind of the resource: Environment.", "const": "Environment" },
     "metadata": { "description": "The name of the environment, such as prod, and labels for information. Other resources refer to the environment by this name.", "$ref": "policy.json#/$defs/metadata" },
     "spec": {
-      "description": "The secret store and the trust of the environment.",
+      "description": "The secret store, the trust and the addresses of the policy services outside the pods.",
       "type": "object",
       "additionalProperties": false,
       "required": ["secretStore"],
       "properties": {
         "secretStore": { "description": "Where the secrets of the environment lie, such as the credentials of clients.", "$ref": "#/$defs/secretStore" },
-        "trust": { "description": "The signers whose signatures the environment accepts, and what it verifies. Without it, nothing is verified.", "$ref": "#/$defs/trust" }
+        "trust": { "description": "The signers whose signatures the environment accepts, and what it verifies. Without it, nothing is verified.", "$ref": "#/$defs/trust" },
+        "services": {
+          "description": "The policy services that run outside the pods of the gateways, each with its address. The key is the service that a policy definition names, such as word-filter-1-0-0. That definition has the type extProc and no local block.",
+          "$comment": "Which entries a definition uses is checked by ENV_SERVICE_UNUSED.",
+          "type": "object",
+          "propertyNames": { "$ref": "group.json#/$defs/name" },
+          "additionalProperties": { "$ref": "#/$defs/service" }
+        }
       }
     }
   },
@@ -46,7 +53,7 @@
             "mount": { "description": "The path where Vault has the login method. Default kubernetes.", "$ref": "group.json#/$defs/credentialPath" }
           }
         },
-        "pathPrefix": { "description": "The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups and policies is relative to it.", "type": "string" }
+        "pathPrefix": { "description": "The path below which the secrets lie: in a vault store the mount and what follows, such as kv/gateway, in a file store an absolute path. Every credential path in groups, policies and the services of the environment is relative to it.", "type": "string" }
       },
       "allOf": [
         {
@@ -77,6 +84,39 @@
       "maxLength": 1025,
       "pattern": "^/[ -\\[\\]-~]+$",
       "not": { "pattern": "/\\.{0,2}(?:/|$)" }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": { "description": "The http or https URL of the service: a host and an optional port, 80 or 443 without one. It has no path, not even a single /.", "$ref": "#/$defs/serviceUrl" },
+        "tls": {
+          "description": "How the gateway connects to the service: the certificate it presents and the CA certificates it trusts. Only with an https URL.",
+          "$comment": "Checked by ENV_SERVICE_TLS.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "clientCertificate": {
+              "description": "The certificate and key that the gateway presents to the service for mutual TLS, from the environment's secret store.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["credential"],
+              "properties": {
+                "credential": { "description": "The path of the certificate and key in the secret store, relative to its pathPrefix.", "$ref": "group.json#/$defs/credentialPath" },
+                "version": { "description": "The version of the certificate and key in a vault secret store, 1 or more, which pins them.", "type": "integer" }
+              }
+            },
+            "ca": { "description": "The path of a PEM file with the CA certificates that the service's certificate must chain to, relative to this file. Only these CAs are trusted then, not the public ones.", "type": "string" }
+          }
+        }
+      }
+    },
+    "serviceUrl": {
+      "description": "An http or https URL with a host of at most 253 characters and an optional port, without a path.",
+      "type": "string",
+      "pattern": "^https?://(?:[A-Za-z0-9](?:[-A-Za-z0-9]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[-A-Za-z0-9]{0,61}[A-Za-z0-9])?)*|\\[(?:(?:[0-9A-Fa-f]{1,4}:){6}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|::(?:[0-9A-Fa-f]{1,4}:){5}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){4}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,1}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){3}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,2}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:){2}(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,3}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}:(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,4}[0-9A-Fa-f]{1,4})?::(?:[0-9A-Fa-f]{1,4}:[0-9A-Fa-f]{1,4}|(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})|(?:(?:[0-9A-Fa-f]{1,4}:){0,5}[0-9A-Fa-f]{1,4})?::[0-9A-Fa-f]{1,4}|(?:(?:[0-9A-Fa-f]{1,4}:){0,6}[0-9A-Fa-f]{1,4})?::)\\])(?::(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$",
+      "not": { "pattern": "^https?://[-A-Za-z0-9.]{254}" }
     },
     "trust": {
       "$comment": "Checked by the TRUST_* rules (specs 001 and 007).",

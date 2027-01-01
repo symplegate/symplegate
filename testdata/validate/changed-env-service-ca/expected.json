@@ -1,0 +1,17 @@
+{
+  "findings": [
+    {
+      "code": "ENV_SERVICE_TLS",
+      "severity": "error",
+      "file": "platform/environments/prod.yaml",
+      "line": 14,
+      "column": 18,
+      "message": "services.acme.tls.ca: \"platform/environments/acme-ca.yaml\" is no file of CA certificates: it holds no PEM block"
+    }
+  ],
+  "summary": {
+    "errors": 1,
+    "warnings": 0,
+    "files": 2
+  }
+}
