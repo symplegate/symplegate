@@ -54,10 +54,11 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 - [x] The cluster tests apply `word-filter/deploy/kubernetes.yaml` with a server-side dry run
 - [x] Owner: the tags of the new candidates of `spg-client-contract` and both validators, each pushed on its own
 - [x] The digests of the new candidates in the catalog (criterion 16)
-- [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them
-- [ ] Owner: a further candidate of `spg`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
-- [ ] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
-- [ ] Write the results of the demo into the spec, marked as tested
+- [x] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them
+- [x] Owner: a further candidate of `spg`, `v0.1.0-rc.2` as things stand, once these digests are on `main`; `v0.1.0` follows part D
+- [x] `sign.sh` of each example, `verify.sh` and `mirror.sh` of the platform, `apply.sh` and `up.sh` of `word-filter`; the demo and the cluster tests run them
+- [x] `scripts/demo.sh` and `make demo`, as a step of the job `pod` (criterion 13)
+- [x] Write the results of the demo into the spec, marked as tested
 
 ## D: the pages
 

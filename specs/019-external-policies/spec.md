@@ -146,7 +146,7 @@ Decided: the helpers are optional. A policy must keep the contract, by whatever 
 - **Nothing in the gateway knows the helpers.** No package of `spg`, the renderer, the bundle, the workload or the agent imports them (tested, by search). The renderer writes one generic filter per type and passes one JSON document (spec 003).
 - **Tested with `spg` of `main`:** a Wasm definition whose image lies in `ghcr.io/acme/policies/` and an `extProc` definition whose image lies in `ghcr.io/acme/services/` pass `spg validate`, `spg render`, `spg bundle` and `spg workload render`. The manifest lists the module under `artifacts` and the service under `services`. The pod gets the container with its three variables and both probes. Without the source in `bundle.allowedSources`, the module is `GATEWAY_SOURCE`.
 - **Tested with Envoy:** a Wasm policy built in a module outside the repository, against a version of the SDK, ran with the configuration that `spg render` wrote. Envoy answered `403 country_not_allowed` for a caller off the list and passed one on the list to the next policy. A route with a shorter list held its own. The module wrote its line with every fixed field.
-- **Not tested yet:** an agent that pulls a module from another registry, and a foreign image in a pod. The demo closes this gap.
+- **Tested with a published `spg` and agent:** the agent pulled modules from a registry that is not that of Symplegate, and the images of an author ran in the pod (The demo).
 
 What an author without the helpers builds alone:
 
@@ -352,9 +352,11 @@ examples/policies/
 │   ├── go.mod, *.go            # a module example.com/policies/<policy>, without a replace
 │   ├── build.sh, test.sh       # the commands of an author, a few lines each
 │   ├── pack.sh                 # a module: oras push; a service: the image; its arguments say where to
+│   ├── sign.sh                 # cosign sign, for the digest that pack.sh has printed
 │   ├── definition/<policy>/1.0.0.yaml
-│   └── deploy/                 # word-filter: kubernetes.yaml with the Deployment and the Service, compose.yaml
+│   └── deploy/                 # word-filter: kubernetes.yaml with apply.sh, compose.yaml with up.sh
 └── configuration/              # platform/ and groups/: one API that uses all five
+    └── verify.sh, mirror.sh    # the author's signature, and a copy in the registry of the platform
 ```
 
 - **Two keep the contract by their own code,** to prove that the helpers are optional. They import no package of Symplegate, and each does something the helpers do not cover.
@@ -402,12 +404,41 @@ For the first request, each of the five policies writes its line with the same r
 Decided: the session that builds this spec tries it once with a demo. `make demo` runs it on one machine, with Docker Compose (spec 016) and a registry on that machine. The `spg`, the agent and the Envoy are those of a candidate, unchanged.
 
 1. Copy `examples/policies/` out of the clone and build there. `go` fetches the SDK by its published version.
-2. Push the two modules and the three images to the registry, and write their digests into the definitions.
-3. `spg validate`, `spg render`, `spg bundle` and `spg push`. The `Gateway` allows the repository of the modules.
-4. `spg workload render --format compose`, add the Compose service of `word-filter`, and start. The agent pulls the bundle and both modules from the registry.
-5. Send the requests of the trial and compare.
+2. As the author, push the two modules and the three images to the registry with `pack.sh`, and sign each digest with `sign.sh` and a key pair of the demo.
+3. As the platform, check each signature with `verify.sh`, copy the policy to repositories of its own with `mirror.sh`, check the signature there too, and write the digests into the definitions, for `word-filter` into its `compose.yaml`.
+4. `spg validate`, `spg render`, `spg bundle` and `spg push`. The `Gateway` allows the repository of the modules.
+5. `spg workload render --format compose`, and start the file together with the Compose service of `word-filter`, with `up.sh`. The agent pulls the bundle and both modules from the registry, and Docker the images.
+6. Send the requests of the trial and compare.
 
-The demo also runs in the job that tests Compose. The session writes the results into this spec, marked as tested, and names what failed on the way.
+- **The registry has two fronts.** Docker and `spg push` speak plain HTTP only with a registry on their own machine, and the agent speaks only TLS. Two containers therefore serve one volume: one at `localhost:5003`, and one with a certificate in the network of the gateway, as `registry.example.com`. `Gateway.spec.agent.ca` names the CA.
+- **The services come from `localhost:5003`.** Docker pulls them, and it cannot resolve `registry.example.com`. In the copy, the definitions of the two services in the pod and the `compose.yaml` of `word-filter` name that address. The modules keep theirs.
+- **The platform changes the configuration in few places:** the image of the agent, its `ca`, the address of the backend, the port of the Compose tests, and a name for the gateway that no other on the machine has. `make demo` and `make compose` therefore run one after the other.
+- **No public log.** cosign writes into the log of Sigstore by default, also with a key pair. The demo signs with an empty signing configuration and verifies with `--rekor-threshold=0`, as spec 007 does. The scripts keep the default and name both flags, and the demo passes them on.
+- **The demo names the candidate.** If an example needs a newer `spg`, the same pull request raises the version. `SPG_DEMO_SPG` and `SPG_DEMO_AGENT` name others, for a run before the release.
+- **Access in CI.** While the repository is private, the job reads the SDK and the binary of `spg` with its token, and the image of the agent with the right `packages: read`.
+
+The demo also runs in the job that tests Compose, before those tests restart Docker.
+
+**Tested,** 2027-01-01, with `spg` and agent `v0.1.0-rc.2`, `sdk/v0.1.0-rc.1`, Envoy 1.40.2, Docker Engine 29.10.2, cosign 3.1.7 and oras 1.5.0, on arm64:
+
+- All three ways work, with artifacts that the published programs do not know. The six results and the five lines are those of the trial.
+- The agent pulled the bundle and both modules from a registry with TLS and a CA of its own. Docker pulled the three images.
+- The signatures of the modules and of the images were valid at the author's repositories, and after `mirror.sh` at those of the platform too.
+- The gateway served 14 s after `up.sh` began. The whole demo took 53 s.
+
+**In Kubernetes,** the same artifacts ran once by hand, in kind with Kubernetes 1.37, both namespaces under the Pod Security Standard `restricted` (tested, 2027-01-01):
+
+- The pod started with the author's images of `json-depth-limit` and `request-tag`, from the output of `spg workload render --format kubernetes`. `word-filter` started from `apply.sh` and a Secret with its certificate. The results and the lines were the same.
+- With `word-filter` scaled to zero, the answer was `503 policy_unavailable`. Once it was back, requests passed again without a new configuration.
+- During a rollout of `word-filter`, 120 requests in a row got `200`.
+- Its NetworkPolicy let the pods of the gateways in, and neither another pod of their namespace nor one of another namespace. The port of the probes was closed to all three.
+
+What failed on the way:
+
+- One registry for all does not work on one machine, hence the two fronts.
+- `up --wait` waited 30 s for the first health check of `word-filter`. Its `compose.yaml` now has a `start_interval`.
+- cosign refuses `--tlog-upload=false` together with its default signing configuration, and oras calls `-r` deprecated.
+- The environment of the examples has a secret store of type `env`, which is for local runs. `spg workload render` refuses it for Kubernetes with `WORKLOAD_SECRET_STORE`, so a platform sets `file` or `vault` there.
 
 ## Documentation
 
@@ -441,7 +472,7 @@ The pages belong to spec 012 and keep its page types and writing rules. Authors 
 Decided: the documentation tests itself against the examples. Spec 012 already runs the commands of `spg` that a page shows and compares their output (Checks, 4). These rules extend that to builds, packing and requests.
 
 1. **A page types nothing.** Every command, file and output on the pages of this spec comes from a file, through the shortcodes `example`, `output` and `written`. A test of the site fails for a fenced block on these pages that is no diagram.
-2. **Commands are scripts.** What a reader types stands in `build.sh`, `test.sh` and `pack.sh` of an example, and the page shows the script. The checks run these files as they are: the consumer check `build.sh` and `test.sh`, the trial `build.sh` and `pack.sh` of the modules, the demo `build.sh` and every `pack.sh`.
+2. **Commands are scripts.** What a reader types stands in a script of the examples, and the page shows the script (decided, Andreas, 2027-01-01, also for cosign, `oras cp`, `kubectl apply` and `docker compose up`). The checks run these files as they are: the consumer check `build.sh` and `test.sh`, the trial `build.sh` and `pack.sh` of the modules, the cluster tests `apply.sh` as a server-side dry run, and the demo `build.sh`, `pack.sh`, `sign.sh`, `verify.sh`, `mirror.sh` and `up.sh`. A flag that only a check needs is an argument of the check.
 3. **Answers are recorded.** The trial writes each answer of its table, and the line of each policy for the first request, into files below `site/examples/external-policies/`, with times and IDs replaced by fixed values. It fails if a file differs from the committed one. `make golden-update` rewrites them.
 4. **`spg` runs as before.** `site/examples/external-policies/commands.yaml` holds the commands of `spg` against `examples/policies/configuration/`, which the test of spec 012 runs on every pull request.
 5. **Nothing is left over.** Every example is shown by a published page, and every page of the table above that names an example shows a file of it. A test of the site checks both.

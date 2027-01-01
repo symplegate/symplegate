@@ -470,15 +470,24 @@ func TestPeakCalibrated(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// A busy machine leaves garbage in the peak, because the
-			// collector lags behind: "many elements", a load of 50 ms,
-			// measured 0.65 once under load and 0.90 to 0.98 alone (tested,
-			// 2026-12-28). Garbage only raises the peak, so a ratio below
-			// the band is measured again, up to three times, and the lowest
-			// peak counts. An estimate that misses a term stays below the
-			// band in every run.
+			// collector lags behind: under a load of 25 to 33 on 10 cores,
+			// "many operations" measured 0.69 to 0.82 and fell below the
+			// band in 2 of 14 runs; alone it measured 0.78 to 0.83 (tested,
+			// 2027-01-01). Garbage only raises the peak, so a ratio below
+			// the band is measured again, up to five times, and the lowest
+			// peak counts. A pause of a second keeps a run out of the burst
+			// that slowed the one before. An estimate that misses a term
+			// stays below the band in every run: without the term for
+			// attributes, "attribute chains" measured 0.65 alone (tested,
+			// 2027-01-01). The heap that the collector marks live holds no
+			// garbage, but under load it misses short peaks and would hide
+			// such an estimate.
 			var estimate, peak int64
 			runs := 0
-			for runs < 3 {
+			for runs < 5 {
+				if runs > 0 {
+					time.Sleep(time.Second)
+				}
 				runs++
 				l := newLoader(mapFS(tt.files), "svc.wsdl")
 				p := livePeak(func() {
