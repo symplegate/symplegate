@@ -1,0 +1,12 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Environment
+metadata:
+  name: test
+spec:
+  secretStore:
+    type: env
+  services:
+    word-filter-1-0-0:
+      url: https://word-filter.policies.svc.cluster.local:8443
+      tls:
+        ca: ../certificates/policies-ca.pem

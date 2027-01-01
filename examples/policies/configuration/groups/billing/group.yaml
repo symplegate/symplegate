@@ -1,0 +1,26 @@
+apiVersion: symplegate.org/v1alpha1
+kind: Group
+metadata:
+  name: billing
+spec:
+  owner: team-billing@example.com
+  apis:
+    invoices:
+      host: invoices.example.com
+      upstream: http://backend.example.com
+      policies:
+        - ref: country-allow-list@1
+          config:
+            countries: [DE, NL]
+        - ref: json-depth-limit@1
+          config:
+            maxDepth: 5
+        - ref: word-filter@1
+          config:
+            words: [forbidden]
+        - ref: request-tag@1
+          config:
+            value: trial
+        - ref: response-stamp@1
+          config:
+            value: trial

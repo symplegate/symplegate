@@ -1,0 +1,119 @@
+# The service word-filter in the namespace policies. The certificate for
+# word-filter.policies.svc.cluster.local comes from the Secret word-filter-tls, which
+# cert-manager or the platform team writes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: word-filter
+  labels:
+    app.kubernetes.io/name: word-filter
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: word-filter
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: word-filter
+    spec:
+      automountServiceAccountToken: false
+      # The pause before the stop and the 10 seconds that the service then takes.
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10101
+        runAsGroup: 10101
+        fsGroup: 10101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: word-filter
+          image: registry.example.com/gateway/services/word-filter:1.0.0@sha256:64f898478c55d4b1b0d5b2978694ea45ab30ea3540b8dd1199850da39368df85
+          env:
+            - name: SPG_PROC_SERVICE
+              value: word-filter-1-0-0
+            - name: SPG_PROC_MEMORY_LIMIT # the limit below, in bytes
+              value: "134217728"
+            - name: SPG_PROC_LISTEN # probes and metrics
+              value: :8091
+            - name: SPG_PROC_ADDRESS # the calls of the gateways
+              value: :8443
+            - name: SPG_PROC_TLS_CERT
+              value: /etc/word-filter/tls/tls.crt
+            - name: SPG_PROC_TLS_KEY
+              value: /etc/word-filter/tls/tls.key
+          ports:
+            - name: policy
+              containerPort: 8443
+            - name: probes
+              containerPort: 8091
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: probes
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+          lifecycle:
+            preStop:
+              sleep: # until no gateway connects to this pod any more
+                seconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/word-filter/tls
+              readOnly: true
+      volumes:
+        - name: tls
+          secret:
+            secretName: word-filter-tls
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: word-filter
+spec:
+  selector:
+    app.kubernetes.io/name: word-filter
+  ports:
+    - name: policy
+      port: 8443
+      targetPort: policy
+---
+# The service does not check who calls, so only the pods of the gateways may reach it. For
+# the metrics, add a rule that lets Prometheus reach the port probes.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: word-filter
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: word-filter
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: # the namespace of the gateways
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: symplegate
+      ports:
+        - port: policy

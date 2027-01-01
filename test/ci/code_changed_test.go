@@ -60,6 +60,8 @@ func TestCodeChanged(t *testing.T) {
 		{"true", []string{"README.md.sh"}},
 		{"true", []string{"docs/a.go"}},
 		{"true", []string{"docs/\"a.md"}},
+		{"true", []string{"site/examples/external-policies/answers/first.txt"}},
+		{"false", []string{"site/examples/external-policies.md", "site/examples/install/a.txt"}},
 		{"true", []string{"\"a.md"}},
 	} {
 		commit(c.paths...)

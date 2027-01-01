@@ -41,8 +41,8 @@ sdk: go-version
 	cd sdk && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	cd sdk && go test ./...
 
-# Uses the SDK as an author does: two policies in modules outside the clone build
-# and pass the log test against a version of it (spec 019, The consumer check).
+# Uses the SDK as an author does: the five examples build outside the clone and pass
+# their tests, three of them against a version of it (spec 019, The consumer check).
 consumer: go-version
 	@sh scripts/consumer.sh
 
@@ -78,7 +78,7 @@ e2e: go-version
 	@sh scripts/e2e.sh
 
 # Spec 010, plan, Testing: both validators behind Envoy in a container of the
-# pinned image. RUN picks the tests; the recipe passes it unexpanded, so a $
+# pinned image, and the trial of the example policies (spec 019). RUN picks the tests; the recipe passes it unexpanded, so a $
 # in it stays. It needs Docker.
 e2e-validators: go-version
 	@RUN='$(value RUN)' sh scripts/e2e-validators.sh

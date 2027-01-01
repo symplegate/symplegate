@@ -1,0 +1,36 @@
+apiVersion: symplegate.org/v1alpha1
+kind: PolicyDefinition
+metadata:
+  name: country-allow-list
+  version: 1.0.0
+spec:
+  interface:
+    category: authorization
+    directions: [request]
+    defaultPhase:
+      request: pre-auth
+    capabilities:
+      - name: can-reject
+        when: config.reject
+    configSchema:
+      type: object
+      additionalProperties: false
+      required: [countries]
+      properties:
+        countries:
+          description: The countries from which callers may pass, as two-letter codes such as DE.
+          type: array
+          minItems: 1
+          items:
+            type: string
+            pattern: "^[A-Z]{2}$"
+          x-merge: intersect
+        reject:
+          description: Whether to reject callers from other countries. With false, the policy only logs them.
+          type: boolean
+          default: true
+          x-merge: max
+  implementation:
+    type: wasm
+    image: registry.example.com/gateway/policies/country-allow-list:1.0.0
+    digest: sha256:7450c0d458eab68b11041822733437e02abdbaaba43756a90146f88f91e41774

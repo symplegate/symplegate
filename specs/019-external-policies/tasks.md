@@ -43,15 +43,15 @@ Work through in order. Parts A and B can run in two sessions at the same time; C
 
 ## C: examples, trial, demo
 
-- [ ] Owner: the first tag `sdk/v0.1.0-rc.1`, once parts A and B are on `main` and the name is final; checked in the clone before the push
-- [ ] `examples/policies/country-allow-list` and `response-stamp`, with tests, scripts and definitions
-- [ ] `examples/policies/json-depth-limit`, `request-tag` and `word-filter`, with tests, scripts, definitions and `deploy/`
-- [ ] `examples/policies/configuration/`: one API that uses all five
-- [ ] The consumer check builds the examples and runs `CheckWasm` against the file of `country-allow-list`; `test/consumer/` goes
-- [ ] Test: `response-stamp` and `request-tag` import no package of Symplegate (criterion 15)
-- [ ] `test/e2e/policies`: the trial (criterion 12)
-- [ ] `scripts/code-changed.sh`: `examples/` and `site/examples/external-policies/` count as code
-- [ ] The cluster tests apply `word-filter/deploy/` with a server-side dry run
+- [x] Owner: the first tag `sdk/v0.1.0-rc.1`, once parts A and B are on `main` and the name is final; checked in the clone before the push
+- [x] `examples/policies/country-allow-list` and `response-stamp`, with tests, scripts and definitions
+- [x] `examples/policies/json-depth-limit`, `request-tag` and `word-filter`, with tests, scripts, definitions and `deploy/`
+- [x] `examples/policies/configuration/`: one API that uses all five
+- [x] The consumer check builds the examples and runs `CheckWasm` against the file of `country-allow-list`; `test/consumer/` goes
+- [x] Test: `response-stamp` and `request-tag` import no package of Symplegate (criterion 15)
+- [x] The trial in `test/e2e/render`, run by `make e2e-validators` (criterion 12)
+- [x] `scripts/code-changed.sh`: `site/examples/external-policies/` counts as code, as `examples/` does; spec 001, plan, CI
+- [x] The cluster tests apply `word-filter/deploy/kubernetes.yaml` with a server-side dry run
 - [ ] Owner: the tags of the new candidates of `spg-client-contract` and both validators, each pushed on its own
 - [ ] The digests of the new candidates in the catalog (criterion 16)
 - [ ] Owner: `chart/v0.1.0-rc.2`, if the chart knows new keys of the values, before the `spg` that writes them

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Runs both validators behind Envoy at the paths of a pod (spec 010, plan,
-# Testing, End to end): the tests TestValidator* of test/e2e/render, or those
-# that RUN names, in a privileged container of the pinned Envoy image without
-# a network. It needs Docker. The container gets its files by docker cp, as a
-# bind mount of a temporary directory does not work everywhere.
+# Testing, End to end), and the five examples of spec 019 (The trial): the tests
+# TestValidator* and TestExternalPolicies of test/e2e/render, or those that RUN
+# names, in a privileged container of the pinned Envoy image without a network. It
+# needs Docker. The container gets its files by docker cp, as a bind mount of a
+# temporary directory does not work everywhere.
 set -eu
 
 arch=$(docker version --format '{{.Server.Arch}}')
@@ -28,6 +29,32 @@ done
 sh scripts/build.sh "$work/tools/spg-client-contract.wasm" ./wasm/policies/spg-client-contract
 sh scripts/build.sh "$work/tools/acme-probe.wasm" ./wasm/probe
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go test -c -o "$work/tools/render.test" ./test/e2e/render
+# The examples as their author builds and packs them: both modules into one layout, and
+# their digests into a copy of the definitions.
+(
+	out=$work/examples/policies tools=$work/tools tag=
+	oras=$(sh scripts/oras.sh "$dir")
+	mkdir -p "$dir/author" "$dir/bin" "$out"
+	ln -s "$oras" "$dir/bin/oras"
+	path=$dir/bin dir=$dir/author
+	. scripts/author.sh
+	PATH=$path:$PATH
+	cd "$dir/policies"
+	cp -R configuration "$out/"
+	for policy in country-allow-list response-stamp json-depth-limit request-tag word-filter; do
+		cd "$dir/policies/$policy"
+		GOARCH=$arch sh build.sh
+		mkdir "$out/$policy"
+		cp -R definition "$out/$policy/"
+		if [ -e Dockerfile ]; then
+			cp "$policy" "$tools/"
+			continue
+		fi
+		digest=$(sh pack.sh --oci-layout "$tools/modules:$policy" | sed -n 's/^Digest: //p')
+		file=definition/$policy/1.0.0.yaml
+		sed "s/^\( *digest:\) .*/\1 $digest/" "$file" >"$out/$policy/$file"
+	done
+)
 # What the tests read below the root of the repository.
 tar -cf - test/e2e/render/testdata catalog/policy-definitions testdata/oas testdata/render/example \
 	internal/oas/testdata/check internal/wsdl/testdata/check | tar -xf - -C "$work"
@@ -37,6 +64,6 @@ chmod -R a+rX "$work"
 # the tests writes belongs to it (spec 011).
 container=$(docker create --privileged --network none --user 0:101 --label org.symplegate.test=e2e-validators \
 	-w /work/test/e2e/render -e ENVOY=/usr/local/bin/envoy -e SPG_VALIDATORS=/work/tools \
-	--entrypoint /work/tools/render.test "$image" -test.run "${RUN:-^TestValidator}" -test.count 1 -test.timeout 10m -test.v)
+	--entrypoint /work/tools/render.test "$image" -test.run "${RUN:-^(TestValidator|TestExternalPolicies\$)}" -test.count 1 -test.timeout 10m -test.v)
 docker cp -q "$work/." "$container:/work"
 docker start -a "$container"

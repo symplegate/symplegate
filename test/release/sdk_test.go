@@ -36,7 +36,7 @@ esac
 	r.git("tag", "-a", "-m", "x", "sdk/v0.0.0-test.3", r.git("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "beside main"))
 	// The version is that of the tag, not that of the working tree or of a proxy.
 	r.write("sdk/go.mod", "no module\n")
-	r.write("test/consumer/word-check/main.go", "no Go\n")
+	r.write("examples/policies/word-filter/main.go", "no Go\n")
 	proxy := t.TempDir()
 	versions := filepath.Join(proxy, "github.com/symplegate/symplegate/sdk/@v")
 	if err := os.MkdirAll(versions, 0o755); err != nil {
@@ -48,7 +48,7 @@ esac
 	r.env = []string{"GOPROXY=file://" + proxy + "," + r.run("go", "env", "GOPROXY")}
 
 	out := r.run("sh", "scripts/release-sdk.sh", "sdk/"+version)
-	if want := "pass their tests against sdk/" + version; !strings.HasSuffix(out, want) {
+	if want := "pass their tests, three of them with sdk/" + version; !strings.HasSuffix(out, want) {
 		t.Errorf("no %q at the end of\n%s", want, out)
 	}
 	for tag, want := range map[string]string{

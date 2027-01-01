@@ -1,0 +1,6 @@
+# What build.sh and pack.sh write.
+/*/policy.wasm
+/*/config.json
+/json-depth-limit/json-depth-limit
+/request-tag/request-tag
+/word-filter/word-filter
