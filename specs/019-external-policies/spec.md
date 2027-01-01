@@ -146,7 +146,7 @@ Decided: the helpers are optional. A policy must keep the contract, by whatever 
 - **Nothing in the gateway knows the helpers.** No package of `spg`, the renderer, the bundle, the workload or the agent imports them (tested, by search). The renderer writes one generic filter per type and passes one JSON document (spec 003).
 - **Tested with `spg` of `main`:** a Wasm definition whose image lies in `ghcr.io/acme/policies/` and an `extProc` definition whose image lies in `ghcr.io/acme/services/` pass `spg validate`, `spg render`, `spg bundle` and `spg workload render`. The manifest lists the module under `artifacts` and the service under `services`. The pod gets the container with its three variables and both probes. Without the source in `bundle.allowedSources`, the module is `GATEWAY_SOURCE`.
 - **Tested with Envoy:** a Wasm policy built in a module outside the repository, against a version of the SDK, ran with the configuration that `spg render` wrote. Envoy answered `403 country_not_allowed` for a caller off the list and passed one on the list to the next policy. A route with a shorter list held its own. The module wrote its line with every fixed field.
-- **Not tested yet:** an agent that pulls a module from another registry, and a foreign image in a pod. The demo closes this gap.
+- **Tested with a published `spg` and agent:** the agent pulled modules from a registry that is not that of Symplegate, and the images of an author ran in the pod (The demo).
 
 What an author without the helpers builds alone:
 
@@ -417,7 +417,28 @@ Decided: the session that builds this spec tries it once with a demo. `make demo
 - **The demo names the candidate.** If an example needs a newer `spg`, the same pull request raises the version. `SPG_DEMO_SPG` and `SPG_DEMO_AGENT` name others, for a run before the release.
 - **Access in CI.** While the repository is private, the job reads the SDK and the binary of `spg` with its token, and the image of the agent with the right `packages: read`.
 
-The demo also runs in the job that tests Compose, before those tests restart Docker. The session writes the results into this spec, marked as tested, and names what failed on the way.
+The demo also runs in the job that tests Compose, before those tests restart Docker.
+
+**Tested,** 2027-01-01, with `spg` and agent `v0.1.0-rc.2`, `sdk/v0.1.0-rc.1`, Envoy 1.40.2, Docker Engine 29.10.2, cosign 3.1.7 and oras 1.5.0, on arm64:
+
+- All three ways work, with artifacts that the published programs do not know. The six results and the five lines are those of the trial.
+- The agent pulled the bundle and both modules from a registry with TLS and a CA of its own. Docker pulled the three images.
+- The signatures of the modules and of the images were valid at the author's repositories, and after `mirror.sh` at those of the platform too.
+- The gateway served 14 s after `up.sh` began. The whole demo took 53 s.
+
+**In Kubernetes,** the same artifacts ran once by hand, in kind with Kubernetes 1.37, both namespaces under the Pod Security Standard `restricted` (tested, 2027-01-01):
+
+- The pod started with the author's images of `json-depth-limit` and `request-tag`, from the output of `spg workload render --format kubernetes`. `word-filter` started from `apply.sh` and a Secret with its certificate. The results and the lines were the same.
+- With `word-filter` scaled to zero, the answer was `503 policy_unavailable`. Once it was back, requests passed again without a new configuration.
+- During a rollout of `word-filter`, 120 requests in a row got `200`.
+- Its NetworkPolicy let the pods of the gateways in, and neither another pod of their namespace nor one of another namespace. The port of the probes was closed to all three.
+
+What failed on the way:
+
+- One registry for all does not work on one machine, hence the two fronts.
+- `up --wait` waited 30 s for the first health check of `word-filter`. Its `compose.yaml` now has a `start_interval`.
+- cosign refuses `--tlog-upload=false` together with its default signing configuration, and oras calls `-r` deprecated.
+- The environment of the examples has a secret store of type `env`, which is for local runs. `spg workload render` refuses it for Kubernetes with `WORKLOAD_SECRET_STORE`, so a platform sets `file` or `vault` there.
 
 ## Documentation
 
