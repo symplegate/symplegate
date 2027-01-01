@@ -13,7 +13,7 @@ export GOTOOLCHAIN := local
 
 STATICCHECK_VERSION := v0.8.2
 
-.PHONY: go-version build test lint wasm guard-imports licenses envoy-validate e2e e2e-validators cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
+.PHONY: go-version build test lint wasm guard-imports licenses envoy-validate e2e e2e-validators fuzz cosign pod cluster compose release-test golden-update xsd-suite check hugo-version site site-serve site-data site-check
 
 go-version:
 	@test "$$(go env GOVERSION)" = "go$(GO_VERSION)" || { echo "need go$(GO_VERSION) from .tool-versions, have $$(go env GOVERSION)"; exit 1; }
@@ -71,6 +71,11 @@ e2e: go-version
 # in it stays. It needs Docker.
 e2e-validators: go-version
 	@RUN='$(value RUN)' sh scripts/e2e-validators.sh
+
+# Runs every fuzz target for FUZZTIME (5s), or with FUZZ_BASE only those that
+# the changes since that commit reach. FUZZ_PKGS narrows the packages.
+fuzz: go-version
+	@sh scripts/fuzz.sh
 
 # Signs bundles with cosign and lets gwr and the agent verify them. It needs the binary in
 # $COSIGN, or downloads the pinned release.
