@@ -75,8 +75,8 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 
 One pull request, merged once the packages are public as well: without a login, `make demo` needs both (collected 2027-01-01 on `31f45cc2`). `release.yml` keeps its login: it writes to the registry, and the first package of a new policy starts private.
 
-- [ ] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart and SDK. In the tutorial for Kubernetes, the login to the reader's own registry stays
-- [ ] Every page of the site says that Symplegate is in development (spec 012, Publishing)
-- [ ] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
-- [ ] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
-- [ ] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)
+- [x] The site no longer asks for a login to read: Install spg, Run a gateway locally, Deploy a first gateway to Kubernetes, Deploy to Kubernetes, Project status, Helm chart and SDK. In the tutorial for Kubernetes, the login to the reader's own registry stays
+- [x] Every page of the site says that Symplegate is in development (spec 012, Publishing)
+- [x] `ci.yml`, job `pod`: the login of Docker before `make demo` and the right `packages: read` go. `GH_TOKEN` stays, because `gh` asks the API
+- [x] `scripts/author.sh`: the login of Git through `gh` goes, with its comment
+- [x] The comments in `site.yml` (`PAGES_DEPLOY`), `scripts/demo.sh` and the `Makefile` (`demo`). `gh` still needs a login for the demo, of any account: `gh release view` refuses to work without one (tested)

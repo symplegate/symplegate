@@ -6,8 +6,8 @@
 # examples. TestDemo in test/e2e/compose starts the gateway and sends the requests.
 #
 # It needs Docker with Compose, oras (scripts/oras.sh), cosign (scripts/cosign-binary.sh),
-# and gh. While the repository is private, gh needs the right to read it, and Docker a
-# login at ghcr.io. SPG_DEMO_SPG and SPG_DEMO_AGENT name a binary of spg and an
+# and gh with a login at GitHub, of any account: gh release view refuses to work without
+# one. SPG_DEMO_SPG and SPG_DEMO_AGENT name a binary of spg and an
 # image of the agent with its digest that take the place of the release.
 set -eu
 

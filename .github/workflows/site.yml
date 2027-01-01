@@ -88,12 +88,10 @@ jobs:
           path: site/public
           retention-days: 7
 
-  # Spec 012, Publishing: the site goes online when the repository becomes
-  # public (open decision 8). Until then the repository variable PAGES_DEPLOY
-  # stays unset, and nothing is deployed. A Pages site is public even if its
-  # repository is private, and a private repository needs a paid plan for it.
-  # A manual run on main deploys too, so the site goes online when the
-  # variable is set, without waiting for a push.
+  # Spec 012, Publishing: nothing is deployed until the repository variable
+  # PAGES_DEPLOY is true, so a fork deploys nothing. A manual run on main
+  # deploys too, so the site goes online when the variable is set, without
+  # waiting for a push.
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.PAGES_DEPLOY == 'true'

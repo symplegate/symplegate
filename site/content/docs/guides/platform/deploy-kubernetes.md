@@ -11,7 +11,6 @@ Run spg workload render once per bundle and install what it writes with the [Hel
 - A gateway in the platform. See [Define gateways](/docs/guides/platform/gateways/).
 - A cluster with Kubernetes 1.29 or newer. The local services and the agent run as sidecars, which Kubernetes starts by default from 1.29 on.
 - Helm 3 or Helm 4. [Other formats](#other-formats) work without it.
-- A GitHub account that can read the [repository](https://github.com/symplegate/symplegate), and a [classic token](https://github.com/settings/tokens) of this account with the scope `read:packages`. The chart and the images of Symplegate are private.
 - A namespace for the gateways. The pods meet the Pod Security Standard `restricted`, so the namespace may enforce it.
 - The bundle in the registry, pushed by your pipeline with [spg push](/reference/cli/spg-push/). Until it is there, the pods wait.
 
@@ -47,13 +46,7 @@ The report names the overrides that spg merged. The file holds everything about 
 
 ### Install it
 
-The chart lies in the registry `ghcr.io`. Log in with the name of your GitHub account, and with the token as the password:
-
-```bash
-helm registry login ghcr.io
-```
-
-Then install it:
+Helm loads the chart from the registry `ghcr.io`, without a login:
 
 ```bash
 helm upgrade --install symplegate-main--finance oci://ghcr.io/symplegate/charts/symplegate --version 0.1.0-rc.2 --namespace gateways -f finance.yaml

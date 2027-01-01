@@ -72,6 +72,6 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 
 ## Publishing
 
-- [ ] The banner that says that Symplegate is in development, until the first release
+- [x] The banner that says that Symplegate is in development, until the first release
 - [ ] Pages site with the source "GitHub Actions", `PAGES_DEPLOY` set, when the repository is public
 - [ ] V1: versions per release

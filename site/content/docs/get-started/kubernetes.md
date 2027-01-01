@@ -8,21 +8,20 @@ You bring the gateway from [Run a gateway locally](/docs/get-started/local-gatew
 
 {{% steps %}}
 
-### Log in to both registries
+### Log in to your registry
 
 This page pushes to the repository `registry.example.com/symplegate/bundles/main`. Write one in its place that you may push to, such as `ghcr.io/<your-account>/bundles/main`.
 
-The cluster loads the images of Symplegate from `ghcr.io` and your [bundle](/docs/overview/terms/#bundle) from your own registry. Keep the logins for both in one file, which you later give to the cluster. Run this in the directory `first-configuration`:
+The cluster loads your [bundle](/docs/overview/terms/#bundle) from there. Keep the login in a file of its own, which you later give to the cluster. Run this in the directory `first-configuration`:
 
 ```sh
 export DOCKER_CONFIG="$PWD/registry-login"
-oras login ghcr.io
 oras login registry.example.com
 ```
 
-For `ghcr.io`, use the token of the last tutorial. If your own registry is `ghcr.io` too, log in only once, with a token that has the scopes `read:packages` and `write:packages`.
+If your registry is `ghcr.io`, log in with the name of your GitHub account, and with a [classic token](https://github.com/settings/tokens) that has the scope `write:packages` as the password.
 
-The logins now lie in `registry-login/config.json`. spg and Helm read them there too, as long as you stay in this shell. Keep the directory out of Git.
+The login now lies in `registry-login/config.json`. spg reads it there too, as long as you stay in this shell. Keep the directory out of Git.
 
 ### Start a backend
 
@@ -56,7 +55,7 @@ Add the block `kubernetes` to `platform/gateways/main.yaml`, and name your repos
 
 {{< example "kubernetes/platform/gateways/main.yaml" >}}
 
-- `registrySecret` is the Secret with your logins. Kubernetes loads the images with it, and the agent loads the bundle and the Wasm module.
+- `registrySecret` is the Secret with your login. The agent loads the bundle with it.
 - `credentialsVolume` is the volume with the hashes of the clients' secrets. `path` puts the hash of `orders-app` where the agent looks for it: the path of the group, then the name of the client.
 
 For a cluster, spg ignores the block `compose`, so the same file still describes the gateway on your machine. Check the configuration:
@@ -83,7 +82,7 @@ The tag `test` always points to the current bundle of the environment. The agent
 
 ### Create the Secrets
 
-Create a namespace for the gateway, and in it the Secret with the logins:
+Create a namespace for the gateway, and in it the Secret with the login:
 
 ```sh
 kubectl create namespace gateways
@@ -128,7 +127,7 @@ Helm returns when the pod is ready. By then the agent has loaded the bundle and 
 kubectl get pods --namespace gateways
 ```
 
-- `Init:ImagePullBackOff`: the login for `ghcr.io` is wrong. Log in again, delete the Secret `symplegate-registry` and create it again.
+- `Init:ImagePullBackOff`: the cluster cannot load an image from `ghcr.io`. `kubectl describe pods --namespace gateways` prints the reason.
 - `Pending`: no node has room for the pod. It asks for 1.1 CPUs and 832 MiB of memory.
 - `Init:0/1`: the agent is not ready yet. Its log says why:
 
@@ -179,7 +178,7 @@ X-Request-Id: a2937f52-1ad1-4f20-ae41-b992eb9e1199
 
 Without the secret, the gateway answers `401`, as on your machine.
 
-Stop the port-forward with Ctrl+C and go on in the first terminal, which knows your logins. To change the API, render, pack and push again with a new revision. The agent looks for a new bundle every 30 seconds, and no pod restarts.
+Stop the port-forward with Ctrl+C and go on in the first terminal, which knows your login. To change the API, render, pack and push again with a new revision. The agent looks for a new bundle every 30 seconds, and no pod restarts.
 
 ### Remove the gateway
 
@@ -190,7 +189,7 @@ helm uninstall symplegate-main --namespace gateways
 kubectl delete namespace gateways billing
 ```
 
-The file `registry-login/config.json` holds your logins in readable form. Delete the directory when you no longer need it:
+The file `registry-login/config.json` holds your login in readable form. Delete the directory when you no longer need it:
 
 ```sh
 rm -r registry-login

@@ -57,7 +57,7 @@ spg render renders these standard policies:
 | [`spg-access-log`](/policies/spg-access-log/) | Writes one log line per request, with selected headers. |
 | [`spg-soap-fault`](/policies/spg-soap-fault/) | Turns every error response into a valid SOAP fault. |
 
-spg carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definitions of `spg-client-contract`, `spg-oas-validation` and `spg-wsdl-validation` name candidates of their Wasm module or image, `1.0.0-rc.1`. None is public yet, so a gateway needs a login for their registry. The first release changes these definitions under the same version. Delete your copies then and import again.
+spg carries the definitions of these policies. [Import and adapt the policy catalog](/docs/guides/platform/policy-catalog/) brings them into your repository. The definitions of `spg-client-contract`, `spg-oas-validation` and `spg-wsdl-validation` name candidates of their Wasm module or image, `1.0.0-rc.1`. The first release changes these definitions under the same version. Delete your copies then and import again.
 
 spg render also renders custom policies, built as a Wasm module, as a [local service](/docs/overview/terms/#local-service) or as a [service outside the pods](/docs/overview/terms/#service-outside-the-pods) (see [Choose how to build a policy](/docs/guides/custom-policies/choose/)). It renders timeouts, retries, rewrites and redirects as well, from a definition of your own. No standard policy offers them yet.
 
@@ -75,8 +75,9 @@ These parts are published as candidates for the first release. Until then, their
 | Wasm module of `spg-client-contract` | `1.0.0-rc.1` | `ghcr.io/symplegate/policies/spg-client-contract` |
 | Image of `spg-oas-validation` | `1.0.0-rc.1` | `ghcr.io/symplegate/validators/spg-oas-validation` |
 | Image of `spg-wsdl-validation` | `1.0.0-rc.1` | `ghcr.io/symplegate/validators/spg-wsdl-validation` |
+| SDK | `v0.1.0-rc.1` | the Go module `github.com/symplegate/symplegate/sdk`; see [SDK](/reference/sdk/) |
 
-All of them are private. You need a login with an account that can read the repository. The notes of the release name the agent, the module and both images of the policies with their digests.
+Anyone can load them, without a login. Each part counts its own versions, so the numbers differ. spg names the module and both images of the policies with their digests, and so do the notes of the release, which name the agent as well.
 
 ## Being built
 

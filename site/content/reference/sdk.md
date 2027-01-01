@@ -118,8 +118,6 @@ Your module requires the SDK by a version, and needs no `replace`. `go get` fetc
 - Go loads only the modules that a build needs. So the `go.sum` of a Wasm policy names no module of gRPC, and that of a service no module of the proxy-wasm SDK.
 - The module graph still holds the libraries of the other way. The SDK therefore sets the lowest version of each that your module can choose. Go downloads and links none of them.
 
-The repository of Symplegate is private, so Go fetches the module only with a login to GitHub that can read the repository, and only if the variable `GOPRIVATE` names `github.com/symplegate/symplegate`.
-
 ## Related pages
 
 {{< next-steps "reference/custom-policy-contract" "docs/guides/custom-policies/wasm" "docs/guides/custom-policies/local-service" "docs/guides/custom-policies/without-sdk" "docs/guides/custom-policies/logging" >}}

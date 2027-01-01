@@ -193,3 +193,9 @@
     grid-template-columns: 3fr 2fr;
   }
 }
+
+/* Hextra shows a link in the banner like the text around it. */
+.hextra-banner a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
