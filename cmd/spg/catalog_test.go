@@ -439,8 +439,11 @@ func TestCatalogSample(t *testing.T) {
 
 // The tutorials with a gateway import definitions of the catalog and run released
 // images. So both examples hold what the import writes, both gateways name the
-// same images, and the page copies the module that the definition names (spec 012,
-// Checks).
+// same images, and the page copies the module that the definition names. The page
+// reads the digest from the definition and names none itself, because the spg of a
+// reader can carry another one (spec 012, Checks). TestModuleDigest in test/site
+// runs the command that reads it: the tests of this package start no program (CI,
+// test-offline).
 func TestCatalogTutorials(t *testing.T) {
 	site, err := filepath.Abs("../../site")
 	if err != nil {
@@ -480,10 +483,13 @@ func TestCatalogTutorials(t *testing.T) {
 	if module == nil {
 		t.Fatal("spg-client-contract names no module")
 	}
-	for _, want := range []string{filepath.ToSlash(names[0]), fmt.Sprintf("oras cp %s@%s --to-oci-layout", module[1], module[2])} {
-		if !bytes.Contains(page, []byte(want)) {
-			t.Errorf("the page does not hold %q", want)
-		}
+	image, digest := string(module[1]), string(module[2])
+	command := fmt.Sprintf(`oras cp "%s@$digest" --to-oci-layout `, image)
+	if !regexp.MustCompile(`(?m)^digest=.*\n` + regexp.QuoteMeta(command)).Match(page) {
+		t.Errorf("the page does not hold a line digest=... and below it %s", command)
+	}
+	if fixed := regexp.MustCompile(regexp.QuoteMeta(image) + `\S*@sha256:\S*|` + digest).Find(page); fixed != nil {
+		t.Errorf("the page names %s: a reader whose spg carries another definition would copy the wrong module", fixed)
 	}
 }
 
