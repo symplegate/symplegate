@@ -55,21 +55,21 @@ Work through in order. Tick off each task when its check passes. Tasks marked (o
 - [x] (owner) The domain `symplegate.org` verified for the organization, in its Pages settings (2027-01-01). Its TXT record stays
 - [x] Immutable releases on, before `v0.1.0-rc.2` (2027-01-01)
 - [x] Settings before the switch: Dependabot alerts, Discussions, description, topics, merged branches deleted on their own (2027-01-01)
-- [ ] (owner) Public packages allowed in the organization
+- [x] (owner) Public packages allowed in the organization (2027-01-02)
 - [x] Once `v0.1.0-rc.2` is out and no page names the old candidates: delete their release and tags, after the owner has agreed to the list (2027-01-01)
 - [x] (owner) Delete the five packages of the old candidates (2027-01-01)
 - [x] Delete the merged branches, after the owner has agreed to the list (2027-01-01)
-- [ ] Right before the switch, repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`. Scan the logs of the runs of GitHub Actions as well, because they become public too, and the script reads only commits
-- [ ] (owner) Switch the repository to public, on a date that the owner chooses
-- [ ] Right after it: private vulnerability reporting, secret scanning with push protection, Dependabot security updates, approval for workflows from forks
-- [ ] The ruleset for `main` and the two for tags (spec 015)
-- [ ] (owner) Make the packages public, each on its own
-- [ ] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10)
-- [ ] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg`
-- [ ] The pull request below, To change at the switch
-- [ ] (owner) The secret `SITE_PROVIDER`, and a mail to `info@symplegate.org` that arrives (spec 012, Legal pages)
-- [ ] GitHub Pages on, with the domain `symplegate.org` (spec 012); (owner) its DNS records
-- [ ] Once the site is online: its address in the settings of the repository and in `README.md`
+- [x] Right before the switch, repeat the scan for secrets on all commits: `sh scripts/check-secrets.sh --all`. Scan the logs of the runs of GitHub Actions as well, because they become public too, and the script reads only commits (2027-01-01)
+- [x] (owner) Switch the repository to public, on a date that the owner chooses (2027-01-02)
+- [x] Right after it: private vulnerability reporting, secret scanning with push protection, Dependabot security updates, approval for workflows from forks (2027-01-02)
+- [x] The ruleset for `main` and the two for tags (spec 015) (2027-01-02)
+- [x] (owner) Make the packages public, each on its own (2027-01-02)
+- [x] Check the settings and the community profile through the API (criteria 6, 7, 8 and 10) (2027-01-02)
+- [x] Check without a login: `go get` of the SDK, a pull of each image, the module and the chart, a download of `spg` (2027-01-02)
+- [x] The pull request below, To change at the switch (2027-01-02)
+- [x] (owner) The secret `SITE_PROVIDER`, and a mail to `info@symplegate.org` that arrives (spec 012, Legal pages) (2027-01-02)
+- [x] GitHub Pages on, with the domain `symplegate.org` (spec 012); (owner) its DNS records (2027-01-02)
+- [x] Once the site is online: its address in the settings of the repository and in `README.md` (2027-01-02)
 - [ ] (owner) First release, `v0.1.0` (spec 015)
 
 ## To change at the switch

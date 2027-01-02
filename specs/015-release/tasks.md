@@ -39,7 +39,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] The tag family `sdk/v…` (criterion 11; spec 019)
 - [x] A failed copy into the registry is repeated (criterion 2)
 - [x] A gateway may run the agent of a candidate (specs 004, 005 and 011 first)
-- [ ] Two rulesets, one for creating and one for moving and deleting (spec 013), for the tags `v*`, `wasm/**/*`, `validators/**/*`, `chart/*` and `sdk/*`, once the repository is public. There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
+- [x] Two rulesets, one for creating and one for moving and deleting (spec 013), for the tags `v*`, `wasm/**/*`, `validators/**/*`, `chart/*` and `sdk/*`, once the repository is public (2027-01-02). There, `*` does not match a slash (documented, [GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository))
 
 ## The first release
 
@@ -49,7 +49,7 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 - [x] (owner) After the rename (spec 013): new candidates of every artifact, in the order of spec 019 (plan, Release)
 - [x] After `v0.1.0-rc.2`: `README.md` and the pages Install spg and Project status name the new candidates, and their sentences about the old name go
 
-The rest waits until the repository and its packages are public and the rulesets stand (spec 013). The commands and the texts are in the plan, The first release. The owner agrees to each tag by its name.
+The rest waits for the word of the owner. The repository and its packages are public, and the rulesets stand (spec 013). The commands and the texts are in the plan, The first release. The owner agrees to each tag by its name.
 
 - [ ] Before the first tag: the three checks of the plan
 - [ ] (owner) `sdk/v0.1.0`, then on the same commit the module and both validators as `1.0.0`. From here until `v0.1.0`, only the next pull request is merged
