@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -54,7 +55,7 @@ type cluster struct {
 	*testing.T
 	kubeconfig, kubectl, spg string
 	helm                     map[string]string // by major version
-	agent, helper            image
+	agent, helper, validator image
 	envoy, registry, vault   image
 	saKey                    string // the key of the cluster that signs tokens
 	repo                     string
@@ -85,6 +86,7 @@ func setup(t *testing.T) *cluster {
 	c := &cluster{T: t, kubeconfig: kubeconfig, kubectl: os.Getenv("KUBECTL"), spg: os.Getenv("SPG_CLUSTER_SPG"),
 		helm: map[string]string{"3": os.Getenv("HELM3"), "4": os.Getenv("HELM4")}, saKey: os.Getenv("SPG_CLUSTER_SA_KEY"), repo: t.TempDir(), checks: &atomic.Int64{}}
 	c.agent, c.helper = parseImage(t, os.Getenv("SPG_CLUSTER_AGENT")), parseImage(t, os.Getenv("SPG_CLUSTER_HELPER"))
+	c.validator = parseImage(t, os.Getenv("SPG_CLUSTER_VALIDATOR"))
 	envoy, err := os.ReadFile("../../../scripts/envoy-image.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -282,6 +284,7 @@ func TestCluster(t *testing.T) {
 		name string
 		run  func(*testing.T)
 	}{
+		{"validator", c.validates},
 		{"upgrade", c.upgrade},
 		{"rights", c.rights},
 		{"metrics", c.metrics},
@@ -330,8 +333,9 @@ metadata:
 }
 
 // repository writes the platform and the groups: the gateway main with the
-// bundles finance and sales, and limits with two connections, both with the
-// two local services; and overload, for the uploads that Envoy buffers.
+// bundles finance and sales, the two stand-ins and the OpenAPI validator; limits
+// with two connections, and overload for the uploads that Envoy buffers, both
+// with the two stand-ins alone.
 func (c *cluster) repository() {
 	c.Helper()
 	gateway := func(name, load, listener, spec string) string {
@@ -349,18 +353,20 @@ spec:
   kubernetes: { monitoringNamespaces: [` + monitoring + `] }
 ` + spec
 	}
-	c.write("platform/gateways/main.yaml", gateway("main", "normal", "", `  bundles:
+	c.write("platform/gateways/main.yaml", gateway("main", "normal, validated", "", `  bundles:
     finance: { groups: [billing] }
     sales: { groups: [sales] }
   resources:
     envoy: { cpu: 50m, memory: 320Mi }
     agent: { cpu: 20m, memory: 128Mi }
 `))
-	c.write("platform/gateways/limits.yaml", gateway("limits", "normal", ", maxConnections: 2", `  resources:
+	c.write("platform/gateways/limits.yaml", gateway("limits", "normal", ", maxConnections: 2", `  policyContainers: [acme-a, acme-b]
+  resources:
     envoy: { cpu: 50m, memory: 288Mi }
     agent: { cpu: 20m, memory: 128Mi }
 `))
-	c.write("platform/gateways/overload.yaml", gateway("overload", "uploads", "", `  resources:
+	c.write("platform/gateways/overload.yaml", gateway("overload", "uploads", "", `  policyContainers: [acme-a, acme-b]
+  resources:
     envoy: { cpu: 200m, memory: 512Mi }
     agent: { cpu: 20m, memory: 128Mi }
 `))
@@ -397,6 +403,19 @@ spec:
     onFailure: deny
 `)
 	}
+	// The validator with the image of this tree, and with little memory and CPU.
+	const validation = "spg-oas-validation"
+	definition, err := os.ReadFile("../../../catalog/policy-definitions/" + validation + "/1.0.0.yaml")
+	if err != nil {
+		c.Fatal(err)
+	}
+	local := regexp.MustCompile(`(?m)^( +)image: .*\n +digest: .*\n +resources: .*$`)
+	if n := len(local.FindAllIndex(definition, -1)); n != 1 {
+		c.Fatalf("the definition of %s names %d images", validation, n)
+	}
+	c.write("platform/definitions/"+validation+".yaml", local.ReplaceAllString(string(definition), `${1}image: "`+c.validator.name+`"
+${1}digest: "`+c.validator.digest+`"
+${1}resources: { cpu: 10m, memory: 128Mi }`))
 	c.write("platform/environments/test.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Environment
 metadata: { name: test }
@@ -434,6 +453,20 @@ spec:
       upstream: http://`+backendHost+`
       labels: { load: normal }
       policies: [ { ref: acme-a@1 } ]
+    returns:
+      host: returns.example.com
+      upstream: http://`+backendHost+`
+      openapi: files/returns.yaml
+      labels: { load: validated }
+      policies: [ { ref: `+validation+`@1 } ]
+`)
+	c.write("groups/sales/files/returns.yaml", `openapi: 3.1.0
+info: { title: Returns, version: 1.0.0 }
+paths:
+  /returns:
+    get:
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [open, closed] } } ]
+      responses: { "200": { description: The returns } }
 `)
 	c.write("groups/uploads/group.yaml", `apiVersion: symplegate.org/v1alpha1
 kind: Group
@@ -816,6 +849,18 @@ func (c *cluster) traffic(t *testing.T) {
 	}
 }
 
+// The OpenAPI validator of spec 010 in a pod: it runs under restricted, and the
+// answers show that Envoy reaches it and that it has read its document.
+func (c *cluster) validates(t *testing.T) {
+	const url = "http://symplegate-main--sales." + gateways + ".svc:8080/returns?status="
+	if r := c.through(url+"open", "returns.example.com"); status(r) != 200 || !strings.HasPrefix(fmt.Sprint(r["body"]), "backend ") {
+		t.Errorf("a request that the document allows: %v", r)
+	}
+	if r := c.check(other, "get", url+"lost", "returns.example.com"); status(r) != 400 || !strings.Contains(fmt.Sprint(r["body"]), `"request_invalid"`) {
+		t.Errorf("a request that the document does not allow: %v", r)
+	}
+}
+
 // Spec 016, criterion 4: an upgrade that only adds a disruption budget
 // replaces no pod.
 func (c *cluster) upgrade(t *testing.T) {
@@ -850,7 +895,7 @@ func (c *cluster) rights(t *testing.T) {
 	if err := json.Unmarshal([]byte(fmt.Sprint(r["body"])), &seen); err != nil {
 		t.Fatalf("checks: %v", r)
 	}
-	want := map[string]any{"generated": false, "adminSocket": false, "token": false, "writeRoot": false, "writeTmp": false, "writeProc": true, "otherSockets": 1.0, "replacedOthers": false}
+	want := map[string]any{"generated": false, "adminSocket": false, "token": false, "writeRoot": false, "writeTmp": false, "writeProc": true, "otherSockets": 2.0, "replacedOthers": false}
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("a service can\n%v\nwant\n%v", seen, want)
 	}
@@ -875,7 +920,7 @@ func (c *cluster) rights(t *testing.T) {
 // agent, of Envoy and of every service.
 func (c *cluster) metrics(t *testing.T) {
 	_, ip := c.pod("main--finance")
-	for _, path := range []string{":8081/metrics", ":8081/envoy/metrics", ":8091/metrics", ":8092/metrics"} {
+	for _, path := range []string{":8081/metrics", ":8081/envoy/metrics", ":8091/metrics", ":8092/metrics", ":8093/metrics"} {
 		if r := c.check(monitoring, "get", "http://"+ip+path); status(r) != 200 {
 			t.Errorf("%s: %v", path, r)
 		}

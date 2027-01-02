@@ -74,7 +74,7 @@ curl http://localhost:8081/status
 ### Compare what runs with what should run
 
 - **`inSync`** is `true` if Envoy runs the bundle that the [tag](/docs/overview/terms/#tag) of this environment names, in the current [time slice](/docs/overview/terms/#time-slice). Here it is `false`.
-- **`desired`** is the bundle that the tag names. Its digest must be the one that spg push printed. While the registry does not answer, `desired` is the bundle that the tag named last.
+- **`desired`** is the bundle that the tag names. Its digest must be the one that spg push printed. While the registry does not answer, `desired` is the bundle that the tag named last. Envoy may not run this bundle yet, or the agent may have refused it. So a script that waits for a change must compare `applied`.
 - **`applied`** is the bundle that Envoy runs. Its `revision` is the Git commit that the pipeline gave [spg bundle](/reference/cli/spg-bundle/).
 - **`lastError`** is the last code that the agent reported, even if the problem is over or concerns something else. Here the new bundle [has no valid signature](/docs/guides/platform/sign-and-verify/#when-a-bundle-has-no-valid-signature), so the gateway keeps the previous one. The [reference](/reference/agent/#status-codes) lists every code.
 - **`nextSlice`** says when the configuration changes next by itself: a contract or an exemption expires, or an API with [`afterSunset: gone`](/reference/resources/group/#spec-apis-name-lifecycle) has passed its last day.

@@ -55,7 +55,7 @@ Work through in order, after the tasks of spec 001. The group "Gateway" is neede
 
 - [x] `make cluster` in CI, as a step of the job `pod`: a cluster, a namespace that enforces `restricted`, the agent of spec 004 and stand-ins for the services
 - [x] Start order, access rights, restart of a service, draining, overload answer, connection limit, network policy, metrics, two bundles
-- [ ] Replace the stand-ins of the services with the validators of spec 010 once they exist
+- [x] One API goes through the OpenAPI validator of spec 010; the stand-ins stay for what they measure (plan, Cluster tests)
 
 ## V1
 
