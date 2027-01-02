@@ -468,4 +468,4 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 2. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
 3. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
 4. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
-5. **Logo.** Decided: the logo that Andreas supplied on 2027-01-02, a mark of two panels with the name beside it. The icon in the browser tab shows the mark alone. Its typeface, Comum Sans, sets the headings. Whether it sets the text too is open.
+5. **Logo.** Decided: the logo that Andreas supplied on 2027-01-02, a mark of two panels with the name beside it. The icon in the browser tab shows the mark alone, white on a black tile, so that it reads on a light and on a dark tab bar. Its typeface, Comum Sans, sets the headings. Whether it sets the text too is open.
