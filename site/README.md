@@ -15,4 +15,4 @@ Hugo must have the version in `.tool-versions`. Take it from the [releases of Hu
 - `examples/` holds the sample configurations that pages show. `go test ./cmd/spg` runs their commands and compares the output.
 - `data/` is generated from the commands of `spg`, the JSON Schemas, the registry of finding codes and the policy catalog. Do not edit it by hand.
 - `_vendor/` holds the theme, written by `hugo mod vendor`. Hugo and Hextra are updated together, in one pull request.
-- `licenses/` holds the licenses of the theme and of the scripts in `assets/js/vendor/`.
+- `licenses/` holds the licenses of the theme, of the scripts in `assets/js/vendor/` and of the font in `assets/fonts/`.

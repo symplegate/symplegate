@@ -99,13 +99,13 @@ The home page claims nothing that is not released. What is still being built sta
 
 | Place | Content |
 | --- | --- |
-| Top bar | logo and name, Docs, Policies, Reference, search, link to the repository; from V1 the version |
+| Top bar | the logo with the name, Docs, Policies, Reference, search, link to the repository; from V1 the version |
 | Left | the sidebar of the area, with the current page marked |
 | Middle | breadcrumb, title, text, links to the previous and the next page |
 | Right | "On this page" with the headings, and "Edit this page" |
 | Foot | links to Impressum and Privacy, on the home page too |
 
-On a small screen the sidebar becomes a menu and the right column disappears. The site has a light and a dark form and follows the setting of the reader's system.
+On a small screen the sidebar becomes a menu and the right column disappears. The site has a light and a dark form and follows the setting of the reader's system. The logo is black in the light form and white in the dark one. Headings are set in Comum Sans, the typeface of the logo. The text keeps the font of the reader's system.
 
 **Elements of a page:**
 
@@ -389,7 +389,7 @@ site/
 ├── examples/                  # the sample configurations that pages show, and the outputs of their commands
 ├── data/                      # generated: commands, kinds, findings, policies
 ├── layouts/_shortcodes/       # tables from data, files from examples
-├── assets/                    # custom.css, js/vendor/ with FlexSearch and Mermaid
+├── assets/                    # custom.css, js/vendor/ with FlexSearch and Mermaid, fonts/ with Comum Sans
 └── static/                    # logo; schemas/ is copied in at build time
 ```
 
@@ -468,4 +468,4 @@ From the first release on, the root of the site shows the latest release, `/v<ma
 2. **Policy texts.** Does the text of a policy page live in `site/`, as proposed, or next to its definition in `catalog/`?
 3. **Policy pages in the MVP.** E-03 is V1 in the concept. The pages of the MVP policies belong to the MVP, because a policy without a page cannot be used, and a feature is done when its pages are complete (decided, Andreas, 2026-12-31).
 4. **Language.** English only, as proposed? A German version doubles the writing. Hextra can hold several languages (documented).
-5. **Logo.** The preview uses a placeholder.
+5. **Logo.** Decided: the logo that Andreas supplied on 2027-01-02, a mark of two panels with the name beside it. The icon in the browser tab shows the mark alone, white on a black tile, so that it reads on a light and on a dark tab bar. Its typeface, Comum Sans, sets the headings. Whether it sets the text too is open.

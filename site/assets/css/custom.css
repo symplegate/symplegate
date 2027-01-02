@@ -1,3 +1,10 @@
+/* Headings are set in Comum Sans, the typeface of the logo. The partial
+   custom/head-end.html names its file. The typeface has no italic and few
+   signs, so the text keeps the font of the reader's system. */
+:is(h1, h2, h3, h4, h5, h6) {
+  font-family: "Comum Sans", var(--hx-font-sans);
+}
+
 /* The use lines of the shortcode synopsis wrap between words with a
    hanging indent, so a long line needs no scrolling and each use line
    starts at the left. */

@@ -14,11 +14,12 @@ site/data/cli/<command>.yaml   # generated, e.g. spg-validate.yaml
 site/data/kinds/<kind>.yaml    # generated, e.g. group.yaml
 site/data/policies/<name>.yaml # generated, e.g. spg-cors.yaml
 site/layouts/_shortcodes/      # children, synopsis, options, fields, findings, policy-badges, policy-summary, settings, versions, example, output, written, change, next-steps, site-url, provider
-site/layouts/_partials/        # spg-levels.html: the tables of fields and settings; favicons.html: the logo as the only icon; components/pager.html and area-pages.html: previous and next page in the order of the sidebar; custom/footer.html: the links to Impressum and Privacy
-site/assets/css/custom.css     # the home page below the cards, the shortcodes
+site/layouts/_partials/        # spg-levels.html: the tables of fields and settings; favicons.html: the logo as the only icon; custom/head-end.html: the font of the headings; components/pager.html and area-pages.html: previous and next page in the order of the sidebar; custom/footer.html: the links to Impressum and Privacy
+site/assets/css/custom.css     # the font of the headings, the home page below the cards, the shortcodes
 site/assets/js/vendor/         # flexsearch.bundle.min.js, mermaid.min.js, with their versions in a README
-site/licenses/                 # the licenses of the theme and the scripts
-site/static/images/            # the logo, a placeholder
+site/assets/fonts/             # ComumSans-Bold.woff2, with its source and checksum in a README
+site/licenses/                 # the licenses of the theme, the scripts and the font
+site/static/images/            # the logo: logo.svg in black, logo-dark.svg in white
 internal/sitedata/             # turns the command tree, the schemas and the catalog into the data files
 cmd/spg/sitedata_test.go       # writes or compares site/data/cli
 cmd/spg/examples_test.go       # runs the commands of site/examples
@@ -41,7 +42,8 @@ Tried in the preview and taken over:
 - The order in the sidebar comes from `weight` in the front matter.
 - `module.mounts` adds `../schemas/v1alpha1` at `static/schemas/v1alpha1` and `../schemas/adapters` below it at `adapters`. These are the files that `spg schema export` writes, byte for byte, so the build needs no `spg`; `test/site` compares them with a real export.
 - `module.mounts` adds `examples` at `assets/examples`. The shortcodes `example`, `output`, `written` and `change` read them with `resources.Get`, so `hugo server` rebuilds a page when its example changes. Hugo publishes an asset only if a template asks for its address. Hextra's hook for links does, so a Markdown link to `/examples/...` would publish the file; `test/site` forbids it.
-- Hextra is imported without its `static` directory, whose icons and manifest carry its own logo and name. `site/static` holds the logo, the icon and the manifest.
+- Hextra is imported without its `static` directory, whose icons and manifest carry its own logo and name. `site/static` holds the logo, the icon and the manifest. The logo carries the name, so `navbar.displayTitle` is off. Its paths are the outlines of the designer's EPS file, operator for operator. The icon `favicon.svg` is the mark without the name, from its own EPS file, white on a black tile with round corners. It asks for no colour scheme. A black mark that turns white under `prefers-color-scheme: dark` stays black in WebKit, on a dark tab bar too: documented for Safari 26 (WebKit bug 309949), seen in the DuckDuckGo browser on macOS.
+- Headings take Comum Sans, the typeface of the logo, from `assets/fonts/`. `custom/head-end.html` declares the font face and preloads the file. It asks Hugo for the address, so the build publishes the file and the address follows `baseURL`. The site ships the bold face alone, because the theme sets headings at the weights 600 and 700. The typeface has no ß; that letter comes from the font of the reader's system.
 - Hextra's pager links only pages of one section. `components/pager.html` takes its place and follows the sidebar of the area, sections included, so the last page of a section leads to the next section. A page that the sidebar leaves out gets its neighbours in its section.
 
 ## Generated data
