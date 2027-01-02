@@ -12,7 +12,7 @@ provides:
 - client-identity
 carriedBy:
   type: wasm
-  image: ghcr.io/symplegate/policies/spg-client-contract:1.0.0-rc.1
+  image: ghcr.io/symplegate/policies/spg-client-contract:1.0.0
 settings:
 - path: ''
   fields:

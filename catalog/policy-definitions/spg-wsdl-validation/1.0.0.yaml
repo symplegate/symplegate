@@ -66,8 +66,8 @@ spec:
     type: extProc
     service: spg-wsdl-validation-1-0-0
     local:
-      image: ghcr.io/symplegate/validators/spg-wsdl-validation:1.0.0-rc.1
-      digest: sha256:f2db1e226ef1b444b222881c28529a024cf7c0281aefdb76816b023e27cfa6b4
+      image: ghcr.io/symplegate/validators/spg-wsdl-validation:1.0.0
+      digest: sha256:91ce3314df3b8155dbebff053cb677a78c4cafe890ab071d0220ac989099ba7d
       resources: { cpu: "1", memory: 1Gi }
     needs: [requestHeaders, requestBody]
     timeout: 5s

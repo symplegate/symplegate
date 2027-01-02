@@ -23,6 +23,6 @@ spec:
           default: x-client-id
   implementation:
     type: wasm
-    image: ghcr.io/symplegate/policies/spg-client-contract:1.0.0-rc.1
-    digest: sha256:416ce383a10c6d08ec3246e2e7c8965b8580b524cb3f3399a9a56d97139c1f86
+    image: ghcr.io/symplegate/policies/spg-client-contract:1.0.0
+    digest: sha256:9b73b81d0fb8f7bfbba2e78e459b4dd983592d138796703c6c470e5cdae8b55f
     needs: [contracts, credentialHashes]

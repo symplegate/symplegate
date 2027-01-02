@@ -2,7 +2,7 @@ module example.com/policies/json-depth-limit
 
 go 1.26.0
 
-require github.com/symplegate/symplegate/sdk v0.1.0-rc.1
+require github.com/symplegate/symplegate/sdk v0.1.0
 
 require (
 	github.com/beorn7/perks v1.0.1 // indirect
