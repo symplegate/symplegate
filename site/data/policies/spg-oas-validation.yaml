@@ -10,7 +10,7 @@ capabilities:
 carriedBy:
   type: extProc
   service: spg-oas-validation-1-0-0
-  image: ghcr.io/symplegate/validators/spg-oas-validation:1.0.0-rc.1
+  image: ghcr.io/symplegate/validators/spg-oas-validation:1.0.0
 settings:
 - path: ''
   fields:

@@ -88,8 +88,8 @@ spec:
     type: extProc
     service: spg-oas-validation-1-0-0
     local:
-      image: ghcr.io/symplegate/validators/spg-oas-validation:1.0.0-rc.1
-      digest: sha256:52e6c321c6ede55f888d709a8e20d93ff9889439590a8ae85f457dde1b2a3569
+      image: ghcr.io/symplegate/validators/spg-oas-validation:1.0.0
+      digest: sha256:11d781bc5067638f966c8c9b62532b6d8a5625db64b1d8c36436bc626ea2e581
       resources: { cpu: "1", memory: 512Mi }
     needs: [requestHeaders, requestBody]
     timeout: 5s
