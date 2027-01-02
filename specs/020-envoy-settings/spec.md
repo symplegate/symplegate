@@ -26,7 +26,7 @@ In scope: where a setting of Envoy belongs, the field `envoy.raw`, the form of a
 
 Out of scope:
 
-- **New named fields.** Each is a change of the spec that owns its place. Circuit breakers and outlier detection (T-06) are expected as a policy with an adapter of its own, for example `spg.upstream`, next to `spg.route` (assessed; no spec yet).
+- **New named fields.** Each is a change of the spec that owns its place. [Spec 021](../021-backend-connections/spec.md) proposes the adapter `spg.upstream` for the settings of a backend, next to `spg.route`; its first field limits the age of a connection (T-12). Circuit breakers and outlier detection (T-06) are expected as further fields of it (assessed; no spec yet).
 - **Routes, virtual hosts and HTTP filters.** What a route does is a policy (spec 003). A native filter without an adapter needs an adapter, or it is a custom policy ([spec 019](../019-external-policies/spec.md)).
 - **A fragment in a group,** and a patch by the agent or by Helm values. See Alternatives considered.
 - `spg workload verify` (C-10).
@@ -136,6 +136,8 @@ A fragment that names one of these fields is `GATEWAY_RAW_PROTECTED`, whatever v
 
 - **A static cluster** in `bootstrap.static_resources.clusters` serves what a fragment refers to, for example a collector for traces or a sink for statistics. Its name must not contain `---`, which every cluster of `spg` has (spec 003, Names). Otherwise it is `GATEWAY_RAW_PROTECTED`.
 - **The list protects what no gateway works without and what a named field owns.** It does not make a fragment safe. `codec_type: HTTP2` in the HCM of a group passes every check, and every request to the group then gets `503 upstream_unavailable`, because the hairpin speaks HTTP/1.1 (tested).
+- **Outlier detection in a `cluster` fragment** is another such case. With `always_eject_one_host: true` and a panic threshold of 0, Envoy ejects the only host of a backend behind a Service address, and every request to the API gets `503` for 40 seconds (tested, [spec 021](../021-backend-connections/spec.md), What T-06 must keep).
+- **The age of a connection** joins the table with the adapter `spg.upstream` (spec 021): `common_http_protocol_options.max_connection_duration` in the `HttpProtocolOptions` of an API's cluster is then `connection.maxAge`.
 - **Whoever needs a protected field changed** needs a named field, which is a change of spec 003 or 011.
 
 ## Arguments
