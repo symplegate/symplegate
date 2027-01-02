@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -120,6 +122,52 @@ func TestSiteDescription(t *testing.T) {
 	if site.Params.Description != front.Description {
 		t.Errorf("params.description in hugo.yaml differs from the description of content/_index.md: write the same text in both\nhugo.yaml:         %q\ncontent/_index.md: %q",
 			site.Params.Description, front.Description)
+	}
+}
+
+// TestModuleDigest runs the line of the tutorial Run a gateway locally that
+// reads the digest of the Wasm module from the definition of the reader, in
+// the example of the page (spec 012, Checks). TestCatalogTutorials in cmd/spg
+// checks the command that copies the module.
+func TestModuleDigest(t *testing.T) {
+	text, err := os.ReadFile(filepath.Join(siteDir, "content/docs/get-started/local-gateway.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := regexp.MustCompile(`(?m)^digest=.*$`).Find(text)
+	if line == nil {
+		t.Fatal("the page has no line digest=...")
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join(siteDir, "examples/local-gateway"))); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "platform/policy-definitions/spg-client-contract/*.yaml"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("definitions of spg-client-contract: %v, %v", files, err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var definition struct {
+		Spec struct {
+			Implementation struct {
+				Digest string `yaml:"digest"`
+			} `yaml:"implementation"`
+		} `yaml:"spec"`
+	}
+	if err := yaml.Unmarshal(data, &definition); err != nil {
+		t.Fatal(err)
+	}
+	want := definition.Spec.Implementation.Digest
+	if want == "" {
+		t.Fatal("spg-client-contract names no digest")
+	}
+	cmd := exec.Command("sh", "-c", string(line)+"\nprintf %s \"$digest\"")
+	cmd.Dir = dir
+	if got, err := cmd.CombinedOutput(); err != nil || string(got) != want {
+		t.Errorf("%s\ngot %q, %v, want %q", line, got, err, want)
 	}
 }
 
