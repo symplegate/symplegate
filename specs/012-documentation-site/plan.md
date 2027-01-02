@@ -18,7 +18,7 @@ site/layouts/_partials/        # spg-levels.html: the tables of fields and setti
 site/assets/css/custom.css     # the home page below the cards, the shortcodes
 site/assets/js/vendor/         # flexsearch.bundle.min.js, mermaid.min.js, with their versions in a README
 site/licenses/                 # the licenses of the theme and the scripts
-site/static/images/            # the logo, a placeholder
+site/static/images/            # the logo: logo.svg in black, logo-dark.svg in white
 internal/sitedata/             # turns the command tree, the schemas and the catalog into the data files
 cmd/spg/sitedata_test.go       # writes or compares site/data/cli
 cmd/spg/examples_test.go       # runs the commands of site/examples
@@ -41,7 +41,7 @@ Tried in the preview and taken over:
 - The order in the sidebar comes from `weight` in the front matter.
 - `module.mounts` adds `../schemas/v1alpha1` at `static/schemas/v1alpha1` and `../schemas/adapters` below it at `adapters`. These are the files that `spg schema export` writes, byte for byte, so the build needs no `spg`; `test/site` compares them with a real export.
 - `module.mounts` adds `examples` at `assets/examples`. The shortcodes `example`, `output`, `written` and `change` read them with `resources.Get`, so `hugo server` rebuilds a page when its example changes. Hugo publishes an asset only if a template asks for its address. Hextra's hook for links does, so a Markdown link to `/examples/...` would publish the file; `test/site` forbids it.
-- Hextra is imported without its `static` directory, whose icons and manifest carry its own logo and name. `site/static` holds the logo, the icon and the manifest.
+- Hextra is imported without its `static` directory, whose icons and manifest carry its own logo and name. `site/static` holds the logo, the icon and the manifest. The logo carries the name, so `navbar.displayTitle` is off. Its paths are the outlines of the designer's EPS file, operator for operator. The icon `favicon.svg` is the mark without the name; it turns white where the browser asks for the dark form.
 - Hextra's pager links only pages of one section. `components/pager.html` takes its place and follows the sidebar of the area, sections included, so the last page of a section leads to the next section. A page that the sidebar leaves out gets its neighbours in its section.
 
 ## Generated data

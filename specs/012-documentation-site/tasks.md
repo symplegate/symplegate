@@ -10,6 +10,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 - [x] The areas Docs, Policies and Reference with their sidebars
 - [x] Outlines with `draft: true` for every page of the spec
 - [x] Shortcode that lists the published pages of a section
+- [x] The logo of 2027-01-02 in the top bar, black and white, without the title beside it; its mark as the icon
 
 ## Checks
 

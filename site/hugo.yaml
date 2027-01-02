@@ -86,12 +86,13 @@ params:
     key: banner-in-development
     message: Symplegate is in development. Everything may still change. [See what works today](/docs/overview/status/)
   navbar:
-    displayTitle: true
+    # The logo carries the name, so the theme writes no title beside it.
+    displayTitle: false
     displayLogo: true
     logo:
       path: images/logo.svg
       dark: images/logo-dark.svg
-      width: 28
+      width: 168
       height: 28
   page:
     width: wide
