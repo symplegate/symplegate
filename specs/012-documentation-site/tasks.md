@@ -74,7 +74,7 @@ Work through in order. Tick off each task when its check passes. The groups Scaf
 
 - [x] The banner that says that Symplegate is in development, until the first release
 - [x] Impressum and Privacy, linked at the foot of every page
-- [ ] (owner) Before the site goes online: the secret `SITE_PROVIDER`, and `info@symplegate.org` receives mail
-- [ ] Pages site with the source "GitHub Actions", `PAGES_DEPLOY` set, when the repository is public
+- [x] (owner) Before the site goes online: the secret `SITE_PROVIDER`, and `info@symplegate.org` receives mail (2027-01-02)
+- [x] Pages site with the source "GitHub Actions", `PAGES_DEPLOY` set, when the repository is public (2027-01-02)
 - [ ] The pages for contributors, and the license in the footer (spec 013, Changes to other specs)
 - [ ] V1: versions per release

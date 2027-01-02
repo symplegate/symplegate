@@ -4,6 +4,7 @@ A GitOps-driven API gateway built on Envoy. Teams describe APIs, clients, contra
 
 Symplegate is in development. The first release is not out yet. [`v0.1.0-rc.2`](https://github.com/symplegate/symplegate/releases/tag/v0.1.0-rc.2) is a candidate for it. Everything may still change.
 
+- [symplegate.org](https://symplegate.org/) is the documentation for users: install `spg`, run a gateway, look up policies and commands.
 - [docs/](docs/) explains the concept, decisions and runtime model.
 - [specs/](specs/) contains the specifications that implementation follows.
 - [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) how we treat each other.
