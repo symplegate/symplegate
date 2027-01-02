@@ -51,9 +51,9 @@ Work through in order, after the tasks of specs 004, 010, 011 and 014. Tick off 
 
 The rest waits for the word of the owner. The repository and its packages are public, and the rulesets stand (spec 013). The commands and the texts are in the plan, The first release. The owner agrees to each tag by its name.
 
-- [ ] Before the first tag: the three checks of the plan
-- [ ] (owner) `sdk/v0.1.0`, then on the same commit the module and both validators as `1.0.0`. From here until `v0.1.0`, only the next pull request is merged
-- [ ] One pull request: the three digests in the catalog and in what the site copies from it, the new version of the SDK in the examples, and a `README.md` that no longer says the first release is not out
+- [x] Before the first tag: the three checks of the plan
+- [x] (owner) `sdk/v0.1.0`, then on the same commit the module and both validators as `1.0.0`. From here until `v0.1.0`, only the next pull request is merged
+- [x] One pull request: the three digests in the catalog and in what the site copies from it, the new version of the SDK in the examples, and a `README.md` that no longer says the first release is not out
 - [ ] (owner) On its merge commit: `chart/v0.1.0`, then `v0.1.0`
 - [ ] Check the release: `scripts/release-verify.sh`, and the tutorial Run a gateway locally, both without a login at the registry
 - [ ] One pull request: the final versions on the pages, in the two examples with a gateway and in `scripts/demo.sh`, and the page Compatibility. The banner of the site goes, and the page Privacy no longer names it (spec 012)
