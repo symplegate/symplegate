@@ -26,6 +26,6 @@ settings:
     - text: list of string
     required: false
     merge: can remove items, not all
-    description: The names of the request headers to log, in lower case, at most 20. They are logged only if includeHeaders is true. Not accepted are host and names that contain authorization, cookie, secret, token, password or api-key. Do not list another header that holds a credential, because its value would stand in the log.
+    description: The names of the request headers to log, in lower case, at most 20. They are logged only if includeHeaders is true. Not accepted are host and names that contain authorization, cookie, secret, token, password, api-key, api_key or apikey. Do not list another header that holds a credential, because its value would stand in the log.
 versions:
 - 1.0.0
